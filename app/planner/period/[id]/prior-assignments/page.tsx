@@ -21,6 +21,7 @@ import { foutTekst } from '@/lib/foutTekst';
 import { isoNaarInvoer } from '@/lib/datumInvoer';
 import { DatumTekst } from '@/components/DatumVeld';
 import { BestandKiezer } from '@/components/BestandKiezer';
+import { PeriodeOmlijsting } from '@/components/PeriodeOmlijsting';
 
 interface PriorAssignment {
   datum: string;
@@ -271,7 +272,7 @@ export default function PriorAssignmentsPage() {
   const knownCount = data.assignments.filter((a) => a.person_codenaam).length;
 
   return (
-    <div className="container-main py-8 space-y-6">
+    <PeriodeOmlijsting periodId={periodId}>
       <div className="card p-6 bg-gradient-to-r from-blue-50 to-neutral-50">
         <button onClick={() => router.back()} className="text-sm text-blue-700 hover:underline">
           ← Vorige
@@ -478,6 +479,6 @@ export default function PriorAssignmentsPage() {
             ? 'Vul alle gegevens in voordat je bevestigt'
             : 'Eerdere toewijzingen bevestigen'}
       </button>
-    </div>
+    </PeriodeOmlijsting>
   );
 }

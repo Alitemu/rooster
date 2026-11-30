@@ -26,7 +26,7 @@ describe('the list on the page', () => {
   const bron = fs.readFileSync(path.resolve(__dirname, '..', 'components/AssignmentGrid.tsx'), 'utf8');
 
   it('asks for the empty diensten when the status says so', () => {
-    expect(bron).toContain("if (toonLegeDiensten(periodStatus)) url += '&met_lege=1';");
+    expect(bron).toContain("if (toonLegeDiensten(periodStatus) && !alleenPersoonId) url += '&met_lege=1';");
   });
 
   it('shows an empty dienst as nobody, with a way to give it to someone through manual-assign', () => {

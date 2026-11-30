@@ -99,9 +99,14 @@ interface Props {
   onChanged?: () => void;
   /** Raised after a change made elsewhere (Ongedaan maken): load again in place, keeping what is on screen (2.0.2). */
   vernieuwen?: number;
+  /**
+   * The page of one person (2.7.0): only that person's diensten, with the same Wisselen and Niemand
+   * toewijzen as the tab Lijst. No codenaam filter and no empty diensten there.
+   */
+  alleenPersoonId?: string;
 }
 
-export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen = 0 }: Props) {
+export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen = 0, alleenPersoonId }: Props) {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
   // loadError means the table itself couldn't be fetched - nothing to show
@@ -154,10 +159,11 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
 
     try {
       let url = withBasePath(`/api/planner/period/${periodId}/assignments?page=${page}`);
-      if (debouncedFilterPerson) url += `&codenaam=${encodeURIComponent(debouncedFilterPerson)}`;
+      if (alleenPersoonId) url += `&person_id=${encodeURIComponent(alleenPersoonId)}`;
+      else if (debouncedFilterPerson) url += `&codenaam=${encodeURIComponent(debouncedFilterPerson)}`;
       if (filterShiftType) url += `&shift_type=${filterShiftType}`;
-      // Once the roster is made, the empty diensten as their own rows (F-03, 1.7.0).
-      if (toonLegeDiensten(periodStatus)) url += '&met_lege=1';
+      // Once the roster is made, the empty diensten as their own rows (F-03, 1.7.0); not on one person's page.
+      if (toonLegeDiensten(periodStatus) && !alleenPersoonId) url += '&met_lege=1';
 
       const res = await fetch(url);
       if (!res.ok) throw new Error('Laden van toewijzingen mislukt');
@@ -175,7 +181,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
         setHeeftGeladen(true);
       }
     }
-  }, [periodId, page, debouncedFilterPerson, filterShiftType, periodStatus]);
+  }, [periodId, page, debouncedFilterPerson, filterShiftType, periodStatus, alleenPersoonId]);
 
   useEffect(() => {
     loadAssignments();
@@ -267,7 +273,9 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
       );
       const data = await res.json();
       if (!res.ok) throw new Error((typeof data.error === 'string' ? data.error : data.error?.message) || 'Wisselen van toewijzing mislukt');
-      if (data.data?.warning) setWarning(data.data.warning.message);
+      // A block or the window, and (2.7.0) whether someone is now outside their own range: said, never refused.
+      const waarschuwingen = [data.data?.warning?.message, data.data?.bereik_waarschuwing].filter(Boolean);
+      if (waarschuwingen.length > 0) setWarning(waarschuwingen.join(' '));
 
       setReassigningId(null);
       setReassignPersonId('');
@@ -341,7 +349,8 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
 
       {/* Filters */}
       <div className="card p-4 bg-neutral-50">
-        <div className="grid grid-cols-2 gap-4">
+        <div className={alleenPersoonId ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-2 gap-4'}>
+          {!alleenPersoonId && (
           <input
             type="text"
             aria-label="Filter op codenaam"
@@ -353,6 +362,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
             }}
             className="px-3 py-2 border rounded text-sm"
           />
+          )}
           <select
             aria-label="Filter op diensttype"
             value={filterShiftType}

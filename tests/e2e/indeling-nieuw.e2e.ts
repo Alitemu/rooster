@@ -257,14 +257,12 @@ test('what stood above the sections is the section Periode, and the blue bar nam
   await expect(page.getByTestId('kop-periode')).toContainText('Gesloten');
   await expect(periode.locator('#knop-genereren')).toBeEnabled();
 
-  // The accordion is as it was: the block on top with the name as its heading, nothing in the blue bar.
+  // The old address of the accordion shows this layout since 2.7.0: the accordion is gone.
   await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}?indeling=oud`);
   await page.waitForLoadState('networkidle');
-  await expect(page.getByTestId('kop-periode')).toHaveCount(0);
-  await expect(page.locator('main').getByRole('heading', { level: 1 })).toHaveText(testData.period.name);
-  await expect(page.locator('#knop-genereren')).toBeVisible();
-  await expect(page.getByText('Status: Gesloten').first()).toBeVisible();
-  await expect(menuKnop(page)).toHaveCount(0);
+  await expect(page.getByTestId('kop-periode')).toContainText('Gesloten');
+  await expect(lijst(page)).toBeVisible();
+  await expect(page.locator('main').getByRole('heading', { level: 1 })).toHaveCount(0);
 });
 
 test('the list next to the section from 1100 px, the menu below it, where the tables need the width', async ({ page }) => {
@@ -333,7 +331,7 @@ test('the new layout is the layout: no switch, a link back to the period keeps i
   await expect(page.getByTestId('indeling-nieuw')).toBeVisible();
 });
 
-test('a browser that chose the accordion before 2.0.0 sees the new layout; the accordion only behind the hidden way back', async ({ page }) => {
+test('the accordion is gone: neither a remembered choice nor ?indeling=oud brings it back (2.7.0)', async ({ page }) => {
   await loginAsPlanner(page);
   const kaal = `${getBaseUrl()}/planner/period/${testData.period.id}`;
   // What "Terug naar de oude indeling" stored until 2.0.0.
@@ -343,12 +341,9 @@ test('a browser that chose the accordion before 2.0.0 sees the new layout; the a
   await page.waitForLoadState('networkidle');
   await expect(page.getByTestId('indeling-nieuw')).toBeVisible();
 
-  // ?indeling=oud shows the accordion, as it was, for that page only and without a switch.
+  // Nor the address that showed it until 2.7.0 (the hidden flag is no longer read: lib/periodeIndeling.test.ts).
   await page.goto(`${kaal}?indeling=oud`);
   await page.waitForLoadState('networkidle');
-  await expect(page.getByTestId('indeling-nieuw')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Status voorkeuren' }).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('button', { name: 'Nieuwe indeling proberen' })).toHaveCount(0);
-  await page.goto(kaal);
   await expect(page.getByTestId('indeling-nieuw')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vastzetten' })).toHaveCount(0);
 });

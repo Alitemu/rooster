@@ -13,7 +13,7 @@
  * - Generate roster button
  */
 
-import { createContext, useContext, useState, useEffect, useRef, useId, useSyncExternalStore, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useState, useEffect, useRef, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
@@ -43,11 +43,11 @@ import { herinnerdOpTekst, isRecentHerinnerd } from '@/lib/herinnerdOp';
 import { foutTekst } from '@/lib/foutTekst';
 import { telwoord } from '@/lib/telwoord';
 import { ImportEnCorrecties } from '@/components/ImportEnCorrecties';
-import { kanSaldoWijzigen, saldoInWoorden } from '@/lib/saldoWijzigen';
+import { saldoInWoorden } from '@/lib/saldoWijzigen';
 import { voorafNaam } from '@/lib/vooraf';
 import { volgendeStap, type StapDoel } from '@/lib/volgendeStap';
-import { ADRES, BOVENAAN, GROEPEN, actiefOnderdeel, nieuweIndeling, onderdeelVanStap, sleutelUitAdres, startOnderdeel, type OnderdeelSleutel } from '@/lib/periodeIndeling';
-import { leesIndeling, volgIndeling } from '@/lib/indelingOnthouden';
+import { ADRES, actiefOnderdeel, onderdeelVanStap, onderdelenInLijst, periodeOnderdelen, roosterStand, sleutelUitAdres, startOnderdeel, type OnderdeelSleutel } from '@/lib/periodeIndeling';
+import { OnderdelenMenu, PeriodeInKop, toonOnderdeel, type OnderdelenWaarde } from './PeriodeOnderdelen';
 import { InPlek } from './InPlek';
 
 interface PersonProgress {
@@ -95,36 +95,14 @@ interface DashboardData {
   assignment_count: number;
 }
 
-/**
- * A collapsible card used to group secondary dashboard content (staff
- * status, export actions, rebalance suggestions, the roster itself) so the
- * period page isn't one long scroll of always-expanded cards.
- *
- * Fully controlled (open/pinned come from the parent, via PlannerDashboard's
- * openSections/pinnedSections) rather than native <details> state, because
- * the accordion behavior spans siblings - opening one section closes any
- * other open-but-unpinned one, which a single <details> element can't know
- * about on its own. The pin button only appears while open: pinning is a
- * "keep this open too" decision, meaningless on a section that's already
- * closed.
- */
-/** What every Section reads: the layout, the sections with their titles and summaries, and the state of each layout. */
-interface IndelingWaarde {
-  modus: 'harmonica' | 'zijbalk';
-  onderdelen: Record<SectionKey, { titel: string; hint?: string }>;
-  // The accordion.
-  openSections: Set<SectionKey>;
-  pinnedSections: Set<SectionKey>;
-  toggleOpen: (key: SectionKey) => void;
-  togglePin: (key: SectionKey) => void;
-  // The new layout (lib/periodeIndeling.ts).
-  actief: SectionKey;
-  inLijst: ReadonlySet<SectionKey>;
-  adresVoor: (key: SectionKey) => string;
-  kies: (key: SectionKey) => void;
-}
-const IndelingContext = createContext<IndelingWaarde | null>(null);
+/** What every Section reads: the sections with their titles and summaries, and the one on screen. */
+const IndelingContext = createContext<OnderdelenWaarde | null>(null);
 
+/**
+ * One section of the period page: only the one that is chosen, with its title on top (1.9.0). One that
+ * reports its summary (keepMounted) stays on the page unseen while another is chosen. The accordion it
+ * replaced is gone since 2.7.0 (the planner's wish; out of sight since 2.0.0).
+ */
 function Section({
   sleutel,
   keepMounted = false,
@@ -134,100 +112,22 @@ function Section({
   keepMounted?: boolean;
   children: ReactNode;
 }) {
-  const bodyId = useId();
   const ctx = useContext(IndelingContext)!;
   const { titel, hint } = ctx.onderdelen[sleutel];
-
-  // The new layout (1.9.0): only the section that is chosen, with its title on top; one that reports its
-  // summary (keepMounted) stays on the page unseen, as it does closed in the accordion.
-  if (ctx.modus === 'zijbalk') {
-    const actief = ctx.actief === sleutel;
-    if (!actief && !keepMounted) return null;
-    // One that reports its summary (keepMounted) stays on the page unseen while another is chosen: in the same
-    // element, only hidden, so React keeps what is in it (2.0.1; a different element for the two cases built
-    // it up again on every return).
-    // scroll-mt: under the app's blue bar, which sticks to the top below 1100 px with the period's name
-    // in it (two rows on a phone). The title takes the focus after a choice (toonOnderdeel), so a
-    // keyboard and a screen reader are in the section at once.
-    return (
-      <div hidden={!actief} className="card p-4 sm:p-6 scroll-mt-28 min-[1100px]:scroll-mt-4" data-testid={actief ? `onderdeel-${ADRES[sleutel]}` : undefined}>
-        <h2 tabIndex={-1} className="text-xl font-bold text-neutral-900 focus:outline-none">
-          {titel}
-        </h2>
-        {hint && <p className="text-sm text-neutral-500 mt-1">{hint}</p>}
-        <div className="mt-4">{children}</div>
-      </div>
-    );
-  }
-
-  const isOpen = ctx.openSections.has(sleutel);
-  const pinned = ctx.pinnedSections.has(sleutel);
-  const onToggleOpen = () => ctx.toggleOpen(sleutel);
-  const onTogglePin = () => ctx.togglePin(sleutel);
-  const bodyExists = isOpen || keepMounted;
+  const actief = ctx.actief === sleutel;
+  if (!actief && !keepMounted) return null;
+  // In the same element, only hidden, so React keeps what is in it (2.0.1; a different element for the two
+  // cases built it up again on every return).
+  // scroll-mt: under the app's blue bar, which sticks to the top below 1100 px with the period's name
+  // in it (two rows on a phone). The title takes the focus after a choice (toonOnderdeel), so a
+  // keyboard and a screen reader are in the section at once.
   return (
-    <div className="card overflow-hidden">
-      <div
-        onClick={onToggleOpen}
-        className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-1 p-4 cursor-pointer select-none hover:bg-neutral-50"
-      >
-        {/* The title is a heading with a button in it (the pattern for an accordion); the pin is next to it,
-            not inside it, so Enter on the pin pins instead of folding. The click bubbles to the row. */}
-        <h2 className="font-bold text-neutral-900">
-          <button type="button" aria-expanded={isOpen} aria-controls={bodyExists ? bodyId : undefined} className="flex items-center gap-2 text-left">
-            <svg
-              className={`w-4 h-4 text-neutral-500 shrink-0 transition-transform ${isOpen ? 'rotate-90' : ''}`}
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                fillRule="evenodd"
-                d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
-                clipRule="evenodd"
-              />
-            </svg>
-            {titel}
-          </button>
-        </h2>
-        {/* On a phone the summary goes under the title instead of being cut off at the card's edge (1.6.1). */}
-        <span className="flex items-center gap-3 min-w-0 sm:shrink-0">
-          {hint && <span className="text-sm text-neutral-500 sm:text-right">{hint}</span>}
-          {isOpen && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onTogglePin();
-              }}
-              title={
-                pinned
-                  ? 'Losmaken: klapt dicht zodra je een andere sectie opent'
-                  : 'Vastzetten: blijft open, ook als je een andere sectie opent'
-              }
-              aria-label={pinned ? 'Losmaken' : 'Vastzetten'}
-              aria-pressed={pinned}
-              className={`p-2.5 rounded transition-colors ${
-                pinned ? 'text-red-600 hover:text-red-800' : 'text-neutral-500 hover:text-neutral-700'
-              }`}
-            >
-              {/* A plain 📌 emoji doesn't work here - emoji glyphs carry
-                  their own fixed color and ignore the text-color classes
-                  above, so pinned/unpinned would look identical. This SVG
-                  uses currentColor instead, so the color toggle above is
-                  actually visible. Pinned is filled, not pinned an outline:
-                  not by colour alone. */}
-              <svg className="w-4 h-4" viewBox="0 0 20 20" fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                <circle cx="10" cy="7" r="4" />
-                <rect x="9" y="10" width="2" height="7" rx="1" />
-              </svg>
-            </button>
-          )}
-        </span>
-      </div>
-      {bodyExists && (
-        <div id={bodyId} className={isOpen ? 'border-t border-neutral-100 p-4' : 'hidden'}>{children}</div>
-      )}
+    <div hidden={!actief} className="card p-4 sm:p-6 scroll-mt-28 min-[1100px]:scroll-mt-4" data-testid={actief ? `onderdeel-${ADRES[sleutel]}` : undefined}>
+      <h2 tabIndex={-1} className="text-xl font-bold text-neutral-900 focus:outline-none">
+        {titel}
+      </h2>
+      {hint && <p className="text-sm text-neutral-500 mt-1">{hint}</p>}
+      <div className="mt-4">{children}</div>
     </div>
   );
 }
@@ -236,197 +136,6 @@ function Section({
 const GEEN_MAIL = 'Versturen kan pas als de mail is ingesteld. Dat doet de beheerder bij Mailinstellingen.';
 
 type SectionKey = OnderdeelSleutel;
-
-/**
- * Brings the chosen section on screen with its title (1.10.0): the page stays where it was scrolled to,
- * so after a long section the next one began above the screen. Then the focus: the button a next step
- * points to, else the title.
- */
-function toonOnderdeel(adres: string, elementId?: string, poging = 0) {
-  const sectie = document.querySelector<HTMLElement>(`[data-testid="onderdeel-${adres}"]`);
-  if (!sectie) return;
-  const knop = elementId ? document.getElementById(elementId) : null;
-  // The button of a section that still loads: a moment later, then the title after all.
-  if (elementId && !knop && poging < 5) {
-    window.setTimeout(() => toonOnderdeel(adres, elementId, poging + 1), 100);
-    return;
-  }
-  if (knop) {
-    knop.scrollIntoView({ block: 'center' });
-    knop.focus({ preventScroll: true });
-    return;
-  }
-  const marge = parseFloat(getComputedStyle(sectie).scrollMarginTop) || 0;
-  const top = sectie.getBoundingClientRect().top;
-  if (top < marge || top > window.innerHeight * 0.6) sectie.scrollIntoView({ block: 'start' });
-  sectie.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
-}
-
-/** A click that opens the link elsewhere (new tab, new window) is the browser's. */
-const gewoneKlik = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
-
-/**
- * The sections: the list all the way left on a wide screen, the menu behind the button in the blue bar on
- * a narrow one. "Periode" on top under no heading; the sections of a group moved in under its heading
- * with a thin line down the group (1.12.0, the planner's choice out of three sketches), so the headings
- * read as headings and it shows what belongs to each.
- */
-function OnderdelenLijst({ naKeuze }: { naKeuze?: () => void }) {
-  const ctx = useContext(IndelingContext)!;
-  // A link with the section's address, so it opens in a new tab too. A plain click changes the address in
-  // the browser itself (ctx.kies): no request to the server.
-  const item = (k: SectionKey) => {
-    const { titel, hint } = ctx.onderdelen[k];
-    const actief = k === ctx.actief;
-    return (
-      <a
-        key={k}
-        href={ctx.adresVoor(k)}
-        aria-current={actief ? 'page' : undefined}
-        onClick={(e) => {
-          if (!gewoneKlik(e)) return;
-          e.preventDefault();
-          naKeuze?.();
-          ctx.kies(k);
-        }}
-        className={`block px-3 py-2.5 rounded-lg ${actief ? 'bg-blue-700 text-white' : 'hover:bg-neutral-50'}`}
-      >
-        <span className="block font-medium">{titel}</span>
-        {hint && <span className={`block text-xs ${actief ? 'text-blue-100' : 'text-neutral-600'}`}>{hint}</span>}
-      </a>
-    );
-  };
-  return (
-    <>
-      {ctx.inLijst.has(BOVENAAN) && item(BOVENAAN)}
-      {GROEPEN.map((groep) => {
-        const items = groep.onderdelen.filter((k) => ctx.inLijst.has(k));
-        if (items.length === 0) return null;
-        return (
-          <div key={groep.naam}>
-            <p className="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-neutral-600">{groep.naam}</p>
-            <div className="ml-4 pl-1.5 border-l-2 border-neutral-300">{items.map((k) => item(k))}</div>
-          </div>
-        );
-      })}
-    </>
-  );
-}
-
-/**
- * The frame of the sections. The accordion: the sections as they were. The new layout (1.9.0): the list
- * of sections and the chosen section.
- *
- * 1.12.0 (the planner's wish): the list is no longer a column inside the page, below everything that
- * stood above the sections. On a wide screen it stands all the way left, from the blue bar down
- * (onderdelen-links, the page's own column). Below 1100 px its button is in the blue bar, left of
- * "Dienstrooster" (kop-links), and the list slides in from the left under that bar, which sticks to the
- * top there so the button is always in reach.
- */
-function Onderdelen({ naWisselRef, children }: { naWisselRef: RefObject<{ sectie: SectionKey; element?: string } | null>; children: ReactNode }) {
-  const ctx = useContext(IndelingContext)!;
-  const [menuOpen, setMenuOpen] = useState(false);
-  // Where the blue bar ends when the menu opened: the menu and the haze behind it start there.
-  const [menuTop, setMenuTop] = useState(0);
-  const menuKnopRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLElement>(null);
-  const menuId = useId();
-  const zijbalk = ctx.modus === 'zijbalk';
-
-  // After the chosen section is on the page: its title in view and the focus there.
-  useEffect(() => {
-    const wacht = naWisselRef.current;
-    if (!wacht || wacht.sectie !== ctx.actief) return;
-    naWisselRef.current = null;
-    toonOnderdeel(ADRES[wacht.sectie], wacht.element);
-  }, [ctx.actief, naWisselRef]);
-
-  // The blue bar sticks to the top below 1100 px while this layout is on the page (app/globals.css).
-  useEffect(() => {
-    if (!zijbalk) return;
-    document.documentElement.dataset.kopPlakt = 'ja';
-    return () => {
-      delete document.documentElement.dataset.kopPlakt;
-    };
-  }, [zijbalk]);
-
-  // The open menu: the focus goes to the section on screen, and Escape closes it.
-  useEffect(() => {
-    if (!menuOpen) return;
-    (menuRef.current?.querySelector<HTMLElement>('[aria-current="page"]') ?? menuRef.current?.querySelector<HTMLElement>('a'))?.focus();
-    const toets = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      setMenuOpen(false);
-      menuKnopRef.current?.focus();
-    };
-    document.addEventListener('keydown', toets);
-    return () => document.removeEventListener('keydown', toets);
-  }, [menuOpen]);
-
-  if (!zijbalk) return <>{children}</>;
-  return (
-    <div data-testid="indeling-nieuw">
-      <InPlek plek="kop-links">
-        <button
-          ref={menuKnopRef}
-          type="button"
-          data-testid="onderdelen-menu"
-          aria-label="Onderdelen van de periode"
-          aria-expanded={menuOpen}
-          aria-controls={menuOpen ? menuId : undefined}
-          onClick={() => {
-            if (!menuOpen) setMenuTop(Math.max(0, Math.round(menuKnopRef.current?.closest('header')?.getBoundingClientRect().bottom ?? 0)));
-            setMenuOpen(!menuOpen);
-          }}
-          className="min-[1100px]:hidden -ml-2 w-11 h-11 flex items-center justify-center rounded hover:bg-white/10"
-        >
-          <svg className="w-7 h-7" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M3 5h14M3 10h14M3 15h14" />
-          </svg>
-        </button>
-      </InPlek>
-      {menuOpen && (
-        <>
-          {/* A tap next to the menu closes it. */}
-          <div className="min-[1100px]:hidden fixed inset-x-0 bottom-0 z-30 bg-black/40" style={{ top: menuTop }} onClick={() => setMenuOpen(false)} data-testid="onderdelen-waas" />
-          <nav
-            ref={menuRef}
-            id={menuId}
-            aria-label="Onderdelen van de periode"
-            className="min-[1100px]:hidden fixed left-0 bottom-0 z-30 w-[84%] max-w-xs bg-white shadow-xl p-2 overflow-y-auto overscroll-contain"
-            style={{ top: menuTop }}
-          >
-            <OnderdelenLijst naKeuze={() => setMenuOpen(false)} />
-          </nav>
-        </>
-      )}
-      {/* Its own scroll bar: with ten sections the list is higher than a laptop screen, and stuck to the
-          top its last items (the roster) could not be reached (1.10.0). */}
-      <InPlek plek="onderdelen-links">
-        <nav aria-label="Onderdelen van de periode" className="sticky top-0 max-h-screen overflow-y-auto px-2 py-4">
-          <OnderdelenLijst />
-        </nav>
-      </InPlek>
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
-/**
- * The period in the app's blue bar, between "Dienstrooster" and the version (1.12.0, the new layout): its
- * name, which is the page's heading there, and its status, which must stay in sight now that the block
- * with the status badge is a section of its own.
- */
-function PeriodeInKop({ naam, status }: { naam: string; status: string }) {
-  return (
-    <InPlek plek="kop-midden">
-      <div className="flex items-baseline gap-3 min-w-0 min-[1100px]:ml-2 min-[1100px]:pl-6 min-[1100px]:border-l min-[1100px]:border-white/40" data-testid="kop-periode">
-        <h1 className="text-base min-[1100px]:text-lg font-semibold truncate">{naam}</h1>
-        <span className="shrink-0 px-2.5 py-0.5 rounded-full border border-white/70 bg-white/15 text-[0.8125rem] font-semibold whitespace-nowrap">{status}</span>
-      </div>
-    </InPlek>
-  );
-}
 
 /** Where each next step is on the page (lib/volgendeStap.ts): the section to open first, and the button to go to. */
 const STAP_PLEK: Record<StapDoel, { sectie?: SectionKey; element: string }> = {
@@ -456,12 +165,11 @@ interface Props {
   /**
    * The page's own block about the period: its name, dates, deadline, streefbereik, status and the buttons
    * that close and reopen it, with the notices under it (app/planner/period/[id]/page.tsx, which holds
-   * their state). This dashboard decides where it goes, because it knows the layout: as the card on top
-   * in the accordion ('kaart'), inside the section "Periode" in the new layout ('onderdeel', 1.12.0),
-   * with this dashboard's own buttons (`acties`) under the status there.
+   * their state). This dashboard puts it inside the section "Periode" (1.12.0), with its own buttons
+   * (`acties`) under the status there.
    */
-  periodeKop?: (vorm: 'kaart' | 'onderdeel', acties?: ReactNode) => ReactNode;
-  /** For the blue bar in the new layout (PeriodeInKop). */
+  periodeKop?: (acties?: ReactNode) => ReactNode;
+  /** For the blue bar (PeriodeInKop). */
   periodeNaam?: string;
   periodeDefinitief?: boolean;
 }
@@ -521,21 +229,8 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
   const [roosterMailMelding, setRoosterMailMelding] = useState<{ fout: boolean; tekst: string } | null>(null);
   // Where the verzendlijst goes: the sentence after "Rooster opnieuw mailen" names that mailbox (mailControleZin).
   const [verzendlijstAan, setVerzendlijstAan] = useState<string | null>(null);
-  // Accordion state for the four collapsible sections below (Personeel &
-  // voortgang / Exporteren & communicatie / Voorstellen voor herverdeling /
-  // Dienstrooster). At most one unpinned section is open at a time - opening
-  // a section closes every other section that isn't pinned; a pinned one
-  // stays open regardless of what else gets opened. Both start empty (every
-  // section closed, nothing pinned) so the page loads as short as possible.
-  const [openSections, setOpenSections] = useState<Set<SectionKey>>(() => new Set());
-  const [pinnedSections, setPinnedSections] = useState<Set<SectionKey>>(() => new Set());
-  // The new layout (1.9.0, lib/periodeIndeling.ts): ?indeling=nieuw while the accordion is the default,
-  // ?onderdeel=... for the section on screen, so the back button and a link work.
+  // ?onderdeel=... for the section on screen (1.9.0, lib/periodeIndeling.ts), so the back button and a link work.
   const searchParams = useSearchParams();
-  // The layout: what the address says, else what this browser remembers (1.10.0, lib/indelingOnthouden.ts).
-  // The new layout since 2.0.0; the accordion only for ?indeling=oud or the hidden flag (lib/indelingOnthouden.ts).
-  const oudeIndeling = useSyncExternalStore(volgIndeling, leesIndeling, () => null);
-  const zijbalk = nieuweIndeling(searchParams.get('indeling'), oudeIndeling);
   const gekozenOnderdeel = sleutelUitAdres(searchParams.get('onderdeel'));
   // Only the question mark and what follows: the browser keeps the page's own address, sub-folder included.
   const adresVoor = (key: SectionKey): string => {
@@ -543,39 +238,8 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
     params.set('onderdeel', ADRES[key]);
     return `?${params.toString()}`;
   };
-  // The section a click just chose, and the button a next step points to in it (Onderdelen, toonOnderdeel).
+  // The section a click just chose, and the button a next step points to in it (OnderdelenMenu, toonOnderdeel).
   const naWisselRef = useRef<{ sectie: SectionKey; element?: string } | null>(null);
-
-  const toggleSectionOpen = (key: SectionKey) => {
-    setOpenSections((prev) => {
-      if (prev.has(key)) {
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      }
-      // Opening: keep whichever currently-open sections are pinned, drop
-      // the rest, add this one.
-      const next = new Set<SectionKey>();
-      prev.forEach((k) => {
-        if (pinnedSections.has(k)) next.add(k);
-      });
-      next.add(key);
-      return next;
-    });
-  };
-
-  const toggleSectionPin = (key: SectionKey) => {
-    // Pinning/unpinning never itself opens or closes anything - it only
-    // changes what happens the next time some OTHER section is opened (see
-    // toggleSectionOpen above). Unpinning an already-open section leaves it
-    // open until that moment.
-    setPinnedSections((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
 
   // Forces AssignmentGrid/AssignmentCalendar to remount (and so refetch)
   // after any roster (re)generation - their own fetch effects only depend
@@ -883,11 +547,10 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
     }
   };
 
-  // What is on the page whatever this dashboard has to show: in the accordion the page's block about the
-  // period on top, in the new layout the period in the blue bar and the room of the list on the left
-  // kept, so the page does not jump when the list comes.
+  // What is on the page whatever this dashboard has to show: the period in the blue bar and the room of
+  // the list on the left kept, so the page does not jump when the list comes.
   const statusTekst = periodeStatusTekst(dashboard?.status ?? periodStatus ?? '', Boolean(dashboard ? dashboard.definitief_op : periodeDefinitief));
-  const kader = zijbalk ? (
+  const kader = (
     <>
       {periodeNaam && <PeriodeInKop naam={periodeNaam} status={statusTekst} />}
       {!dashboard && (
@@ -896,8 +559,6 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
         </InPlek>
       )}
     </>
-  ) : (
-    periodeKop?.('kaart')
   );
 
   if (loading) {
@@ -1036,16 +697,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
   };
 
   const isGenerated = dashboard.status === 'GEGENEREERD' || dashboard.status === 'GEPUBLICEERD';
-  const rosterFillState: 'LEEG' | 'HANDMATIG_DEELS' | 'AUTOMATISCH' = isGenerated
-    ? 'AUTOMATISCH'
-    : dashboard.assignment_count > 0
-      ? 'HANDMATIG_DEELS'
-      : 'LEEG';
-  const rosterHeading: Record<typeof rosterFillState, string> = {
-    LEEG: 'Dienstrooster (nog niet ingevuld)',
-    HANDMATIG_DEELS: 'Dienstrooster (handmatig deels ingevuld)',
-    AUTOMATISCH: 'Dienstrooster (automatisch ingevuld)',
-  };
+  const rosterFillState = roosterStand(dashboard.status, dashboard.assignment_count);
   const generateButtonLabel: Record<typeof rosterFillState, string> = {
     LEEG: '🚀 Rooster genereren met solver',
     HANDMATIG_DEELS: '🚀 Rooster aanvullen met solver',
@@ -1063,56 +715,23 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
     lege_diensten: fillGapsCount,
     mail_ingesteld: mailIngesteld,
   });
-  // One list of the sections: the accordion and the new layout read title, summary and whether it is
-  // there from here, so the two cannot drift apart.
-  const naStart = ['OPEN', 'GESLOTEN', 'GEGENEREERD', 'GEPUBLICEERD'].includes(dashboard.status);
-  // "Periode" (1.12.0): its summary is the status, and that a notice waits there (mail not going out,
-  // large differences), which until then stood above every section.
+  // The sections, their titles and summaries: lib/periodeIndeling.ts, the same list as on the pages behind
+  // the period (2.7.0). "Periode" (1.12.0) names the status, and that a notice waits there (mail not going
+  // out, large differences), which until then stood above every section.
   const meldingen = (mailMeldingZichtbaar ? 1 : 0) + (dashboard.large_imbalances.length > 0 ? 1 : 0);
-  const onderdelen: Record<SectionKey, { titel: string; hint?: string; zichtbaar: boolean }> = {
-    periode: {
-      titel: 'Periode',
-      hint: `${statusTekst.toLowerCase()}${meldingen > 0 ? ` · ${telwoord(meldingen, 'melding', 'meldingen')}` : ''}`,
-      zichtbaar: zijbalk,
-    },
-    importcorrecties: {
-      titel: 'Import en correcties',
-      hint: kanSaldoWijzigen(dashboard.status) ? 'kan tot het genereren' : 'alleen vóór het genereren',
-      zichtbaar: naStart,
-    },
-    overloop: { titel: 'Eerdere toewijzingen', zichtbaar: naStart },
-    vooraf: {
-      titel: voorafNaam(dashboard.status),
-      hint:
-        fillGapsCount === null
-          ? undefined
-          : fillGapsCount === 0
-            ? 'alles ingevuld'
-            : `${fillGapsCount} dienst${fillGapsCount === 1 ? '' : 'en'} nog niet ingevuld`,
-      zichtbaar: naStart,
-    },
-    personeel: {
-      titel: 'Status voorkeuren',
-      hint: `${telwoord(dashboard.total_staff, 'persoon', 'personen')} · ${stats.confirmed} bevestigd, ${stats.in_progress} bezig, ${stats.not_started} niet begonnen`,
-      zichtbaar: true,
-    },
-    personeelbeheren: { titel: 'Personeel beheren', zichtbaar: true },
-    export: {
-      titel: 'Exporteren & communicatie',
-      hint: `uitnodigingen, herinneringen, statusrapport, voorkeurenoverzicht, wijzigingsgeschiedenis, ${beheerder ? 'mailinstellingen' : 'mail'}`,
-      zichtbaar: true,
-    },
-    links: { titel: 'Persoonlijke links', hint: 'uitgegeven links en intrekken', zichtbaar: beheerder },
-    // Mounted (keepMounted) until it reports nothing to suggest, as before; in the list only with something in it.
-    voorstellen: {
-      titel: 'Voorstellen voor herverdeling',
-      hint: suggestionCount ? `${suggestionCount} voorstel${suggestionCount === 1 ? '' : 'len'}` : undefined,
-      zichtbaar: dashboard.assignment_count > 0 && suggestionCount !== 0,
-    },
-    rooster: { titel: rosterHeading[rosterFillState], zichtbaar: naStart },
-  };
-  const zichtbaar = new Set((Object.keys(onderdelen) as SectionKey[]).filter((k) => onderdelen[k].zichtbaar));
-  const inLijst = new Set([...zichtbaar].filter((k) => k !== 'voorstellen' || Boolean(suggestionCount)));
+  const onderdelen = periodeOnderdelen({
+    status: dashboard.status,
+    statusTekst,
+    meldingen,
+    legeDiensten: fillGapsCount,
+    totaalPersonen: dashboard.total_staff,
+    stats,
+    beheerder,
+    voorstellen: suggestionCount,
+    toewijzingen: dashboard.assignment_count,
+  });
+  // Voorstellen is mounted (keepMounted) until it reports nothing to suggest, as before; in the list only with something in it.
+  const inLijst = onderdelenInLijst(onderdelen, suggestionCount);
   const actiefOnderdeelNu = actiefOnderdeel(gekozenOnderdeel, startOnderdeel(stapNu?.doel, dashboard.status), inLijst);
   // Another section: the address changes in the browser itself (Next follows history.pushState), so
   // nothing waits for the server. Until 1.10.0 it was a navigation: every click asked the server for the
@@ -1125,13 +744,8 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
     naWisselRef.current = { sectie: key, element };
     window.history.pushState(null, '', adresVoor(key));
   };
-  const indeling = {
-    modus: zijbalk ? ('zijbalk' as const) : ('harmonica' as const),
+  const indeling: OnderdelenWaarde = {
     onderdelen,
-    openSections,
-    pinnedSections,
-    toggleOpen: toggleSectionOpen,
-    togglePin: toggleSectionPin,
     actief: actiefOnderdeelNu,
     inLijst,
     adresVoor,
@@ -1140,23 +754,12 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
 
   const gaNaarStap = (doel: StapDoel) => {
     const { sectie, element } = STAP_PLEK[doel];
-    // The new layout shows the section by its address and gives the button the focus once it is there
-    // (a timer lost that race against any real network, 1.10.0). The accordion opens it.
-    if (zijbalk) {
-      kiesOnderdeel(onderdeelVanStap(sectie), element);
-      return;
-    }
-    if (sectie && !openSections.has(sectie)) toggleSectionOpen(sectie);
-    // After the section has opened: the button there gets the focus, so Enter does it.
-    window.setTimeout(() => {
-      const doelElement = document.getElementById(element);
-      doelElement?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      doelElement?.focus();
-    }, 50);
+    // The section by its address, and the button the focus once it is there (a timer lost that race
+    // against any real network, 1.10.0).
+    kiesOnderdeel(onderdeelVanStap(sectie), element);
   };
 
-  // What stood above the sections until 1.12.0, as pieces: the accordion still puts them there, the new
-  // layout inside the section "Periode".
+  // What stood above the sections until 1.12.0, as pieces: inside the section "Periode" since then.
   const kanGenereren = ['GESLOTEN', 'GEGENEREERD'].includes(dashboard.status);
   // Mail not going out: period-wide.
   const mailMelding = (
@@ -1198,7 +801,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
   // left out: Volgende stap says what comes first.
   const statusKnoppen = (
     <>
-          {(!zijbalk || kanGenereren) && (
+          {kanGenereren && (
           <button
             onClick={() => {
               if (hasUnappliedFillGapsDraft(periodId)) {
@@ -1306,30 +909,14 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
           section hint below (visible whether that section is open or
           closed), just phrased slightly differently. */}
 
-      {/* The accordion: the notices and the buttons a planner reaches for on every visit stay above the
-          sections, directly visible. The new layout has them in the section "Periode" (1.12.0). */}
-      {!zijbalk && mailMelding}
-      {!zijbalk && groteVerschillen}
-      {!zijbalk && (
-        <div className="card p-4">
-          <div className="flex gap-3 flex-wrap">{statusKnoppen}</div>
-          {roosterMailUitkomst}
-          <p className="text-xs text-neutral-500 mt-2">
-            Status: <span className="font-semibold">{statusTekst}</span>
-          </p>
-          {voorlopigUitleg}
-        </div>
-      )}
-
-
       <IndelingContext.Provider value={indeling}>
-      <Onderdelen naWisselRef={naWisselRef}>
-      {/* The period itself (1.12.0, the new layout only): what stood above the sections. Kept on the page
+      <OnderdelenMenu waarde={indeling} naWisselRef={naWisselRef}>
+      {/* The period itself (1.12.0): what stood above the sections. Kept on the page
           unseen (keepMounted), so the notice about mail keeps telling the list whether it shows. */}
       {onderdelen.periode.zichtbaar && (
         <Section sleutel="periode" keepMounted>
           <div className="space-y-4">
-            {periodeKop?.('onderdeel', kanGenereren || dashboard.status === 'GEPUBLICEERD' ? <div className="flex flex-wrap gap-2">{statusKnoppen}</div> : undefined)}
+            {periodeKop?.(kanGenereren || dashboard.status === 'GEPUBLICEERD' ? <div className="flex flex-wrap gap-2">{statusKnoppen}</div> : undefined)}
             {roosterMailUitkomst}
             {voorlopigUitleg}
             {mailMelding}
@@ -1441,7 +1028,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
                     <Link
                       href={`/planner/period/${periodId}/person/${person.person_id}`}
                       className="text-blue-700 hover:underline"
-                      title="Bekijk voorkeurenkalender (alleen-lezen)"
+                      title="Diensten en voorkeuren van deze persoon"
                     >
                       {person.codenaam}
                     </Link>
@@ -1681,7 +1268,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
         </p>
         <div className="flex justify-end">
           <Link
-            href={`/planner/pool/${dashboard.pool_id}/staff`}
+            href={`/planner/pool/${dashboard.pool_id}/staff?periode=${periodId}`}
             className="px-4 py-2 rounded font-medium bg-neutral-200 text-neutral-900 hover:bg-neutral-300 transition-colors"
           >
             👥 Personeel beheren
@@ -1907,7 +1494,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
           )}
         </Section>
       )}
-      </Onderdelen>
+      </OnderdelenMenu>
       </IndelingContext.Provider>
 
       {/* Roster Generation Dialog */}

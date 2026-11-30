@@ -97,10 +97,11 @@ describe('on the period page', () => {
     expect(dashboard).toContain('const stapNu = volgendeStap({');
     expect(dashboard).toContain('lege_diensten: fillGapsCount,');
     expect(dashboard).toContain('mail_ingesteld: mailIngesteld,');
-    // Above the notices and the sections, in both layouts (the new one has the notices in "Periode", 1.12.0).
+    // Above the sections, the notices among them in "Periode" (1.12.0; the accordion that had them above
+    // the sections is gone since 2.7.0).
     const stap = dashboard.indexOf('data-testid="volgende-stap"');
     expect(stap).toBeGreaterThan(0);
-    expect(stap).toBeLessThan(dashboard.indexOf('{!zijbalk && mailMelding}'));
+    expect(stap).toBeLessThan(dashboard.indexOf('{mailMelding}'));
     expect(stap).toBeLessThan(dashboard.indexOf('<IndelingContext.Provider'));
   });
 

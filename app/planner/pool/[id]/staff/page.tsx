@@ -26,6 +26,7 @@ import { codenaamReeks } from '@/lib/codenaamReeks';
 import { PARTTIMEDAGEN_TELLEN, verdelingTekst, type Verdeling } from '@/lib/deelnamefactorVerdeling';
 import { DatumVeld, DatumTekst } from '@/components/DatumVeld';
 import { isoNaarInvoer } from '@/lib/datumInvoer';
+import { PeriodeOmlijsting } from '@/components/PeriodeOmlijsting';
 
 interface Pool {
   id: string;
@@ -55,6 +56,12 @@ export default function PoolStaffPage() {
   const params = useParams();
   const router = useRouter();
   const poolId = params.id as string;
+  // Reached from a period (2.7.0): its list of sections stays on the left. Read in the browser, after the
+  // first render, so the page needs no Suspense for the address (the frame keeps one tree either way).
+  const [periodeVan, setPeriodeVan] = useState<string | null>(null);
+  useEffect(() => {
+    setPeriodeVan(new URLSearchParams(window.location.search).get('periode'));
+  }, []);
 
   const [pool, setPool] = useState<Pool | null>(null);
   const [poolLoading, setPoolLoading] = useState(true);
@@ -384,7 +391,7 @@ export default function PoolStaffPage() {
   }
 
   return (
-    <div className="container-main py-8 space-y-6">
+    <PeriodeOmlijsting periodId={periodeVan}>
       <div className="card p-6 bg-gradient-to-r from-blue-50 to-neutral-50">
         {/* Browser-history back, not a fixed destination - this page is
             reached from several places (the period dashboard's "Personeel
@@ -812,6 +819,6 @@ export default function PoolStaffPage() {
           </div>
         </div>
       </div>
-    </div>
+    </PeriodeOmlijsting>
   );
 }

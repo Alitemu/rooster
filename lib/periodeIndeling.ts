@@ -4,20 +4,22 @@
  * the right, the status on top as now. Each section has its own address, so the browser's back button
  * steps back and a link can point to one. On a phone the list comes first and a tap opens the section.
  *
- * Since 2.0.0 the new layout is the layout, for every planner and beheerder; the accordion is out of
- * sight (nieuweIndeling). Below 1100 px the list is a menu behind a button (1.10.0, the planner's wish),
- * where two columns left the tables too little room.
+ * Since 2.0.0 the new layout is the layout, for every planner and beheerder; the accordion was out of
+ * sight then and is gone since 2.7.0 (the planner's wish). Below 1100 px the list is a menu behind a
+ * button (1.10.0, the planner's wish), where two columns left the tables too little room.
  *
  * 1.12.0 (the planner's wish, after sketches on the real page): what stood above the sections (the
  * period's dates, deadline, streefbereik, status and its buttons, the notices) is a section of its own,
  * "Periode", on top of the list. On a laptop that block took the whole first screen and on a phone more.
  * The blue bar names the period and its status, the list stands all the way left under that bar, and on
- * a narrow screen its button is in the bar. Only Volgende stap stays above the section. The accordion
- * is as it was: there the block stays where it is and "Periode" is no section.
+ * a narrow screen its button is in the bar. Only Volgende stap stays above the section.
  *
- * Pure: components/PlannerDashboard.tsx renders it.
+ * Pure: components/PlannerDashboard.tsx and components/PeriodeOnderdelen.tsx render it.
  */
 import type { StapDoel } from './volgendeStap';
+import { kanSaldoWijzigen } from './saldoWijzigen';
+import { voorafNaam } from './vooraf';
+import { telwoord } from './telwoord';
 
 export type OnderdeelSleutel =
   | 'periode'
@@ -63,18 +65,6 @@ export function sleutelUitAdres(adres: string | null): OnderdeelSleutel | null {
 }
 
 /**
- * Whether the page shows the new layout. Since 2.0.0 (the planner's wish, after comparing both layouts
- * section by section in every status: nothing was missing) it is the layout, with no switch. The accordion
- * stays in the code, out of sight: only `?indeling=oud` in the address, for that page, or the hidden flag
- * of lib/indelingOnthouden.ts shows it. `?indeling=nieuw` wins over that flag.
- */
-export function nieuweIndeling(indeling: string | null, oudeIndeling: string | null = null): boolean {
-  if (indeling === 'nieuw') return true;
-  if (indeling === 'oud') return false;
-  return oudeIndeling !== 'ja';
-}
-
-/**
  * The section shown when none is chosen: where Volgende stap points (lib/volgendeStap.ts), so the page
  * opens where the work is. A step whose button changes the status (sluiten, genereren, publiceren,
  * definitief) shows what it is about: the preferences before closing, the roster after. Its button is in
@@ -112,4 +102,93 @@ export function actiefOnderdeel(gekozen: OnderdeelSleutel | null, start: Onderde
   if (zichtbaar.has(start)) return start;
   for (const groep of GROEPEN) for (const k of groep.onderdelen) if (zichtbaar.has(k)) return k;
   return start;
+}
+
+/** How far the roster is: nothing yet, partly by hand, or made by the solver. */
+export type RoosterStand = 'LEEG' | 'HANDMATIG_DEELS' | 'AUTOMATISCH';
+
+export function roosterStand(status: string, toewijzingen: number): RoosterStand {
+  if (status === 'GEGENEREERD' || status === 'GEPUBLICEERD') return 'AUTOMATISCH';
+  return toewijzingen > 0 ? 'HANDMATIG_DEELS' : 'LEEG';
+}
+
+export const ROOSTER_TITEL: Record<RoosterStand, string> = {
+  LEEG: 'Dienstrooster (nog niet ingevuld)',
+  HANDMATIG_DEELS: 'Dienstrooster (handmatig deels ingevuld)',
+  AUTOMATISCH: 'Dienstrooster (automatisch ingevuld)',
+};
+
+/** What the list of sections is made of: the period's status and the few counts its summaries name. */
+export interface OnderdelenInvoer {
+  status: string;
+  /** The status in words, as in the blue bar (lib/statusLabels.ts periodeStatusTekst). */
+  statusTekst: string;
+  /** Notices waiting in "Periode": mail not going out, large differences. */
+  meldingen: number;
+  /** Empty diensten, null while not known. */
+  legeDiensten: number | null;
+  totaalPersonen: number;
+  stats: { confirmed: number; in_progress: number; not_started: number };
+  beheerder: boolean;
+  /** Suggestions for herverdeling, null while not known. */
+  voorstellen: number | null;
+  toewijzingen: number;
+}
+
+export type OnderdelenOverzicht = Record<OnderdeelSleutel, { titel: string; hint?: string; zichtbaar: boolean }>;
+
+/**
+ * Every section's title, summary and whether it is there (2.7.0: one place, for the period page and the
+ * pages behind it, which show the same list since 2.7.0). Until then the period page worked it out itself.
+ */
+export function periodeOnderdelen(i: OnderdelenInvoer): OnderdelenOverzicht {
+  const naStart = ['OPEN', 'GESLOTEN', 'GEGENEREERD', 'GEPUBLICEERD'].includes(i.status);
+  return {
+    periode: {
+      titel: 'Periode',
+      hint: `${i.statusTekst.toLowerCase()}${i.meldingen > 0 ? ` · ${telwoord(i.meldingen, 'melding', 'meldingen')}` : ''}`,
+      zichtbaar: true,
+    },
+    importcorrecties: {
+      titel: 'Import en correcties',
+      hint: kanSaldoWijzigen(i.status) ? 'kan tot het genereren' : 'alleen vóór het genereren',
+      zichtbaar: naStart,
+    },
+    overloop: { titel: 'Eerdere toewijzingen', zichtbaar: naStart },
+    vooraf: {
+      titel: voorafNaam(i.status),
+      hint:
+        i.legeDiensten === null
+          ? undefined
+          : i.legeDiensten === 0
+            ? 'alles ingevuld'
+            : `${i.legeDiensten} dienst${i.legeDiensten === 1 ? '' : 'en'} nog niet ingevuld`,
+      zichtbaar: naStart,
+    },
+    personeel: {
+      titel: 'Status voorkeuren',
+      hint: `${telwoord(i.totaalPersonen, 'persoon', 'personen')} · ${i.stats.confirmed} bevestigd, ${i.stats.in_progress} bezig, ${i.stats.not_started} niet begonnen`,
+      zichtbaar: true,
+    },
+    personeelbeheren: { titel: 'Personeel beheren', zichtbaar: true },
+    export: {
+      titel: 'Exporteren & communicatie',
+      hint: `uitnodigingen, herinneringen, statusrapport, voorkeurenoverzicht, wijzigingsgeschiedenis, ${i.beheerder ? 'mailinstellingen' : 'mail'}`,
+      zichtbaar: true,
+    },
+    links: { titel: 'Persoonlijke links', hint: 'uitgegeven links en intrekken', zichtbaar: i.beheerder },
+    voorstellen: {
+      titel: 'Voorstellen voor herverdeling',
+      hint: i.voorstellen ? `${i.voorstellen} voorstel${i.voorstellen === 1 ? '' : 'len'}` : undefined,
+      zichtbaar: i.toewijzingen > 0 && i.voorstellen !== 0,
+    },
+    rooster: { titel: ROOSTER_TITEL[roosterStand(i.status, i.toewijzingen)], zichtbaar: naStart },
+  };
+}
+
+/** The sections in the list: those there, Voorstellen only with something in it (it is mounted before that, to count). */
+export function onderdelenInLijst(onderdelen: OnderdelenOverzicht, voorstellen: number | null): Set<OnderdeelSleutel> {
+  return new Set(
+    (Object.keys(onderdelen) as OnderdeelSleutel[]).filter((k) => onderdelen[k].zichtbaar && (k !== 'voorstellen' || Boolean(voorstellen)))
+  );
 }

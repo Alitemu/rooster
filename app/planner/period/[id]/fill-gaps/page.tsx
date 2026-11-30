@@ -17,6 +17,7 @@ import { FillGapsPanel } from '@/components/FillGapsPanel';
 import { withBasePath } from '@/lib/basePath';
 import { foutTekst } from '@/lib/foutTekst';
 import { voorafNaam } from '@/lib/vooraf';
+import { PeriodeOmlijsting } from '@/components/PeriodeOmlijsting';
 
 interface Period {
   id: string;
@@ -65,7 +66,7 @@ export default function FillGapsPage() {
   }
 
   return (
-    <div className="container-main py-8 space-y-6">
+    <PeriodeOmlijsting periodId={periodId}>
       <div className="card p-6 bg-gradient-to-r from-blue-50 to-neutral-50">
         <Link
           href={`/planner/period/${periodId}`}
@@ -78,6 +79,6 @@ export default function FillGapsPage() {
       </div>
 
       <FillGapsPanel periodId={periodId} />
-    </div>
+    </PeriodeOmlijsting>
   );
 }

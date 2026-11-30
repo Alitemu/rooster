@@ -53,9 +53,9 @@ describe('the choice of layout', () => {
     for (const vlag of [null, 'nee', 'oud']) expect(aiosNieuweIndeling(null, vlag)).toBe(true);
   });
 
-  it('one hidden way back for both diensten: the same key as the achterwacht, in a copy of its own', () => {
+  it('its own hidden way back, under the key the achterwacht used until 2.7.0', () => {
     const sleutel = (s: string) => /const SLEUTEL = '([^']+)'/.exec(s)?.[1];
-    expect(sleutel(lees('lib/aiosIndelingOnthouden.ts'))).toBe(sleutel(lees('lib/indelingOnthouden.ts')));
+    expect(sleutel(lees('lib/aiosIndelingOnthouden.ts'))).toBe('dienstrooster.oudeIndeling');
     expect(lees('components/AiosPeriodOverview.tsx')).toContain("from '@/lib/aiosIndelingOnthouden'");
   });
 });

@@ -475,3 +475,37 @@ the calendar load again in place (`vernieuwen`, as a swap already did). The scre
 after a swap and after Ongedaan maken, and the calendar's day by its own place, no longer by `scrollY`: the
 browser now scrolls along on purpose.
 
+
+### The accordion is gone, the list goes with the planner (2.7.0)
+
+The planner's wishes: remove the old layout, and keep the menu on the left on the pages behind the period.
+
+- The achterwacht's accordion is gone from the code: Section draws only the chosen section, the state of
+  folding and pinning is gone, and so are `nieuweIndeling` and lib/indelingOnthouden.ts. `?indeling=oud` and
+  the hidden flag show the list (tests/e2e/indeling-nieuw.e2e.ts). The page's block about the period is only
+  the inside of "Periode" now (`periodeKop(acties)`). The AIOS's hidden accordion is its own code and stays
+  (lib/aiosIndelingOnthouden.ts, still under the key `dienstrooster.oudeIndeling`).
+- What the list holds is worked out in one place, lib/periodeIndeling.ts `periodeOnderdelen` (titles,
+  summaries, which sections are there) with `onderdelenInLijst` (Voorstellen only once it counted something).
+  lib/periodeIndeling.test.ts holds the titles and summaries the period page showed before the move.
+- The list, the menu below 1100 px and the period in the blue bar are components/PeriodeOnderdelen.tsx
+  (`OnderdelenMenu`, `PeriodeInKop`), used by the period page with the chosen section and a click that changes
+  it in the browser (`kies`), and by components/PeriodeOmlijsting.tsx on the pages behind the period: one
+  person, Lege diensten aanvullen, Eerdere toewijzingen, and Personeel beheren when the period page opened it
+  (`?periode=`; from the start page it has no list). There each item is a link back to the period page on that
+  section, and the frame asks the routes the period page asks for the summaries (the period, the dashboard,
+  mail settings, the account, the empty diensten, the suggestions); one that does not answer only leaves its
+  summary out. The name in the bar is no heading there (`alsKop={false}`): the page has its own.
+- One tree from the first render: an empty list while it loads, and without a period the same elements with
+  `zonderLijst`, so the page's own content is not built up again when the list arrives.
+
+The page of one person (the planner's wish): Dienstdoende links each codenaam to it. On top the person's
+diensten with the same Wisselen and Niemand toewijzen as the tab Lijst (AssignmentGrid `alleenPersoonId`:
+`person_id` to the route, no codenaam filter, no empty diensten), in every status the routes allow, so also
+before the voorlopige publication. Below it the preferences calendar, read-only, as before.
+
+A swap or an empty dienst given by hand that puts someone outside their own range is said after it, never
+refused (the planner's choice): reassign and manual-assign answer `bereik_waarschuwing`
+(lib/wisselBereik.ts, the range of computeMemberTargets, saldo included), the list shows it next to the
+warning about a blocked day or the window. app/api/planner/period/[id]/assignments/bereikWaarschuwing.test.ts
+holds it with real routes; the calendar view and Lege diensten aanvullen do not show it yet.

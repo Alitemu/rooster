@@ -276,19 +276,17 @@ export default function PlannerPeriodPage() {
 
   const statusColor = statusColors[period.status] || statusColors.CONCEPT;
 
-  // The block about the period itself. The dashboard places it, because it knows the layout
-  // (components/PlannerDashboard.tsx periodeKop): the card on top in the accordion ('kaart'), and since
-  // 1.12.0 the inside of the section "Periode" in the new layout ('onderdeel'), where the blue bar has the
-  // name and the dashboard's own buttons (`acties`) come under the status.
-  const kop = (vorm: 'kaart' | 'onderdeel', acties?: ReactNode) => (
+  // The block about the period itself: the inside of the section "Periode" (1.12.0), where the blue bar has
+  // the name and the dashboard's own buttons (`acties`) come under the status. The dashboard places it
+  // (components/PlannerDashboard.tsx periodeKop). The card on top of the accordion is gone with it (2.7.0).
+  const kop = (acties?: ReactNode) => (
     <>
       {/* Header */}
-      <div className={vorm === 'kaart' ? 'card p-6 bg-gradient-to-r from-blue-50 to-neutral-50' : ''}>
+      <div>
         {/* Stacked on a phone, side by side from sm up: next to each other the
             two columns were wider than 375px (audit 9). */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            {vorm === 'kaart' && <h1 className="text-3xl font-bold text-neutral-900 mb-2 break-words">{period.naam}</h1>}
             <p className="text-neutral-600 mb-2">
               <DatumTekst iso={period.start_datum} /> t/m{' '}
               <DatumTekst iso={period.eind_datum} />
@@ -585,7 +583,7 @@ export default function PlannerPeriodPage() {
         <div className="card p-4 bg-blue-50 border border-blue-200">
           <p className="text-sm text-blue-900">
             Deze periode is gesloten voor nieuwe indieningen. Klaar om het rooster te genereren
-            via &quot;Rooster genereren met solver&quot;{vorm === 'kaart' ? ' hieronder' : ''}.
+            via &quot;Rooster genereren met solver&quot;.
           </p>
         </div>
       )}

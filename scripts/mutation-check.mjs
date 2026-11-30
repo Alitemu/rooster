@@ -400,6 +400,98 @@ const MUTATIONS = [
     replace: '        `(bereik van de periode: avond ${bands.AVOND[0]} tot ${bands.AVOND[1]}, ` +',
     tests: ['lib/publicationCheck'],
   },
+  // 2.7.0: the accordion is gone, and one list of sections for the period page and the pages behind it.
+  {
+    name: '2.7.0: the period page has no Periode in its list',
+    file: 'lib/periodeIndeling.ts',
+    find: "      hint: `${i.statusTekst.toLowerCase()}${i.meldingen > 0 ? ` · ${telwoord(i.meldingen, 'melding', 'meldingen')}` : ''}`,\n      zichtbaar: true,",
+    replace: "      hint: `${i.statusTekst.toLowerCase()}${i.meldingen > 0 ? ` · ${telwoord(i.meldingen, 'melding', 'meldingen')}` : ''}`,\n      zichtbaar: false,",
+    tests: ['lib/periodeIndeling'],
+  },
+  {
+    name: '2.7.0: the accordion comes back into the period page',
+    file: 'components/PlannerDashboard.tsx',
+    find: '/** What every Section reads: the sections with their titles and summaries, and the one on screen. */',
+    replace: "/** What every Section reads. modus: 'harmonica' | 'zijbalk' */",
+    tests: ['lib/periodeIndeling'],
+  },
+  {
+    name: '2.7.0: Dienstdoende no longer links through to the person',
+    file: 'components/StaffingOverview.tsx',
+    find: '                  href={`/planner/period/${periodId}/person/${s.person_id}`}',
+    replace: '                  href={`/planner/period/${periodId}`}',
+    tests: ['components/persoonPagina'],
+  },
+  {
+    name: '2.7.0: the person page has no Wisselen',
+    file: 'app/planner/period/[id]/person/[personId]/page.tsx',
+    find: '          <AssignmentGrid periodId={periodId} periodStatus={period.status} alleenPersoonId={personId} />',
+    replace: '',
+    tests: ['components/persoonPagina'],
+  },
+  {
+    name: '2.7.0: the list of one person shows everyone',
+    file: 'components/AssignmentGrid.tsx',
+    find: '      if (alleenPersoonId) url += `&person_id=${encodeURIComponent(alleenPersoonId)}`;\n      else if',
+    replace: '      if',
+    tests: ['components/persoonPagina'],
+  },
+  {
+    name: '2.7.0: the tab Lijst loses its empty diensten',
+    file: 'components/AssignmentGrid.tsx',
+    find: "      if (toonLegeDiensten(periodStatus) && !alleenPersoonId) url += '&met_lege=1';",
+    replace: "      if (toonLegeDiensten(periodStatus) && alleenPersoonId) url += '&met_lege=1';",
+    tests: ['components/persoonPagina'],
+  },
+  {
+    name: '2.7.0: Wisselen keeps the warning about the range to itself',
+    file: 'components/AssignmentGrid.tsx',
+    find: '      const waarschuwingen = [data.data?.warning?.message, data.data?.bereik_waarschuwing].filter(Boolean);',
+    replace: '      const waarschuwingen = [data.data?.warning?.message].filter(Boolean);',
+    tests: ['components/persoonPagina'],
+  },
+  {
+    name: '2.7.0: a swap does not say who now has more than their range',
+    file: 'lib/wisselBereik.ts',
+    find: '  if (ontvanger && ontvanger.aantal > ontvanger.max) {',
+    replace: '  if (ontvanger && ontvanger.aantal > ontvanger.max + 1) {',
+    tests: ['assignments/bereikWaarschuwing'],
+  },
+  {
+    name: '2.7.0: a swap warns for someone on the edge of their range',
+    file: 'lib/wisselBereik.ts',
+    find: '  if (afgever && afgever.aantal < afgever.min) {',
+    replace: '  if (afgever && afgever.aantal <= afgever.min) {',
+    tests: ['assignments/bereikWaarschuwing'],
+  },
+  {
+    name: '2.7.0: a swap forgets the one who gave the dienst',
+    file: 'app/api/planner/period/[id]/assignments/[assignment-id]/reassign/route.ts',
+    find: 'bereik_waarschuwing: bereikNaWissel(periodId, slot.teller as Teller, newPersonId as string, assignment.person_id),',
+    replace: 'bereik_waarschuwing: bereikNaWissel(periodId, slot.teller as Teller, newPersonId as string, null),',
+    tests: ['assignments/bereikWaarschuwing', 'components/persoonPagina'],
+  },
+  {
+    name: '2.7.0: Lege diensten aanvullen loses the list of sections',
+    file: 'app/planner/period/[id]/fill-gaps/page.tsx',
+    find: '    <PeriodeOmlijsting periodId={periodId}>',
+    replace: '    <PeriodeOmlijsting periodId={null}>',
+    tests: ['components/persoonPagina'],
+  },
+  {
+    name: '2.7.0: Personeel beheren does not know the period it was opened from',
+    file: 'components/PlannerDashboard.tsx',
+    find: 'href={`/planner/pool/${dashboard.pool_id}/staff?periode=${periodId}`}',
+    replace: 'href={`/planner/pool/${dashboard.pool_id}/staff`}',
+    tests: ['components/persoonPagina'],
+  },
+  {
+    name: '2.7.0: Voorstellen shows in the list before it has counted',
+    file: 'lib/periodeIndeling.ts',
+    find: "onderdelen[k].zichtbaar && (k !== 'voorstellen' || Boolean(voorstellen))",
+    replace: 'onderdelen[k].zichtbaar',
+    tests: ['lib/periodeIndeling'],
+  },
   {
     name: 'streefbereikPerPersoon 2.6.4: naar rato is not said',
     file: 'lib/streefbereikPerPersoon.ts',
@@ -6847,7 +6939,7 @@ const MUTATIONS = [
   },
   {
     name: "periodepagina: Import en correcties is not the first section",
-    file: "components/PlannerDashboard.tsx",
+    file: "lib/periodeIndeling.ts",
     find: "      titel: 'Import en correcties',",
     replace: "      titel: 'Import en correcties ',",
     tests: ["components/importEnCorrectiesSectie"],
@@ -7636,10 +7728,10 @@ const MUTATIONS = [
   },
   {
     name: "1.7.0: the section on the period page has a fixed name again",
-    file: "components/PlannerDashboard.tsx",
-    find: "      titel: voorafNaam(dashboard.status),",
+    file: "lib/periodeIndeling.ts",
+    find: "      titel: voorafNaam(i.status),",
     replace: "      titel: 'Rooster vooraf invullen',",
-    tests: ["lib/vooraf"],
+    tests: ["lib/vooraf", "lib/periodeIndeling"],
   },
   {
     name: "1.7.0: the list leaves the empty diensten out again (server)",
@@ -7658,9 +7750,9 @@ const MUTATIONS = [
   {
     name: "1.7.0: the list no longer asks for the empty diensten",
     file: "components/AssignmentGrid.tsx",
-    find: "      if (toonLegeDiensten(periodStatus)) url += '&met_lege=1';",
+    find: "      if (toonLegeDiensten(periodStatus) && !alleenPersoonId) url += '&met_lege=1';",
     replace: "",
-    tests: ["lib/rosterLijst"],
+    tests: ["lib/rosterLijst", "components/persoonPagina"],
   },
   {
     name: "1.7.0: Rooster vooraf invullen puts the dienst and the names side by side on a phone again",
@@ -7813,15 +7905,8 @@ const MUTATIONS = [
   {
     name: "1.9.0: the new layout shows every section at once",
     file: "components/PlannerDashboard.tsx",
-    find: "    const actief = ctx.actief === sleutel;",
-    replace: "    const actief = true;",
-    tests: ["lib/periodeIndeling"],
-  },
-  {
-    name: "1.10.0: ?indeling=oud no longer wins over the remembered new layout",
-    file: "lib/periodeIndeling.ts",
-    find: "  if (indeling === 'oud') return false;\n",
-    replace: "",
+    find: "  const actief = ctx.actief === sleutel;",
+    replace: "  const actief = true;",
     tests: ["lib/periodeIndeling"],
   },
   {
@@ -7833,28 +7918,28 @@ const MUTATIONS = [
   },
   {
     name: "1.10.0: a click on a section follows the link to the server",
-    file: "components/PlannerDashboard.tsx",
-    find: "          if (!gewoneKlik(e)) return;\n          e.preventDefault();",
-    replace: "          if (!gewoneKlik(e)) return;",
+    file: "components/PeriodeOnderdelen.tsx",
+    find: "          if (!waarde.kies || !gewoneKlik(e)) return;\n          e.preventDefault();",
+    replace: "          if (!waarde.kies || !gewoneKlik(e)) return;",
     tests: ["lib/periodeIndeling"],
   },
   {
     name: "1.10.0: the next step waits a fixed time again instead of for its section",
     file: "components/PlannerDashboard.tsx",
-    find: "    if (zijbalk) {\n      kiesOnderdeel(onderdeelVanStap(sectie), element);\n      return;\n    }",
-    replace: "    if (zijbalk) kiesOnderdeel(onderdeelVanStap(sectie));",
+    find: "    kiesOnderdeel(onderdeelVanStap(sectie), element);\n  };",
+    replace: "    window.setTimeout(() => kiesOnderdeel(onderdeelVanStap(sectie)), 50);\n  };",
     tests: ["lib/periodeIndeling"],
   },
   {
     name: "1.10.0: a chosen section stays where the page was scrolled to, its title above the screen",
-    file: "components/PlannerDashboard.tsx",
+    file: "components/PeriodeOnderdelen.tsx",
     find: "  if (top < marge || top > window.innerHeight * 0.6) sectie.scrollIntoView({ block: 'start' });",
     replace: "",
     tests: ["lib/periodeIndeling"],
   },
   {
     name: "1.10.0: the list is higher than a laptop screen and does not scroll",
-    file: "components/PlannerDashboard.tsx",
+    file: "components/PeriodeOnderdelen.tsx",
     find: "className=\"sticky top-0 max-h-screen overflow-y-auto px-2 py-4\"",
     replace: "className=\"sticky top-0 px-2 py-4\"",
     tests: ["lib/periodeIndeling"],
@@ -7868,7 +7953,7 @@ const MUTATIONS = [
   },
   {
     name: "1.10.0: the menu runs off the screen",
-    file: "components/PlannerDashboard.tsx",
+    file: "components/PeriodeOnderdelen.tsx",
     find: "bg-white shadow-xl p-2 overflow-y-auto overscroll-contain\"",
     replace: "bg-white shadow-xl p-2\"",
     tests: ["lib/periodeIndeling"],
@@ -7986,27 +8071,6 @@ const MUTATIONS = [
     tests: ["lib/periodeIndeling"],
   },
   {
-    name: "1.12.0: the accordion gets a section Periode next to the block it already has on top",
-    file: "components/PlannerDashboard.tsx",
-    find: "      zichtbaar: zijbalk,",
-    replace: "      zichtbaar: true,",
-    tests: ["lib/periodeIndeling"],
-  },
-  {
-    name: "1.12.0: the accordion loses the page's block about the period",
-    file: "components/PlannerDashboard.tsx",
-    find: "    periodeKop?.('kaart')\n  );",
-    replace: "    null\n  );",
-    tests: ["lib/periodeIndeling"],
-  },
-  {
-    name: "1.12.0: the accordion loses the notice that mail is not going out",
-    file: "components/PlannerDashboard.tsx",
-    find: "      {!zijbalk && mailMelding}",
-    replace: "      {false && mailMelding}",
-    tests: ["lib/periodeIndeling", "lib/volgendeStap"],
-  },
-  {
     name: "1.12.0: the section Periode is without the notice that mail is not going out",
     file: "components/PlannerDashboard.tsx",
     find: "            {mailMelding}\n            {groteVerschillen}",
@@ -8029,7 +8093,7 @@ const MUTATIONS = [
   },
   {
     name: "1.12.0: the blue bar names the period without its status",
-    file: "components/PlannerDashboard.tsx",
+    file: "components/PeriodeOnderdelen.tsx",
     find: "font-semibold whitespace-nowrap\">{status}</span>",
     replace: "font-semibold whitespace-nowrap\"></span>",
     tests: ["lib/periodeIndeling"],
@@ -8037,14 +8101,14 @@ const MUTATIONS = [
   {
     name: "1.12.0: the page has two headings in the new layout, the bar's and the block's",
     file: "app/planner/period/[id]/page.tsx",
-    find: "{vorm === 'kaart' && <h1 ",
-    replace: "{<h1 ",
+    find: "      {/* Header */}\n      <div>",
+    replace: "      {/* Header */}\n      <div>\n            <h1 className=\"text-3xl\">{period.naam}</h1>",
     tests: ["lib/periodeIndeling"],
   },
   {
     name: "1.12.0: the section Periode shows a button that cannot be pressed",
     file: "components/PlannerDashboard.tsx",
-    find: "          {(!zijbalk || kanGenereren) && (",
+    find: "          {kanGenereren && (",
     replace: "          {true && (",
     tests: ["lib/periodeIndeling"],
   },
@@ -8064,7 +8128,7 @@ const MUTATIONS = [
   },
   {
     name: "1.12.0: the sections of a group stand on the line of its heading",
-    file: "components/PlannerDashboard.tsx",
+    file: "components/PeriodeOnderdelen.tsx",
     find: "<div className=\"ml-4 pl-1.5 border-l-2 border-neutral-300\">{items.map((k) => item(k))}</div>",
     replace: "<div>{items.map((k) => item(k))}</div>",
     tests: ["lib/periodeIndeling"],
@@ -8189,20 +8253,6 @@ const MUTATIONS = [
     tests: ["lib/aiosIndeling"],
   },
   {
-    name: "2.0.0: the accordion is the layout again",
-    file: "lib/periodeIndeling.ts",
-    find: "  return oudeIndeling !== 'ja';",
-    replace: "  return oudeIndeling === 'nieuw';",
-    tests: ["lib/periodeIndeling"],
-  },
-  {
-    name: "2.0.0: ?indeling=oud no longer shows the accordion",
-    file: "lib/periodeIndeling.ts",
-    find: "  if (indeling === 'oud') return false;\n  return oudeIndeling !== 'ja';",
-    replace: "  return oudeIndeling !== 'ja';",
-    tests: ["lib/periodeIndeling"],
-  },
-  {
     name: "2.0.0: the AIOS's page shows the accordion by default",
     file: "lib/aiosIndeling.ts",
     find: "  return oudeIndeling !== 'ja';",
@@ -8210,25 +8260,11 @@ const MUTATIONS = [
     tests: ["lib/aiosIndeling"],
   },
   {
-    name: "2.0.0: the choice remembered until 2.0.0 still shows the accordion",
-    file: "lib/indelingOnthouden.ts",
-    find: "const SLEUTEL = 'dienstrooster.oudeIndeling';",
-    replace: "const SLEUTEL = 'dienstrooster.indeling';",
-    tests: ["lib/indelingOnthouden"],
-  },
-  {
     name: "2.0.0: the AIOS's way back is not the achterwacht's",
     file: "lib/aiosIndelingOnthouden.ts",
     find: "const SLEUTEL = 'dienstrooster.oudeIndeling';",
     replace: "const SLEUTEL = 'dienstrooster.oudeIndeling.aios';",
     tests: ["lib/aiosIndeling"],
-  },
-  {
-    name: "2.0.0: a browser that refuses storage breaks the period page",
-    file: "lib/indelingOnthouden.ts",
-    find: "  } catch {\n    return null;\n  }",
-    replace: "  } finally {\n  }",
-    tests: ["lib/indelingOnthouden"],
   },
   {
     name: "2.0.1: the AIOS's page jumps to the first section of the new status",
@@ -8538,6 +8574,11 @@ if (droog) {
   const slecht = [];
   const bestanden = spawnSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout.split('\n');
   for (const m of MUTATIONS) {
+    // A file that is gone (2.7.0: lib/indelingOnthouden.ts) is named, not a crash halfway the list.
+    if (!fs.existsSync(path.join(repoRoot, m.file))) {
+      slecht.push(`${m.name} (bestand ${m.file} bestaat niet)`);
+      continue;
+    }
     const bron = fs.readFileSync(path.join(repoRoot, m.file), 'utf8');
     const n = bron.split(m.find).length - 1;
     if (n === 0) slecht.push(`${m.name} (niet gevonden)`);

@@ -11,6 +11,7 @@
  */
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { FellowBadge } from './FellowBadge';
 import { withBasePath } from '@/lib/basePath';
 import { bereikVak } from '@/lib/bereikVak';
@@ -214,7 +215,14 @@ export function StaffingOverview({ periodId }: Props) {
           {staff.map((s) => (
             <tr key={s.person_id} className="border-b border-neutral-100">
               <td className="px-4 py-2 whitespace-nowrap">
-                {s.codenaam}
+                {/* 2.7.0 (the planner's wish): through to that person's page, to swap their diensten there. */}
+                <Link
+                  href={`/planner/period/${periodId}/person/${s.person_id}`}
+                  className="text-blue-700 hover:underline"
+                  data-testid="dienstdoende-persoon"
+                >
+                  {s.codenaam}
+                </Link>
                 {s.fellow && <FellowBadge />}
                 {/* Once per person (2.6.4), not under every kind of dienst. */}
                 {s.streefbereik?.naarRato && (

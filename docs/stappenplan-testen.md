@@ -8,7 +8,7 @@ Voor een heel AIOS-kwartaal stap voor stap staat er ook
 `docs/aios-testdraaiboek.md`. Welke geautomatiseerde tests je wanneer draait,
 staat in `docs/teststrategie.md`.
 
-Dit stappenplan hoort bij versie 2.6.4. Reken op drie tot vier uur. Gebruik de
+Dit stappenplan hoort bij versie 2.7.0. Reken op drie tot vier uur. Gebruik de
 testinstallatie, nooit productie. Mail staat daar uit (`MAIL_UITGESCHAKELD=true`),
 dus er gaat niets echt weg.
 
@@ -179,6 +179,16 @@ dus er gaat niets echt weg.
   een deel van de periode meedraait, staat één keer onder de codenaam *naar rato*
   met een percentage. Met een saldo staat er bijvoorbeeld *basis naar rato 1 of 2,
   2 diensten minder uit het saldo*.
+- [ ] **C9d.** Klik in *Dienstdoende* op een codenaam. Je ziet: de pagina van die
+  persoon, met links nog steeds de lijst met onderdelen en in de blauwe balk de
+  periode. Bovenaan staan alleen de diensten van die persoon, met *Wisselen*.
+  Wissel een dienst naar iemand die al op het maximum zit: de dienst verdwijnt uit
+  de lijst en de app zegt wie nu meer of minder heeft dan het eigen bereik. In
+  *Dienstdoende* staat dat daarna in rood. Daaronder staan de voorkeuren.
+- [ ] **C9e.** Open *Lege diensten aanvullen*, *Eerdere toewijzingen* en via het
+  onderdeel *Personeel beheren* de pagina met het personeel. Je ziet: overal links
+  de lijst met onderdelen. Een klik daarin brengt je terug naar dat onderdeel van
+  de periode. Op een telefoon blijft de menuknop bovenaan staan.
 - [ ] **C10.** Saldo's: kloppen de aantallen diensten meer en minder met wat je
   verwacht, en staan ze in woorden ("1 avonddienst minder")?
 - [ ] **C11.** *Rooster verwijderen* en de periode naar de *Prullenbak*. Je ziet:

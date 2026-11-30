@@ -32,6 +32,8 @@ import { setPendingUndo, assignmentSlotLabel, parseOnderdeel } from '@/lib/pendi
 import { isEligibleForPeriod, notMemberOnSlotDate } from '@/lib/rosterGaps';
 import { periodStatusLabel } from '@/lib/statusLabels';
 import { telwoord } from '@/lib/telwoord';
+import { bereikNaWissel } from '@/lib/wisselBereik';
+import type { Teller } from '@/lib/rosterBands';
 
 const OVERRIDE_REDEN_FALLBACK: Record<string, string> = {
   BLOCKED_OVERRIDE: 'een geblokkeerde dag is toch ingepland',
@@ -316,6 +318,8 @@ export async function POST(
         assignment_id: newAssignmentId,
         message: 'Toewijzing gewisseld',
         warning,
+        // 2.7.0: whether the swap puts either of the two outside their own range (warned, never refused).
+        bereik_waarschuwing: bereikNaWissel(periodId, slot.teller as Teller, newPersonId as string, assignment.person_id),
       },
     });
   } catch (error) {
