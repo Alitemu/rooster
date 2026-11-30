@@ -24,8 +24,25 @@ test.afterEach(() => {
 const periodeStart = () => (db.prepare('SELECT start_datum FROM dienstrooster_schedule_period WHERE id = ?').get(testData.period.id) as { start_datum: string }).start_datum;
 const poolId = () => (db.prepare('SELECT pool_id FROM dienstrooster_schedule_period WHERE id = ?').get(testData.period.id) as { pool_id: string }).pool_id;
 
+/**
+ * createTestPeriod lays its period over the seed's own periods of the pool, which the app never allows
+ * (one period per day per pool). Niet in dienst looks at every period of the pool the range touches and
+ * refuses when one of them is closed (lib/nietInDienst.ts), so the fixture moves its period to four weeks
+ * after the pool's last other period, on a Monday, inside the members' Geldig tot.
+ */
+function eigenDagen() {
+  const { laatste } = db
+    .prepare('SELECT MAX(eind_datum) AS laatste FROM dienstrooster_schedule_period WHERE pool_id = ? AND id <> ?')
+    .get(poolId(), testData.period.id) as { laatste: string | null };
+  let start = addDays(laatste ?? '2027-01-03', 1);
+  while (new Date(`${start}T12:00:00Z`).getUTCDay() !== 1) start = addDays(start, 1);
+  expect(start < '2030-01-01').toBe(true);
+  db.prepare('UPDATE dienstrooster_schedule_period SET start_datum = ?, eind_datum = ? WHERE id = ?').run(start, addDays(start, 27), testData.period.id);
+}
+
 test('the staff member chooses Niet in dienst and reads what it does; the planner sees it in Status voorkeuren and removes it', async ({ page, browser }) => {
   testData = createTestPeriod('OPEN');
+  eigenDagen();
   const user = testData.users[0];
   const start = periodeStart();
 
@@ -40,7 +57,8 @@ test('the staff member chooses Niet in dienst and reads what it does; the planne
   await deelnemer.getByLabel('Van', { exact: true }).fill(isoNaarInvoer(start));
   await deelnemer.getByLabel('Tot en met').nth(1).fill(isoNaarInvoer(addDays(start, 6)));
   await deelnemer.getByRole('button', { name: 'Toevoegen' }).nth(1).click();
-  await expect(deelnemer.getByText('Niet in dienst', { exact: true })).toBeVisible({ timeout: 10000 });
+  // The added absence in the list, not the option of the select.
+  await expect(deelnemer.locator('span', { hasText: /^Niet in dienst$/ })).toBeVisible({ timeout: 10000 });
   await deelnemer.context().close();
   expect(db.prepare("SELECT COUNT(*) AS n FROM dienstrooster_absence WHERE person_id = ? AND soort = 'NIET_IN_DIENST'").get(user.id)).toEqual({ n: 1 });
 

@@ -279,7 +279,8 @@ test.describe('Roster Publication Workflow - E2E', () => {
     await gotoPlanner(page);
     await page.getByRole('button', { name: '↩️ Publicatie intrekken' }).click();
     const dialoog = page.getByRole('dialog', { name: 'Publicatie intrekken' });
-    await expect(dialoog).toContainText('Er gaat geen mail.');
+    // 2.8.0: says why no mail goes (components/mailsEnLinks.test.ts).
+    await expect(dialoog).toContainText('Er ging geen mail met het rooster rond, dus er gaat nu ook geen mail.');
     await dialoog.getByRole('button', { name: 'Ja, publicatie intrekken' }).click();
     // The status reads in the header and in the period's own block.
     await expect(page.getByText(/Status: Gegenereerd/).first()).toBeVisible();
