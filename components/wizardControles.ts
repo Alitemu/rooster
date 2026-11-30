@@ -61,6 +61,8 @@ export interface WizardStand {
   voorstelGeladen: boolean;
   /** The planner typed a streefbereik in step 3. */
   zelfIngevuld: boolean;
+  /** A range in step 3 is not x or x+1 (2.9.0, lib/bereikRegel.ts). */
+  bereikNietXofXplus1?: boolean;
 }
 
 export interface WizardControle {
@@ -76,7 +78,7 @@ export function streefbereikKlaar(stand: Pick<WizardStand, 'voorstelGeladen' | '
 
 export function wizardControles(stand: WizardStand): WizardControle[] {
   const periodeGoed = Boolean(stand.naam.trim() && stand.start_datum && stand.eind_datum && stand.deadline);
-  const bereikGoed = streefbereikKlaar(stand);
+  const bereikGoed = streefbereikKlaar(stand) && !stand.bereikNietXofXplus1;
   return [
     {
       naam: 'Periode en deadline',
@@ -98,7 +100,9 @@ export function wizardControles(stand: WizardStand): WizardControle[] {
       naam: 'Streefbereik',
       goed: bereikGoed,
       nodig: true,
-      tekst: stand.zelfIngevuld
+      tekst: stand.bereikNietXofXplus1
+        ? 'het streefbereik is altijd x of x+1, bijvoorbeeld 7 of 8. Pas het aan in stap 3'
+        : stand.zelfIngevuld
         ? 'door jou ingevuld in stap 3'
         : stand.voorstelGeladen
           ? 'het voorstel dat bij deze periode en dit aantal mensen past'

@@ -400,6 +400,56 @@ const MUTATIONS = [
     replace: '        `(bereik van de periode: avond ${bands.AVOND[0]} tot ${bands.AVOND[1]}, ` +',
     tests: ['lib/publicationCheck'],
   },
+  // 2.9.0: het streefbereik is altijd x of x+1.
+  {
+    name: "2.9.0: a range wider than x or x+1 is taken",
+    file: "lib/bereikRegel.ts",
+    find: "(max === min + 1 || (min === 0 && max === 0))",
+    replace: "max >= min",
+    tests: ["lib/bereikRegel", "lib/rulesetValidation", "app/api/planner/period/[id]/band-check"],
+  },
+  {
+    name: "2.9.0: 0 and 0 is refused",
+    file: "lib/bereikRegel.ts",
+    find: "(max === min + 1 || (min === 0 && max === 0))",
+    replace: "max === min + 1",
+    tests: ["lib/bereikRegel", "lib/rulesetValidation"],
+  },
+  {
+    name: "2.9.0: the routes take any range again",
+    file: "lib/rulesetValidation.ts",
+    find: "    if (band !== undefined && !bereikXofXplus1((band as number[])[0], (band as number[])[1])) {",
+    replace: "    if (band !== undefined && band === null) {",
+    tests: ["lib/rulesetValidation", "app/api/planner/period/[id]/band-check"],
+  },
+  {
+    name: "2.9.0: Streefbereik aanpassen sends a wider range",
+    file: "components/streefbereikAanpassen.ts",
+    find: "    if (!bereikXofXplus1(Number(van), Number(tot))) return { ok: false, fout: bereikRegelMelding(LABEL[t]) };\n",
+    replace: "",
+    tests: ["lib/bereikRegel", "components/streefbereikAanpassen"],
+  },
+  {
+    name: "2.9.0: the wizard opens with a wider range",
+    file: "components/wizardControles.ts",
+    find: "  const bereikGoed = streefbereikKlaar(stand) && !stand.bereikNietXofXplus1;",
+    replace: "  const bereikGoed = streefbereikKlaar(stand);",
+    tests: ["lib/bereikRegel", "components/wizardControles"],
+  },
+  {
+    name: "2.9.0: the wizard does not check the ranges",
+    file: "components/SetupWizard.tsx",
+    find: "    bereikNietXofXplus1: bereikFout !== null,\n",
+    replace: "",
+    tests: ["lib/bereikRegel"],
+  },
+  {
+    name: "2.9.0: Rooster genereren takes a wider range",
+    file: "components/RosterGenerationDialog.tsx",
+    find: "[ruleset.bandAvond, ruleset.bandWeekend, ruleset.bandFeestdag].some(([min, max]) => !bereikXofXplus1(min, max))",
+    replace: "[ruleset.bandAvond, ruleset.bandWeekend, ruleset.bandFeestdag].some(([min, max]) => min > max)",
+    tests: ["lib/bereikRegel"],
+  },
   // 2.9.0: Niet in dienst off the dekking, only while the period is open; a codenaam changed.
   {
     name: "2.9.0: a day not in service stays on the dekking",

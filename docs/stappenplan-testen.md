@@ -237,6 +237,10 @@ dus er gaat niets echt weg.
   aanpassen. Probeer de codenaam van een ander staflid in kleine letters en
   *Planner*. Je ziet: beide worden geweigerd. Open bovenaan *Een collega die
   niet de hele periode in dienst is*: de uitleg staat er.
+- [ ] **D8.** Vul in de wizard bij stap 3 een streefbereik avond van 6 tot 8 in.
+  Je ziet: een rode regel dat het streefbereik altijd *x of x+1* is, en
+  *Volgende* gaat niet door. Met 6 en 7 gaat het wel. Probeer hetzelfde bij
+  *Streefbereik aanpassen* op de periodepagina van een open periode.
 
 ## Blok E. AIOS: een kwartaal
 

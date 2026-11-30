@@ -37,6 +37,12 @@ test('an open period: Aanpassen next to the streefbereik changes it, and the pag
   await expect(page.getByTestId('streefbereik-bewerken').getByRole('alert')).toContainText('Streefbereik avond: vul twee hele getallen van 0 of meer in.');
   expect(regels(testData.period.id).bandAvond).toEqual([3, 4]);
 
+  // Three numbers neither: always x or x+1 (2.9.0).
+  await page.getByLabel('Avond, minimaal').fill('4');
+  await page.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.getByTestId('streefbereik-bewerken').getByRole('alert')).toContainText('het streefbereik is altijd x of x+1');
+  expect(regels(testData.period.id).bandAvond).toEqual([3, 4]);
+
   await page.getByLabel('Avond, minimaal').fill('5');
   await expect(page.getByTestId('streefbereik-wordt')).toContainText('5 of 6 avonddiensten');
   await page.getByRole('button', { name: 'Opslaan' }).click();

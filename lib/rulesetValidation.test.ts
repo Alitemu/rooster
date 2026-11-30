@@ -117,8 +117,18 @@ describe('validateRulesetFields', () => {
     expect(validateRulesetFields({ windowWeeks: MAX_WINDOW_WEEKS })).toBeNull();
   });
 
-  it('accepts a band whose ends are equal', () => {
-    expect(validateRulesetFields({ bandAvond: [8, 8] })).toBeNull();
+  it('accepts x or x+1, and 0 and 0 for a kind without diensten (2.9.0)', () => {
+    expect(validateRulesetFields({ bandAvond: [8, 9] })).toBeNull();
+    expect(validateRulesetFields({ bandFeestdag: [0, 0] })).toBeNull();
+    expect(validateRulesetFields({ bandWeekend: [0, 1] })).toBeNull();
+  });
+
+  it('refuses every other range: wider, or equal ends above 0, in the words of the screen (2.9.0)', () => {
+    for (const band of [[8, 8], [3, 5], [0, 2], [7, 10], [1, 1]]) {
+      const fout = validateRulesetFields({ bandAvond: band });
+      expect(fout?.code, String(band)).toBe('INVALID_BAND');
+      expect(fout?.message).toBe('Streefbereik avond: het streefbereik is altijd x of x+1, bijvoorbeeld 7 of 8. Het maximum is dus precies één hoger dan het minimum. Alleen 0 en 0 mag ook, als er geen diensten van die soort zijn.');
+    }
   });
 
   it('accepts a budget at exactly 0 and exactly 1', () => {

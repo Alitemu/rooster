@@ -94,9 +94,9 @@ function createConceptPeriod(poolId: string): string {
 
 const VALID_RULESET = {
   windowWeeks: 2,
-  bandAvond: [4, 6],
-  bandWeekend: [1, 3],
-  bandFeestdag: [0, 2],
+  bandAvond: [4, 5],
+  bandWeekend: [1, 2],
+  bandFeestdag: [0, 1],
   distributionMode: 'EVEN',
   blockBudget: {
     AVOND: { maxFraction: 0.5 },

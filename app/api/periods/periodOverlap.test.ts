@@ -57,7 +57,7 @@ function request(url: string, body: unknown): NextRequest {
   });
 }
 
-const RULESET = { windowWeeks: 2, bandAvond: [0, 9], bandWeekend: [0, 9], bandFeestdag: [0, 9] };
+const RULESET = { windowWeeks: 2, bandAvond: [0, 1], bandWeekend: [0, 1], bandFeestdag: [0, 1] };
 
 function concept(start: string, eind: string): string {
   return insert('dienstrooster_schedule_period', {

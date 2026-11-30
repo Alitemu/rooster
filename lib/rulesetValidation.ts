@@ -20,6 +20,8 @@
  * which is what the freeze route has always demanded.
  */
 
+import { bereikRegelMelding, bereikXofXplus1 } from './bereikRegel';
+
 export interface RulesetValidationError {
   code: string;
   message: string;
@@ -116,6 +118,10 @@ export function validateRulesetFields(
         code: 'INVALID_BAND',
         message: `${label}: vul twee hele getallen van 0 of meer in. Het minimum mag niet hoger zijn dan het maximum.`,
       };
+    }
+    // Always x or x+1 (2.9.0, the planner's rule, lib/bereikRegel.ts).
+    if (band !== undefined && !bereikXofXplus1((band as number[])[0], (band as number[])[1])) {
+      return { code: 'INVALID_BAND', message: bereikRegelMelding(label) };
     }
   }
 

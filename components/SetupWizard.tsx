@@ -41,6 +41,7 @@ import { isoNaarInvoer } from '@/lib/datumInvoer';
 import type { VorigeInstellingen } from '@/lib/vorigeInstellingen';
 import { budgetTekst, verschilMelding } from '@/lib/vorigeInstellingenTekst';
 import { kanOpenen, streefbereikInWoorden, wizardControles, type Bereik } from './wizardControles';
+import { bereikRegelMelding, bereikXofXplus1 } from '@/lib/bereikRegel';
 
 type Step = 'period' | 'staff' | 'window' | 'distribution' | 'balances' | 'corrections' | 'confirm';
 
@@ -755,6 +756,12 @@ export function SetupWizard({ period, onComplete }: Props) {
     }
   };
 
+  // Always x or x+1 (2.9.0, lib/bereikRegel.ts): the first kind whose range is not, in the route's words.
+  const bereikFout =
+    (['AVOND', 'WEEKEND', 'FEESTDAG'] as const)
+      .filter((t) => !bereikXofXplus1(windowConfig.band_min[t] ?? 0, windowConfig.band_max[t] ?? 0))
+      .map((t) => bereikRegelMelding(`Streefbereik ${COUNTER_NAAM[t]}`))[0] ?? null;
+
   // Step 7 (1.6.0, components/wizardControles.ts): what the period opens with, and whether it can.
   const staffGeladen = staffGeladenVoor === `${periodData.pool_id}|${periodData.start_datum}|${periodData.eind_datum}`;
   const bereikKlaar = bandTouched || (voorstelGeladen && !capacityLoading);
@@ -769,6 +776,7 @@ export function SetupWizard({ period, onComplete }: Props) {
     capaciteitMislukt,
     voorstelGeladen: voorstelGeladen && !capacityLoading,
     zelfIngevuld: bandTouched,
+    bereikNietXofXplus1: bereikFout !== null,
   });
   const magOpenen = kanOpenen(controles);
 
@@ -1329,8 +1337,8 @@ export function SetupWizard({ period, onComplete }: Props) {
             <div>
               <h3 className="font-semibold mb-1">Streefbereik</h3>
               <p className="text-xs text-neutral-600 mb-3">
-                Voorstel op basis van dit rooster en het aantal mensen. Pas het gerust ruimer aan,
-                maar een smaller bereik dan hier voorgesteld is voor deze periode niet haalbaar.
+                Voorstel op basis van dit rooster en het aantal mensen. Het streefbereik is altijd x of x+1,
+                bijvoorbeeld 7 of 8. Lager dan hier voorgesteld is voor deze periode niet haalbaar.
               </p>
               <div className="grid grid-cols-2 gap-4">
                 {['AVOND', 'WEEKEND', 'FEESTDAG'].map((counter) => (
@@ -1377,6 +1385,11 @@ export function SetupWizard({ period, onComplete }: Props) {
                   </div>
                 ))}
               </div>
+              {bereikFout && (
+                <p className="mt-2 text-xs text-red-700" role="alert" data-testid="bereik-regel">
+                  {bereikFout}
+                </p>
+              )}
             </div>
 
             <div>

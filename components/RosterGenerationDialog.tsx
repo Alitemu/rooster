@@ -16,6 +16,7 @@ import { withBasePath } from '@/lib/basePath';
 import { explainBereikTekort, explainGeenRuimte, explainUnfilled, type BereikTekort } from '@/lib/unfilledExplanation';
 import { foutTekst } from '@/lib/foutTekst';
 import { telwoord } from '@/lib/telwoord';
+import { bereikXofXplus1 } from '@/lib/bereikRegel';
 import {
   EIGEN_ZOEKTIJD,
   gekozenZoektijd,
@@ -258,7 +259,7 @@ export function RosterGenerationDialog({ periodId, isOpen, onClose, onSuccess }:
   useEffect(() => {
     if (!isOpen || !ruleset) return;
     const bands = [ruleset.bandAvond, ruleset.bandWeekend, ruleset.bandFeestdag];
-    if (bands.some(([min, max]) => min > max)) return;
+    if (bands.some(([min, max]) => !bereikXofXplus1(min, max))) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       const query = new URLSearchParams({
@@ -601,11 +602,9 @@ export function RosterGenerationDialog({ periodId, isOpen, onClose, onSuccess }:
   // rejects the same thing (ruleset/route.ts's isValidBand), but with the
   // fields sitting right there it's better to point at exactly which one
   // is wrong than to send it off and get a generic error back.
+  // Always x or x+1 (2.9.0, lib/bereikRegel.ts), as the server holds it too.
   const bandInvalid =
-    !!ruleset &&
-    (ruleset.bandAvond[0] > ruleset.bandAvond[1] ||
-      ruleset.bandWeekend[0] > ruleset.bandWeekend[1] ||
-      ruleset.bandFeestdag[0] > ruleset.bandFeestdag[1]);
+    !!ruleset && [ruleset.bandAvond, ruleset.bandWeekend, ruleset.bandFeestdag].some(([min, max]) => !bereikXofXplus1(min, max));
 
   // Same reasoning as bandInvalid above, for the one advanced field that
   // isn't a plain number input - parsed the same permissive way the
@@ -806,7 +805,7 @@ export function RosterGenerationDialog({ periodId, isOpen, onClose, onSuccess }:
                     </div>
                     {bandInvalid && (
                       <p className="text-xs text-red-600">
-                        Min mag niet groter zijn dan max. Controleer de streefbereiken hierboven.
+                        Het streefbereik is altijd x of x+1, bijvoorbeeld 7 of 8: het maximum is precies één hoger dan het minimum. Alleen 0 en 0 mag ook. Controleer de streefbereiken hierboven.
                       </p>
                     )}
                     {!bandInvalid && explainBereikTekort(bandTekort).length > 0 && (

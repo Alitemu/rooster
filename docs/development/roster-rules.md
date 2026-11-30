@@ -659,3 +659,15 @@ the person's id, so links, sessions, preferences, rosters and saldo stay. The ma
 codenaam to address: the screen tells the planner to change it there too. Files already downloaded or
 mailed keep the old codenaam.
 
+## Always x or x+1 (2.9.0)
+
+The planner's rule: a streefbereik the planner types is x or x+1, the maximum exactly one above the minimum,
+or 0 and 0 for a kind of dienst the period does not have (lib/bereikRegel.ts). The app's own default already
+is (resolveBands: [n, n + 1], [0, 0] without diensten; lib/bereikRegel.test.ts holds that with fast-check), so
+nothing it proposes is refused. Held at every entry point: lib/rulesetValidation.ts (open, PATCH ruleset,
+band-check, and the wizard's Volgende, which calls it), the wizard's own line under the fields and its check
+before opening (wizardControles), Streefbereik aanpassen (leesBereikInvoer) and Rooster genereren
+(bandInvalid). A wider range frozen before 2.9.0 is left as it is: the solver and the checks read it as
+before, and the planner's next change has to keep the rule. Fellows' weekend bands and a person's share
+(scaledBandForMember) are computed, not typed, and are not held to it here.
+

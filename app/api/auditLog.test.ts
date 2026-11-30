@@ -159,7 +159,7 @@ describe('the audit log records a planner setting up a period', () => {
       start_datum: START,
       eind_datum: END,
       deadline: DEADLINE,
-      ruleset: { windowWeeks: 2, bandAvond: [4, 6], bandWeekend: [1, 3], bandFeestdag: [0, 2] },
+      ruleset: { windowWeeks: 2, bandAvond: [4, 5], bandWeekend: [1, 2], bandFeestdag: [0, 1] },
     });
     expect(opened.status).toBe(200);
     expect(expectOneRow(opened.audit, 'period', periodId, 'UPDATE')).toMatchObject({ wijziging: 'periode geopend', status: 'OPEN' });

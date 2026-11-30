@@ -6,6 +6,8 @@
  * while the period is open, next to the streefbereik in words.
  */
 
+import { bereikRegelMelding, bereikXofXplus1 } from '@/lib/bereikRegel';
+
 export type BereikTeller = 'AVOND' | 'WEEKEND' | 'FEESTDAG';
 export type BereikInvoer = Record<BereikTeller, { van: string; tot: string }>;
 export const BEREIK_TELLERS: readonly BereikTeller[] = ['AVOND', 'WEEKEND', 'FEESTDAG'];
@@ -43,6 +45,7 @@ export function leesBereikInvoer(invoer: BereikInvoer): BereikUitkomst {
     if (!heel(van) || !heel(tot) || Number(van) > Number(tot)) {
       return { ok: false, fout: `${LABEL[t]}: vul twee hele getallen van 0 of meer in. Het minimum mag niet hoger zijn dan het maximum.` };
     }
+    if (!bereikXofXplus1(Number(van), Number(tot))) return { ok: false, fout: bereikRegelMelding(LABEL[t]) };
     body[VELD[t]] = [Number(van), Number(tot)];
   }
   return { ok: true, body };

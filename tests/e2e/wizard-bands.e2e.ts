@@ -34,8 +34,15 @@ test('a minimum above the maximum is told at the window step, in words', async (
   await expect(page.getByRole('heading', { name: 'Venster en budgetten' })).toBeVisible();
   await expect(page.getByText(/bandAvond|min <= max/)).toHaveCount(0);
 
+  // Three numbers are refused too: always x or x+1 (2.9.0), said under the fields and at Volgende.
+  await page.getByLabel('Streefbereik avond maximum').fill('8');
+  await expect(page.getByTestId('bereik-regel')).toContainText('Streefbereik avond: het streefbereik is altijd x of x+1, bijvoorbeeld 7 of 8.');
+  await page.getByRole('button', { name: 'Volgende' }).click();
+  await expect(page.getByRole('heading', { name: 'Venster en budgetten' })).toBeVisible();
+
   // Put right, the step lets the planner on.
   await page.getByLabel('Streefbereik avond maximum').fill('7');
+  await expect(page.getByTestId('bereik-regel')).toHaveCount(0);
   await page.getByRole('button', { name: 'Volgende' }).click();
   await expect(page.getByRole('heading', { name: 'Verdelingsmodus' })).toBeVisible();
 });
