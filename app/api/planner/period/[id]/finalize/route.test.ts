@@ -96,7 +96,7 @@ function call(
   route: typeof finalize,
   periodId: string,
   plannerId: string,
-  body: Record<string, unknown> = { confirmOverrides: true }
+  body: Record<string, unknown> = { confirmOverrides: true, definitief_deadline: '2099-12-31' }
 ) {
   const token = createSessionToken(
     { kind: 'staff', personId: plannerId, sessionVersion: getSessionVersion(plannerId)! } as never,

@@ -156,13 +156,34 @@ vast adres, zet dan `BASE_URL` in het `.env`-bestand.
 
 ### Het rooster zelf
 
-Publiceer je een rooster, dan is het eerst voorlopig. Iedereen krijgt meteen
-een mail met de eigen diensten (`soort` `ROOSTER_VOORLOPIG`) en kan die
-controleren. Zie je geen fouten meer, bijvoorbeeld na twee weken, dan klik
-je op de periodepagina op *Definitief maken*. Iedereen krijgt dan het
-definitieve rooster (`ROOSTER_DEFINITIEF`), met wat er sinds het voorlopige
-rooster voor die persoon veranderd is. Dat gebeurt nooit vanzelf. Voor de
-stroom zijn het gewone berichten: er hoeft niets aan te veranderen.
+Publiceer je een rooster, dan is het eerst voorlopig. Je vult daarbij de
+datum in waarop je het rooster definitief maakt. Iedereen krijgt meteen
+een mail met de eigen diensten (`soort` `ROOSTER_VOORLOPIG`) en met die
+datum als deadline voor opmerkingen. Is de deadline voorbij, dan krijg je
+zelf een herinnering (`soort` `DEADLINE_DEFINITIEF`, aan de codenaam
+`Planner`, de rij die je voor de ruilen al hebt). Daarna klik je op de
+periodepagina op *Definitief maken*. Iedereen krijgt dan het definitieve
+rooster (`ROOSTER_DEFINITIEF`), met wat er sinds het voorlopige rooster voor
+die persoon veranderd is. Definitief maken gebeurt nooit vanzelf.
+
+Trek je een gepubliceerd rooster in, dan krijgt iedereen die de mail met het
+rooster kreeg een mail dat het is ingetrokken (`soort`
+`ROOSTER_INGETROKKEN`). Ging er geen mail met het rooster rond, dan gaat er
+nu ook geen mail.
+
+Voor de stroom zijn het allemaal gewone berichten: er hoeft niets aan te
+veranderen. Filtert jouw stroom per soort, zet de twee nieuwe soorten er dan
+bij.
+
+### Twee links per periode
+
+Elke mail met een persoonlijke link zegt onder de link dat oudere links
+vervallen. Per persoon per periode werken er hoogstens twee: de nieuwste link
+voor het rooster (uitnodiging, herinneringen, de mails van het rooster) en de
+nieuwste link uit een mail over ruilen. Een oudere link vervalt pas als de
+mail met de nieuwe echt is verstuurd. Wie op dat moment in de app is, blijft
+ingelogd. Alleen *Link kwijt?* voegt een link toe zonder oudere te laten
+vervallen: de app weet niet wie de stroom die link mailde.
 
 ### Link opnieuw aanvragen
 

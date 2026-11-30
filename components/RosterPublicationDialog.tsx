@@ -30,6 +30,8 @@ import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import { useDialogDismiss } from '@/lib/useDialogDismiss';
 import { withBasePath } from '@/lib/basePath';
 import { foutTekst } from '@/lib/foutTekst';
+import { DatumVeld } from './DatumVeld';
+import { localIsoDate } from '@/lib/localDate';
 
 /**
  * What the planner does after a roster mail went out (1.6.0, the user's
@@ -86,6 +88,8 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
   const [mailKlaar, setMailKlaar] = useState<boolean | null>(null);
   const [resultaat, setResultaat] = useState<RosterMailResult | null>(null);
   const [verzendlijstAan, setVerzendlijstAan] = useState<string | null>(null);
+  // 2.8.0: before the voorlopig roster goes out, the date it is made definitief (the staff's deadline for remarks).
+  const [definitiefDeadline, setDefinitiefDeadline] = useState('');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -94,6 +98,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
     // previous visit to this dialog must not silently carry over to a
     // roster that has since changed underneath it.
     setOverridesConfirmed(false);
+    setDefinitiefDeadline('');
     setResultaat(null);
     setMailKlaar(null);
     fetch(withBasePath('/api/planner/mail-settings'))
@@ -138,9 +143,10 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
       const res = await fetch(withBasePath(`/api/planner/period/${periodId}/${definitief ? 'finalize' : 'publish'}`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          checkResult?.requiresConfirmation ? { confirmOverrides: overridesConfirmed } : {}
-        ),
+        body: JSON.stringify({
+          ...(checkResult?.requiresConfirmation ? { confirmOverrides: overridesConfirmed } : {}),
+          ...(definitief ? {} : { definitief_deadline: definitiefDeadline }),
+        }),
       });
 
       const data = await res.json();
@@ -167,8 +173,10 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
 
   const hasIssues = !checkResult?.valid;
   const needsConfirmation = !!checkResult?.requiresConfirmation;
+  // Voorlopig: not without the date for definitief, today or later (the route says the same).
+  const deadlineOk = definitief || (/^\d{4}-\d{2}-\d{2}$/.test(definitiefDeadline) && definitiefDeadline >= localIsoDate());
   const canPublish =
-    !!checkResult && !hasIssues && (!needsConfirmation || overridesConfirmed);
+    !!checkResult && !hasIssues && (!needsConfirmation || overridesConfirmed) && deadlineOk;
 
   const bannerTone = hasIssues ? 'amber' : needsConfirmation ? 'amber' : 'green';
   const bannerTitle = hasIssues
@@ -340,6 +348,19 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
                   </label>
                 </div>
               </div>
+            </div>
+          )}
+
+          {!resultaat && !validating && checkResult && !hasIssues && !definitief && (
+            <div className="mt-4 space-y-1" data-testid="definitief-deadline">
+              <label htmlFor="definitief-deadline" className="block text-sm font-semibold text-neutral-900">
+                Datum waarop je het rooster definitief maakt
+              </label>
+              <DatumVeld id="definitief-deadline" value={definitiefDeadline} onChange={setDefinitiefDeadline} min={localIsoDate()} className="w-44" />
+              <p className="text-xs text-neutral-600">
+                Tot en met die dag kan iedereen opmerkingen en fouten doorgeven. Dat staat in de mail en in ieders rooster.
+                Het rooster wordt niet vanzelf definitief: dat doe je zelf.
+              </p>
             </div>
           )}
 

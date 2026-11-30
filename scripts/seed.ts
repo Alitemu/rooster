@@ -124,7 +124,9 @@ async function createTables() {
       geldt_voor_periode_id TEXT REFERENCES dienstrooster_schedule_period(id),
       aangemaakt_op TEXT NOT NULL,
       ingetrokken_op TEXT,
-      laatst_gebruikt_op TEXT
+      laatst_gebruikt_op TEXT,
+      soort TEXT NOT NULL DEFAULT 'ROOSTER',
+      vervangen_op TEXT
     );
 
     CREATE INDEX IF NOT EXISTS person_access_link_person_idx
@@ -183,7 +185,10 @@ async function createTables() {
       uitgenodigd_op TEXT,
       definitief_op TEXT,
       definitief_door_person_id TEXT REFERENCES dienstrooster_person(id),
-      voorlopig_rooster_json TEXT
+      voorlopig_rooster_json TEXT,
+      definitief_deadline TEXT,
+      voorlopig_gemaild_op TEXT,
+      deadline_herinnering_op TEXT
     );
 
     CREATE TABLE IF NOT EXISTS dienstrooster_period_excluded_day (
@@ -758,6 +763,13 @@ const LATER_COLUMNS: Record<string, Record<string, string>> = {
     definitief_op: 'TEXT',
     definitief_door_person_id: 'TEXT REFERENCES dienstrooster_person(id)',
     voorlopig_rooster_json: 'TEXT',
+    definitief_deadline: 'TEXT',
+    voorlopig_gemaild_op: 'TEXT',
+    deadline_herinnering_op: 'TEXT',
+  },
+  dienstrooster_person_access_link: {
+    soort: "TEXT NOT NULL DEFAULT 'ROOSTER'",
+    vervangen_op: 'TEXT',
   },
   dienstrooster_availability: {
     fellow_blok: 'INTEGER NOT NULL DEFAULT 0',

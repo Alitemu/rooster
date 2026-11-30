@@ -336,3 +336,32 @@ its voorlopig notice and a line for questions. The voorlopige roster mail of eac
 planner zo snel mogelijk weten: mail naar ..." when an address is set (voorlopigBericht,
 aiosVoorlopigBericht); without one the sentence is as it was.
 
+
+## The date for definitief, the withdrawal mail, two links per period (2.8.0)
+
+The planner's wishes, after a voorlopig roster went round twice:
+- **The date for definitief.** Publishing voorlopig requires `definitief_deadline` (YYYY-MM-DD, today or
+  later, lib/definitiefDeadline.ts; the route checks it after the checks of the roster itself, so an empty
+  dienst is still said first). The mail of the voorlopig roster names it as the deadline for remarks ("uiterlijk
+  dd-mm-jjjj", instead of "over ongeveer twee weken"), so do Jouw rooster and the section Periode, and
+  Volgende stap says once it has passed (from the day after it). Nothing becomes definitief by itself: the
+  hourly task `deadline-definitief` (lib/definitiefHerinnering.ts) mails the codenaam Planner once
+  (DEADLINE_DEFINITIEF, the row the flow already has for RUIL_DOORGEVEN's CC), claimed in
+  `deadline_herinnering_op` and given back when the mail fails. A roster published before 2.8.0 has no date
+  and reads as before.
+- **The withdrawal mail.** `voorlopig_gemaild_op` records that the mail with the roster really went out
+  (sendRosterMail, voorlopig). A withdrawal reads it before it clears it and then mails everyone taking part
+  (ROOSTER_INGETROKKEN, no link; "voorlopige" or "definitieve"). Without that record no mail goes, and the
+  notice in the app goes either way. The dialog says which of the two it will be.
+- **Two links per period.** `person_access_link.soort`: ROOSTER (invitation, reminders, roster mails, Link
+  kwijt?, the beheerder's link) or RUIL (meldingMail, the swap mails). issuePersonLink only adds; once the mail
+  went out the sender calls houdAlleenNieuwsteLink, which ends every older working link of that kind for that
+  person and period (`ingetrokken_op` and `vervangen_op`). After the send, not before: a failed mail would
+  otherwise leave the person without a working link. It ends no session (unlike revoking by the beheerder):
+  the newest link works, so lib/auth-context.ts keeps the person in. Each mail says under the link that it
+  replaces the earlier links of its kind (LINK_VERVANGT). Two exceptions: Link kwijt? sends one verzendlijst
+  with a fresh link for everyone and the flow mails only the one who asked, so the app cannot know who got a
+  link and ends nothing there (and says nothing about replacing); the reminders export
+  (app/api/exports/reminders) hands texts to the planner and sends nothing itself. The AIOS's links are its
+  own code and stay as they were (soort ROOSTER by default). The beheerder's page shows the kind and "Vervangen
+  door een nieuwere link".

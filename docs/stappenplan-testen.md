@@ -8,7 +8,7 @@ Voor een heel AIOS-kwartaal stap voor stap staat er ook
 `docs/aios-testdraaiboek.md`. Welke geautomatiseerde tests je wanneer draait,
 staat in `docs/teststrategie.md`.
 
-Dit stappenplan hoort bij versie 2.7.0. Reken op drie tot vier uur. Gebruik de
+Dit stappenplan hoort bij versie 2.8.0. Reken op drie tot vier uur. Gebruik de
 testinstallatie, nooit productie. Mail staat daar uit (`MAIL_UITGESCHAKELD=true`),
 dus er gaat niets echt weg.
 
@@ -152,6 +152,15 @@ dus er gaat niets echt weg.
   verdwijnt.
 - [ ] **C9.** Publiceren: de publicatiecontrole noemt wat niet klopt. Publiceer,
   maak definitief, trek de publicatie in en publiceer weer.
+- [ ] **C9a1.** *Voorlopig publiceren* blijft uit tot je de datum invult waarop je
+  het rooster definitief maakt. Een datum in het verleden kan niet. Na publiceren
+  staat de datum in de mail ("uiterlijk ...") en bovenaan ieders rooster, en in het
+  onderdeel *Periode*. Zet de datum in een testinstallatie op gisteren: *Volgende
+  stap* zegt dat de deadline voorbij is en de planner krijgt één herinnering per
+  mail. Het rooster blijft voorlopig tot je zelf *Definitief maken* kiest.
+- [ ] **C9a2.** Trek een voorlopig rooster in dat per mail rondging. Het venster
+  zegt dat er een mail gaat. Iedereen krijgt de mail dat het rooster is ingetrokken,
+  zonder link. Trek een rooster in dat zonder mail rondging: dan gaat er geen mail.
 - [ ] **C9a.** Open als medewerker de link bij het voorlopige rooster (op een
   telefoon). Je ziet: *Jouw rooster* staat open met je diensten. Bij het saldo
   staat *Je streefbereik is 2 of 3 avonddiensten*, niet "ongeveer 3".
@@ -250,6 +259,10 @@ overslaan:
 - [ ] **F2.** De lijst toont één regel per persoon, met het aantal werkende
   links. *Toon links* laat per link zien wanneer hij gemaakt en voor het laatst
   gebruikt is en of hij werkt. De link zelf staat er nergens.
+- [ ] **F2b.** Stuur een herinnering naar iemand die al een link had. Je ziet bij
+  *Toon links*: de oude link voor het rooster is *Vervangen door een nieuwere link*,
+  een link uit een mail over ruilen werkt nog. De medewerker die in de app zat, is
+  niet uitgelogd. Onder de link in de mail staat dat oudere links vervallen.
 - [ ] **F2a.** Download bij *Exporteren & communicatie* de wijzigingsgeschiedenis
   nadat je de deadline hebt aangepast. Je ziet: een tweede tabblad *Periode en
   instellingen* met die wijziging, de oude en de nieuwe deadline en je codenaam.

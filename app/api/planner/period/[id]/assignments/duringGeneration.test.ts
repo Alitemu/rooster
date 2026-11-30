@@ -180,7 +180,7 @@ describe('the roster stays as it is while a generation runs', () => {
     // Audit 11: publishing the roster being replaced mails everyone the
     // old one - and the generation then dies on the changed row_version.
     const published = await publish(
-      request(`/api/planner/period/${ids.period}/publish`, 'POST', { confirmOverrides: true }),
+      request(`/api/planner/period/${ids.period}/publish`, 'POST', { confirmOverrides: true, definitief_deadline: '2099-12-31' }),
       period
     );
     expect(published.status).toBe(409);

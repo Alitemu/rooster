@@ -55,6 +55,12 @@ export const personAccessLink = sqliteTable(
     aangemaakt_op: text('aangemaakt_op').notNull().$defaultFn(() => new Date().toISOString()),
     ingetrokken_op: text('ingetrokken_op'),
     laatst_gebruikt_op: text('laatst_gebruikt_op'),
+    // 2.8.0 (the planner's choice): per person per period at most one working link of each kind. ROOSTER:
+    // the invitation, reminders, the roster mails, Link kwijt? and a link the beheerder makes; RUIL: the
+    // mails about a swap. A new link replaces the older one of its kind (lib/periodInvitations.ts
+    // issuePersonLink): ingetrokken_op and vervangen_op are set, no session ends.
+    soort: text('soort', { enum: ['ROOSTER', 'RUIL'] }).notNull().default('ROOSTER'),
+    vervangen_op: text('vervangen_op'),
   },
   (table) => ({
     // Backs the revocation check lib/auth-context.ts runs on every
@@ -198,6 +204,15 @@ export const schedulePeriod = sqliteTable(
     // Everyone's shifts as they were published voorlopig ({datum, teller,
     // person_id}[]), so the definitief mail can say what changed since.
     voorlopig_rooster_json: text('voorlopig_rooster_json'),
+    // 2.8.0 (the planner's wish): the date the planner means to make the roster definitief (YYYY-MM-DD),
+    // entered before the voorlopig roster is mailed: the staff's deadline for remarks and errors. Never
+    // acted on by itself: making it definitief stays the planner's step (lib/definitiefDeadline.ts).
+    definitief_deadline: text('definitief_deadline'),
+    // When the mail with the voorlopig roster really went out; null when it did not. A withdrawal only
+    // mails when this is set (lib/publication.ts).
+    voorlopig_gemaild_op: text('voorlopig_gemaild_op'),
+    // When the planner was mailed that the deadline passed, once per publication (lib/autoReminders.ts).
+    deadline_herinnering_op: text('deadline_herinnering_op'),
     aangemaakt_op: text('aangemaakt_op').notNull().$defaultFn(() => new Date().toISOString()),
     verwijderd_op: text('verwijderd_op'), // Soft-delete marker; null = not in trash. Purged 30 days after this.
   }

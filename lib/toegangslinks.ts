@@ -24,6 +24,10 @@ export interface Toegangslink {
   aangemaakt_op: string;
   laatst_gebruikt_op: string | null;
   ingetrokken_op: string | null;
+  /** 2.8.0: the link for the roster or the one from a mail about a swap (lib/periodInvitations.ts LinkSoort). */
+  soort: 'ROOSTER' | 'RUIL';
+  /** 2.8.0: set when a newer link of its kind replaced it; ingetrokken_op is set then too. */
+  vervangen_op: string | null;
   /** How many links of this person still work, for every period together. */
   werkende_links: number;
 }
@@ -32,6 +36,7 @@ export function lijstToegangslinks(periodId: string): Toegangslink[] {
   return db
     .prepare(
       `SELECT pal.id, pal.person_id, p.codenaam, pal.aangemaakt_op, pal.laatst_gebruikt_op, pal.ingetrokken_op,
+              pal.soort, pal.vervangen_op,
               (SELECT COUNT(*) FROM dienstrooster_person_access_link w
                 WHERE w.person_id = pal.person_id AND w.ingetrokken_op IS NULL
                   AND (w.geldt_voor_periode_id IS NULL OR EXISTS (

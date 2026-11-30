@@ -151,7 +151,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 
     // Check if link already exists
     const existingStmt = db.prepare(
-      'SELECT id FROM dienstrooster_person_access_link WHERE person_id = ? AND geldt_voor_periode_id = ? AND ingetrokken_op IS NULL'
+      "SELECT id FROM dienstrooster_person_access_link WHERE person_id = ? AND geldt_voor_periode_id = ? AND ingetrokken_op IS NULL AND soort = 'ROOSTER'"
     );
     const existing = existingStmt.get(body.person_id, periodId);
 

@@ -81,8 +81,12 @@ interface DashboardData {
   pool_id: string;
   /** GEPUBLICEERD only: null while the roster is still voorlopig. */
   definitief_op: string | null;
+  /** 2.8.0: the date the roster is made definitief, the staff's deadline for remarks. */
+  definitief_deadline: string | null;
   gepubliceerd_op: string | null;
   uitgenodigd_op: string | null;
+  /** 2.8.0: when the mail with the voorlopig roster went out; a withdrawal then mails too. */
+  voorlopig_gemaild_op: string | null;
   submission_stats: {
     not_started: number;
     in_progress: number;
@@ -428,6 +432,14 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
         throw new Error((typeof data.error === 'string' ? data.error : data.error?.message) || 'Intrekken van publicatie mislukt');
       }
       setShowUnpublishConfirm(false);
+      // 2.8.0: whoever got the voorlopig roster by mail gets one that it is withdrawn; said where the
+      // result of "Rooster opnieuw mailen" stands.
+      const mail = data.data?.mail as { verstuurd: boolean; aantal?: number; melding?: string } | null | undefined;
+      if (mail?.verstuurd) {
+        setRoosterMailMelding({ fout: false, tekst: `${mail.aantal === 1 ? '1 persoon kreeg' : `${mail.aantal} personen kregen`} een mail dat het rooster is ingetrokken. ${mailControleZin(verzendlijstAan)}` });
+      } else if (mail) {
+        setRoosterMailMelding({ fout: true, tekst: mail.melding ?? 'De mail dat het rooster is ingetrokken, is niet verstuurd.' });
+      }
       await loadData();
       // The status badge at the top of the page is the page's own state.
       onPeriodChanged?.();
@@ -714,6 +726,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
     submission_stats: dashboard.submission_stats,
     lege_diensten: fillGapsCount,
     mail_ingesteld: mailIngesteld,
+    definitief_deadline: dashboard.definitief_deadline,
   });
   // The sections, their titles and summaries: lib/periodeIndeling.ts, the same list as on the pages behind
   // the period (2.7.0). "Periode" (1.12.0) names the status, and that a notice waits there (mail not going
@@ -1565,10 +1578,10 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
               &quot;Gegenereerd&quot;. De toewijzingen blijven staan. Je kunt ze aanpassen en het
               rooster later opnieuw publiceren.
             </p>
-            <p className="text-sm text-neutral-700 mb-4">
-              Er gaat geen mail. Wie het rooster kon zien, krijgt in de app een melding dat de
-              publicatie is ingetrokken. Die zien ze pas als ze hun link openen. Laat het zo nodig
-              zelf weten.
+            <p className="text-sm text-neutral-700 mb-4" data-testid="intrekken-mail">
+              {dashboard.voorlopig_gemaild_op
+                ? 'Iedereen die de mail met het rooster kreeg, krijgt een mail dat het is ingetrokken. In de app komt ook een melding.'
+                : 'Er ging geen mail met het rooster rond, dus er gaat nu ook geen mail. Wie het rooster kon zien, krijgt in de app een melding. Die zien ze pas als ze hun link openen.'}
             </p>
             {unpublishError && (
               <div className="bg-red-50 border border-red-200 rounded p-3 mb-4">

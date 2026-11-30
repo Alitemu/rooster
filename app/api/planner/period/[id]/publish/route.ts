@@ -25,6 +25,8 @@ import { periodStatusLabel } from '@/lib/statusLabels';
 import { rosterSnapshot, sendRosterMail } from '@/lib/publication';
 import { resolveBaseUrl } from '@/lib/baseUrl';
 import { rememberBaseUrl } from '@/lib/periodInvitations';
+import { localIsoDate } from '@/lib/localDate';
+import { leesDefinitiefDeadline } from '@/lib/definitiefDeadline';
 
 interface PublishRequest {
   /**
@@ -36,6 +38,11 @@ interface PublishRequest {
    * confirmation screen instead of shipping the roster.
    */
   confirmOverrides?: boolean;
+  /**
+   * 2.8.0, required: the date the planner means to make the roster definitief (YYYY-MM-DD), today or later.
+   * The mail and Jouw rooster give it as the deadline for remarks (lib/definitiefDeadline.ts).
+   */
+  definitief_deadline?: string;
 }
 
 export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
@@ -87,6 +94,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const vorige = vorigePeriodeDenial(periodId);
     if (vorige) return vorige;
 
+
     // Enforce the same validation the planner saw, rather than assuming the
     // dialog ran it. Publishing freezes the roster and tells every pool
     // member these are their shifts, so a direct POST must not be able to
@@ -126,6 +134,13 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       );
     }
 
+    // Before the mail goes out: the date it becomes definitief, the staff's deadline for remarks (2.8.0).
+    // After the checks of the roster itself, so what is wrong with the roster is said first.
+    const deadline = leesDefinitiefDeadline(body.definitief_deadline, localIsoDate());
+    if (!deadline.ok) {
+      return NextResponse.json({ success: false, error: { code: 'DEFINITIEF_DEADLINE', message: deadline.melding } }, { status: 400 });
+    }
+
     // Get all people whose membership window covers this period
     // (membership windows are open-ended, not scoped to one period)
     const people = db
@@ -145,9 +160,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         `UPDATE dienstrooster_schedule_period
          SET status = ?, gepubliceerd_op = ?, gepubliceerd_door_person_id = ?,
              definitief_op = NULL, definitief_door_person_id = NULL, voorlopig_rooster_json = ?,
+             definitief_deadline = ?, voorlopig_gemaild_op = NULL, deadline_herinnering_op = NULL,
              row_version = row_version + 1
          WHERE id = ?`
-      ).run('GEPUBLICEERD', now, publishedByPersonId, JSON.stringify(rosterSnapshot(periodId)), periodId);
+      ).run('GEPUBLICEERD', now, publishedByPersonId, JSON.stringify(rosterSnapshot(periodId)), deadline.datum, periodId);
 
       for (const p of people) {
         const rendered = renderNotificationTemplate('SCHEDULE_PUBLISHED', {
@@ -198,7 +214,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     // gets out, and the planner is told which it was.
     const baseUrl = resolveBaseUrl(request);
     rememberBaseUrl(periodId, baseUrl);
-    const mail = await sendRosterMail('ROOSTER_VOORLOPIG', period, baseUrl);
+    const mail = await sendRosterMail('ROOSTER_VOORLOPIG', { ...period, definitief_deadline: deadline.datum }, baseUrl);
 
     return NextResponse.json({
       success: true,

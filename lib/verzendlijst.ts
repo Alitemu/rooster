@@ -44,7 +44,11 @@ export type VerzendlijstSoort =
   | 'LINK_AANVRAAG'
   | 'ROOSTER_VOORLOPIG'
   | 'ROOSTER_DEFINITIEF'
-  | 'RUIL_DOORGEVEN';
+  | 'RUIL_DOORGEVEN'
+  // 2.8.0: to Planner once the deadline for remarks passed (lib/definitiefHerinnering.ts), and to everyone
+  // who got the voorlopig roster when it is withdrawn (lib/publication.ts).
+  | 'DEADLINE_DEFINITIEF'
+  | 'ROOSTER_INGETROKKEN';
 
 export interface VerzendlijstBericht {
   soort: VerzendlijstSoort;

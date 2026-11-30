@@ -44,6 +44,7 @@ import { trashedPeriodDenial } from '@/lib/periodTrash';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { insertNotification } from '@/lib/notifications';
 import { periodStatusLabel } from '@/lib/statusLabels';
+import { sendIngetrokkenMail } from '@/lib/publication';
 
 export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -98,6 +99,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         `UPDATE dienstrooster_schedule_period
          SET status = 'GEGENEREERD', gepubliceerd_op = NULL, gepubliceerd_door_person_id = NULL,
              definitief_op = NULL, definitief_door_person_id = NULL, voorlopig_rooster_json = NULL,
+             definitief_deadline = NULL, voorlopig_gemaild_op = NULL, deadline_herinnering_op = NULL,
              row_version = row_version + 1
          WHERE id = ?`
       ).run(periodId);
@@ -138,11 +140,16 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const notificationsCreated = unpublishTx();
     swapMeldingen.forEach((m) => m.send());
 
+    // After the commit (2.8.0): a mail to everyone, when the voorlopig roster went out by mail. The period
+    // row read above still holds when that was.
+    const mail = await sendIngetrokkenMail(period);
+
     return NextResponse.json({
       success: true,
       data: {
         period: { id: periodId, status: 'GEGENEREERD' },
         notifications_sent: notificationsCreated,
+        mail,
       },
     });
   } catch (error) {

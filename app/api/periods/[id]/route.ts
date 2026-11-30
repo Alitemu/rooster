@@ -30,6 +30,8 @@ interface PeriodDetail {
   overloop_bevestigd_op: string | null;
   gepubliceerd_op: string | null;
   definitief_op: string | null;
+  // 2.8.0: the date the planner means to make it definitief, the staff's deadline for remarks.
+  definitief_deadline: string | null;
   row_version: number;
   verwijderd_op: string | null;
   // When the invitations went out (lib/activePeriod.ts markInvited): the period page warns that they named
@@ -96,6 +98,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
         sp.overloop_bevestigd_op,
         sp.gepubliceerd_op,
         sp.definitief_op,
+        sp.definitief_deadline,
         sp.row_version,
         sp.verwijderd_op,
         sp.uitgenodigd_op,

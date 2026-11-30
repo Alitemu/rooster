@@ -205,7 +205,7 @@ describe('POST /api/planner/period/[id]/unpublish', () => {
       new NextRequest(`http://localhost/api/planner/period/${periodId}/publish`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Cookie: `${SESSION_COOKIE_NAME}=${token}` },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ definitief_deadline: '2099-12-31' }),
       }),
       { params: Promise.resolve({ id: periodId }) }
     );

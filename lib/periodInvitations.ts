@@ -63,15 +63,49 @@ export function rememberBaseUrl(periodId: string, baseUrl: string): void {
   db.prepare('UPDATE dienstrooster_schedule_period SET basis_url = ? WHERE id = ?').run(baseUrl, periodId);
 }
 
-/** One fresh personal link for one person and period, added to any they already have. */
-export function issuePersonLink(personId: string, periodId: string, baseUrl: string): string {
+/**
+ * The two kinds of personal link (2.8.0, the planner's choice): ROOSTER from the invitation, reminders,
+ * the roster mails, Link kwijt? and a link the beheerder makes; RUIL from the mails about a swap. Both
+ * open the same page with the same rights.
+ */
+export type LinkSoort = 'ROOSTER' | 'RUIL';
+
+/** Under every link in a mail (the planner's wording): which links it replaces. */
+export const LINK_VERVANGT: Record<LinkSoort, string> = {
+  ROOSTER: 'Deze link vervangt je eerdere links voor het rooster. Oudere links vervallen en werken niet meer.',
+  RUIL: 'Deze link vervangt je eerdere links uit mails over ruilen. Oudere links vervallen en werken niet meer.',
+};
+
+/**
+ * One fresh personal link for one person and period. The older ones of its kind keep working until the
+ * mail with this one has gone out: the sender calls houdAlleenNieuwsteLink then. Revoking them here would
+ * leave someone without a working link whenever the mail fails.
+ */
+export function issuePersonLink(personId: string, periodId: string, baseUrl: string, soort: LinkSoort = 'ROOSTER'): string {
   const token = generateAccessToken();
   db.prepare(
     `INSERT INTO dienstrooster_person_access_link
-       (id, person_id, geldt_voor_periode_id, token_hash, aangemaakt_op)
-     VALUES (?, ?, ?, ?, ?)`
-  ).run(crypto.randomUUID(), personId, periodId, hashToken(token), new Date().toISOString());
+       (id, person_id, geldt_voor_periode_id, token_hash, aangemaakt_op, soort)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  ).run(crypto.randomUUID(), personId, periodId, hashToken(token), new Date().toISOString(), soort);
   return `${baseUrl}/person/${token}`;
+}
+
+/**
+ * After a mail with a new link went out: of this person's working links of this kind for this period
+ * only the newest stays (2.8.0, the planner's rule). The others get ingetrokken_op and vervangen_op. No
+ * session ends: the newest link still works, so whoever is in the app stays in (lib/auth-context.ts asks
+ * for a working link of the person); only an older link can no longer log in.
+ */
+export function houdAlleenNieuwsteLink(personId: string, periodId: string, soort: LinkSoort, nu: string = new Date().toISOString()): number {
+  return db
+    .prepare(
+      `UPDATE dienstrooster_person_access_link SET ingetrokken_op = ?, vervangen_op = ?
+       WHERE person_id = ? AND geldt_voor_periode_id = ? AND soort = ? AND ingetrokken_op IS NULL
+         AND rowid < (SELECT MAX(rowid) FROM dienstrooster_person_access_link
+                      WHERE person_id = ? AND geldt_voor_periode_id = ? AND soort = ? AND ingetrokken_op IS NULL)`
+    )
+    .run(nu, nu, personId, periodId, soort, personId, periodId, soort).changes;
 }
 
 /** "donderdag 24 september 2026 om 17:00", as in every other mail (lib/verzendlijst.ts). */
@@ -138,6 +172,8 @@ ${personalLink}
 Je voorkeuren moeten uiterlijk ${formatDeadline(period.deadline)} binnen zijn.
 
 Werk je vaste dagen niet? Of heb je vakantie of ander verlof? Geef dat op bij de eerste stap, Deeltijd. Die dagen worden dan automatisch geblokkeerd.
+
+${LINK_VERVANGT.ROOSTER}
 
 Deze link is alleen voor jou. Stuur hem niet door. Ben je hem kwijt? Op ${startpagina(personalLink)} vraag je bij "Link kwijt?" een nieuwe aan met je werk-e-mailadres.
 

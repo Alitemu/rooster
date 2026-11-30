@@ -160,7 +160,7 @@ const STAPPEN: Stap[] = [
         ctx(id)
       ),
   },
-  { naam: 'publiceren', doe: (id) => publiceren(vraag(`planner/period/${id}/publish`, 'POST', { confirmOverrides: true }), ctx(id)) },
+  { naam: 'publiceren', doe: (id) => publiceren(vraag(`planner/period/${id}/publish`, 'POST', { confirmOverrides: true, definitief_deadline: '2099-12-31' }), ctx(id)) },
   { naam: 'intrekken', doe: (id) => intrekken(vraag(`planner/period/${id}/unpublish`, 'POST', {}), ctx(id)) },
   { naam: 'definitief', doe: (id) => definitief(vraag(`planner/period/${id}/finalize`, 'POST', { confirmOverrides: true }), ctx(id)) },
   { naam: 'prullenbak', doe: (id) => prullenbak(vraag(`periods/${id}`, 'DELETE'), ctx(id)) },

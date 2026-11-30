@@ -46,7 +46,7 @@ interface Period {
 
 interface RosterData {
   person: { id: string; codenaam: string };
-  period: { id: string; naam: string; start_datum: string; eind_datum: string; gepubliceerd_op: string; definitief_op: string | null };
+  period: { id: string; naam: string; start_datum: string; eind_datum: string; gepubliceerd_op: string; definitief_op: string | null; definitief_deadline?: string | null };
   assignments: Array<{
     id: string;
     slot_id: string;
@@ -600,10 +600,19 @@ function PersonalLinkPageContent() {
       {period.status === 'GEPUBLICEERD' && rosterData && !rosterData.period.definitief_op && (
         <div className="mb-4 rounded border-2 border-dashed border-amber-400 bg-amber-50 p-4 text-sm text-amber-950" data-testid="voorlopig-rooster">
           <p className="font-semibold">Dit is het voorlopige rooster.</p>
-          <p className="mt-1">
-            Kijk je diensten goed na. Klopt er iets niet? Laat het de planner zo snel mogelijk weten.
-            Zonder reactie wordt het rooster over ongeveer twee weken definitief. Je krijgt dan nog een bericht.
-          </p>
+          {rosterData.period.definitief_deadline ? (
+            // 2.8.0: the date the planner gave when publishing, the deadline for remarks.
+            <p className="mt-1" data-testid="definitief-deadline-deelnemer">
+              Kijk je diensten goed na. Klopt er iets niet? Laat het de planner uiterlijk{' '}
+              <span className="font-semibold whitespace-nowrap">{isoNaarInvoer(rosterData.period.definitief_deadline)}</span> weten.
+              Daarna wordt het rooster definitief gemaakt. Je krijgt dan nog een bericht.
+            </p>
+          ) : (
+            <p className="mt-1">
+              Kijk je diensten goed na. Klopt er iets niet? Laat het de planner zo snel mogelijk weten.
+              Zonder reactie wordt het rooster over ongeveer twee weken definitief. Je krijgt dan nog een bericht.
+            </p>
+          )}
         </div>
       )}
       {period.status === 'GEPUBLICEERD' && rosterData && personId && (

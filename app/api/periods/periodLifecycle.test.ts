@@ -160,7 +160,7 @@ describe('period lifecycle, random sequences through the real routes', () => {
               break;
             case 'publish':
               allowed = model.status === 'GEGENEREERD';
-              status = await call(publish, periodId, { confirmOverrides: true });
+              status = await call(publish, periodId, { confirmOverrides: true, definitief_deadline: '2099-12-31' });
               if (allowed) {
                 model.status = 'GEPUBLICEERD';
                 model.definitief = false;

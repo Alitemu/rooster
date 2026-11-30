@@ -262,6 +262,16 @@ export function startAutoReminderScheduler(): void {
         },
       },
       {
+        // 2.8.0: the planner's reminder once the deadline for remarks on a voorlopig roster passed
+        // (lib/definitiefHerinnering.ts). It never makes the roster definitief.
+        naam: 'deadline-definitief',
+        doe: async () => {
+          const { stuurDefinitiefHerinneringen } = await import('./lib/definitiefHerinnering');
+          const aantal = await stuurDefinitiefHerinneringen();
+          if (aantal > 0) console.warn(`[deadline-definitief] verstuurd: ${aantal}`);
+        },
+      },
+      {
         // Swap mails that could not go out earlier (lib/meldingMail.ts).
         naam: 'ruilmails',
         doe: async () => {

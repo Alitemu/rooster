@@ -142,6 +142,8 @@ export async function GET(
           eind_datum: period.eind_datum,
           gepubliceerd_op: period.gepubliceerd_op,
           definitief_op: period.definitief_op ?? null,
+          // 2.8.0: until when remarks are welcome on a voorlopig roster.
+          definitief_deadline: period.definitief_deadline ?? null,
         },
         assignments,
         summary: {

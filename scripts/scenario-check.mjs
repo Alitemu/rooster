@@ -350,7 +350,7 @@ rec('…and generating after it works', again.ok && again.result.unfilled_slots.
 const check = await req('GET', `/api/planner/period/${periodId}/publication-check`, { jar: planner });
 // The scenario's roster may hold a few people just outside their bereik: the
 // planner confirms those, as the dialog does.
-const published = await req('POST', `/api/planner/period/${periodId}/publish`, { jar: planner, body: { confirmOverrides: true } });
+const published = await req('POST', `/api/planner/period/${periodId}/publish`, { jar: planner, body: { confirmOverrides: true, definitief_deadline: '2099-12-31' } });
 rec('The full roster is published', published.status === 200, `status=${published.status} ${JSON.stringify(published.json?.error ?? '').slice(0, 200)}`);
 
 // Everyone but the fellow has the period's own bereik (verdeling GELIJK, a

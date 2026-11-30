@@ -33,7 +33,7 @@
 import { db } from '@/db/client';
 import { getActiveReminderMilestones } from './reminderSchedule';
 import { deadlinePassed } from './periodInputGate';
-import { issuePersonLink } from './periodInvitations';
+import { LINK_VERVANGT, houdAlleenNieuwsteLink, issuePersonLink } from './periodInvitations';
 import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
 import { claimVerzending } from './inFlight';
 import {
@@ -202,7 +202,7 @@ export function reminderBericht(
     onderwerp,
     tekst:
       `Beste ${ontvanger.codenaam},\n\n${kern}\n\n${slot}` +
-      `Ga naar je persoonlijke link:\n${link}\n\nHeb je vragen? Neem dan contact op met de planner.`,
+      `Ga naar je persoonlijke link:\n${link}\n\n${LINK_VERVANGT.ROOSTER}\n\nHeb je vragen? Neem dan contact op met de planner.`,
   };
 }
 
@@ -353,6 +353,8 @@ export async function runAutoReminders(
         laatste,
         now
       );
+      // Sent: each one's older roster links lapse (2.8.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).
+      for (const o of ontvangers) houdAlleenNieuwsteLink(o.person_id, period.id, 'ROOSTER');
       results.push({ periodId: period.id, dagen: send.dagen, uitkomst: 'VERSTUURD', aantal: ontvangers.length });
     } finally {
       release();

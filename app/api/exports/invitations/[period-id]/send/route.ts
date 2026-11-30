@@ -24,6 +24,7 @@ import {
   indicatieTekst,
   invitationBericht,
   issuePeriodLinks,
+  houdAlleenNieuwsteLink,
   rememberBaseUrl,
 } from '@/lib/periodInvitations';
 import { sendVerzendlijst, verzendlijstMailConfigured } from '@/lib/verzendlijstMail';
@@ -70,7 +71,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
     const baseUrl = resolveBaseUrl(req);
     rememberBaseUrl(period.id, baseUrl);
     const targets = computeMemberTargets(period.id);
-    const berichten = issuePeriodLinks(period, baseUrl).map((link) =>
+    const links = issuePeriodLinks(period, baseUrl);
+    const berichten = links.map((link) =>
       invitationBericht(period, link.codenaam, link.personalLink, indicatieTekst(targets.get(link.personId)))
     );
     if (berichten.length === 0) return fail(400, 'EMPTY', 'Er doet niemand mee in deze periode.');
@@ -83,6 +85,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
     );
     if (!result.ok) return fail(502, 'MAIL_FAILED', result.message);
     markInvited(period.id);
+    // Sent: each one's older roster links lapse (2.8.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).
+    for (const link of links) houdAlleenNieuwsteLink(link.personId, period.id, 'ROOSTER');
     return NextResponse.json({ success: true, data: { aantal: result.aantal } });
   } catch (error) {
     return internalErrorResponse('export-invitations-send', error);
