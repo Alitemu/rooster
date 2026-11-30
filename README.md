@@ -1426,6 +1426,49 @@ telt ze als voltijd. In *Status voorkeuren* blijft ze *niet begonnen* en staat z
 op de lijst voor herinneringen. Heeft ze nog geen werkmail, laat dan de beheerder
 van de Power Automate-stroom weten dat haar herinneringen nergens heen kunnen.
 
+### Een collega die niet de hele periode in dienst is
+
+Wie een deel van de periode niet in dienst is, telt naar rato mee: alleen de
+dagen waarop de collega lid is, tellen voor het streefbereik. Dat stel je in bij
+*Personeel beheren*, als planner of als beheerder. Vakantie en andere
+afwezigheid tellen niet zo mee: die blokkeren alleen dagen.
+
+- **Aan het begin of aan het eind van de periode:** pas bij *Bewerken*
+  *Geldig vanaf* of *Geldig tot* aan.
+- **Midden in de periode:** knip het lidmaatschap in twee regels.
+  1. Kies *Bewerken* bij de collega en zet *Geldig tot* op de laatste dag vóór
+     de onderbreking.
+  2. Kies *Toevoegen* met dezelfde codenaam. Zet *Geldig vanaf* op de eerste
+     dag terug en *Geldig tot* op dezelfde einddatum als eerst. De app neemt
+     dezelfde persoon terug en maakt geen nieuwe aan. Twee regels mogen, zolang
+     ze niet overlappen.
+
+  De collega staat daarna twee keer in de lijst, bijvoorbeeld één keer als
+  *Actief* en één keer als *Begint later*. De app telt de dagen van beide regels
+  samen. Bij *Dienstdoende* staat onder de codenaam bijvoorbeeld *naar rato 67%*.
+
+Raakt de wijziging een periode met een rooster, dan vraagt de app eerst of je
+door wilt gaan. Kies dan *Toch doorgaan*.
+
+**Het rooster is al voorlopig rondgestuurd?** Maak dan geen nieuw rooster: dat
+schuift de diensten van iedereen door elkaar en dan moet je opnieuw iets
+rondsturen. Pas het huidige rooster met de hand aan:
+
+1. Pas het lidmaatschap aan zoals hierboven.
+2. Kijk bij *Dienstrooster*, tabblad *Dienstdoende*. Bij de collega staat in
+   rood hoeveel diensten te veel. Daar zie je ook wie nog ruimte heeft.
+3. Verplaats de diensten die te veel zijn met *Wisselen* in het tabblad *Lijst*,
+   eerst die op dagen dat de collega niet in dienst is. De app vraagt om een
+   reden, bijvoorbeeld "niet de hele periode in dienst".
+4. Stuur niets rond. Wie de eigen link opent, ziet het aangepaste rooster.
+5. Maak het rooster later definitief zoals altijd. De mail van het definitieve
+   rooster noemt per persoon wat er sinds het voorlopige rooster is veranderd:
+   wat erbij is gekomen en wat is vervallen.
+
+Wie er een dienst bij krijgt, hoort dat pas met die mail, tenzij die zelf in de
+app kijkt. Duurt het nog even voordat het rooster definitief wordt, laat het die
+collega's dan zelf weten.
+
 ### Teststrategie
 
 Uit CLAUDE.md: "Eén regel = één test die bewijst dat hij niet gebroken kan
