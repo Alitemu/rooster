@@ -32,7 +32,7 @@ const clean = (file: string) => {
   for (const f of [file, `${file}-wal`, `${file}-shm`]) fs.rmSync(f, { force: true });
 };
 
-const VERSIES = ['0.2.0', '0.11.0', '1.0.1', '1.3.0'];
+const VERSIES = ['0.2.0', '0.11.0', '1.0.1', '1.3.0', '2.7.0'];
 
 describe('a database from an older version, through the start of today', () => {
   const fresh = tmp('vers');
