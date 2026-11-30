@@ -30,7 +30,7 @@ const leeg = (periodId: string): OnderdelenWaarde => ({
   adresVoor: (k) => withBasePath(`/planner/period/${periodId}?onderdeel=${ADRES[k]}`),
 });
 
-async function json(adres: string): Promise<{ data?: unknown } | null> {
+async function vraag(adres: string): Promise<{ data?: unknown } | null> {
   try {
     const res = await fetch(adres);
     return res.ok ? await res.json() : null;
@@ -47,12 +47,12 @@ export function usePeriodeOnderdelen(periodId: string | null): Stand | null {
     let actueel = true;
     (async () => {
       const [periode, dashboard, mail, ik, lege, voorstellen] = await Promise.all([
-        json(withBasePath(`/api/periods/${periodId}`)),
-        json(withBasePath(`/api/planner/period/${periodId}/dashboard`)),
-        json(withBasePath('/api/planner/mail-settings')),
-        json(withBasePath('/api/auth/me')),
-        json(withBasePath(`/api/planner/period/${periodId}/unfilled-slots/count`)),
-        json(withBasePath(`/api/planner/period/${periodId}/rebalance-suggestions`)),
+        vraag(withBasePath(`/api/periods/${periodId}`)),
+        vraag(withBasePath(`/api/planner/period/${periodId}/dashboard`)),
+        vraag(withBasePath('/api/planner/mail-settings')),
+        vraag(withBasePath('/api/auth/me')),
+        vraag(withBasePath(`/api/planner/period/${periodId}/unfilled-slots/count`)),
+        vraag(withBasePath(`/api/planner/period/${periodId}/rebalance-suggestions`)),
       ]);
       const d = dashboard?.data as
         | {
