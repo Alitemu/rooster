@@ -18,6 +18,7 @@ import { clearParttimeCheck, markSubmissionStarted } from '@/lib/submissionStatu
 import { writePreferencesBackup } from '@/lib/preferencesBackup';
 import { buildDeadlinePassedWarning } from '@/lib/periodInputGate';
 import { isValidIsoDate } from '@/lib/isoDate';
+import { NIET_IN_DIENST, nietInDienstDichtMelding, nietInDienstGeslotenPeriode } from '@/lib/nietInDienst';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 
 interface UpdateAbsenceRequest {
@@ -70,7 +71,8 @@ export async function PATCH(
     }
 
     if (body.soort) {
-      const validSoorten = ['VAKANTIE', 'CONGRES', 'OVERIG'];
+      // Niet in dienst (2.9.0): days off the dekking, lib/nietInDienst.ts. Onderwijs is the AIOS's own.
+      const validSoorten = ['VAKANTIE', 'CONGRES', 'OVERIG', 'NIET_IN_DIENST'];
       if (!validSoorten.includes(body.soort)) {
         const response: ApiErrorResponse = {
           success: false,
@@ -125,6 +127,20 @@ export async function PATCH(
         error: { code: 'INVALID_RANGE', message: '"Van" moet vóór of op "Tot en met" liggen' },
       };
       return NextResponse.json(response, { status: 400 });
+    }
+
+    // Niet in dienst changes the streefbereik: changed only while the periods it touches take preferences
+    // (lib/nietInDienst.ts), the old days and the new ones. A note alone changes nothing.
+    const nieuwSoort = updates.soort ?? absence.soort;
+    const dagenOfSoortAnders = newVanDatum !== absence.van_datum || newTotDatum !== absence.tot_datum || nieuwSoort !== absence.soort;
+    if (dagenOfSoortAnders && (absence.soort === NIET_IN_DIENST || nieuwSoort === NIET_IN_DIENST)) {
+      const dicht =
+        (absence.soort === NIET_IN_DIENST ? nietInDienstGeslotenPeriode(id, absence.van_datum, absence.tot_datum) : null) ??
+        (nieuwSoort === NIET_IN_DIENST ? nietInDienstGeslotenPeriode(id, newVanDatum, newTotDatum) : null);
+      if (dicht) {
+        const response: ApiErrorResponse = { success: false, error: { code: 'NIET_IN_DIENST_DICHT', message: nietInDienstDichtMelding(dicht) } };
+        return NextResponse.json(response, { status: 409 });
+      }
     }
 
     // Build UPDATE statement dynamically
@@ -214,14 +230,24 @@ export async function DELETE(
     // wiped even though the final DELETE (correctly scoped to this person)
     // would then no-op.
     const absence = db
-      .prepare(`SELECT id FROM dienstrooster_absence WHERE id = ? AND person_id = ?`)
-      .get(absenceId, id);
+      .prepare(`SELECT id, soort, van_datum, tot_datum FROM dienstrooster_absence WHERE id = ? AND person_id = ?`)
+      .get(absenceId, id) as { id: string; soort: string; van_datum: string; tot_datum: string } | undefined;
     if (!absence) {
       const response: ApiErrorResponse = {
         success: false,
         error: { code: 'ABSENCE_NOT_FOUND', message: 'Afwezigheid niet gevonden' },
       };
       return NextResponse.json(response, { status: 404 });
+    }
+
+    // The staff member takes Niet in dienst back only while the period takes preferences; the planner
+    // always can (2.9.0, Status voorkeuren).
+    if (absence.soort === NIET_IN_DIENST && !requirePlannerAccess(auth)) {
+      const dicht = nietInDienstGeslotenPeriode(id, absence.van_datum, absence.tot_datum);
+      if (dicht) {
+        const response: ApiErrorResponse = { success: false, error: { code: 'NIET_IN_DIENST_DICHT', message: nietInDienstDichtMelding(dicht) } };
+        return NextResponse.json(response, { status: 409 });
+      }
     }
 
     // All three together. Releasing the availability rows has to happen
@@ -263,7 +289,10 @@ export async function DELETE(
       data: { deleted: true },
     };
 
-    writeOnBehalfAuditLog(requirePlannerAccess(auth) ? auth!.userId : null, id, { wijziging: 'afwezigheid verwijderd door planner' });
+    // Niet in dienst gives the days back to the dekking (2.9.0): the log says so by name.
+    writeOnBehalfAuditLog(requirePlannerAccess(auth) ? auth!.userId : null, id, {
+      wijziging: absence.soort === 'NIET_IN_DIENST' ? 'niet in dienst weggehaald door planner' : 'afwezigheid verwijderd door planner',
+    });
     return NextResponse.json(response);
   } catch (error) {
     return internalErrorResponse('absence-delete', error);

@@ -433,7 +433,7 @@ async function createTables() {
       van_datum TEXT NOT NULL,
       tot_datum TEXT NOT NULL,
       soort TEXT NOT NULL
-        CHECK(soort IN ('VAKANTIE', 'CONGRES', 'ONDERWIJS', 'OVERIG')),
+        CHECK(soort IN ('VAKANTIE', 'CONGRES', 'ONDERWIJS', 'OVERIG', 'NIET_IN_DIENST')),
       notitie TEXT,
       aangemaakt_door TEXT NOT NULL REFERENCES dienstrooster_person(id),
       aangemaakt_op TEXT NOT NULL
@@ -846,24 +846,25 @@ function applyMissingColumns() {
 }
 
 /**
- * The absence table of a database the seed built before 0.109.0 only allows
- * three soorten: a CHECK cannot be altered, so the table is made again with
- * the new one (onderwijs), rows kept. Migration 0036 does the same for a
- * database the migrations built. Nothing to do once the table allows it.
+ * The absence table's CHECK on soort, widened twice: onderwijs (0.109.0, the AIOS) and niet in dienst
+ * (2.9.0, the achterwacht). A CHECK cannot be altered, so the table is made again with the full list,
+ * rows kept. Migrations 0036 and 0040 do the same for a database the migrations built. Nothing to do once
+ * the table allows every soort.
  */
+const ABSENCE_SOORTEN = "'VAKANTIE', 'CONGRES', 'ONDERWIJS', 'OVERIG', 'NIET_IN_DIENST'";
 function repairAbsenceSoort() {
   const rij = db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'dienstrooster_absence'`).get() as { sql: string } | undefined;
-  if (!rij || rij.sql.includes('ONDERWIJS')) return;
+  if (!rij || rij.sql.includes('NIET_IN_DIENST')) return;
   // The table as it is, with only the CHECK widened and every column it has copied: a column added later
   // (LATER_COLUMNS runs first) must not drop out of a fixed list.
   const nieuweSql = rij.sql
-    .replace(/'CONGRES',\s*'OVERIG'/, "'CONGRES', 'ONDERWIJS', 'OVERIG'")
+    .replace(/'VAKANTIE',\s*'CONGRES',\s*('ONDERWIJS',\s*)?'OVERIG'/, ABSENCE_SOORTEN)
     .replace(/^CREATE TABLE\s+(IF NOT EXISTS\s+)?[`"]?dienstrooster_absence[`"]?/i, 'CREATE TABLE __new_dienstrooster_absence');
-  if (!nieuweSql.includes('ONDERWIJS') || !nieuweSql.includes('__new_dienstrooster_absence')) {
-    throw new Error('dienstrooster_absence has a definition this repair does not know: soort onderwijs cannot be added');
+  if (!nieuweSql.includes('NIET_IN_DIENST') || !nieuweSql.includes('__new_dienstrooster_absence')) {
+    throw new Error('dienstrooster_absence has a definition this repair does not know: soort niet in dienst cannot be added');
   }
   const kolommen = (db.prepare('PRAGMA table_info(dienstrooster_absence)').all() as Array<{ name: string }>).map((c) => `"${c.name}"`).join(', ');
-  console.log('  Making dienstrooster_absence again with the soort onderwijs');
+  console.log('  Making dienstrooster_absence again with every soort');
   db.pragma('foreign_keys = OFF');
   try {
     db.transaction(() => {

@@ -14,6 +14,7 @@ import { loadPeriodProgress, type PeriodProgressRow } from '@/lib/periodProgress
 import { computeMemberTargets } from '@/lib/rosterBands';
 import { isAiosPeriod } from '@/lib/aiosPeriod';
 import { streefbereikRij, type StreefbereikRij } from '@/lib/streefbereikPerPersoon';
+import { nietInDienstRanges, type NietInDienstRange } from '@/lib/nietInDienst';
 import type { ApiSuccessResponse } from '@/types';
 
 interface PersonProgress extends PeriodProgressRow {
@@ -21,6 +22,8 @@ interface PersonProgress extends PeriodProgressRow {
   laatste_herinnering_op: string | null;
   // What this person should get, saldo included (2.2.0, lib/streefbereikPerPersoon.ts). The achterwacht's.
   streefbereik: StreefbereikRij | null;
+  // The days they said they are not in service in this period (2.9.0): shown, and the planner can remove them.
+  niet_in_dienst: Array<Omit<NietInDienstRange, 'person_id'>>;
 }
 
 export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
@@ -48,9 +51,20 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
 
     const laatste = lastRemindedAt(periodId);
     const targets = isAiosPeriod(periodId) ? null : computeMemberTargets(periodId);
-    const progress = loadPeriodProgress(periodId).map((p) => {
+    const rijen = loadPeriodProgress(periodId);
+    const periode = db.prepare('SELECT start_datum, eind_datum FROM dienstrooster_schedule_period WHERE id = ?').get(periodId) as {
+      start_datum: string;
+      eind_datum: string;
+    };
+    const nid = isAiosPeriod(periodId) ? [] : nietInDienstRanges(rijen.map((p) => p.person_id), periode.start_datum, periode.eind_datum);
+    const progress: PersonProgress[] = rijen.map((p) => {
       const target = targets?.get(p.person_id);
-      return { ...p, laatste_herinnering_op: laatste.get(p.person_id) ?? null, streefbereik: target ? streefbereikRij(target) : null };
+      return {
+        ...p,
+        laatste_herinnering_op: laatste.get(p.person_id) ?? null,
+        streefbereik: target ? streefbereikRij(target) : null,
+        niet_in_dienst: nid.filter((r) => r.person_id === p.person_id).map(({ id, van_datum, tot_datum }) => ({ id, van_datum, tot_datum })),
+      };
     });
 
     const response: ApiSuccessResponse<PersonProgress[]> = {

@@ -161,6 +161,8 @@ describe('the date for definitief before the voorlopig roster goes out', () => {
       expect(b.tekst).toContain('Daarna wordt het rooster definitief gemaakt.');
       expect(b.tekst).not.toContain('ongeveer twee weken');
       expect(b.tekst).toContain(LINK_VERVANGT.ROOSTER);
+      // The warning stays right under the link, as before 2.8.0; the new sentence comes after it.
+      expect(b.tekst).toMatch(/\/person\/\S+\n\nDeze link is alleen voor jou\. Stuur hem niet door\.\n\n/);
     }
     expect(veld(p).voorlopig_gemaild_op).not.toBeNull();
   });

@@ -49,7 +49,16 @@ const SOORT_LABEL: Record<string, string> = {
   VAKANTIE: 'Vakantie',
   CONGRES: 'Congres/cursus',
   OVERIG: 'Overig',
+  NIET_IN_DIENST: 'Niet in dienst',
 };
+
+/**
+ * Under the form when Niet in dienst is chosen (2.9.0): the one soort that changes the streefbereik, so
+ * the staff member reads what it does before saving it (lib/nietInDienst.ts).
+ */
+export const NIET_IN_DIENST_UITLEG =
+  'Niet in dienst is voor dagen waarop je geen achterwacht doet omdat je niet in dienst bent, bijvoorbeeld bij onbetaald verlof of een detachering. ' +
+  'Je streefbereik wordt dan naar rato kleiner. Bij vakantie, congres of overig blijft je streefbereik gelijk. De planner ziet het en kan het weghalen.';
 
 /**
  * A new absence starts without dates (1.5.0). It started on the whole
@@ -161,7 +170,8 @@ export function AbsenceManager({
         <p className="text-sm text-neutral-600">
           Vakantie, ziekte of ander verlof: geef de periode hier op, dan worden die dagen automatisch
           geblokkeerd. Het rooster haalt vakantie nergens anders vandaan. Controleer daarna in de kalender
-          hieronder of de juiste dagen geblokkeerd zijn.
+          hieronder of de juiste dagen geblokkeerd zijn. Ben je een tijd niet in dienst? Kies dan de soort
+          Niet in dienst.
         </p>
       </div>
 
@@ -285,6 +295,11 @@ export function AbsenceManager({
               />
             </div>
           </div>
+          {form.soort === 'NIET_IN_DIENST' && (
+            <p className="text-xs text-blue-900 bg-blue-50 border border-blue-200 rounded p-2" data-testid="niet-in-dienst-uitleg">
+              {NIET_IN_DIENST_UITLEG}
+            </p>
+          )}
           {form.van_datum && form.tot_datum && form.van_datum > form.tot_datum && (
             <p className="text-xs text-red-600">&quot;Van&quot; moet vóór of op &quot;Tot en met&quot; liggen</p>
           )}

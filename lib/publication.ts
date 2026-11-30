@@ -137,8 +137,8 @@ Kijk je diensten goed na. ${
         ? deadlineZinVoorlopig(period.definitief_deadline, contact)
         : `Klopt er iets niet? Laat het de planner zo snel mogelijk weten${contact ? `: mail naar ${contact}` : ''}. Zonder reactie wordt dit rooster over ongeveer twee weken definitief. Je krijgt dan nog een bericht.`
     }
-${personalLink ? `\nJe rooster in de app:\n${personalLink}\n\n${LINK_VERVANGT.ROOSTER}\n` : ''}
-Deze link is alleen voor jou. Stuur hem niet door.`,
+${personalLink ? `\nJe rooster in de app:\n${personalLink}\n` : ''}
+Deze link is alleen voor jou. Stuur hem niet door.${personalLink ? `\n\n${LINK_VERVANGT.ROOSTER}` : ''}`,
   };
 }
 
@@ -169,8 +169,8 @@ Het rooster voor ${period.naam} is nu definitief. ${dienstenBlok(eigen)}
 ${wijzigingen}
 
 Wil je later toch een dienst ruilen? Dat kan via de app.
-${personalLink ? `\nJe rooster in de app:\n${personalLink}\n\n${LINK_VERVANGT.ROOSTER}\n` : ''}
-Deze link is alleen voor jou. Stuur hem niet door.`,
+${personalLink ? `\nJe rooster in de app:\n${personalLink}\n` : ''}
+Deze link is alleen voor jou. Stuur hem niet door.${personalLink ? `\n\n${LINK_VERVANGT.ROOSTER}` : ''}`,
   };
 }
 

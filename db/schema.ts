@@ -119,8 +119,8 @@ export const absence = sqliteTable(
     van_datum: text('van_datum').notNull(), // ISO date
     tot_datum: text('tot_datum').notNull(), // ISO date
     soort: text('soort', {
-      enum: ['VAKANTIE', 'CONGRES', 'ONDERWIJS', 'OVERIG'],
-    }).notNull(),
+      enum: ['VAKANTIE', 'CONGRES', 'ONDERWIJS', 'OVERIG', 'NIET_IN_DIENST'],
+    }).notNull(), // NIET_IN_DIENST (2.9.0, achterwacht): days not in service, off the dekking (lib/nietInDienst.ts)
     notitie: text('notitie'), // Optional, no sensitive data allowed
     aangemaakt_door: text('aangemaakt_door').notNull().references(() => person.id),
     aangemaakt_op: text('aangemaakt_op').notNull().$defaultFn(() => new Date().toISOString()),

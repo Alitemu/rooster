@@ -8,7 +8,7 @@ Voor een heel AIOS-kwartaal stap voor stap staat er ook
 `docs/aios-testdraaiboek.md`. Welke geautomatiseerde tests je wanneer draait,
 staat in `docs/teststrategie.md`.
 
-Dit stappenplan hoort bij versie 2.8.0. Reken op drie tot vier uur. Gebruik de
+Dit stappenplan hoort bij versie 2.9.0. Reken op drie tot vier uur. Gebruik de
 testinstallatie, nooit productie. Mail staat daar uit (`MAIL_UITGESCHAKELD=true`),
 dus er gaat niets echt weg.
 
@@ -220,6 +220,23 @@ dus er gaat niets echt weg.
 - [ ] **D4.** Afwezigheid opgeven en weer weghalen. De datums zijn eerst leeg. Na
   een begindatum staat de einddatum op de dag erna. Parttimedagen kloppen met
   de factor in *Personeel beheren*.
+- [ ] **D5.** Als medewerker in een open periode: kies bij *Afwezigheid opgeven* de
+  soort *Niet in dienst* voor de helft van de periode. Je ziet: onder het
+  formulier staat uitgelegd dat het streefbereik naar rato kleiner wordt. Na
+  *Toevoegen* zijn die dagen geblokkeerd. Als planner bij *Status voorkeuren*:
+  onder de codenaam staat *Niet in dienst* met de datums, en het streefbereik
+  van deze persoon is ongeveer de helft van dat van de anderen. Kies
+  *Weghalen* en dan *Ja, weghalen*. Je ziet: het streefbereik is weer zoals
+  dat van de anderen.
+- [ ] **D6.** Zet de deadline van de periode in het verleden en probeer als
+  medewerker opnieuw *Niet in dienst* op te geven. Je ziet: een melding dat
+  het alleen kan zolang je voorkeuren kunt opgeven. Vakantie kan nog wel.
+- [ ] **D7.** Bij *Personeel beheren*: kies *Codenaam wijzigen* bij een staflid en
+  geef een andere codenaam. Je ziet: de nieuwe codenaam in de lijst en een
+  melding dat je de codenaam ook in het Excelbestand van de mailflow moet
+  aanpassen. Probeer de codenaam van een ander staflid in kleine letters en
+  *Planner*. Je ziet: beide worden geweigerd. Open bovenaan *Een collega die
+  niet de hele periode in dienst is*: de uitleg staat er.
 
 ## Blok E. AIOS: een kwartaal
 

@@ -14,6 +14,7 @@
 import { db } from '@/db/client';
 import { parseISO } from '@/lib/holidays';
 import { combinedMembership } from '@/lib/coverageFactor';
+import { laadNietInDienst } from '@/lib/nietInDienst';
 import { afgeleideDeelnamefactor, bevrorenFactoren, laadParttimePatronen } from '@/lib/deelnamefactor';
 import { getFellowIds, releasedWeekendDays } from '@/lib/fellows';
 
@@ -170,13 +171,15 @@ export interface PeriodMember {
  */
 export function combineMemberships<R extends MembershipRow>(
   rows: R[],
-  period: { start_datum: string; eind_datum: string }
+  period: { start_datum: string; eind_datum: string },
+  /** Per person the days not in service (lib/nietInDienst.ts), off their dekking. */
+  nietInDienst: ReadonlyMap<string, ReadonlySet<string>> = new Map()
 ): Array<PeriodMember & Omit<R, keyof MembershipRow>> {
   const byPerson = new Map<string, R[]>();
   for (const row of rows) byPerson.set(row.id, [...(byPerson.get(row.id) ?? []), row]);
   return [...byPerson.values()].map((own) => {
     const { id, deelnamefactor: _f, geldig_vanaf: _v, geldig_tot: _t, ...rest } = own[own.length - 1];
-    return { ...rest, id, ...combinedMembership(own, period.start_datum, period.eind_datum) };
+    return { ...rest, id, ...combinedMembership(own, period.start_datum, period.eind_datum, nietInDienst.get(id)) };
   });
 }
 
@@ -222,7 +225,9 @@ export function loadPeriodMembers(
         r.geldig_tot < period.eind_datum ? r.geldig_tot : period.eind_datum
       ),
     })),
-    period
+    period,
+    // The days someone said they are not in service count as days outside their membership (2.9.0).
+    laadNietInDienst([...new Set(rows.map((r) => r.id))], period.start_datum, period.eind_datum)
   );
 }
 

@@ -627,3 +627,35 @@ bottom of "2 of 3" ends left of the middle, on the top right of it, one too many
 The last column says per kind `uitkomst`: "goed", "1 te veel", "2 tekort" (a fellow's weekend has no box and
 no shortfall). Feestdag has no box and no arrow, the planner's choice.
 
+## Niet in dienst (2.9.0)
+
+The planner's wish: a staff member of the achterwacht enters days they are not in service (unpaid leave, a
+secondment) as an absence of soort NIET_IN_DIENST. Those days count as days outside their membership:
+combinedMembership (lib/coverageFactor.ts) takes them off each membership's days, so dekking drops exactly as
+a Geldig vanaf on the first day back would, and with it their basis (scaledBandForMember) and the effective
+headcount, so the others share the rest. loadPeriodMembers reads them (lib/nietInDienst.ts laadNietInDienst),
+so the solver, the targets, the publication check, carry-over and Status voorkeuren never count a person
+differently. The days are also blocked like every absence (lib/absenceSync.ts).
+
+- Without one, every result is what it was: the fourth argument is an empty set (lib/nietInDienst.test.ts holds
+  that with fast-check). VAKANTIE, CONGRES and OVERIG never touch the dekking. ONDERWIJS stays the AIOS's.
+- Only while the period takes preferences (the planner's choice): a range that touches a period of their
+  achterwacht pool past its deadline, closed or with a roster is refused when added, changed or taken back by the
+  staff member (409 NIET_IN_DIENST_DICHT, nietInDienstGeslotenPeriode); the planner on their behalf neither
+  adds it then (Geldig vanaf/tot are for that). A note alone may change.
+- The planner sees each range in Status voorkeuren (GET .../progress, `niet_in_dienst`) and can remove it at
+  any time; the log says "niet in dienst weggehaald door planner". Removed in a generated period, its days stay
+  blocked as a plain block, like any absence (removeAbsenceAvailability).
+- Dekking is not frozen at generation (only the deelnamefactor is, lib/deelnamefactor.ts): a range removed
+  after the roster is made changes the targets the publication check judges by, as a changed membership does.
+
+## Een codenaam wijzigen (2.9.0)
+
+PATCH /api/planner/pool/[id]/members/[membershipId]/codenaam (lib/codenaamWijzigen.ts), planner and
+beheerder, the achterwacht's pools only. A DEELNEMER only; validateCodenaam as at Toevoegen; unique without
+regard to capitals (lib/poolLeden.ts reuses a person that way); never Planner, the flow's row for the
+planner's mails. Written to the audit log with the old and the new codenaam. Everything the app keeps hangs on
+the person's id, so links, sessions, preferences, rosters and saldo stay. The mail flow's Excel list maps
+codenaam to address: the screen tells the planner to change it there too. Files already downloaded or
+mailed keep the old codenaam.
+

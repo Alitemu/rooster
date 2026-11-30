@@ -86,7 +86,7 @@ async function deliver(mail: Mail): Promise<Delivery> {
   // which older versions stored it in.
   const baseUrl = mailBaseUrl(melding.periodId);
   const link = baseUrl
-    ? `${melding.linkIntro}\n${issuePersonLink(melding.personId, melding.periodId, baseUrl, 'RUIL')}\n\n${LINK_VERVANGT.RUIL}\n\n${LINK_WAARSCHUWING}`
+    ? `${melding.linkIntro}\n${issuePersonLink(melding.personId, melding.periodId, baseUrl, 'RUIL')}\n\n${LINK_WAARSCHUWING}\n\n${LINK_VERVANGT.RUIL}`
     : 'Open Dienstrooster via de persoonlijke link uit je uitnodiging.';
   const placeholders = { ...melding.placeholders, link };
   const rendered =

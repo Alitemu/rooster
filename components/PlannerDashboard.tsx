@@ -49,6 +49,7 @@ import { volgendeStap, type StapDoel } from '@/lib/volgendeStap';
 import { ADRES, actiefOnderdeel, onderdeelVanStap, onderdelenInLijst, periodeOnderdelen, roosterStand, sleutelUitAdres, startOnderdeel, type OnderdeelSleutel } from '@/lib/periodeIndeling';
 import { OnderdelenMenu, PeriodeInKop, toonOnderdeel, type OnderdelenWaarde } from './PeriodeOnderdelen';
 import { InPlek } from './InPlek';
+import { DatumTekst } from './DatumVeld';
 
 interface PersonProgress {
   person_id: string;
@@ -63,6 +64,8 @@ interface PersonProgress {
   laatste_herinnering_op: string | null;
   // What this person should get, saldo included (2.2.0).
   streefbereik?: StreefbereikRij | null;
+  // The days they said they are not in service (2.9.0, lib/nietInDienst.ts): off their dekking.
+  niet_in_dienst?: Array<{ id: string; van_datum: string; tot_datum: string }>;
 }
 
 interface ImbalanceItem {
@@ -533,6 +536,26 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
 
   // The planner may change who is a fellow (lib/fellows.ts) until the
   // roster is generated; the participant only until the deadline.
+  // Niet in dienst weghalen (2.9.0): asked once more, it changes the streefbereik of everyone.
+  const [nidWeg, setNidWeg] = useState<string | null>(null);
+  const handleNietInDienstWeg = async (personId: string, absenceId: string) => {
+    setSubmittingFor(personId);
+    setActionError(null);
+    try {
+      const res = await fetch(withBasePath(`/api/person/${personId}/absences/${absenceId}`), { method: 'DELETE' });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error?.message || 'Weghalen mislukt');
+      }
+      setNidWeg(null);
+      await loadData();
+    } catch (err) {
+      setActionError({ personId, message: foutTekst(err, 'Weghalen mislukt') });
+    } finally {
+      setSubmittingFor(null);
+    }
+  };
+
   const handleToggleFellow = async (personId: string, fellow: boolean) => {
     setSubmittingFor(personId);
     setActionError(null);
@@ -1046,6 +1069,36 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
                       {person.codenaam}
                     </Link>
                     {person.is_fellow ? <FellowBadge /> : null}
+                    {(person.niet_in_dienst ?? []).map((r) => (
+                      <div key={r.id} className="mt-1 text-xs font-normal text-neutral-700" data-testid="niet-in-dienst">
+                        <span className="inline-block px-1.5 py-0.5 rounded border border-neutral-400 bg-neutral-100">
+                          Niet in dienst <DatumTekst iso={r.van_datum} /> t/m <DatumTekst iso={r.tot_datum} />
+                        </span>
+                        {nidWeg === r.id ? (
+                          <span className="block mt-1">
+                            Weghalen? Het streefbereik telt die dagen dan weer mee.{' '}
+                            <button
+                              onClick={() => handleNietInDienstWeg(person.person_id, r.id)}
+                              disabled={submittingFor === person.person_id}
+                              className="font-medium text-red-700 hover:underline disabled:opacity-50"
+                            >
+                              Ja, weghalen
+                            </button>{' '}
+                            <button onClick={() => setNidWeg(null)} className="font-medium text-neutral-700 hover:underline">
+                              Nee
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => setNidWeg(r.id)}
+                            className="ml-2 font-medium text-red-700 hover:underline"
+                            aria-label={`Niet in dienst van ${person.codenaam} weghalen`}
+                          >
+                            Weghalen
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </td>
                   <td className="px-3 py-2">
                     {!person.submission_status || person.submission_status === 'NIET_BEGONNEN' ? (

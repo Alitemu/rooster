@@ -17,7 +17,7 @@
  * percentage.
  */
 
-import { parseISO } from './holidays';
+import { addDays, parseISO } from './holidays';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -62,16 +62,40 @@ export function computeCoverageFactor(
  * exactly as computeCoverageFactor always did, and a factor all of them
  * share is kept as it is.
  */
+/**
+ * The days of [periodStart, periodEnd] someone is not in service (2.9.0, absence soort NIET_IN_DIENST, the
+ * achterwacht's only): every day of every range, clipped to the period, each day once however many ranges
+ * hold it.
+ */
+export function nietInDienstDagen(ranges: ReadonlyArray<{ van_datum: string; tot_datum: string }>, periodStart: string, periodEnd: string): Set<string> {
+  const dagen = new Set<string>();
+  for (const r of ranges) {
+    const van = r.van_datum > periodStart ? r.van_datum : periodStart;
+    const tot = r.tot_datum < periodEnd ? r.tot_datum : periodEnd;
+    for (let d = van; d <= tot; d = addDays(d, 1)) dagen.add(d);
+  }
+  return dagen;
+}
+
 export function combinedMembership(
   memberships: Array<{ geldig_vanaf: string; geldig_tot: string; deelnamefactor: number | null }>,
   periodStart: string,
-  periodEnd: string
+  periodEnd: string,
+  /**
+   * The days not in service (nietInDienstDagen): off each membership's days, as if the membership had a gap
+   * there, so they lower dekking exactly as a later Geldig vanaf would (2.9.0, the planner's wish: "het
+   * telt mee voor de ratio"). Empty, everything is as it always was.
+   */
+  nietInDienst: ReadonlySet<string> = new Set()
 ): { dekking: number; deelnamefactor: number } {
   const periodDays = inclusiveDayCount(parseISO(periodStart), parseISO(periodEnd));
   let days = 0;
   let weighted = 0;
   for (const m of memberships) {
-    const d = overlapDayCount(m.geldig_vanaf, m.geldig_tot, periodStart, periodEnd);
+    let d = overlapDayCount(m.geldig_vanaf, m.geldig_tot, periodStart, periodEnd);
+    for (const dag of nietInDienst) {
+      if (dag >= m.geldig_vanaf && dag <= m.geldig_tot && dag >= periodStart && dag <= periodEnd) d -= 1;
+    }
     days += d;
     weighted += d * (m.deelnamefactor ?? 1);
   }

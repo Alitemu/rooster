@@ -655,6 +655,8 @@ te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
 
+**Vanaf versie 2.9.0** kan een staflid bij *Afwezigheid opgeven* de soort *Niet in dienst* kiezen, voor dagen waarop het niet in dienst is (bijvoorbeeld onbetaald verlof of een detachering). Die dagen tellen niet mee als dagen in de periode, net als buiten *Geldig vanaf/tot*: het streefbereik van dat staflid wordt naar rato kleiner en de anderen nemen de rest. Vakantie, congres en overig blokkeren alleen dagen, zoals altijd. *Niet in dienst* kan alleen zolang de periode voorkeuren aanneemt. Je ziet het bij *Status voorkeuren* onder de codenaam en kunt het daar weghalen. Bij *Personeel beheren* kun je nu ook de codenaam van een staflid wijzigen met *Codenaam wijzigen*. Alleen een andere codenaam, nooit een echte naam. Links, voorkeuren, roosters en saldo blijven bij dezelfde persoon. Pas de codenaam ook aan in het Excelbestand van de mailflow, anders komt de mail niet aan. Bovenaan *Personeel beheren* staat nu uitgelegd wat je doet met een collega die niet de hele periode in dienst is.
+
 **Vanaf versie 2.8.0** vul je bij *Voorlopig publiceren* de datum in waarop je het rooster definitief maakt. In de mail en in ieders rooster staat die datum als deadline voor opmerkingen en fouten. Is de datum voorbij, dan zegt *Volgende stap* dat en krijg je een herinnering per mail. Het rooster wordt nooit vanzelf definitief: dat doe je zelf. Trek je een gepubliceerd rooster in, dan krijgt iedereen die de mail met het rooster kreeg een mail dat het is ingetrokken. Per persoon per periode werken er nu hoogstens twee persoonlijke links: de nieuwste voor het rooster en de nieuwste uit een mail over ruilen. Een oudere link vervalt zodra de mail met de nieuwe is verstuurd. Dat staat ook onder elke link in de mail. Bij *Persoonlijke links* zie je van elke link welk soort het is en of hij vervangen is. *Link kwijt?* voegt een link toe zonder oudere te laten vervallen.
 
 **Vanaf versie 2.7.0** klik je in *Dienstdoende* op een codenaam om naar de pagina van die persoon te gaan. Daar staan bovenaan de diensten van die persoon in deze periode, met *Wisselen* en *Niemand toewijzen* zoals in het tabblad *Lijst*. Dat kan ook vóór het voorlopig publiceren. Daaronder staan zoals altijd de voorkeuren. Komt iemand door een wissel buiten het eigen streefbereik, dan zegt de app dat na de wissel, bijvoorbeeld *staf07 heeft nu 1 avonddienst meer dan het eigen bereik (2 of 3)*. De wissel gaat wel door. Dat geldt ook voor *Wisselen* in het tabblad *Lijst*. Op de pagina van één persoon, bij *Lege diensten aanvullen*, bij *Eerdere toewijzingen* en bij *Personeel beheren* (geopend vanaf de periode) blijft de lijst met onderdelen links staan. De periode staat daar ook in de blauwe balk. De oude indeling van de periodepagina, met de klapbare onderdelen, is uit de app gehaald.
@@ -1435,7 +1437,11 @@ van de Power Automate-stroom weten dat haar herinneringen nergens heen kunnen.
 Wie een deel van de periode niet in dienst is, telt naar rato mee: alleen de
 dagen waarop de collega lid is, tellen voor het streefbereik. Dat stel je in bij
 *Personeel beheren*, als planner of als beheerder. Vakantie en andere
-afwezigheid tellen niet zo mee: die blokkeren alleen dagen.
+afwezigheid tellen niet zo mee: die blokkeren alleen dagen. Vanaf 2.9.0 kan
+de collega het ook zelf opgeven met de soort *Niet in dienst* bij
+*Afwezigheid opgeven*, zolang de periode voorkeuren aanneemt. Dat telt op
+dezelfde manier. Je ziet het bij *Status voorkeuren* en kunt het daar
+weghalen.
 
 - **Aan het begin of aan het eind van de periode:** pas bij *Bewerken*
   *Geldig vanaf* of *Geldig tot* aan.

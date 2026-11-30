@@ -21,6 +21,7 @@ import { clearParttimeCheck, markSubmissionStarted } from '@/lib/submissionStatu
 import { writePreferencesBackup } from '@/lib/preferencesBackup';
 import { buildDeadlinePassedWarning } from '@/lib/periodInputGate';
 import { isValidIsoDate } from '@/lib/isoDate';
+import { NIET_IN_DIENST, nietInDienstDichtMelding, nietInDienstGeslotenPeriode } from '@/lib/nietInDienst';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 
 interface Absence {
@@ -42,7 +43,7 @@ interface Absence {
 interface CreateAbsenceRequest {
   van_datum: string; // ISO date
   tot_datum: string; // ISO date
-  soort: string; // VAKANTIE, CONGRES, OVERIG
+  soort: string; // VAKANTIE, CONGRES, OVERIG, NIET_IN_DIENST
   notitie?: string;
 }
 
@@ -171,7 +172,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       return NextResponse.json(response, { status: 400 });
     }
 
-    const validSoorten = ['VAKANTIE', 'CONGRES', 'OVERIG'];
+    // Niet in dienst (2.9.0): days off the dekking, lib/nietInDienst.ts. Onderwijs is the AIOS's own.
+    const validSoorten = ['VAKANTIE', 'CONGRES', 'OVERIG', 'NIET_IN_DIENST'];
     if (!validSoorten.includes(soort)) {
       const response: ApiErrorResponse = {
         success: false,
@@ -215,6 +217,15 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
         error: { code: 'INVALID_RANGE', message: '"Van" moet vóór of op "Tot en met" liggen' },
       };
       return NextResponse.json(response, { status: 400 });
+    }
+
+    // Niet in dienst changes the streefbereik: only while the periods it touches take preferences (2.9.0).
+    if (soort === NIET_IN_DIENST) {
+      const dicht = nietInDienstGeslotenPeriode(id, van_datum, tot_datum);
+      if (dicht) {
+        const response: ApiErrorResponse = { success: false, error: { code: 'NIET_IN_DIENST_DICHT', message: nietInDienstDichtMelding(dicht) } };
+        return NextResponse.json(response, { status: 409 });
+      }
     }
 
     // Verify person exists

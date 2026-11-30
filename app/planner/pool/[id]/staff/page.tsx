@@ -312,6 +312,33 @@ export default function PoolStaffPage() {
     }
   };
 
+  // Een codenaam wijzigen (2.9.0, lib/codenaamWijzigen.ts): one row at a time; after saving, the line about
+  // the Excel list of the mail flow stays until the planner closes it.
+  const [naamWijzigen, setNaamWijzigen] = useState<{ membershipId: string; codenaam: string } | null>(null);
+  const [naamBezig, setNaamBezig] = useState(false);
+  const [naamMelding, setNaamMelding] = useState<string | null>(null);
+  const handleCodenaam = async () => {
+    if (!naamWijzigen) return;
+    setNaamBezig(true);
+    setRowError(null);
+    try {
+      const res = await fetch(withBasePath(`/api/planner/pool/${poolId}/members/${naamWijzigen.membershipId}/codenaam`), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ codenaam: naamWijzigen.codenaam }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'Wijzigen mislukt');
+      setNaamWijzigen(null);
+      setNaamMelding(data.data.excel);
+      await loadStaff({ silent: true });
+    } catch (err) {
+      setRowError({ membershipId: naamWijzigen.membershipId, message: foutTekst(err, 'Wijzigen mislukt') });
+    } finally {
+      setNaamBezig(false);
+    }
+  };
+
   const startEditMembership = (member: StaffMember) => {
     setRowError(null);
     setEditingMembershipId(member.id);
@@ -403,6 +430,35 @@ export default function PoolStaffPage() {
         <h1 className="text-2xl font-bold text-neutral-900 mt-2 mb-1">Personeel beheren</h1>
         <p className="text-neutral-600">{pool.naam}</p>
       </div>
+
+      {pool.type === 'ACHTERWACHT' && (
+        // 2.9.0 (the planner's wish): the README's explanation, where the planner does it.
+        <details className="card p-4 text-sm text-neutral-700" data-testid="uitleg-niet-hele-periode">
+          <summary className="cursor-pointer font-medium text-neutral-900">Een collega die niet de hele periode in dienst is</summary>
+          <div className="mt-3 space-y-2">
+            <p>
+              Alleen de dagen waarop iemand in dienst is, tellen voor het streefbereik. Vakantie, congres en overig tellen niet
+              zo mee: die blokkeren alleen dagen.
+            </p>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>
+                <span className="font-medium">Aan het begin of aan het eind van de periode:</span> pas bij Bewerken Geldig vanaf of
+                Geldig tot aan.
+              </li>
+              <li>
+                <span className="font-medium">Midden in de periode:</span> zet bij Bewerken Geldig tot op de laatste dag vóór de
+                onderbreking. Kies daarna Toevoegen met dezelfde codenaam en de eerste dag terug als Geldig vanaf. De app neemt dezelfde
+                persoon terug. De collega staat dan twee keer in de lijst en de dagen van beide regels tellen samen.
+              </li>
+              <li>
+                <span className="font-medium">Het staflid geeft het zelf op:</span> bij de voorkeuren kiest het staflid bij afwezigheid de
+                soort Niet in dienst. Dat telt op dezelfde manier. Je ziet het bij Status voorkeuren en kunt het daar weghalen.
+              </li>
+            </ul>
+            <p>Raakt een wijziging een periode met een rooster, dan vraagt de app eerst of je door wilt gaan.</p>
+          </div>
+        </details>
+      )}
 
       {pendingUndo && (
         <div className="card p-4 bg-blue-50 border border-blue-200 flex items-center justify-between gap-3 flex-wrap">
@@ -500,6 +556,15 @@ export default function PoolStaffPage() {
             {groepFout && (
               <div role="alert" className="bg-red-50 border border-red-200 rounded p-2 text-sm text-red-700">{groepFout}</div>
             )}
+          </div>
+        )}
+
+        {naamMelding && (
+          <div role="status" data-testid="codenaam-excel" className="bg-amber-50 border border-amber-300 rounded p-3 text-sm text-amber-900 flex items-start justify-between gap-3">
+            <p>De codenaam is gewijzigd. {naamMelding}</p>
+            <button type="button" onClick={() => setNaamMelding(null)} className="shrink-0 px-2 py-0.5 rounded border border-amber-400 bg-white text-xs font-medium">
+              Sluiten
+            </button>
           </div>
         )}
 
@@ -611,6 +676,19 @@ export default function PoolStaffPage() {
                               >
                                 Bewerken
                               </button>
+                              {pool?.type === 'ACHTERWACHT' && (
+                                <button
+                                  onClick={() => {
+                                    setRowError(null);
+                                    setNaamMelding(null);
+                                    setNaamWijzigen({ membershipId: member.id, codenaam: member.codenaam });
+                                  }}
+                                  className="text-xs font-medium text-blue-600 hover:text-blue-800"
+                                  aria-label={`Codenaam van ${member.codenaam} wijzigen`}
+                                >
+                                  Codenaam wijzigen
+                                </button>
+                              )}
                               <button
                                 onClick={() => handleRemoveMembership(member.id)}
                                 className="text-xs font-medium text-red-600 hover:text-red-800"
@@ -621,6 +699,42 @@ export default function PoolStaffPage() {
                           )}
                         </td>
                       </tr>
+                      {naamWijzigen?.membershipId === member.id && (
+                        <tr>
+                          <td colSpan={7} className="px-4 pb-3">
+                            <div className="bg-blue-50 border border-blue-200 rounded p-3 text-sm space-y-2" data-testid="codenaam-wijzigen">
+                              <label htmlFor="nieuwe-codenaam" className="block text-xs font-medium text-neutral-700">
+                                Nieuwe codenaam voor {member.codenaam}
+                              </label>
+                              <div className="flex flex-wrap gap-2">
+                                <input
+                                  id="nieuwe-codenaam"
+                                  type="text"
+                                  value={naamWijzigen.codenaam}
+                                  maxLength={40}
+                                  onChange={(e) => setNaamWijzigen({ membershipId: member.id, codenaam: e.target.value })}
+                                  className="px-2 py-1 border rounded text-sm w-48"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={handleCodenaam}
+                                  disabled={naamBezig || !naamWijzigen.codenaam.trim()}
+                                  className="px-3 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-400"
+                                >
+                                  {naamBezig ? 'Bezig…' : 'Opslaan'}
+                                </button>
+                                <button type="button" onClick={() => setNaamWijzigen(null)} className="px-3 py-1 rounded border border-neutral-300 bg-white hover:bg-neutral-50">
+                                  Annuleren
+                                </button>
+                              </div>
+                              <p className="text-xs text-neutral-700">
+                                Links, voorkeuren, roosters en saldo blijven gewoon bij deze persoon. De mailflow vindt het mailadres via de
+                                codenaam in het Excelbestand. Pas de codenaam daar dus ook aan.
+                              </p>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
                       {bevestigVraag?.membershipId === member.id && (
                         <tr>
                           <td colSpan={7} className="px-4 pb-3">

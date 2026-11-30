@@ -58,7 +58,10 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   OVERIG. Only the AIOS's screens offer ONDERWIJS; the achterwacht's routes
   and screen are not changed. A CHECK cannot be altered, so migration 0036
   makes the table again, and seed.ts repairAbsenceSoort does the same for a
-  database the seed built (upgrade-drift checks both).
+  database the seed built (upgrade-drift checks both). 2.9.0 (migration 0040,
+  the same repair, now with the full list): NIET_IN_DIENST, the achterwacht's
+  only, whose days come off the dekking (lib/nietInDienst.ts,
+  docs/development/roster-rules.md "Niet in dienst").
 - `aios_doel` (0.79.0, migration 0027) - per AIOS quarter and AIOS the
   solver's fair share (doel_punten, doel_feestdagen, and since 0.107.0,
   migration 0034, doel_nachten: NULL for a quarter made before, whose nights
