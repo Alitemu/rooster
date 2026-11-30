@@ -4,7 +4,7 @@ import { db } from '@/db/client';
 import { createTestPeriod, cleanupTestData, getBaseUrl, getPersonalLinkUrl, loginAsBeheerder, loginAsPlanner, openOnderdeel } from './setup';
 
 /**
- * 2.8.0, the planner's wishes, in the browser (the routes: app/api/planner/period/[id]/publish/mailsEnLinks.test.ts):
+ * 2.9.0, the planner's wishes, in the browser (the routes: app/api/planner/period/[id]/publish/mailsEnLinks.test.ts):
  * - the publish dialog asks for the date it becomes definitief, the participant reads it as the deadline for
  *   remarks, the planner sees it in Periode and in Volgende stap;
  * - the withdraw dialog says whether a mail goes;

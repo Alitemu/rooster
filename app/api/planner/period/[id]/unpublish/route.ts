@@ -140,7 +140,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const notificationsCreated = unpublishTx();
     swapMeldingen.forEach((m) => m.send());
 
-    // After the commit (2.8.0): a mail to everyone, when the voorlopig roster went out by mail. The period
+    // After the commit (2.9.0): a mail to everyone, when the voorlopig roster went out by mail. The period
     // row read above still holds when that was.
     const mail = await sendIngetrokkenMail(period);
 

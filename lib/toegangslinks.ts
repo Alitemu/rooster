@@ -24,9 +24,9 @@ export interface Toegangslink {
   aangemaakt_op: string;
   laatst_gebruikt_op: string | null;
   ingetrokken_op: string | null;
-  /** 2.8.0: the link for the roster or the one from a mail about a swap (lib/periodInvitations.ts LinkSoort). */
+  /** 2.9.0: the link for the roster or the one from a mail about a swap (lib/periodInvitations.ts LinkSoort). */
   soort: 'ROOSTER' | 'RUIL';
-  /** 2.8.0: set when a newer link of its kind replaced it; ingetrokken_op is set then too. */
+  /** 2.9.0: set when a newer link of its kind replaced it; ingetrokken_op is set then too. */
   vervangen_op: string | null;
   /** How many links of this person still work, for every period together. */
   werkende_links: number;

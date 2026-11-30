@@ -447,7 +447,7 @@ export default function PlannerPeriodPage() {
                 </>
               )}
             </div>
-            {/* 2.8.0: the date given when publishing; the planner makes it definitief, never the app. */}
+            {/* 2.9.0: the date given when publishing; the planner makes it definitief, never the app. */}
             {period.status === 'GEPUBLICEERD' && !period.definitief_op && period.definitief_deadline && (
               <p className="text-sm text-neutral-700" data-testid="definitief-deadline-periode">
                 Opmerkingen kunnen tot en met <DatumTekst iso={period.definitief_deadline} />. Daarna maak je het rooster definitief.

@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 
 /**
- * The screens and wiring of 2.8.0 (the planner's wishes), held in the source; the routes themselves are in
+ * The screens and wiring of 2.9.0 (the planner's wishes), held in the source; the routes themselves are in
  * app/api/planner/period/[id]/publish/mailsEnLinks.test.ts and the browser in tests/e2e/mails-en-links.e2e.ts.
  */
 const lees = (f: string) => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');

@@ -117,7 +117,7 @@ async function deliver(mail: Mail): Promise<Delivery> {
     console.error(`[melding-mail] ${templateName(melding)} not sent: ${result.message}`);
     return 'FAILED';
   }
-  // Sent: the older swap links of this person lapse (2.8.0). Only with a link in it: without an address
+  // Sent: the older swap links of this person lapse (2.9.0). Only with a link in it: without an address
   // to build one, the mail points to the invitation's link and no link was made.
   if (baseUrl) houdAlleenNieuwsteLink(melding.personId, melding.periodId, 'RUIL');
   return 'SENT';

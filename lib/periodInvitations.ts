@@ -64,7 +64,7 @@ export function rememberBaseUrl(periodId: string, baseUrl: string): void {
 }
 
 /**
- * The two kinds of personal link (2.8.0, the planner's choice): ROOSTER from the invitation, reminders,
+ * The two kinds of personal link (2.9.0, the planner's choice): ROOSTER from the invitation, reminders,
  * the roster mails, Link kwijt? and a link the beheerder makes; RUIL from the mails about a swap. Both
  * open the same page with the same rights.
  */
@@ -93,7 +93,7 @@ export function issuePersonLink(personId: string, periodId: string, baseUrl: str
 
 /**
  * After a mail with a new link went out: of this person's working links of this kind for this period
- * only the newest stays (2.8.0, the planner's rule). The others get ingetrokken_op and vervangen_op. No
+ * only the newest stays (2.9.0, the planner's rule). The others get ingetrokken_op and vervangen_op. No
  * session ends: the newest link still works, so whoever is in the app stays in (lib/auth-context.ts asks
  * for a working link of the person); only an older link can no longer log in.
  */

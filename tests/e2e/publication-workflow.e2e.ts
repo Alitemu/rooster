@@ -131,7 +131,7 @@ test.describe('Roster Publication Workflow - E2E', () => {
     await gotoPlanner(page);
     await page.getByRole('button', { name: '✅ Voorlopig publiceren' }).click();
 
-    // 2.8.0: not before the date for definitief is filled in, the deadline for remarks in the mail.
+    // 2.9.0: not before the date for definitief is filled in, the deadline for remarks in the mail.
     const publishNow = page.getByRole('button', { name: /^Voorlopig publiceren/ });
     await expect(publishNow).toBeDisabled();
     await page.getByLabel('Datum waarop je het rooster definitief maakt').fill('31-12-2099');

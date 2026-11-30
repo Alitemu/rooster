@@ -36,7 +36,7 @@ export interface PublicationPeriod {
   pool_id: string;
   start_datum: string;
   eind_datum: string;
-  /** 2.8.0: the date the roster is made definitief, the staff's deadline for remarks (lib/definitiefDeadline.ts). */
+  /** 2.9.0: the date the roster is made definitief, the staff's deadline for remarks (lib/definitiefDeadline.ts). */
   definitief_deadline?: string | null;
 }
 
@@ -214,16 +214,16 @@ export async function sendRosterMail(
     buildVerzendlijst({ soort, automatisch: false, periode: period.naam }, berichten)
   );
   if (!result.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `De e-mail is niet verstuurd: ${result.message}` };
-  // Sent: each one's older roster links lapse (2.8.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).
+  // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).
   if (baseUrl) for (const o of ontvangers) houdAlleenNieuwsteLink(o.person_id, period.id, 'ROOSTER');
-  // A withdrawal mails only after a voorlopig roster that really went out (2.8.0).
+  // A withdrawal mails only after a voorlopig roster that really went out (2.9.0).
   if (soort === 'ROOSTER_VOORLOPIG') {
     db.prepare('UPDATE dienstrooster_schedule_period SET voorlopig_gemaild_op = ? WHERE id = ?').run(new Date().toISOString(), period.id);
   }
   return { verstuurd: true, aantal: result.aantal };
 }
 
-/** The mail when a published roster is withdrawn (2.8.0, the planner's wish). No link: the roster is gone for now. */
+/** The mail when a published roster is withdrawn (2.9.0, the planner's wish). No link: the roster is gone for now. */
 export function ingetrokkenBericht(period: { naam: string }, codenaam: string, wasDefinitief: boolean): VerzendlijstBericht {
   return {
     soort: 'ROOSTER_INGETROKKEN',

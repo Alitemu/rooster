@@ -133,7 +133,7 @@ function post(periodId: string, plannerId: string, body?: Record<string, unknown
     new NextRequest(`http://localhost/api/planner/period/${periodId}/publish`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: `${SESSION_COOKIE_NAME}=${token}` },
-      // 2.8.0: publishing takes the date for definitief; a test about that date passes its own.
+      // 2.9.0: publishing takes the date for definitief; a test about that date passes its own.
       body: JSON.stringify({ definitief_deadline: '2099-12-31', ...(body ?? {}) }),
     }),
     { params: Promise.resolve({ id: periodId }) }

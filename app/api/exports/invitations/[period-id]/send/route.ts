@@ -85,7 +85,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
     );
     if (!result.ok) return fail(502, 'MAIL_FAILED', result.message);
     markInvited(period.id);
-    // Sent: each one's older roster links lapse (2.8.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).
+    // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).
     for (const link of links) houdAlleenNieuwsteLink(link.personId, period.id, 'ROOSTER');
     return NextResponse.json({ success: true, data: { aantal: result.aantal } });
   } catch (error) {

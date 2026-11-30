@@ -55,7 +55,7 @@ export const personAccessLink = sqliteTable(
     aangemaakt_op: text('aangemaakt_op').notNull().$defaultFn(() => new Date().toISOString()),
     ingetrokken_op: text('ingetrokken_op'),
     laatst_gebruikt_op: text('laatst_gebruikt_op'),
-    // 2.8.0 (the planner's choice): per person per period at most one working link of each kind. ROOSTER:
+    // 2.9.0 (the planner's choice): per person per period at most one working link of each kind. ROOSTER:
     // the invitation, reminders, the roster mails, Link kwijt? and a link the beheerder makes; RUIL: the
     // mails about a swap. A new link replaces the older one of its kind (lib/periodInvitations.ts
     // issuePersonLink): ingetrokken_op and vervangen_op are set, no session ends.
@@ -204,7 +204,7 @@ export const schedulePeriod = sqliteTable(
     // Everyone's shifts as they were published voorlopig ({datum, teller,
     // person_id}[]), so the definitief mail can say what changed since.
     voorlopig_rooster_json: text('voorlopig_rooster_json'),
-    // 2.8.0 (the planner's wish): the date the planner means to make the roster definitief (YYYY-MM-DD),
+    // 2.9.0 (the planner's wish): the date the planner means to make the roster definitief (YYYY-MM-DD),
     // entered before the voorlopig roster is mailed: the staff's deadline for remarks and errors. Never
     // acted on by itself: making it definitief stays the planner's step (lib/definitiefDeadline.ts).
     definitief_deadline: text('definitief_deadline'),

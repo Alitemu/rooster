@@ -337,7 +337,7 @@ planner zo snel mogelijk weten: mail naar ..." when an address is set (voorlopig
 aiosVoorlopigBericht); without one the sentence is as it was.
 
 
-## The date for definitief, the withdrawal mail, two links per period (2.8.0)
+## The date for definitief, the withdrawal mail, two links per period (2.9.0)
 
 The planner's wishes, after a voorlopig roster went round twice:
 - **The date for definitief.** Publishing voorlopig requires `definitief_deadline` (YYYY-MM-DD, today or
@@ -347,7 +347,7 @@ The planner's wishes, after a voorlopig roster went round twice:
   Volgende stap says once it has passed (from the day after it). Nothing becomes definitief by itself: the
   hourly task `deadline-definitief` (lib/definitiefHerinnering.ts) mails the codenaam Planner once
   (DEADLINE_DEFINITIEF, the row the flow already has for RUIL_DOORGEVEN's CC), claimed in
-  `deadline_herinnering_op` and given back when the mail fails. A roster published before 2.8.0 has no date
+  `deadline_herinnering_op` and given back when the mail fails. A roster published before 2.9.0 has no date
   and reads as before.
 - **The withdrawal mail.** `voorlopig_gemaild_op` records that the mail with the roster really went out
   (sendRosterMail, voorlopig). A withdrawal reads it before it clears it and then mails everyone taking part

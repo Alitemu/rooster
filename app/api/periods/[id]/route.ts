@@ -30,7 +30,7 @@ interface PeriodDetail {
   overloop_bevestigd_op: string | null;
   gepubliceerd_op: string | null;
   definitief_op: string | null;
-  // 2.8.0: the date the planner means to make it definitief, the staff's deadline for remarks.
+  // 2.9.0: the date the planner means to make it definitief, the staff's deadline for remarks.
   definitief_deadline: string | null;
   row_version: number;
   verwijderd_op: string | null;

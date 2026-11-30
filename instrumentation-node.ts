@@ -262,7 +262,7 @@ export function startAutoReminderScheduler(): void {
         },
       },
       {
-        // 2.8.0: the planner's reminder once the deadline for remarks on a voorlopig roster passed
+        // 2.9.0: the planner's reminder once the deadline for remarks on a voorlopig roster passed
         // (lib/definitiefHerinnering.ts). It never makes the roster definitief.
         naam: 'deadline-definitief',
         doe: async () => {

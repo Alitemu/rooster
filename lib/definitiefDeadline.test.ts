@@ -3,7 +3,7 @@ import { deadlineVoorbij, deadlineZinVoorlopig, leesDefinitiefDeadline } from '.
 import { volgendeStap, type PeriodeStand } from './volgendeStap';
 
 /**
- * The date for definitief (2.8.0, the planner's wish): required before the voorlopig roster goes out, the
+ * The date for definitief (2.9.0, the planner's wish): required before the voorlopig roster goes out, the
  * staff's deadline for remarks up to and including that day, and never acted on by the app itself.
  */
 describe('the date for definitief', () => {
@@ -56,7 +56,7 @@ describe('Volgende stap with the date', () => {
     expect(s.doel).toBe('definitief');
   });
 
-  it('a roster published before 2.8.0, without a date, reads as before', () => {
+  it('a roster published before 2.9.0, without a date, reads as before', () => {
     expect(volgendeStap(stand({}), new Date('2027-02-02T12:00:00Z'))!.tekst).toContain('Komen er geen reacties meer, maak het rooster dan definitief.');
     expect(volgendeStap(stand({ definitief_deadline: '2027-02-01', definitief_op: '2027-02-03T10:00:00Z' }))!.tekst).toContain('Klaar');
   });

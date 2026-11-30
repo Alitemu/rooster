@@ -1,5 +1,5 @@
 /**
- * The planner's reminder once the deadline for remarks has passed (2.8.0, the planner's wish): one mail per
+ * The planner's reminder once the deadline for remarks has passed (2.9.0, the planner's wish): one mail per
  * publication to the codenaam Planner, the row the mail flow already has for the swaps it passes on
  * (lib/swapMailDetails.ts DOORGEVEN_CC_PLANNER), so the flow needs no change. The roster is never made
  * definitief by it: that stays the planner's step (lib/definitiefDeadline.ts).

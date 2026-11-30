@@ -601,7 +601,7 @@ function PersonalLinkPageContent() {
         <div className="mb-4 rounded border-2 border-dashed border-amber-400 bg-amber-50 p-4 text-sm text-amber-950" data-testid="voorlopig-rooster">
           <p className="font-semibold">Dit is het voorlopige rooster.</p>
           {rosterData.period.definitief_deadline ? (
-            // 2.8.0: the date the planner gave when publishing, the deadline for remarks.
+            // 2.9.0: the date the planner gave when publishing, the deadline for remarks.
             <p className="mt-1" data-testid="definitief-deadline-deelnemer">
               Kijk je diensten goed na. Klopt er iets niet? Laat het de planner uiterlijk{' '}
               <span className="font-semibold whitespace-nowrap">{isoNaarInvoer(rosterData.period.definitief_deadline)}</span> weten.

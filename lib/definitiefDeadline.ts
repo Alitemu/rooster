@@ -1,5 +1,5 @@
 /**
- * The date the planner means to make the roster definitief (2.8.0, the planner's wish): entered before the
+ * The date the planner means to make the roster definitief (2.9.0, the planner's wish): entered before the
  * mail with the voorlopig roster goes out, it is the staff's deadline for remarks and errors. The app never
  * makes the roster definitief by itself: once the date has passed it says so on the period page (Volgende
  * stap) and mails the planner once (lib/autoReminders.ts), nothing more.

@@ -353,7 +353,7 @@ export async function runAutoReminders(
         laatste,
         now
       );
-      // Sent: each one's older roster links lapse (2.8.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).
+      // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).
       for (const o of ontvangers) houdAlleenNieuwsteLink(o.person_id, period.id, 'ROOSTER');
       results.push({ periodId: period.id, dagen: send.dagen, uitkomst: 'VERSTUURD', aantal: ontvangers.length });
     } finally {

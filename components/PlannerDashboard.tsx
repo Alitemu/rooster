@@ -84,11 +84,11 @@ interface DashboardData {
   pool_id: string;
   /** GEPUBLICEERD only: null while the roster is still voorlopig. */
   definitief_op: string | null;
-  /** 2.8.0: the date the roster is made definitief, the staff's deadline for remarks. */
+  /** 2.9.0: the date the roster is made definitief, the staff's deadline for remarks. */
   definitief_deadline: string | null;
   gepubliceerd_op: string | null;
   uitgenodigd_op: string | null;
-  /** 2.8.0: when the mail with the voorlopig roster went out; a withdrawal then mails too. */
+  /** 2.9.0: when the mail with the voorlopig roster went out; a withdrawal then mails too. */
   voorlopig_gemaild_op: string | null;
   submission_stats: {
     not_started: number;
@@ -435,7 +435,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
         throw new Error((typeof data.error === 'string' ? data.error : data.error?.message) || 'Intrekken van publicatie mislukt');
       }
       setShowUnpublishConfirm(false);
-      // 2.8.0: whoever got the voorlopig roster by mail gets one that it is withdrawn; said where the
+      // 2.9.0: whoever got the voorlopig roster by mail gets one that it is withdrawn; said where the
       // result of "Rooster opnieuw mailen" stands.
       const mail = data.data?.mail as { verstuurd: boolean; aantal?: number; melding?: string } | null | undefined;
       if (mail?.verstuurd) {

@@ -211,7 +211,7 @@ export function ToegangslinksBeheer({ periodId }: { periodId: string }) {
         Een medewerker met een andere werkende link komt daar weer mee binnen.
       </p>
       <p className="text-sm text-neutral-600 mb-3">
-        Elke mail met een link maakt een nieuwe link. Sinds 2.8.0 werken er per persoon hoogstens twee: de nieuwste link voor het
+        Elke mail met een link maakt een nieuwe link. Sinds 2.9.0 werken er per persoon hoogstens twee: de nieuwste link voor het
         rooster en de nieuwste uit een mail over ruilen. Een oudere vervalt zodra de mail met de nieuwe is verstuurd. Alleen
         &quot;Link kwijt?&quot; en het downloaden van het bestand met uitnodigingen voegen een link toe zonder dat een oudere vervalt.
       </p>
@@ -285,7 +285,7 @@ export function ToegangslinksBeheer({ periodId }: { periodId: string }) {
                           Gemaakt op {moment(link.aangemaakt_op)}.{' '}
                           {link.laatst_gebruikt_op ? `Voor het laatst gebruikt op ${moment(link.laatst_gebruikt_op)}.` : 'Nog niet gebruikt.'}
                         </p>
-                        {/* 2.8.0: which kind it is, and that a newer one of its kind replaced it. */}
+                        {/* 2.9.0: which kind it is, and that a newer one of its kind replaced it. */}
                         <p className="text-sm text-neutral-600" data-testid="toegangslink-soort">
                           {link.soort === 'RUIL' ? 'Link uit een mail over ruilen' : 'Link voor het rooster'}
                         </p>

@@ -88,7 +88,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
   const [mailKlaar, setMailKlaar] = useState<boolean | null>(null);
   const [resultaat, setResultaat] = useState<RosterMailResult | null>(null);
   const [verzendlijstAan, setVerzendlijstAan] = useState<string | null>(null);
-  // 2.8.0: before the voorlopig roster goes out, the date it is made definitief (the staff's deadline for remarks).
+  // 2.9.0: before the voorlopig roster goes out, the date it is made definitief (the staff's deadline for remarks).
   const [definitiefDeadline, setDefinitiefDeadline] = useState('');
 
   useEffect(() => {

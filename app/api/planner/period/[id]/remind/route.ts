@@ -162,7 +162,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       false,
       now
     );
-    // Sent: each one's older roster links lapse (2.8.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).
+    // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).
     for (const o of ontvangers) houdAlleenNieuwsteLink(o.person_id, period.id, 'ROOSTER');
     return NextResponse.json({ success: true, data: { aantal: result.aantal, overgeslagen } });
   } catch (error) {

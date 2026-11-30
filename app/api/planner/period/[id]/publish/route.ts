@@ -39,7 +39,7 @@ interface PublishRequest {
    */
   confirmOverrides?: boolean;
   /**
-   * 2.8.0, required: the date the planner means to make the roster definitief (YYYY-MM-DD), today or later.
+   * 2.9.0, required: the date the planner means to make the roster definitief (YYYY-MM-DD), today or later.
    * The mail and Jouw rooster give it as the deadline for remarks (lib/definitiefDeadline.ts).
    */
   definitief_deadline?: string;
@@ -134,7 +134,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       );
     }
 
-    // Before the mail goes out: the date it becomes definitief, the staff's deadline for remarks (2.8.0).
+    // Before the mail goes out: the date it becomes definitief, the staff's deadline for remarks (2.9.0).
     // After the checks of the roster itself, so what is wrong with the roster is said first.
     const deadline = leesDefinitiefDeadline(body.definitief_deadline, localIsoDate());
     if (!deadline.ok) {

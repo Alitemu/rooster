@@ -26,7 +26,7 @@ export interface PeriodeStand {
   lege_diensten: number | null;
   /** Whether the mail is set up, null while not known yet. */
   mail_ingesteld: boolean | null;
-  /** 2.8.0: the date the planner means to make it definitief, the staff's deadline for remarks. */
+  /** 2.9.0: the date the planner means to make it definitief, the staff's deadline for remarks. */
   definitief_deadline?: string | null;
 }
 
@@ -83,7 +83,7 @@ export function volgendeStap(p: PeriodeStand, nu: Date = new Date()): VolgendeSt
       return stap('Het rooster is klaar. Publiceer het voorlopig, zodat iedereen het kan nakijken.', 'publiceren');
     case 'GEPUBLICEERD':
       if (p.definitief_op) return stap('Klaar: er is niets meer te doen. Ruilen regelen de deelnemers zelf in de app.');
-      // 2.8.0: the date given when publishing. Passed: the planner makes it definitief, by hand; before it,
+      // 2.9.0: the date given when publishing. Passed: the planner makes it definitief, by hand; before it,
       // the date remarks are welcome until. The roster never becomes definitief by itself.
       if (p.definitief_deadline) {
         const datum = isoNaarInvoer(p.definitief_deadline);
