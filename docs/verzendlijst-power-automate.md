@@ -401,7 +401,8 @@ de stroom is voor beide diensten hetzelfde.
         `RUILVERZOEK`, `RUIL_BEVESTIGING`, `RUIL_UITKOMST`,
         `RUIL_INGETROKKEN`, `RUIL_HERINNERING`,
         `RUIL_HERINNERING_BEVESTIGING`, `LINK_AANVRAAG`, `ROOSTER_VOORLOPIG`,
-        `ROOSTER_DEFINITIEF` of `RUIL_DOORGEVEN`.
+        `ROOSTER_DEFINITIEF`, `RUIL_DOORGEVEN`, `DEADLINE_DEFINITIEF` (aan
+        `Planner`, vanaf 2.9.0) of `ROOSTER_INGETROKKEN` (vanaf 2.9.0).
       - `cc` (bij `RUIL_DOORGEVEN`, anders afwezig): de codenamen die in
         de CC horen, de twee die geruild hebben en `Planner`. Zoek ze op
         zoals `codenaam`, in dezelfde lijst. Kent je stroom dit veld niet,
