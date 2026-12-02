@@ -659,6 +659,14 @@ the person's id, so links, sessions, preferences, rosters and saldo stay. The ma
 codenaam to address: the screen tells the planner to change it there too. Files already downloaded or
 mailed keep the old codenaam.
 
+## Niet in dienst the whole period: 0 and 0 (2.9.1)
+
+Someone not in service the whole period has dekking 0. scaledBandForMember gave them [0, 1] (the share
+floored to 0, plus one), while the solver scales the period's band by the dekking to 0 and 0
+(solver/constraints.py). The days are all blocked, so the roster was right, but the invitation and Status
+voorkeuren said "0 of 1". Now any factor of 0 (dekking 0, or deelnamefactor 0 when naar rato) is [0, 0], the
+same as the solver; anything above 0 keeps the old answer (lib/rosterBands.test.ts).
+
 ## Always x or x+1 (2.9.0)
 
 The planner's rule: a streefbereik the planner types is x or x+1, the maximum exactly one above the minimum,
@@ -667,7 +675,9 @@ is (resolveBands: [n, n + 1], [0, 0] without diensten; lib/bereikRegel.test.ts h
 nothing it proposes is refused. Held at every entry point: lib/rulesetValidation.ts (open, PATCH ruleset,
 band-check, and the wizard's Volgende, which calls it), the wizard's own line under the fields and its check
 before opening (wizardControles), Streefbereik aanpassen (leesBereikInvoer) and Rooster genereren
-(bandInvalid). A wider range frozen before 2.9.0 is left as it is: the solver and the checks read it as
-before, and the planner's next change has to keep the rule. Fellows' weekend bands and a person's share
+(bandInvalid). A wider range frozen before 2.9.0 stays in the period and the solver and the checks read it as
+before, but Rooster genereren will not start on it: bandInvalid holds the fields the dialog fills from the
+period, so the planner adjusts the range there first (the dialog says so in red). The audit of 2.9.0 found
+the docs saying the range was simply kept; 2.9.1 says what the screen does. Fellows' weekend bands and a person's share
 (scaledBandForMember) are computed, not typed, and are not held to it here.
 

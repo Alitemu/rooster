@@ -350,13 +350,19 @@ The planner's wishes, after a voorlopig roster went round twice:
   `deadline_herinnering_op` and given back when the mail fails. A roster published before 2.9.0 has no date
   and reads as before.
 - **The withdrawal mail.** `voorlopig_gemaild_op` records that the mail with the roster really went out
-  (sendRosterMail, voorlopig). A withdrawal reads it before it clears it and then mails everyone taking part
-  (ROOSTER_INGETROKKEN, no link; "voorlopige" or "definitieve"). Without that record no mail goes, and the
+  (sendRosterMail, voorlopig). A withdrawal reads it before it clears it and then mails whom the roster was
+  mailed to (ROOSTER_INGETROKKEN, no link; "voorlopige" or "definitieve"). Since 2.9.1 sendRosterMail keeps
+  those people in `rooster_ontvangers_json` (voorlopig and definitief together): 2.9.0 mailed everyone taking
+  part at the withdrawal, so someone added since got a withdrawal of a roster they never had. A publication
+  from before 2.9.1 has no list and mails as 2.9.0 did (ingetrokkenOntvangers). Without that record no mail goes, and the
   notice in the app goes either way. The dialog says which of the two it will be.
 - **Two links per period.** `person_access_link.soort`: ROOSTER (invitation, reminders, roster mails, Link
-  kwijt?, the beheerder's link) or RUIL (meldingMail, the swap mails). issuePersonLink only adds; once the mail
-  went out the sender calls houdAlleenNieuwsteLink, which ends every older working link of that kind for that
-  person and period (`ingetrokken_op` and `vervangen_op`). After the send, not before: a failed mail would
+  kwijt?, the beheerder's link) or RUIL (meldingMail, the swap mails). issuePersonLink only adds. The sender
+  takes linkGrens() (the last link's rowid) before it makes the links of its mail, and once the mail went out
+  calls laatOudereLinksVervallen, which ends the working links of that kind for that person and period made
+  up to that boundary (`ingetrokken_op` and `vervangen_op`), only when a newer one is there. 2.9.0 kept "only
+  the newest": a Link kwijt? asked while the mail was on its way was newer than the mail's link, and the link
+  in the mail was dead on arrival (audit of 2.9.0). After the send, not before: a failed mail would
   otherwise leave the person without a working link. It ends no session (unlike revoking by the beheerder):
   the newest link works, so lib/auth-context.ts keeps the person in. Each mail says under the link that it
   replaces the earlier links of its kind (LINK_VERVANGT). Two exceptions: Link kwijt? sends one verzendlijst

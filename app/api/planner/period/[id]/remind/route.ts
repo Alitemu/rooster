@@ -28,7 +28,7 @@ import { periodDienstDenial } from '@/lib/dienstAccess';
 import { aiosNotYetDenial } from '@/lib/aiosPeriod';
 import { trashedPeriodDenial } from '@/lib/periodTrash';
 import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
-import { getInvitationPeriod, issuePersonLink, rememberBaseUrl, houdAlleenNieuwsteLink } from '@/lib/periodInvitations';
+import { getInvitationPeriod, issuePersonLink, rememberBaseUrl, laatOudereLinksVervallen, linkGrens } from '@/lib/periodInvitations';
 import { resolveBaseUrl } from '@/lib/baseUrl';
 import { buildVerzendlijst } from '@/lib/verzendlijst';
 import { checkRemindersAllowed } from '@/lib/reminderGate';
@@ -136,6 +136,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       ...o,
       groep: (o.status === 'BEZIG' ? 'BEZIG' : 'NIET_BEGONNEN') as ReminderGroep,
     }));
+    const grens = linkGrens();
     const berichten = metGroep.map((o) =>
       reminderBericht(period, o, issuePersonLink(o.person_id, period.id, baseUrl), false)
     );
@@ -162,8 +163,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       false,
       now
     );
-    // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).
-    for (const o of ontvangers) houdAlleenNieuwsteLink(o.person_id, period.id, 'ROOSTER');
+    // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts laatOudereLinksVervallen).
+    for (const o of ontvangers) laatOudereLinksVervallen(o.person_id, period.id, 'ROOSTER', grens);
     return NextResponse.json({ success: true, data: { aantal: result.aantal, overgeslagen } });
   } catch (error) {
     return internalErrorResponse('planner-remind', error);

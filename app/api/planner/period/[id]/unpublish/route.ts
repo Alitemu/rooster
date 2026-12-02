@@ -99,7 +99,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         `UPDATE dienstrooster_schedule_period
          SET status = 'GEGENEREERD', gepubliceerd_op = NULL, gepubliceerd_door_person_id = NULL,
              definitief_op = NULL, definitief_door_person_id = NULL, voorlopig_rooster_json = NULL,
-             definitief_deadline = NULL, voorlopig_gemaild_op = NULL, deadline_herinnering_op = NULL,
+             definitief_deadline = NULL, voorlopig_gemaild_op = NULL, deadline_herinnering_op = NULL, rooster_ontvangers_json = NULL,
              row_version = row_version + 1
          WHERE id = ?`
       ).run(periodId);

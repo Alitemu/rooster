@@ -24,7 +24,8 @@ import {
   indicatieTekst,
   invitationBericht,
   issuePeriodLinks,
-  houdAlleenNieuwsteLink,
+  laatOudereLinksVervallen,
+  linkGrens,
   rememberBaseUrl,
 } from '@/lib/periodInvitations';
 import { sendVerzendlijst, verzendlijstMailConfigured } from '@/lib/verzendlijstMail';
@@ -71,6 +72,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
     const baseUrl = resolveBaseUrl(req);
     rememberBaseUrl(period.id, baseUrl);
     const targets = computeMemberTargets(period.id);
+    const grens = linkGrens();
     const links = issuePeriodLinks(period, baseUrl);
     const berichten = links.map((link) =>
       invitationBericht(period, link.codenaam, link.personalLink, indicatieTekst(targets.get(link.personId)))
@@ -85,8 +87,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
     );
     if (!result.ok) return fail(502, 'MAIL_FAILED', result.message);
     markInvited(period.id);
-    // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).
-    for (const link of links) houdAlleenNieuwsteLink(link.personId, period.id, 'ROOSTER');
+    // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts laatOudereLinksVervallen).
+    for (const link of links) laatOudereLinksVervallen(link.personId, period.id, 'ROOSTER', grens);
     return NextResponse.json({ success: true, data: { aantal: result.aantal } });
   } catch (error) {
     return internalErrorResponse('export-invitations-send', error);

@@ -78,7 +78,7 @@ export const LINK_VERVANGT: Record<LinkSoort, string> = {
 
 /**
  * One fresh personal link for one person and period. The older ones of its kind keep working until the
- * mail with this one has gone out: the sender calls houdAlleenNieuwsteLink then. Revoking them here would
+ * mail with this one has gone out: the sender calls laatOudereLinksVervallen then. Revoking them here would
  * leave someone without a working link whenever the mail fails.
  */
 export function issuePersonLink(personId: string, periodId: string, baseUrl: string, soort: LinkSoort = 'ROOSTER'): string {
@@ -92,20 +92,31 @@ export function issuePersonLink(personId: string, periodId: string, baseUrl: str
 }
 
 /**
- * After a mail with a new link went out: of this person's working links of this kind for this period
- * only the newest stays (2.9.0, the planner's rule). The others get ingetrokken_op and vervangen_op. No
- * session ends: the newest link still works, so whoever is in the app stays in (lib/auth-context.ts asks
- * for a working link of the person); only an older link can no longer log in.
+ * The last link made so far (its rowid). A sender takes it before making the links of its mail: those come
+ * after it, and so does a link someone asks with Link kwijt? while the mail is on its way (2.9.1).
  */
-export function houdAlleenNieuwsteLink(personId: string, periodId: string, soort: LinkSoort, nu: string = new Date().toISOString()): number {
+export function linkGrens(): number {
+  return (db.prepare('SELECT COALESCE(MAX(rowid), 0) AS m FROM dienstrooster_person_access_link').get() as { m: number }).m;
+}
+
+/**
+ * After a mail with a new link went out: this person's working links of this kind for this period that
+ * were made before the mail's (rowid up to `grens`, from linkGrens) lapse (2.9.0, the planner's rule). They
+ * get ingetrokken_op and vervangen_op. The mail's link stays, and so does one made after it: it used to be
+ * "only the newest stays", which took the link in the mail away when a Link kwijt? came in while the mail
+ * was on its way (2.9.1, audit of 2.9.0). Only when a newer working link is there, so nobody is left
+ * without one. No session ends: whoever is in the app stays in (lib/auth-context.ts asks for a working link
+ * of the person); only an older link can no longer log in.
+ */
+export function laatOudereLinksVervallen(personId: string, periodId: string, soort: LinkSoort, grens: number, nu: string = new Date().toISOString()): number {
   return db
     .prepare(
       `UPDATE dienstrooster_person_access_link SET ingetrokken_op = ?, vervangen_op = ?
-       WHERE person_id = ? AND geldt_voor_periode_id = ? AND soort = ? AND ingetrokken_op IS NULL
-         AND rowid < (SELECT MAX(rowid) FROM dienstrooster_person_access_link
-                      WHERE person_id = ? AND geldt_voor_periode_id = ? AND soort = ? AND ingetrokken_op IS NULL)`
+       WHERE person_id = ? AND geldt_voor_periode_id = ? AND soort = ? AND ingetrokken_op IS NULL AND rowid <= ?
+         AND EXISTS (SELECT 1 FROM dienstrooster_person_access_link
+                     WHERE person_id = ? AND geldt_voor_periode_id = ? AND soort = ? AND ingetrokken_op IS NULL AND rowid > ?)`
     )
-    .run(nu, nu, personId, periodId, soort, personId, periodId, soort).changes;
+    .run(nu, nu, personId, periodId, soort, grens, personId, periodId, soort, grens).changes;
 }
 
 /** "donderdag 24 september 2026 om 17:00", as in every other mail (lib/verzendlijst.ts). */

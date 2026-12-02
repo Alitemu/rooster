@@ -7,11 +7,10 @@
  *
  * Only a staff member of the achterwacht (a DEELNEMER), never a login, and never to a codenaam someone else
  * has, also not in other capitals (lib/poolLeden.ts reuses a person by codenaam without regard to
- * capitals) or to Planner, the flow's row for the planner's own mails (lib/swapMailDetails.ts).
+ * capitals), or to Planner or Roosterbureau, the flow's own rows (lib/codenaam.ts GERESERVEERDE_CODENAMEN).
  */
 import { db } from '@/db/client';
-import { validateCodenaam } from './codenaam';
-import { DOORGEVEN_CC_PLANNER } from './swapMailDetails';
+import { gereserveerdeCodenaamMelding, validateCodenaam } from './codenaam';
 import { writeAuditLog } from './auditLog';
 import { isUniqueViolation } from './api-errors';
 
@@ -29,9 +28,9 @@ export function wijzigCodenaam(personId: string, ruw: unknown, actorId: string):
   if (!persoon) return fout(404, 'PERSON_NOT_FOUND', 'Persoon niet gevonden');
   if (persoon.rol !== 'DEELNEMER') return fout(409, 'STAFF_ACCOUNT', 'Alleen de codenaam van een staflid kun je hier wijzigen, niet die van een login.');
   if (nieuw === persoon.codenaam) return { ok: true, oud: persoon.codenaam, nieuw, gewijzigd: false };
-  if (nieuw.toLowerCase() === DOORGEVEN_CC_PLANNER.toLowerCase()) {
-    return fout(409, 'CODENAAM_GERESERVEERD', 'De codenaam Planner is voor de mails aan de planner. Kies een andere codenaam.');
-  }
+  // Planner and Roosterbureau are the flow's own rows (lib/codenaam.ts, 2.9.1: Roosterbureau too).
+  const gereserveerd = gereserveerdeCodenaamMelding(nieuw);
+  if (gereserveerd) return fout(409, 'CODENAAM_GERESERVEERD', gereserveerd);
   const bezet = db.prepare('SELECT 1 FROM dienstrooster_person WHERE codenaam = ? COLLATE NOCASE AND id <> ?').get(nieuw, personId);
   if (bezet) return fout(409, 'CODENAAM_BESTAAT', `De codenaam ${nieuw} is al in gebruik. Kies een andere codenaam.`);
   try {

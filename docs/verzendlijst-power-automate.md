@@ -309,7 +309,9 @@ In het bestand van de AIOS staan aios01, aios02 enzovoort.
 - Zet er in elk bestand twee rijen in, precies zo gespeld: `Planner` (adres van
   de planner van die dienst, bijvoorbeeld een gedeeld postvak) en
   `Roosterbureau` (adres van het roosterbureau). Die zijn nodig voor de
-  bevestiging van een goedgekeurde ruil. Omdat elke dienst een eigen bestand
+  bevestiging van een goedgekeurde ruil. Vanaf versie 2.9.1 kan een staflid
+  in Dienstrooster geen van die twee codenamen krijgen, zodat de mail van een
+  staflid nooit bij de planner of het roosterbureau terechtkomt. Omdat elke dienst een eigen bestand
   heeft, kan de planner van de AIOS een ander zijn dan die van de
   achterwacht.
 - Had je een lijst met Persoon-01, Persoon-02 ...? Vanaf versie 0.25.0 heten

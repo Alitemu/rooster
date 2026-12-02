@@ -5,6 +5,8 @@ import { db } from '@/db/client';
 import { codenaamExcelZin, wijzigCodenaam } from '@/lib/codenaamWijzigen';
 import { deleteRowsAfter, insert, now, rowidSnapshot, staff, staffCookie, tag } from '@/tests/fixtures/dienstWorlds';
 import { PATCH as codenaamRoute } from '@/app/api/planner/pool/[id]/members/[membershipId]/codenaam/route';
+import { POST as toevoegenRoute } from '@/app/api/planner/pool/[id]/members/route';
+import { voegLidToe } from '@/lib/poolLeden';
 
 /**
  * Een codenaam wijzigen (2.9.0, the planner's wish, lib/codenaamWijzigen.ts): only a staff member's, never a
@@ -106,12 +108,32 @@ describe('een codenaam wijzigen', () => {
     expect(logs()).toBe(voor);
   });
 
-  it('refuses Planner in any capitals: that row of the flow is the planner\'s', async () => {
-    for (const poging of ['Planner', 'planner', 'PLANNER']) {
+  it('refuses Planner and Roosterbureau in any capitals: those rows of the flow are the planner\'s and the roosterbureau\'s', async () => {
+    // 2.9.1 (audit of 2.9.0): Roosterbureau too, or a staff member's personal link went to the roosterbureau.
+    for (const poging of ['Planner', 'planner', 'PLANNER', 'Roosterbureau', 'roosterbureau', ' ROOSTERBUREAU ']) {
       const r = await route(pool, x.lid, { codenaam: poging });
       expect(r.status, poging).toBe(409);
       expect(r.body.error?.code).toBe('CODENAAM_GERESERVEERD');
     }
+  });
+
+  it('Toevoegen refuses them too, for either dienst, and makes nobody (2.9.1)', async () => {
+    const voor = (db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_person').get() as { n: number }).n;
+    for (const poging of ['Roosterbureau', 'roosterbureau', 'Planner']) {
+      const res = await toevoegenRoute(
+        new NextRequest(`http://localhost/api/planner/pool/${pool}/members`, {
+          method: 'POST',
+          headers: { Cookie: staffCookie(planner), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ codenaam: poging, geldig_vanaf: '2097-01-01', geldig_tot: '2097-12-31' }),
+        }),
+        { params: Promise.resolve({ id: pool }) }
+      );
+      expect(res.status, poging).toBe(409);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe('CODENAAM_GERESERVEERD');
+      // The AIOS adds through the same function (a reeks too).
+      expect(voegLidToe({ id: aiosPool, type: 'AIOS' }, poging, '2097-01-01', '2097-12-31', aiosPlanner)).toMatchObject({ ok: false, code: 'CODENAAM_GERESERVEERD' });
+    }
+    expect((db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_person').get() as { n: number }).n).toBe(voor);
   });
 
   it('the same rules as Toevoegen: not empty, not too long, no e-mail address, one line', async () => {

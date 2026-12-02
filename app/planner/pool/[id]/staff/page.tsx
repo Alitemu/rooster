@@ -52,6 +52,14 @@ interface StaffMember {
 // Today on a Dutch calendar, not in UTC (lib/localDate.ts, audit 9).
 const todayISO = () => localIsoDate();
 
+/**
+ * A box under a row (Codenaam wijzigen, the question about a roster, an error) spans the whole table,
+ * which scrolls sideways on a phone: its text ran off the screen, the sentence about the Excel list of
+ * the mail flow included (2.9.1, audit of 2.9.0 in the browser). Held at the left edge and no wider than
+ * the screen, it stays readable at 375 px; on a wide screen it fills the row as before.
+ */
+const ONDER_DE_RIJ = 'sticky left-0 max-w-[calc(100vw-5rem)]';
+
 export default function PoolStaffPage() {
   const params = useParams();
   const router = useRouter();
@@ -702,7 +710,7 @@ export default function PoolStaffPage() {
                       {naamWijzigen?.membershipId === member.id && (
                         <tr>
                           <td colSpan={7} className="px-4 pb-3">
-                            <div className="bg-blue-50 border border-blue-200 rounded p-3 text-sm space-y-2" data-testid="codenaam-wijzigen">
+                            <div className={`${ONDER_DE_RIJ} bg-blue-50 border border-blue-200 rounded p-3 text-sm space-y-2`} data-testid="codenaam-wijzigen">
                               <label htmlFor="nieuwe-codenaam" className="block text-xs font-medium text-neutral-700">
                                 Nieuwe codenaam voor {member.codenaam}
                               </label>
@@ -738,7 +746,7 @@ export default function PoolStaffPage() {
                       {bevestigVraag?.membershipId === member.id && (
                         <tr>
                           <td colSpan={7} className="px-4 pb-3">
-                            <div role="alert" data-testid="rooster-bevestiging" className="bg-amber-50 border border-amber-300 rounded p-3 text-sm text-amber-900 space-y-2">
+                            <div role="alert" data-testid="rooster-bevestiging" className={`${ONDER_DE_RIJ} bg-amber-50 border border-amber-300 rounded p-3 text-sm text-amber-900 space-y-2`}>
                               <p>{bevestigVraag.message}</p>
                               <div className="flex gap-2">
                                 <button
@@ -763,7 +771,7 @@ export default function PoolStaffPage() {
                       {error && (
                         <tr>
                           <td colSpan={7} className="px-4 pb-3">
-                            <div ref={rowErrorRef} role="alert" data-testid="rij-fout" className="bg-red-50 border border-red-200 rounded p-2 text-sm text-red-700">
+                            <div ref={rowErrorRef} role="alert" data-testid="rij-fout" className={`${ONDER_DE_RIJ} bg-red-50 border border-red-200 rounded p-2 text-sm text-red-700`}>
                               {error}
                             </div>
                           </td>

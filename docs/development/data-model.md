@@ -18,7 +18,9 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   2.9.0 (migration 0039): `definitief_deadline` (the date the planner means to make it definitief, the
   staff's deadline for remarks), `voorlopig_gemaild_op` (the voorlopig roster really went out by mail) and
   `deadline_herinnering_op` (the planner was mailed once the deadline passed); a publication sets the first
-  and clears the others, a withdrawal clears all three
+  and clears the others, a withdrawal clears all three. 2.9.1 (migration 0041): `rooster_ontvangers_json`,
+  the person ids the roster of this publication was mailed to (voorlopig and definitief together), whom a
+  withdrawal mails; cleared with the others
 - `shift_type` - shift definitions (evening, weekend, holiday). An AIOS
   pool's have `code` (UD, DD, AD, ADW, ND), `soort` (UITLOOP, DAG, AVOND,
   NACHT), times and `punten`; their `teller` only fills the NOT NULL

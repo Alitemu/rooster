@@ -559,8 +559,8 @@ const MUTATIONS = [
   {
     name: "2.9.0: the codenaam Planner is taken",
     file: "lib/codenaamWijzigen.ts",
-    find: "  if (nieuw.toLowerCase() === DOORGEVEN_CC_PLANNER.toLowerCase()) {",
-    replace: "  if (nieuw === 'NOOIT') {",
+    find: "  if (gereserveerd) return fout(409, 'CODENAAM_GERESERVEERD', gereserveerd);\n  const bezet",
+    replace: "  const bezet",
     tests: ["lib/codenaamWijzigen"],
   },
   {
@@ -644,7 +644,7 @@ const MUTATIONS = [
   {
     name: '2.9.0: a withdrawal keeps the date and the record of the mail',
     file: 'app/api/planner/period/[id]/unpublish/route.ts',
-    find: '             definitief_deadline = NULL, voorlopig_gemaild_op = NULL, deadline_herinnering_op = NULL,\n',
+    find: '             definitief_deadline = NULL, voorlopig_gemaild_op = NULL, deadline_herinnering_op = NULL, rooster_ontvangers_json = NULL,\n',
     replace: '',
     tests: ['publish/mailsEnLinks'],
   },
@@ -658,22 +658,22 @@ const MUTATIONS = [
   {
     name: '2.9.0: a new link of one kind also ends the links of the other kind',
     file: 'lib/periodInvitations.ts',
-    find: "       WHERE person_id = ? AND geldt_voor_periode_id = ? AND soort = ? AND ingetrokken_op IS NULL\n         AND rowid < (SELECT MAX(rowid)",
-    replace: "       WHERE person_id = ? AND geldt_voor_periode_id = ? AND (soort = ? OR 1) AND ingetrokken_op IS NULL\n         AND rowid < (SELECT MAX(rowid)",
+    find: "       WHERE person_id = ? AND geldt_voor_periode_id = ? AND soort = ? AND ingetrokken_op IS NULL AND rowid <= ?",
+    replace: "       WHERE person_id = ? AND geldt_voor_periode_id = ? AND (soort = ? OR 1) AND ingetrokken_op IS NULL AND rowid <= ?",
     tests: ['publish/mailsEnLinks'],
   },
   {
     name: '2.9.0: the older roster links end also when the mail failed',
     file: 'lib/publication.ts',
-    find: "  if (!result.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `De e-mail is niet verstuurd: ${result.message}` };\n  // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).\n  if (baseUrl) for (const o of ontvangers) houdAlleenNieuwsteLink(o.person_id, period.id, 'ROOSTER');",
-    replace: "  if (baseUrl) for (const o of ontvangers) houdAlleenNieuwsteLink(o.person_id, period.id, 'ROOSTER');\n  if (!result.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `De e-mail is niet verstuurd: ${result.message}` };",
+    find: "  if (!result.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `De e-mail is niet verstuurd: ${result.message}` };\n  // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts laatOudereLinksVervallen).\n  if (baseUrl) for (const o of ontvangers) laatOudereLinksVervallen(o.person_id, period.id, 'ROOSTER', grens);",
+    replace: "  if (baseUrl) for (const o of ontvangers) laatOudereLinksVervallen(o.person_id, period.id, 'ROOSTER', grens);\n  if (!result.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `De e-mail is niet verstuurd: ${result.message}` };",
     tests: ['publish/mailsEnLinks'],
   },
   {
     name: '2.9.0: a replaced link logs its person out',
     file: 'lib/periodInvitations.ts',
-    find: "    .run(nu, nu, personId, periodId, soort, personId, periodId, soort).changes;",
-    replace: "    .run(nu, nu, personId, periodId, soort, personId, periodId, soort).changes + (db.prepare('UPDATE dienstrooster_person SET sessie_versie = sessie_versie + 1 WHERE id = ?').run(personId).changes * 0);",
+    find: "    .run(nu, nu, personId, periodId, soort, grens, personId, periodId, soort, grens).changes;",
+    replace: "    .run(nu, nu, personId, periodId, soort, grens, personId, periodId, soort, grens).changes + (db.prepare('UPDATE dienstrooster_person SET sessie_versie = sessie_versie + 1 WHERE id = ?').run(personId).changes * 0);",
     tests: ['publish/mailsEnLinks'],
   },
   {
@@ -705,6 +705,56 @@ const MUTATIONS = [
     tests: ['components/mailsEnLinks'],
   },
   // 2.7.0: the accordion is gone, and one list of sections for the period page and the pages behind it.
+  // 2.9.1: the audit of 2.9.0.
+  {
+    name: '2.9.1: Roosterbureau is no longer a reserved codenaam',
+    file: 'lib/codenaam.ts',
+    find: "export const GERESERVEERDE_CODENAMEN = ['Planner', 'Roosterbureau'] as const;",
+    replace: "export const GERESERVEERDE_CODENAMEN = ['Planner'] as const;",
+    tests: ['lib/codenaam', 'lib/codenaamWijzigen'],
+  },
+  {
+    name: '2.9.1: Toevoegen gives a staff member a reserved codenaam',
+    file: 'lib/poolLeden.ts',
+    find: "    if (gereserveerd) return fout(409, 'CODENAAM_GERESERVEERD', gereserveerd);",
+    replace: "    void gereserveerd;",
+    tests: ['lib/codenaamWijzigen'],
+  },
+  {
+    name: '2.9.1: nothing of the period says 0 of 1 again',
+    file: 'lib/rosterBands.ts',
+    find: "  if (max <= 0 || factor <= 0) return [0, 0];",
+    replace: "  if (max <= 0) return [0, 0];",
+    tests: ['lib/rosterBands'],
+  },
+  {
+    name: '2.9.1: a withdrawal mails whoever takes part now',
+    file: 'lib/publication.ts',
+    find: "  const berichten = ingetrokkenOntvangers(period).map(",
+    replace: "  const berichten = publicationRecipients(period).map(",
+    tests: ['publish/mailsEnLinks'],
+  },
+  {
+    name: '2.9.1: who got the roster mail is not kept',
+    file: 'lib/publication.ts',
+    find: "  bewaarRoosterOntvangers(period.id, ontvangers.map((o) => o.person_id));",
+    replace: "  void bewaarRoosterOntvangers;",
+    tests: ['publish/mailsEnLinks'],
+  },
+  {
+    name: '2.9.1: the link in the mail, or one asked meanwhile, lapses too',
+    file: 'lib/periodInvitations.ts',
+    find: "    .run(nu, nu, personId, periodId, soort, grens, personId, periodId, soort, grens).changes;",
+    replace: "    .run(nu, nu, personId, periodId, soort, Number.MAX_SAFE_INTEGER, personId, periodId, soort, grens).changes;",
+    tests: ['publish/mailsEnLinks'],
+  },
+  {
+    name: '2.9.1: the boundary is taken after the link of the swap mail is made',
+    file: 'lib/meldingMail.ts',
+    find: "  const grens = linkGrens();\n  const link = baseUrl",
+    replace: "  const link = baseUrl",
+    tests: ['components/mailsEnLinks'],
+  },
   {
     name: '2.7.0: the period page has no Periode in its list',
     file: 'lib/periodeIndeling.ts',

@@ -188,7 +188,8 @@ async function createTables() {
       voorlopig_rooster_json TEXT,
       definitief_deadline TEXT,
       voorlopig_gemaild_op TEXT,
-      deadline_herinnering_op TEXT
+      deadline_herinnering_op TEXT,
+      rooster_ontvangers_json TEXT
     );
 
     CREATE TABLE IF NOT EXISTS dienstrooster_period_excluded_day (
@@ -766,6 +767,7 @@ const LATER_COLUMNS: Record<string, Record<string, string>> = {
     definitief_deadline: 'TEXT',
     voorlopig_gemaild_op: 'TEXT',
     deadline_herinnering_op: 'TEXT',
+    rooster_ontvangers_json: 'TEXT',
   },
   dienstrooster_person_access_link: {
     soort: "TEXT NOT NULL DEFAULT 'ROOSTER'",

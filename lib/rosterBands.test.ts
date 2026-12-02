@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { resolveBands, resolvePeriodTargets, scaledBandForMember, countNominalAvondWeekendDays, type Teller } from './rosterBands';
+import { resolveBands, resolvePeriodTargets, scaledBandForMember, countNominalAvondWeekendDays, type PeriodBands, type Teller } from './rosterBands';
 
 /**
  * Band rounding - the [min, max] a planner sees as "streefaantal" when no
@@ -207,5 +207,27 @@ describe('scaledBandForMember: the planner\'s band for the whole period, x or x+
     // Derived: 110 / 31 = 3.55, at 0.5 1.77: 1 or 2.
     const derived = resolvePeriodTargets({}, counts, members, new Set(), 'GELIJK');
     expect(scaledBandForMember(derived, 'AVOND', { id: 'x', dekking: 0.5, deelnamefactor: 1 }, 'GELIJK')).toEqual([1, 2]);
+  });
+});
+
+describe('nothing of the period is 0 and 0 (2.9.1, audit of 2.9.0)', () => {
+  // Niet in dienst the whole period gives dekking 0; the solver scales the band by it to 0 and 0
+  // (solver/constraints.py: floor(min * 0), ceil(max * 0)). The screen said "0 of 1".
+  it('dekking 0, or factor 0 when naar rato, is [0, 0] for any band and share', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 30 }), fc.integer({ min: 0, max: 5 }), fc.option(fc.double({ min: 0, max: 30, noNaN: true })), (min, extra, aandeel) => {
+        const periode = { bands: { AVOND: [min, min + extra], WEEKEND: [0, 0], FEESTDAG: [0, 0] }, aandeel: { AVOND: aandeel, WEEKEND: null, FEESTDAG: null } } as unknown as PeriodBands;
+        expect(scaledBandForMember(periode, 'AVOND', { id: 'x', dekking: 0, deelnamefactor: 1 }, 'GELIJK')).toEqual([0, 0]);
+        expect(scaledBandForMember(periode, 'AVOND', { id: 'x', dekking: 0, deelnamefactor: 0.5 }, 'NAAR_RATO')).toEqual([0, 0]);
+        expect(scaledBandForMember(periode, 'AVOND', { id: 'x', dekking: 1, deelnamefactor: 0 }, 'NAAR_RATO')).toEqual([0, 0]);
+      })
+    );
+  });
+
+  it('anything above nothing keeps the old answer: a sliver of the period still says 0 of 1', () => {
+    const periode = { bands: { AVOND: [7, 8], WEEKEND: [0, 0], FEESTDAG: [0, 0] }, aandeel: { AVOND: 7.5, WEEKEND: null, FEESTDAG: null } } as unknown as PeriodBands;
+    expect(scaledBandForMember(periode, 'AVOND', { id: 'x', dekking: 1 / 28, deelnamefactor: 1 }, 'GELIJK')).toEqual([0, 1]);
+    expect(scaledBandForMember(periode, 'AVOND', { id: 'x', dekking: 0.5, deelnamefactor: 1 }, 'GELIJK')).toEqual([3, 4]);
+    expect(scaledBandForMember(periode, 'AVOND', { id: 'x', dekking: 1, deelnamefactor: 1 }, 'GELIJK')).toEqual([7, 8]);
   });
 });

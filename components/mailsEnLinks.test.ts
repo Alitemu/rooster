@@ -43,18 +43,26 @@ describe('the two kinds of link', () => {
   it('the mails about a swap make a swap link and end the older swap links once sent', () => {
     const m = lees('lib/meldingMail.ts');
     expect(m).toContain("issuePersonLink(melding.personId, melding.periodId, baseUrl, 'RUIL')");
-    expect(m).toContain("if (baseUrl) houdAlleenNieuwsteLink(melding.personId, melding.periodId, 'RUIL');");
-    expect(m.indexOf("houdAlleenNieuwsteLink(melding.personId")).toBeGreaterThan(m.indexOf("return 'FAILED';"));
+    expect(m).toContain("if (baseUrl) laatOudereLinksVervallen(melding.personId, melding.periodId, 'RUIL', grens);");
+    expect(m.indexOf("laatOudereLinksVervallen(melding.personId")).toBeGreaterThan(m.indexOf("return 'FAILED';"));
+    // The boundary is taken before the mail's link is made (2.9.1).
+    expect(m.indexOf('const grens = linkGrens();')).toBeGreaterThan(-1);
+    expect(m.indexOf('const grens = linkGrens();')).toBeLessThan(m.indexOf("issuePersonLink(melding.personId"));
   });
 
   it('every mail with a roster link ends the older roster links once sent', () => {
     for (const f of ['lib/autoReminders.ts', 'app/api/planner/period/[id]/remind/route.ts', 'app/api/exports/invitations/[period-id]/send/route.ts', 'lib/publication.ts']) {
-      expect(lees(f), f).toContain("houdAlleenNieuwsteLink(");
+      const code = lees(f);
+      expect(code, f).toContain('laatOudereLinksVervallen(');
+      // The boundary before the links of the mail are made (2.9.1): a Link kwijt? meanwhile keeps working.
+      const grens = code.indexOf('const grens = linkGrens();');
+      expect(grens, f).toBeGreaterThan(-1);
+      expect(grens, f).toBeLessThan(code.search(/issuePersonLink\(|issuePeriodLinks\(/));
     }
   });
 
   it('Link kwijt? adds a link without ending others: the flow mails only the one who asked, the app cannot know who', () => {
-    expect(lees('lib/linkAanvraag.ts')).not.toContain('houdAlleenNieuwsteLink');
+    expect(lees('lib/linkAanvraag.ts')).not.toContain('laatOudereLinksVervallen');
     expect(lees('lib/linkAanvraag.ts')).not.toContain('LINK_VERVANGT');
   });
 

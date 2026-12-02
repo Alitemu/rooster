@@ -288,6 +288,13 @@
       "when": 1790011800000,
       "tag": "0040_absence_niet_in_dienst",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "5",
+      "when": 1790098200000,
+      "tag": "0041_rooster_ontvangers",
+      "breakpoints": true
     }
   ]
 }

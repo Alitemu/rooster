@@ -5,9 +5,10 @@ import { db } from '@/db/client';
 import { createSessionToken, SESSION_COOKIE_NAME, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { getSessionVersion } from '@/lib/sessionVersion';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, type SmtpSink } from '@/tests/smtpSink';
-import { houdAlleenNieuwsteLink, issuePersonLink, LINK_VERVANGT } from '@/lib/periodInvitations';
+import { issuePersonLink, laatOudereLinksVervallen, linkGrens, LINK_VERVANGT } from '@/lib/periodInvitations';
 import { stuurDefinitiefHerinneringen } from '@/lib/definitiefHerinnering';
 import { localIsoDate } from '@/lib/localDate';
+import { hashToken } from '@/lib/auth';
 import { POST as publish } from './route';
 import { POST as unpublish } from '../unpublish/route';
 
@@ -196,6 +197,41 @@ describe('a withdrawal mails who got the voorlopig roster', () => {
     expect(veld(p)).toMatchObject({ status: 'GEGENEREERD', definitief_deadline: null, voorlopig_gemaild_op: null, deadline_herinnering_op: null });
   });
 
+  it('only to whom the roster was mailed (2.9.1): not to someone added since, still to someone gone since', async () => {
+    configureSmtp(sink);
+    const p = periode();
+    await publiceer(p);
+    expect(JSON.parse((db.prepare('SELECT rooster_ontvangers_json AS j FROM dienstrooster_schedule_period WHERE id = ?').get(p) as { j: string }).j).sort()).toEqual(
+      [ids.A, ids.B].sort()
+    );
+    const now = new Date().toISOString();
+    const c = insert('dienstrooster_person', { codenaam: `Mails-C-${crypto.randomUUID().slice(0, 6)}`, rol: 'DEELNEMER', actief: 1, aangemaakt_op: now });
+    const lidC = insert('dienstrooster_pool_membership', { person_id: c, pool_id: ids.pool, deelnamefactor: 1, geldig_vanaf: '2020-01-01', geldig_tot: '2100-12-31' });
+    db.prepare("UPDATE dienstrooster_pool_membership SET geldig_tot = '2021-12-31' WHERE person_id = ? AND pool_id = ?").run(ids.B, ids.pool);
+    try {
+      sink.received.length = 0;
+      const r = await trekIn(p);
+      expect(r.body.data!.mail).toEqual({ verstuurd: true, aantal: 2 });
+      const aan = verzendlijstPayload(sink.received[0].raw).berichten.map((b: { codenaam: string }) => b.codenaam);
+      const naam = (id: string) => (db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(id) as { codenaam: string }).codenaam;
+      expect(aan.sort()).toEqual([naam(ids.A), naam(ids.B)].sort());
+      expect(db.prepare('SELECT rooster_ontvangers_json AS j FROM dienstrooster_schedule_period WHERE id = ?').get(p)).toEqual({ j: null });
+    } finally {
+      db.prepare("UPDATE dienstrooster_pool_membership SET geldig_tot = '2100-12-31' WHERE person_id = ? AND pool_id = ?").run(ids.B, ids.pool);
+      db.prepare('DELETE FROM dienstrooster_pool_membership WHERE id = ?').run(lidC);
+    }
+  });
+
+  it('a roster published before 2.9.1 has no list: everyone taking part, as 2.9.0 did', async () => {
+    configureSmtp(sink);
+    const p = periode();
+    await publiceer(p);
+    db.prepare('UPDATE dienstrooster_schedule_period SET rooster_ontvangers_json = NULL WHERE id = ?').run(p);
+    sink.received.length = 0;
+    const r = await trekIn(p);
+    expect(r.body.data!.mail).toEqual({ verstuurd: true, aantal: 2 });
+  });
+
   it('after a roster that went out without mail: no mail now either', async () => {
     const p = periode();
     await publiceer(p);
@@ -239,18 +275,41 @@ describe('one working link of each kind per person per period', () => {
     expect(roosterLinks.every((l) => l.ingetrokken_op === null)).toBe(true);
   });
 
-  it('keeps the newest of a kind, and leaves another period and another kind alone', () => {
+  it('ends the links of a kind from before the mail, and leaves another period and another kind alone', () => {
     const p = periode();
     const q = periode();
-    for (let i = 0; i < 3; i++) issuePersonLink(ids.A, p, 'https://rooster.test', 'RUIL');
+    for (let i = 0; i < 2; i++) issuePersonLink(ids.A, p, 'https://rooster.test', 'RUIL');
     issuePersonLink(ids.A, q, 'https://rooster.test', 'RUIL');
     issuePersonLink(ids.A, p, 'https://rooster.test', 'ROOSTER');
-    expect(houdAlleenNieuwsteLink(ids.A, p, 'RUIL')).toBe(2);
+    const grens = linkGrens();
+    issuePersonLink(ids.A, p, 'https://rooster.test', 'RUIL'); // the mail's own
+    expect(laatOudereLinksVervallen(ids.A, p, 'RUIL', grens)).toBe(2);
     expect(links(ids.A, p).filter((l) => l.soort === 'RUIL' && l.ingetrokken_op === null)).toHaveLength(1);
     expect(links(ids.A, p).filter((l) => l.soort === 'ROOSTER' && l.ingetrokken_op === null)).toHaveLength(1);
     expect(links(ids.A, q).filter((l) => l.ingetrokken_op === null)).toHaveLength(1);
     // Nothing to do the second time.
-    expect(houdAlleenNieuwsteLink(ids.A, p, 'RUIL')).toBe(0);
+    expect(laatOudereLinksVervallen(ids.A, p, 'RUIL', grens)).toBe(0);
+  });
+
+  it('a Link kwijt? while the mail is on its way: the link in the mail and that one both keep working (2.9.1)', () => {
+    const p = periode();
+    const oud = issuePersonLink(ids.A, p, 'https://rooster.test', 'ROOSTER');
+    const grens = linkGrens();
+    const inDeMail = issuePersonLink(ids.A, p, 'https://rooster.test', 'ROOSTER');
+    const kwijt = issuePersonLink(ids.A, p, 'https://rooster.test', 'ROOSTER'); // asked meanwhile
+    expect(laatOudereLinksVervallen(ids.A, p, 'ROOSTER', grens)).toBe(1);
+    const staat = (url: string) =>
+      (db.prepare('SELECT ingetrokken_op FROM dienstrooster_person_access_link WHERE token_hash = ?').get(hashToken(url.split('/person/')[1])) as { ingetrokken_op: string | null }).ingetrokken_op;
+    expect(staat(oud)).not.toBeNull();
+    expect(staat(inDeMail)).toBeNull();
+    expect(staat(kwijt)).toBeNull();
+  });
+
+  it('never leaves someone without a working link: without a newer one, nothing lapses', () => {
+    const p = periode();
+    issuePersonLink(ids.B, p, 'https://rooster.test', 'ROOSTER');
+    expect(laatOudereLinksVervallen(ids.B, p, 'ROOSTER', linkGrens())).toBe(0);
+    expect(links(ids.B, p).filter((l) => l.ingetrokken_op === null)).toHaveLength(1);
   });
 });
 

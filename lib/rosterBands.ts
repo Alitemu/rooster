@@ -294,7 +294,9 @@ export function scaledBandForMember(period: PeriodBands, teller: Teller, member:
   const [min, max] = period.bands[teller];
   const factor = member.dekking * (distributionMode === 'NAAR_RATO' ? member.deelnamefactor : 1);
   if (factor >= 1) return [min, max];
-  if (max <= 0) return [0, 0];
+  // Nothing of the period (2.9.1: Niet in dienst the whole period, dekking 0): 0 and 0, as the solver scales
+  // it (solver/constraints.py add_band_constraints, floor(min * 0) and ceil(max * 0)). It said "0 of 1".
+  if (max <= 0 || factor <= 0) return [0, 0];
   const share = (period.aandeel[teller] ?? (min + max) / 2) * factor;
   const n = Math.floor(share + 1e-9);
   return [n, n + 1];

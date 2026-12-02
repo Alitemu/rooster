@@ -18,7 +18,7 @@
  */
 
 import { db } from '@/db/client';
-import { LINK_VERVANGT, houdAlleenNieuwsteLink, issuePersonLink } from './periodInvitations';
+import { LINK_VERVANGT, issuePersonLink, laatOudereLinksVervallen, linkGrens } from './periodInvitations';
 import { mailBaseUrl } from './baseUrl';
 import { renderNotificationTemplate, renderTemplate } from './notifications';
 import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
@@ -85,6 +85,7 @@ async function deliver(mail: Mail): Promise<Delivery> {
   // lib/baseUrl.ts mailBaseUrl) - also not from a queued mail's JSON,
   // which older versions stored it in.
   const baseUrl = mailBaseUrl(melding.periodId);
+  const grens = linkGrens();
   const link = baseUrl
     ? `${melding.linkIntro}\n${issuePersonLink(melding.personId, melding.periodId, baseUrl, 'RUIL')}\n\n${LINK_WAARSCHUWING}\n\n${LINK_VERVANGT.RUIL}`
     : 'Open Dienstrooster via de persoonlijke link uit je uitnodiging.';
@@ -119,7 +120,7 @@ async function deliver(mail: Mail): Promise<Delivery> {
   }
   // Sent: the older swap links of this person lapse (2.9.0). Only with a link in it: without an address
   // to build one, the mail points to the invitation's link and no link was made.
-  if (baseUrl) houdAlleenNieuwsteLink(melding.personId, melding.periodId, 'RUIL');
+  if (baseUrl) laatOudereLinksVervallen(melding.personId, melding.periodId, 'RUIL', grens);
   return 'SENT';
 }
 

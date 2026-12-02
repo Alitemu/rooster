@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { validateCodenaam, CODENAAM_MAX_LENGTH } from './codenaam';
+import { validateCodenaam, CODENAAM_MAX_LENGTH, GERESERVEERDE_CODENAMEN, gereserveerdeCodenaamMelding } from './codenaam';
+import { DOORGEVEN_AAN, DOORGEVEN_CC_PLANNER } from './swapMailDetails';
+import { DOORGEVEN_AAN as AIOS_AAN, DOORGEVEN_CC_PLANNER as AIOS_PLANNER } from './aiosRuilen';
 
 /**
  * The hard rule: a codenaam that reaches the database is always a trimmed,
@@ -68,5 +70,17 @@ describe('validateCodenaam', () => {
     for (const input of ['Persoon-01', 'AIOS 3', "O'Hara-01", 'Arts_A', 'Persoon (nacht)']) {
       expect(validateCodenaam(input).valid, input).toBe(true);
     }
+  });
+});
+
+describe('the codenamen the mail flow keeps for itself (2.9.1)', () => {
+  it('are exactly the rows both diensten mail to: Planner and Roosterbureau', () => {
+    expect([...GERESERVEERDE_CODENAMEN].sort()).toEqual([DOORGEVEN_CC_PLANNER, DOORGEVEN_AAN].sort());
+    expect([...GERESERVEERDE_CODENAMEN].sort()).toEqual([AIOS_PLANNER, AIOS_AAN].sort());
+  });
+
+  it('are found in any capitals and with spaces around, and nothing else is', () => {
+    for (const naam of ['Planner', 'planner', ' PLANNER ', 'Roosterbureau', 'rOOSTERbureau']) expect(gereserveerdeCodenaamMelding(naam), naam).not.toBeNull();
+    for (const naam of ['Planner2', 'staf01', 'Roosterbureau-1', 'Plan ner']) expect(gereserveerdeCodenaamMelding(naam), naam).toBeNull();
   });
 });

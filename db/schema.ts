@@ -213,6 +213,10 @@ export const schedulePeriod = sqliteTable(
     voorlopig_gemaild_op: text('voorlopig_gemaild_op'),
     // When the planner was mailed that the deadline passed, once per publication (lib/autoReminders.ts).
     deadline_herinnering_op: text('deadline_herinnering_op'),
+    // 2.9.1: who the roster of this publication was mailed to (a JSON list of person ids, voorlopig and
+    // definitief together). A withdrawal mails them, not whoever takes part now: someone added later never
+    // had the roster, someone gone since did (lib/publication.ts). Null before 2.9.1 and after a withdrawal.
+    rooster_ontvangers_json: text('rooster_ontvangers_json'),
     aangemaakt_op: text('aangemaakt_op').notNull().$defaultFn(() => new Date().toISOString()),
     verwijderd_op: text('verwijderd_op'), // Soft-delete marker; null = not in trash. Purged 30 days after this.
   }

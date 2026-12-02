@@ -8,7 +8,7 @@ Voor een heel AIOS-kwartaal stap voor stap staat er ook
 `docs/aios-testdraaiboek.md`. Welke geautomatiseerde tests je wanneer draait,
 staat in `docs/teststrategie.md`.
 
-Dit stappenplan hoort bij versie 2.9.0. Reken op drie tot vier uur. Gebruik de
+Dit stappenplan hoort bij versie 2.9.1. Reken op drie tot vier uur. Gebruik de
 testinstallatie, nooit productie. Mail staat daar uit (`MAIL_UITGESCHAKELD=true`),
 dus er gaat niets echt weg.
 
@@ -228,15 +228,19 @@ dus er gaat niets echt weg.
   van deze persoon is ongeveer de helft van dat van de anderen. Kies
   *Weghalen* en dan *Ja, weghalen*. Je ziet: het streefbereik is weer zoals
   dat van de anderen.
-- [ ] **D6.** Zet de deadline van de periode in het verleden en probeer als
-  medewerker opnieuw *Niet in dienst* op te geven. Je ziet: een melding dat
-  het alleen kan zolang je voorkeuren kunt opgeven. Vakantie kan nog wel.
+- [ ] **D6.** Zet de deadline van de periode in het verleden en open als
+  medewerker opnieuw *Afwezigheid opgeven*. Je ziet: de afwezigheid is alleen
+  nog te bekijken, er is geen formulier meer. Laat de medewerker als planner
+  bij *Status voorkeuren* nog wel *Niet in dienst* weghalen: dat kan.
 - [ ] **D7.** Bij *Personeel beheren*: kies *Codenaam wijzigen* bij een staflid en
   geef een andere codenaam. Je ziet: de nieuwe codenaam in de lijst en een
   melding dat je de codenaam ook in het Excelbestand van de mailflow moet
   aanpassen. Probeer de codenaam van een ander staflid in kleine letters en
-  *Planner*. Je ziet: beide worden geweigerd. Open bovenaan *Een collega die
-  niet de hele periode in dienst is*: de uitleg staat er.
+  *Planner* en *Roosterbureau*. Je ziet: alle drie worden geweigerd. Probeer
+  *Roosterbureau* ook bij *Toevoegen*: geweigerd. Open op een telefoon
+  *Codenaam wijzigen*: het vak en de zin over het Excelbestand staan in beeld.
+  Open bovenaan *Een collega die niet de hele periode in dienst is*: de uitleg
+  staat er.
 - [ ] **D8.** Vul in de wizard bij stap 3 een streefbereik avond van 6 tot 8 in.
   Je ziet: een rode regel dat het streefbereik altijd *x of x+1* is, en
   *Volgende* gaat niet door. Met 6 en 7 gaat het wel. Probeer hetzelfde bij

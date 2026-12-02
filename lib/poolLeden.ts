@@ -21,6 +21,7 @@ import { syncAiosPersoon } from '@/lib/aiosSync';
 import { personHasOtherDienst } from '@/lib/dienstAccess';
 import { writeAuditLog } from '@/lib/auditLog';
 import { isUniqueViolation } from '@/lib/api-errors';
+import { gereserveerdeCodenaamMelding } from '@/lib/codenaam';
 import { getroffenRoosters, type GetroffenPeriode } from '@/lib/membershipRooster';
 
 export type LidFout = { ok: false; status: number; code: string; message: string };
@@ -60,6 +61,10 @@ export function voegLidToe(
     // member - it then showed up in the solver's headcount and bands
     // like anyone else.
     if (found && found.rol !== 'DEELNEMER') return fout(409, 'STAFF_ACCOUNT', MELDING.STAFF_ACCOUNT);
+    // Planner and Roosterbureau are the mail flow's own rows (2.9.1, lib/codenaam.ts): a staff member
+    // called so would have their personal link mailed to that address.
+    const gereserveerd = gereserveerdeCodenaamMelding(codenaam);
+    if (gereserveerd) return fout(409, 'CODENAAM_GERESERVEERD', gereserveerd);
     // The achterwacht's and the AIOS's pools share nobody (lib/dienstAccess.ts):
     // someone of the other dienst would bring their rosters and
     // preferences into this one's sight, also once removed from its pools.

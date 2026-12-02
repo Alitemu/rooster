@@ -18,7 +18,7 @@
 
 import { db } from '@/db/client';
 import { buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from './verzendlijst';
-import { LINK_VERVANGT, houdAlleenNieuwsteLink, issuePersonLink } from './periodInvitations';
+import { LINK_VERVANGT, issuePersonLink, laatOudereLinksVervallen, linkGrens } from './periodInvitations';
 import { deadlineZinVoorlopig } from './definitiefDeadline';
 import { formatSwapDate } from './swapMailDetails';
 import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
@@ -199,6 +199,7 @@ export async function sendRosterMail(
   const rooster = rosterSnapshot(period.id);
   const ontvangers = publicationRecipients(period);
   const contact = getContactPlanner();
+  const grens = linkGrens();
   const berichten = db.transaction(() =>
     ontvangers.map((o) => {
       const eigen = rooster.filter((s) => s.person_id === o.person_id);
@@ -214,13 +215,52 @@ export async function sendRosterMail(
     buildVerzendlijst({ soort, automatisch: false, periode: period.naam }, berichten)
   );
   if (!result.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `De e-mail is niet verstuurd: ${result.message}` };
-  // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts houdAlleenNieuwsteLink).
-  if (baseUrl) for (const o of ontvangers) houdAlleenNieuwsteLink(o.person_id, period.id, 'ROOSTER');
+  // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts laatOudereLinksVervallen).
+  if (baseUrl) for (const o of ontvangers) laatOudereLinksVervallen(o.person_id, period.id, 'ROOSTER', grens);
   // A withdrawal mails only after a voorlopig roster that really went out (2.9.0).
   if (soort === 'ROOSTER_VOORLOPIG') {
     db.prepare('UPDATE dienstrooster_schedule_period SET voorlopig_gemaild_op = ? WHERE id = ?').run(new Date().toISOString(), period.id);
   }
+  // Who got it, for a withdrawal later (2.9.1): the voorlopig and the definitief mail together.
+  bewaarRoosterOntvangers(period.id, ontvangers.map((o) => o.person_id));
   return { verstuurd: true, aantal: result.aantal };
+}
+
+function leesOntvangers(json: string | null | undefined): string[] | null {
+  if (!json) return null;
+  try {
+    const lijst: unknown = JSON.parse(json);
+    return Array.isArray(lijst) ? lijst.filter((x): x is string => typeof x === 'string') : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Adds these people to the ones the roster of this publication was mailed to (rooster_ontvangers_json). */
+function bewaarRoosterOntvangers(periodId: string, personIds: string[]): void {
+  db.transaction(() => {
+    const rij = db.prepare('SELECT rooster_ontvangers_json FROM dienstrooster_schedule_period WHERE id = ?').get(periodId) as
+      | { rooster_ontvangers_json: string | null }
+      | undefined;
+    const samen = [...new Set([...(leesOntvangers(rij?.rooster_ontvangers_json) ?? []), ...personIds])];
+    db.prepare('UPDATE dienstrooster_schedule_period SET rooster_ontvangers_json = ? WHERE id = ?').run(JSON.stringify(samen), periodId);
+  })();
+}
+
+/**
+ * Who a withdrawal mails (2.9.1, audit of 2.9.0): the people the roster was mailed to, with their codenaam
+ * of today, active or not (they had the roster). Not whoever takes part now: someone added since never got
+ * it. A publication from before 2.9.1 has no list: then everyone taking part, as 2.9.0 did.
+ */
+export function ingetrokkenOntvangers(
+  period: PublicationPeriod & { rooster_ontvangers_json?: string | null }
+): Array<{ person_id: string; codenaam: string }> {
+  const ids = leesOntvangers(period.rooster_ontvangers_json);
+  if (ids === null) return publicationRecipients(period);
+  if (ids.length === 0) return [];
+  return db
+    .prepare(`SELECT id AS person_id, codenaam FROM dienstrooster_person WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY codenaam`)
+    .all(...ids) as Array<{ person_id: string; codenaam: string }>;
 }
 
 /** The mail when a published roster is withdrawn (2.9.0, the planner's wish). No link: the roster is gone for now. */
@@ -241,12 +281,12 @@ Heb je vragen? Neem dan contact op met de planner.`,
 }
 
 /**
- * After a withdrawal: a mail to everyone taking part, only when the mail with the voorlopig roster really
- * went out (voorlopig_gemaild_op, read before the withdrawal cleared it). The notice in the app goes
- * regardless (the unpublish route).
+ * After a withdrawal: a mail to whom the roster was mailed (ingetrokkenOntvangers), only when the mail with
+ * the voorlopig roster really went out (voorlopig_gemaild_op, read before the withdrawal cleared it). The
+ * notice in the app goes regardless (the unpublish route).
  */
 export async function sendIngetrokkenMail(
-  period: PublicationPeriod & { voorlopig_gemaild_op?: string | null; definitief_op?: string | null }
+  period: PublicationPeriod & { voorlopig_gemaild_op?: string | null; definitief_op?: string | null; rooster_ontvangers_json?: string | null }
 ): Promise<RosterMailResult | null> {
   if (!period.voorlopig_gemaild_op) return null;
   if (!verzendlijstMailConfigured()) {
@@ -256,7 +296,7 @@ export async function sendIngetrokkenMail(
       melding: 'Er is geen e-mail verstuurd, omdat automatisch versturen nog niet is ingesteld. Dat doet de beheerder bij Mailinstellingen.',
     };
   }
-  const berichten = publicationRecipients(period).map((o) => ingetrokkenBericht(period, o.codenaam, Boolean(period.definitief_op)));
+  const berichten = ingetrokkenOntvangers(period).map((o) => ingetrokkenBericht(period, o.codenaam, Boolean(period.definitief_op)));
   if (berichten.length === 0) return { verstuurd: true, aantal: 0 };
   const result = await sendVerzendlijst(buildVerzendlijst({ soort: 'ROOSTER_INGETROKKEN', automatisch: false, periode: period.naam }, berichten));
   if (!result.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `De e-mail is niet verstuurd: ${result.message}` };

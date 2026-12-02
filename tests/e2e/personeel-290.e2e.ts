@@ -103,3 +103,29 @@ test('Personeel beheren changes a codenaam, says the Excel list changes too, and
   await expect(page.getByRole('cell', { name: nieuw, exact: true })).toBeVisible();
   expect(db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(user.id)).toEqual({ codenaam: nieuw });
 });
+
+test('2.9.1: on a phone the box of Codenaam wijzigen stays on the screen, and Roosterbureau is refused there', async ({ browser }) => {
+  testData = createTestPeriod('OPEN');
+  const user = testData.users[2];
+  const page = await (await browser.newContext({ viewport: { width: 375, height: 800 } })).newPage();
+  await loginAsPlanner(page);
+  await page.goto(`${getBaseUrl()}/planner/pool/${poolId()}/staff`);
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: `Codenaam van ${user.codenaam} wijzigen` }).click();
+  const vak = page.getByTestId('codenaam-wijzigen');
+  await vak.scrollIntoViewIfNeeded();
+  // The table scrolls sideways on a phone; the box under the row is held at its left edge, no wider than the screen.
+  const box = (await vak.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(375);
+  await expect(vak.getByText('Pas de codenaam daar dus ook aan.')).toBeInViewport();
+
+  await page.getByLabel(`Nieuwe codenaam voor ${user.codenaam}`).fill('Roosterbureau');
+  await vak.getByRole('button', { name: 'Opslaan' }).click();
+  const fout = page.getByTestId('rij-fout');
+  await expect(fout).toContainText('De codenaam Roosterbureau is voor de mails aan het roosterbureau.');
+  const foutBox = (await fout.boundingBox())!;
+  expect(foutBox.x + foutBox.width).toBeLessThanOrEqual(375);
+  expect(db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(user.id)).toEqual({ codenaam: user.codenaam });
+  await page.context().close();
+});
