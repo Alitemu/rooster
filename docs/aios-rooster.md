@@ -462,6 +462,91 @@ met de compensatiedagen; de app kent de uren overdag niet (F9).
   aanvrager en de planner. De planner ziet alle verzoeken op de pagina van de
   periode, met of de collega ze al heeft geopend.
 
+## SEH-plek en klinische-echoplek
+
+Ontwerp van december 2026, afgesproken met de gebruiker. Nog niet gebouwd en
+nog niet in de bouwvolgorde: eerst de punten onder "Nog open".
+
+Het verdelen van deze plekken ligt bij de chiefs. De chief is de planner van
+de AIOS en maakt ook het stagerooster. Het roosterbureau krijgt de plekken in
+de Excel van het rooster.
+
+### Wat het is
+
+- Per reguliere werkdag één SEH-plek (de hele werkdag) en één
+  klinische-echoplek (de middag). Geen plekken op zaterdag, zondag, een
+  feestdag en de dag van de voortgangstoets.
+- Beide plekken moeten bezet zijn. Lukt dat niet, dan blijft de plek leeg en
+  houdt dat het publiceren tegen, zoals een lege dienst (D2). De chief vult
+  hem dan met de hand.
+- Een plek is geen dienst: geen punten en niet in het dienstpercentage. SEH en
+  echo hebben elk een eigen telling en elk een eigen eerlijke verdeling.
+- Alleen AIOS uit de pool.
+
+### Wie een plek kan krijgen
+
+Harde regels. Zoals de andere harde regels van de AIOS staan ze straks op drie
+plekken: aios-solver/model.py, aios-solver/controle.py en lib/aiosRegels.ts.
+
+1. SEH alleen op een dag zonder enige dienst, ook geen uitloopdienst.
+2. Echo niet op een dag met een nachtdienst.
+3. Geen plek op een dag die harde regel 7 en 8 vrijhouden van diensten. Kiest
+   het roosterbureau één van twee dagen als compensatie, zoals de vrijdag of
+   de maandag rond een weekenddienst, dan blijven beide dagen vrij van
+   plekken.
+4. Geen plek op een dag van afwezigheid, op een parttimedag en tijdens een
+   onderbreking van de opleiding.
+5. Geen losse plek tijdens de inwerkperiode. Die bestaat uit een aantal
+   stages, waaronder een SEH-stage, en wordt niet onderbroken door losse
+   SEH-dagen of echomiddagen.
+6. Hoogstens één plek per AIOS per dag.
+
+Zachte regel: echo op een dag met een uitloop- of avonddienst alleen als het
+niet anders kan. In de solver weegt dat zwaar.
+
+### SEH-stage
+
+- Wie SEH-stage heeft, heeft elke werkdag van die stage de SEH-plek. Die dagen
+  staan vooraf vast en tellen niet mee voor de eerlijkheid. Dat geldt ook
+  voor de SEH-stage binnen de inwerkperiode.
+- Kan de AIOS met SEH-stage op een dag niet, om welke reden dan ook die in de
+  app staat (een parttimedag, afwezigheid, een dienst of een compensatiedag),
+  dan vult de app de SEH-plek die dag met een ander. Voor die ander telt het
+  wel mee.
+
+### Eerlijk
+
+- SEH en echo elk apart, naar rato van de parttimefactor en de aanwezigheid in
+  het kwartaal. De inwerkperiode en niet dienstklaar tellen niet als
+  aanwezig.
+- Een tekort of overschot schuift door naar het volgende kwartaal, zoals bij de
+  diensten: het doel min wat de AIOS deed. Het saldo begint op 0 in het eerste
+  kwartaal met plekken: er wordt geen geschiedenis ingelezen.
+
+### Ruilen en wijzigen met de hand
+
+- Landt een geruilde dienst op een dag waarop de AIOS een plek heeft, dan gaat
+  de ruil alleen door als de ander die plek kan overnemen volgens de regels
+  hierboven. De plek gaat dan naar de ander. Kan dat niet, dan weigert de app
+  de ruil. Het verschil in de telling schuift door naar de volgende periode.
+- Wijzigt de chief met de hand iets dat een plek breekt, dan is dat een
+  waarschuwing, zoals bij de andere harde regels.
+
+### Het stagerooster
+
+- De chief maakt het stagerooster. Het dienstrooster is er deels mee
+  verweven, vandaar de wens voor een eigen module.
+- Eerste versie: de chief legt per AIOS de stages vast (van, tot, welke stage)
+  en de app leidt eruit af wat ze voor de plekken betekenen. Stages plannen in
+  de app staat in docs/todo.md.
+
+### In de app
+
+- De AIOS ziet de eigen plekken op de eigen pagina.
+- De plekken gaan mee in de Excel naar het roosterbureau.
+- De solver van de AIOS verdeelt de plekken in een aparte stap nadat de
+  diensten vastliggen. Het dienstrooster zelf verandert daardoor niet.
+
 ## In de app
 
 - Een pool van het type AIOS, met eigen diensttypes (UD, DD, AD, ADW, ND) die
@@ -529,5 +614,32 @@ accounts uit stap 5 eind oktober klaar zijn, zodat de AIOS hun voorkeuren voor
 
 ## Nog open
 
-Niets: de voortgangstoets en het opleidingsjaar zijn in oktober 2026 beslist
-(zie "Voortgangstoets" en "Eerlijkheid").
+Het dienstrooster: niets. De voortgangstoets en het opleidingsjaar zijn in
+oktober 2026 beslist (zie "Voortgangstoets" en "Eerlijkheid").
+
+De SEH-plek en de klinische-echoplek (december 2026):
+
+Na te vragen door de chief:
+
+- Kan wie niet dienstklaar is losse SEH-dagen of echomiddagen krijgen? Die
+  AIOS heeft in principe een stagerooster dat klaarmaakt voor de dienst, met
+  een SEH-stage. Let op: niet dienstklaar staat nu in Geldig vanaf/tot van het
+  lidmaatschap, dus zo iemand zit dan niet in de pool. Een ja vraagt een
+  andere vorm.
+- Kan een zwangere AIOS zonder diensten losse SEH-dagen of echomiddagen
+  krijgen?
+
+Nog te beslissen:
+
+- Is de inwerkperiode van de stages dezelfde als *Inwerken* hierboven (alleen
+  uitloopdiensten en dagdiensten in het weekend, de AIOS vinkt het zelf aan)?
+  Dan komen de data straks uit het stagerooster in plaats van van de AIOS.
+- Verlaagt afwezigheid (vakantie) het doel? Bij de diensten telt verlof als
+  gewone werkdag (G5).
+- Telt de tijd van een SEH-stage als aanwezig? Zo ja, dan bouwt de AIOS in die
+  tijd een tekort op aan losse SEH-dagen dat later moet worden ingehaald.
+  Voorstel: niet als aanwezig.
+- Welke stages maken iemand helemaal niet beschikbaar, zoals een stage buiten
+  het ziekenhuis?
+- Mogen AIOS een plek onderling ruilen, los van een dienst?
+- Staan de plekken ook in de mail bij het publiceren?
