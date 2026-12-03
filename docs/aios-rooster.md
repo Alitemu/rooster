@@ -550,6 +550,14 @@ niet anders kan. In de solver weegt dat zwaar.
 - Wie niet dienstklaar is, werkt wel en heeft een eigen stagerooster, met
   onder andere een SEH-stage. Die SEH-dagen staan dus ook vast. Niet
   dienstklaar afleiden uit het stagerooster staat in docs/todo.md.
+- Het stagerooster bevat alle AIOS, ook wie (nog) geen diensten doet: wie
+  korter dan 14 maanden in opleiding is en wie niet dienstklaar is. Uit het
+  stagerooster blijkt wie op de SEH staat, zodat de app voor die dagen
+  niemand anders zoekt. De pool bepaalt alleen wie diensten en losse plekken
+  krijgt.
+- Iedereen in het stagerooster krijgt toegang, ook wie geen diensten doet: de
+  eigen stages inzien en voorkeuren voor het stagerooster opgeven (de keuze
+  van de gebruiker in december 2026).
 
 ### In de app
 
@@ -640,12 +648,16 @@ Na te vragen door de chief:
 - Welke stages maken iemand helemaal niet beschikbaar voor een plek, zoals een
   stage buiten het ziekenhuis?
 
-Nog te beslissen:
+Nog te beslissen, over het stagerooster zelf:
 
-- Niet dienstklaar staat nu in Geldig vanaf/tot van het lidmaatschap: zo
-  iemand zit dan niet in de pool. Toch heeft die AIOS een SEH-stage die de
-  SEH-plek bezet. Voorstel: het stagerooster bevat alle AIOS die de chief
-  plant, ook wie niet in de pool zit. De pool bepaalt alleen wie diensten en
-  losse plekken krijgt. Heeft zo iemand dan een account nodig om de eigen
-  SEH-dagen te zien, of is het genoeg dat ze in het rooster en de Excel
-  staan?
+- Over welke tijd loopt het stagerooster? Stages lopen meestal maanden en
+  worden ver vooruit gepland, het dienstrooster per kwartaal.
+- Hoe ziet een stage eruit: een vaste lengte (zoals drie maanden) of vrije
+  data? Hoeveel soorten stages zijn er, en heeft elke stage een maximum aan
+  AIOS tegelijk?
+- Wat is een voorkeur voor het stagerooster: een volgorde van stages, een
+  periode, of beide? En wanneer geven de AIOS die op?
+- Plant de chief de stages voorlopig met de hand, met de voorkeuren ernaast?
+  Plannen door de app staat in docs/todo.md.
+- Hoeveel AIOS komen er bij die geen diensten doen? Dat telt voor de mail
+  (N5: hoogstens 100 tot 150 per dag) en voor de verzendlijst.
