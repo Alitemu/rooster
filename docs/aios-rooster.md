@@ -558,6 +558,16 @@ niet anders kan. In de solver weegt dat zwaar.
 - Iedereen in het stagerooster krijgt toegang, ook wie geen diensten doet: de
   eigen stages inzien en voorkeuren voor het stagerooster opgeven (de keuze
   van de gebruiker in december 2026).
+- Looptijd: wisselt, maar overlapt altijd minstens het volgende kwartaal van
+  het dienstrooster, dus minstens 4 maanden vooruit. Het stagerooster is een
+  eigen tijdlijn naast de kwartalen; het dienstrooster raadpleegt het.
+- Stages: ongeveer 10 tot 12 soorten. Een stage duurt 1 tot 8 weken of
+  langer, met wisselende data. Elke stage heeft een eigen maximum aan AIOS
+  tegelijk.
+- Voorkeuren komen voort uit het persoonlijke opleidingsplan, een wisseling
+  van differentiatie of het inhalen van competenties na langdurige
+  afwezigheid. De deadline is idealiter een maand voor de start.
+- Ongeveer 10 AIOS doen (nog) geen diensten en komen erbij.
 
 ### In de app
 
@@ -648,16 +658,18 @@ Na te vragen door de chief:
 - Welke stages maken iemand helemaal niet beschikbaar voor een plek, zoals een
   stage buiten het ziekenhuis?
 
-Nog te beslissen, over het stagerooster zelf:
+Over het stagerooster zelf:
 
-- Over welke tijd loopt het stagerooster? Stages lopen meestal maanden en
-  worden ver vooruit gepland, het dienstrooster per kwartaal.
-- Hoe ziet een stage eruit: een vaste lengte (zoals drie maanden) of vrije
-  data? Hoeveel soorten stages zijn er, en heeft elke stage een maximum aan
-  AIOS tegelijk?
-- Wat is een voorkeur voor het stagerooster: een volgorde van stages, een
-  periode, of beide? En wanneer geven de AIOS die op?
-- Plant de chief de stages voorlopig met de hand, met de voorkeuren ernaast?
-  Plannen door de app staat in docs/todo.md.
-- Hoeveel AIOS komen er bij die geen diensten doen? Dat telt voor de mail
-  (N5: hoogstens 100 tot 150 per dag) en voor de verzendlijst.
+- Na te vragen door de chief: hoeveel soorten stages er precies zijn, met hun
+  maximum.
+- Een voorbeeld van het huidige stagerooster volgt (geanonimiseerd, buiten de
+  repository).
+- Nog te beslissen: de deadline voor de voorkeuren. Een maand voor de start
+  van de stages is te laat voor het dienstrooster: dat wordt tussen 8 en 4
+  weken voor het kwartaal gemaakt en moet dan al weten wie inwerkt en wie op
+  de SEH staat.
+- Nog te beslissen: hoe een voorkeur eruitziet (welke stage, een gewenste
+  periode, een reden uit een vaste lijst en een korte toelichting) en dat er
+  geen medische details in horen.
+- Nog te beslissen: plant de chief de stages voorlopig met de hand, met de
+  voorkeuren ernaast? Plannen door de app staat in docs/todo.md.
