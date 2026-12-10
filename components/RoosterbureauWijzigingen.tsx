@@ -136,8 +136,9 @@ export function RoosterbureauWijzigingen({ periodId }: { periodId: string }) {
       {aantal > 0 && (
         <div className="p-4 rounded-lg bg-amber-50 border border-amber-300 space-y-2" data-testid="roosterbureau-open">
           <p className="text-sm text-amber-900">
-            Het roosterbureau heeft {aantal === 1 ? 'een wijziging' : `${telwoord(aantal, 'wijziging', 'wijzigingen')}`} in het definitieve rooster nog
-            niet.
+            {aantal === 1
+              ? 'Een wijziging in het definitieve rooster is nog niet naar het roosterbureau gestuurd.'
+              : `${telwoord(aantal, 'wijziging', 'wijzigingen')} in het definitieve rooster zijn nog niet naar het roosterbureau gestuurd.`}
           </p>
           <button type="button" onClick={() => open(stand.wijzigingen)} className="px-4 py-2 rounded font-medium bg-amber-700 text-white hover:bg-amber-800">
             {aantal === 1 ? 'Wijziging bekijken en versturen' : 'Wijzigingen bekijken en versturen'}

@@ -318,7 +318,7 @@ export function PersonalRosterView({
                       <li
                         key={shift}
                         data-datum={datum}
-                        className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded px-3 py-2 text-sm ${
+                        className={`rounded px-3 py-2 text-sm ${
                           isBlockedOverride
                             ? 'bg-red-100 border-2 border-red-400'
                             : isSoftBlocked
@@ -326,6 +326,9 @@ export function PersonalRosterView({
                               : 'bg-blue-50 border border-blue-300'
                         }`}
                       >
+                        {/* One line: the dienst with its button beside it (2.12.1: a row that could wrap put the button
+                            under the date at 375 pixels). The confirmation goes under the line, not in it. */}
+                        <div className="flex items-center justify-between gap-2">
                         <span className="min-w-0">
                           <span className="font-bold text-neutral-900">
                             {dayName} {date.getDate()} {maand}
@@ -369,10 +372,12 @@ export function PersonalRosterView({
                             <span className="text-xs text-neutral-600">Al geweest</span>
                           </span>
                         )}
+                        </div>
+                        {/* Not on paper (2.12.1): a confirmation is for the screen, it is no part of the roster. */}
                         {bevestigRij === shift && (
-                          <div role="status" className="basis-full" data-testid="ruil-bevestiging">
+                          <div role="status" className="print:hidden" data-testid="ruil-bevestiging">
                             {swapSuccessMessage && (
-                              <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-green-800">
+                              <div className="mt-2 bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-green-800">
                                 Ruilverzoek aangemaakt. Je ziet het bij Ruilverzoeken bekijken.
                                 {swapSuccessMessage === 'vertraagd' && (
                                   <p className="mt-1 text-amber-900">

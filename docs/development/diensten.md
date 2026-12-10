@@ -266,6 +266,11 @@ in lib/aiosToegang.ts. The AIOS's:
   both read it at every load before. The header of the AIOS's Ruilverzoeken
   bekijken now says what waits, as the achterwacht's did since 1.5.0. Both
   sections take `nietOpPapier`: on paper an empty card with a title.
+  2.12.1: the row is a line of its own (the dienst and its button in one
+  flex line) with the confirmation under it, not a row that may wrap: at
+  375 pixels the wrapping row put the button under the date. The
+  confirmation is `print:hidden`. tests/e2e/ruil-lopend.e2e.ts checks
+  every row (its check failed on the 2.12.0 layout).
   A colleague's swap request that waits for an answer shows on the closed
   page (1.5.0, the achterwacht, lib/ruilWachtend.ts): the header of Ruilen
   says "1 verzoek wacht op je antwoord" and the list is open by itself. It

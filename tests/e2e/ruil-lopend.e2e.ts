@@ -9,6 +9,12 @@ import { createTestPeriod, getPersonalLinkUrl, cleanupTestData, openSecties, ope
  * their answer. On a wide screen the button stays near its dienst; on paper "Ruilverzoeken bekijken" is not there.
  * The marking itself: lib/ruilWachtend.test.ts.
  */
+/** 2.12.1: the button beside the dienst, not under it: their boxes share a height on the page. */
+async function opEenRegel(a: import('@playwright/test').Locator, b: import('@playwright/test').Locator) {
+  const [x, y] = [(await a.boundingBox())!, (await b.boundingBox())!];
+  expect(x.y < y.y + y.height && y.y < x.y + x.height, `op een regel: ${JSON.stringify([x, y])}`).toBe(true);
+}
+
 let testData: ReturnType<typeof createTestPeriod>;
 test.beforeAll(() => {
   testData = createTestPeriod('GEPUBLICEERD');
@@ -45,10 +51,18 @@ test('the confirmation in the row, the request in both rosters, the button near 
   await expect(rij.getByTestId('ruil-lopend')).toHaveText('⇄ Ruilverzoek loopt');
   await expect(page.getByTestId('ruil-lopend')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  // At 375 pixels too, with the confirmation under it, the button stays beside the dienst: in every row, the
+  // longer ones ("weekenddienst") first of all.
+  const rijen = page.locator('li[data-datum]');
+  expect(await rijen.count()).toBeGreaterThan(1);
+  for (const r of await rijen.all()) await opEenRegel(r.locator('span.font-bold').first(), r.getByRole('button', { name: /^Dienst ruilen/ }));
 
   // On paper: the roster, not the empty card of the requests.
   await page.emulateMedia({ media: 'print' });
   await expect(page.getByTestId('deelnemer-sectie-ruilen')).toBeHidden();
+  // The confirmation is for the screen (2.12.1); the row's own words about the request stay.
+  await expect(rij.getByTestId('ruil-bevestiging')).toBeHidden();
+  await expect(rij.getByTestId('ruil-lopend')).toBeVisible();
   await expect(page.getByTestId('mijn-diensten').first()).toBeVisible();
   await page.emulateMedia({ media: 'screen' });
 

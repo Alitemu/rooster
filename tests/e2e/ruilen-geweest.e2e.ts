@@ -8,6 +8,12 @@ import { localIsoDate } from '@/lib/localDate';
  * button stays where it was, grey and unusable, with "Al geweest" under it; a dienst today or later keeps the
  * working one. The bounds themselves: lib/ruilKnop.test.ts.
  */
+/** 2.12.1: the button beside the dienst, not under it: their boxes share a height on the page. */
+async function opEenRegel(a: import('@playwright/test').Locator, b: import('@playwright/test').Locator) {
+  const [x, y] = [(await a.boundingBox())!, (await b.boundingBox())!];
+  expect(x.y < y.y + y.height && y.y < x.y + x.height, `op een regel: ${JSON.stringify([x, y])}`).toBe(true);
+}
+
 let testData: ReturnType<typeof createTestPeriod>;
 test.beforeEach(() => {
   testData = createTestPeriod('GEPUBLICEERD');
@@ -34,6 +40,7 @@ test('a past dienst: the button grey with Al geweest, the others still work', as
   await expect(knop).toBeDisabled();
   await expect(knop).toHaveAccessibleName(/kan niet meer: al geweest$/);
   await expect(geweest.getByTestId('ruilen-geweest')).toContainText('Al geweest');
+  await opEenRegel(geweest.locator('span.font-bold').first(), knop);
   // The rest still has the working button.
   await expect(page.getByRole('button', { name: /^Dienst ruilen/, disabled: false })).toHaveCount(eigen.length - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

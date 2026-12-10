@@ -70,7 +70,7 @@ test('a change by hand: the pop-up names it, Later keeps the notice, the rooster
   await venster.getByRole('button', { name: 'Later' }).click();
   await expect(venster).toHaveCount(0);
   const melding = page.getByTestId('roosterbureau-open');
-  await expect(melding).toContainText('Het roosterbureau heeft een wijziging in het definitieve rooster nog niet.');
+  await expect(melding).toContainText('Een wijziging in het definitieve rooster is nog niet naar het roosterbureau gestuurd.');
 
   // Still there on the period page itself, and it opens the same list.
   await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);

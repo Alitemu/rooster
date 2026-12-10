@@ -108,7 +108,9 @@ export function AiosMijnRooster({
             const weg = eenheid ? undefined : voorbijVan(d.dienst_id);
             const lopend = lopendVan(d.dienst_id);
             return (
-              <li key={d.dienst_id} className="py-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1" data-datum={d.datum}>
+              <li key={d.dienst_id} className="py-1.5" data-datum={d.datum}>
+                {/* One line: the dienst with its button beside it (2.12.1); the confirmation under the line, not in it. */}
+                <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0">
                   <span className="font-medium">{datumLang(d.datum)}</span>
                   {d.feestdag && <span> ★ {d.feestdag}</span>}
@@ -150,9 +152,11 @@ export function AiosMijnRooster({
                     <span className="text-xs text-neutral-600">{weg.blok_begonnen ? 'Blok al begonnen' : 'Al geweest'}</span>
                   </span>
                 )}
+                </div>
+                {/* Not on paper (2.12.1): a confirmation is for the screen, it is no part of the roster. */}
                 {bevestigDienst === d.dienst_id && (
-                  <div role="status" className="basis-full" data-testid="aios-ruil-bevestiging">
-                    {ruilMelding && <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded p-2">{ruilMelding}</p>}
+                  <div role="status" className="print:hidden" data-testid="aios-ruil-bevestiging">
+                    {ruilMelding && <p className="mt-1.5 text-sm text-green-800 bg-green-50 border border-green-200 rounded p-2">{ruilMelding}</p>}
                   </div>
                 )}
               </li>

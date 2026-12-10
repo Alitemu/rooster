@@ -114,11 +114,18 @@ test('one AIOS asks, the other approves, and both rosters show the swap', async 
   await expect(rijA.getByTestId('aios-ruil-bevestiging')).toContainText('Je ruilverzoek is verstuurd.');
   await expect(rijA.getByTestId('aios-ruil-lopend')).toHaveText('⇄ Ruilverzoek loopt');
   await expect(a.getByTestId('aios-mijn-rooster').getByTestId('aios-ruil-lopend')).toHaveCount(1);
+  // 2.12.1: at 375 pixels the button stays beside the dienst, the confirmation under the line.
+  // In every row with a button, the one just asked about among them.
+  for (const rij of await a.getByTestId('aios-mijn-rooster').locator('li').filter({ has: a.getByRole('button', { name: /^Dienst ruilen/ }) }).all()) {
+    const [datum, knop] = [await rij.locator('span.font-medium').first().boundingBox(), await rij.getByRole('button', { name: /^Dienst ruilen/ }).boundingBox()];
+    expect(datum!.y < knop!.y + knop!.height && knop!.y < datum!.y + datum!.height, JSON.stringify([datum, knop])).toBe(true);
+  }
   // Nothing waits for A's own answer: no words in the header.
   await expect(a.getByTestId('aios-sectie-ruilen')).not.toContainText('wacht op je antwoord');
   // On paper not even the header of Ruilverzoeken bekijken, an empty card there (2.12.0).
   await a.emulateMedia({ media: 'print' });
   await expect(a.getByTestId('aios-sectie-ruilen')).toBeHidden();
+  await expect(rijA.getByTestId('aios-ruil-bevestiging')).toBeHidden();
   await a.emulateMedia({ media: 'screen' });
   // Their requests: "Jouw ruilverzoeken" with a filter and the number behind every status.
   const verzonden = ruilenA.getByTestId('aios-ruilen-verzonden');
