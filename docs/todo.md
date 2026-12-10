@@ -5,6 +5,7 @@ bij dat toch niet hoeft, haal het dan weg.
 
 | Wens | Voor wie | Waarom uitgesteld | Sinds |
 |---|---|---|---|
+| De stroom in Power Automate aanpassen voor 2.11.0: in stap 5 de nieuwe "Naam"-expressie, zodat het roosterbureau voor- en achternamen krijgt. De oude Bijlagen-expressie mag weg. Daarna één keer testen met het eigen adres als roosterbureau (docs/verzendlijst-power-automate.md, "Had je de stroom al gebouwd?") | Beheerder van de stroom | Geen werk in de app maar in de stroom van de afdeling. Tot het gebeurd is, krijgt het roosterbureau alleen voornamen, of codenamen als stap 5 er niet is | 2.11.0 |
 | Diensten in de eigen agenda zetten (een agendabestand of een abonnement) | Deelnemers van de achterwacht en de AIOS | De eigen agenda is de verantwoordelijkheid van de deelnemer zelf. Een fout in een agenda-uitnodiging zou dan bij de app liggen, en dat is voorlopig niet gewenst | 1.5.0 |
 | Het rooster afdrukken vanaf de periodepagina van de planner | Planner van de achterwacht | Nu geen prioriteit. Afdrukken geeft alle knoppen mee en alleen de eerste pagina van de lijst. De rest van het rooster ontbreekt dan zonder waarschuwing. Wie het op papier wil, gebruikt de Excel-download van het rooster | 1.6.1 |
 | Nieuwe indeling: het eerste onderdeel verspringt even bij een rooster met lege diensten | Planner van de achterwacht | Het aantal lege diensten komt 50 ms na de rest binnen. Zo kort dat het niet stoort. Oplossen kost een wachtmoment voor iedereen | 1.10.0 |
