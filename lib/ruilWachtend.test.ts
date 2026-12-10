@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aantalWachtend, goedkeurVraag, wachtHint } from './ruilWachtend';
+import { aantalWachtend, goedkeurVraag, lopendeRuilen, wachtHint } from './ruilWachtend';
 
 /**
  * 1.5.0: a participant sees on the page that a colleague's swap request
@@ -43,5 +43,35 @@ describe('goedkeurVraag', () => {
     const vraag = goedkeurVraag({ geef: 'GEEF', krijg: 'KRIJG', van: 'x' });
     expect(vraag.indexOf('GEEF')).toBeLessThan(vraag.indexOf('KRIJG'));
     expect(vraag).toMatch(/geeft je dienst op GEEF/);
+  });
+});
+
+describe('lopendeRuilen (2.12.0)', () => {
+  const v = (status: string, aanvrager: string, respondent: string) => ({
+    status,
+    aanvrager_person_id: aanvrager,
+    respondent_person_id: respondent,
+    aangeboden_datum: '2094-08-10',
+    aangeboden_type: 'AVOND',
+    gevraagde_datum: '2094-08-14',
+    gevraagde_type: 'WEEKEND',
+  });
+
+  it('marks the dienst they offered in their own open request', () => {
+    expect([...lopendeRuilen([v('PENDING', ik, 'p2')], ik)]).toEqual([['2094-08-10/AVOND', 'VERSTUURD']]);
+  });
+
+  it('marks the dienst a colleague asks of them, not the one offered to them', () => {
+    expect([...lopendeRuilen([v('PENDING', 'p2', ik)], ik)]).toEqual([['2094-08-14/WEEKEND', 'ONTVANGEN']]);
+  });
+
+  it('leaves out what is answered or withdrawn, and requests between others', () => {
+    expect(lopendeRuilen([v('GOEDGEKEURD', ik, 'p2'), v('AFGEWEZEN', 'p2', ik), v('INGETROKKEN', ik, 'p2'), v('PENDING', 'p2', 'p3')], ik).size).toBe(0);
+  });
+
+  it('a dienst both offered and asked for says it waits for their answer', () => {
+    const mijn = { ...v('PENDING', ik, 'p2'), aangeboden_datum: '2094-08-14', aangeboden_type: 'WEEKEND' };
+    expect(lopendeRuilen([mijn, v('PENDING', 'p3', ik)], ik).get('2094-08-14/WEEKEND')).toBe('ONTVANGEN');
+    expect(lopendeRuilen([v('PENDING', 'p3', ik), mijn], ik).get('2094-08-14/WEEKEND')).toBe('ONTVANGEN');
   });
 });

@@ -11,7 +11,7 @@ import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { withBasePath } from '@/lib/basePath';
 import { RuilHerinnering } from '@/components/RuilHerinnering';
 import { foutTekst } from '@/lib/foutTekst';
-import { aantalWachtend, goedkeurVraag } from '@/lib/ruilWachtend';
+import { goedkeurVraag, type RuilVerzoekLopend } from '@/lib/ruilWachtend';
 
 /** "di 5 jan 2027": a stored YYYY-MM-DD as people read it. */
 function datumTekst(datum: string): string {
@@ -61,8 +61,11 @@ interface Props {
    * approved swap moves shifts, so the parent reloads the roster itself.
    */
   onSwapsChanged?: () => void;
-  /** How many requests of colleagues wait for this person's answer, each time the list changes (1.5.0). */
-  onWachtend?: (aantal: number) => void;
+  /**
+   * The list each time it changes: the header counts what waits for this person's answer (1.5.0), the roster marks
+   * the diensten in an open request (2.12.0).
+   */
+  onVerzoeken?: (verzoeken: RuilVerzoekLopend[]) => void;
 }
 
 const FILTER_STATUSSEN = [
@@ -135,7 +138,7 @@ export function beginFilters(
   return { verzonden: open('aanvrager_person_id') ? 'PENDING' : '', ontvangen: open('respondent_person_id') ? 'PENDING' : '' };
 }
 
-export function SwapManagementPanel({ personId, periodId, refreshKey = 0, onSwapsChanged, onWachtend }: Props) {
+export function SwapManagementPanel({ personId, periodId, refreshKey = 0, onSwapsChanged, onVerzoeken }: Props) {
   // What the last load returned, to notice a background refresh bringing
   // back something different (see onSwapsChanged).
   const lastSignature = useRef<string | null>(null);
@@ -257,9 +260,9 @@ export function SwapManagementPanel({ personId, periodId, refreshKey = 0, onSwap
     setSwapRequests((prev) => prev.map((s) => (s.id === swapId ? { ...s, status: newStatus } : s)));
   };
 
-  // The header of Ruilen (components/PersonalRosterView.tsx) follows the list while it is on screen.
+  // The header of Ruilen and the rows of Jouw rooster (components/PersonalRosterView.tsx) follow the list.
   useEffect(() => {
-    if (!loading && !error) onWachtend?.(aantalWachtend(swapRequests, personId));
+    if (!loading && !error) onVerzoeken?.(swapRequests);
   }, [swapRequests, loading, error]);
 
   const handleApprove = async (swapId: string) => {

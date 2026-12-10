@@ -14,8 +14,10 @@ import { withBasePath } from '@/lib/basePath';
 import type { AiosEigenRooster } from '@/lib/aiosPublicatie';
 import { KWARTALEN_WOORD } from '@/lib/aiosFte';
 import { foutTekst } from '@/lib/aiosFoutTekst';
-import type { EigenEenheid, VoorbijeDienst } from '@/lib/aiosRuilen';
+import type { EigenEenheid } from '@/lib/aiosRuilen';
+import { AIOS_LOPEND_TEKST } from '@/lib/aiosRuilLopend';
 import { AiosRuilVenster } from '@/components/AiosRuilVenster';
+import type { AiosRuilOverzicht } from '@/components/AiosRuilen';
 
 const datumLang = (d: string) =>
   new Date(`${d}T12:00:00`).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -24,41 +26,36 @@ const procent = (x: number) => `${(x * 100).toLocaleString('nl-NL', { maximumFra
 /**
  * `inSectie`: on the page's foldable section, which has the title and the frame (0.110.0).
  * `onRuilverzoek`: a request was made here, so "Ruilverzoeken bekijken" reads its list again.
+ * `ruil`: the swap overview, read by "Ruilverzoeken bekijken" and handed on by the page (2.12.0); null until it is in.
  */
 export function AiosMijnRooster({
   personId,
   periodId,
   inSectie = false,
   onRuilverzoek,
+  ruil = null,
 }: {
   personId: string;
   periodId: string;
   inSectie?: boolean;
   onRuilverzoek?: () => void;
+  ruil?: Pick<AiosRuilOverzicht, 'eenheden' | 'voorbij' | 'lopend'> | null;
 }) {
   const [rooster, setRooster] = useState<AiosEigenRooster | null>(null);
   const [fout, setFout] = useState<string | null>(null);
-  // Their own eenheden still to come, from the swap overview: only on a definitief roster, so on a voorlopig
-  // one no dienst gets the button (lib/aiosRuilen.ts aiosRuilOverzicht).
-  const [eenheden, setEenheden] = useState<EigenEenheid[]>([]);
-  // Their own diensten that can no longer be swapped (2.12.0): the button stays, grey, with the reason.
-  const [voorbij, setVoorbij] = useState<VoorbijeDienst[]>([]);
   const [ruilen, setRuilen] = useState<EigenEenheid | null>(null);
   const [ruilMelding, setRuilMelding] = useState<string | null>(null);
+  // The dienst whose "Dienst ruilen" was pressed last (2.12.0): the confirmation shows in its row, where the eye is,
+  // not at the top out of sight. Its live region is on the page from the click on, before the words come.
+  const [bevestigDienst, setBevestigDienst] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch(withBasePath(`/api/aios/deelnemer/${personId}/periode/${periodId}/ruilen`))
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data?.success) return;
-        setEenheden(data.data.eenheden ?? []);
-        setVoorbij(data.data.voorbij ?? []);
-      })
-      // Without it no dienst gets the button; Ruilverzoeken bekijken says what went wrong.
-      .catch(() => {});
-  }, [personId, periodId]);
-  const eenheidVan = (dienstId: string) => eenheden.find((e) => e.diensten.includes(dienstId));
-  const voorbijVan = (dienstId: string) => voorbij.find((v) => v.dienst_id === dienstId);
+  // Their own eenheden still to come: only on a definitief roster, so on a voorlopig one no dienst gets the button
+  // (lib/aiosRuilen.ts aiosRuilOverzicht). Without the overview no dienst gets one; Ruilverzoeken bekijken says why.
+  const eenheidVan = (dienstId: string) => ruil?.eenheden.find((e) => e.diensten.includes(dienstId));
+  // Their own diensten that can no longer be swapped (2.12.0): the button stays, grey, with the reason.
+  const voorbijVan = (dienstId: string) => ruil?.voorbij.find((v) => v.dienst_id === dienstId);
+  // In an open request (2.12.0): the row says so in words.
+  const lopendVan = (dienstId: string) => ruil?.lopend.find((l) => l.dienst_id === dienstId)?.soort;
 
   useEffect(() => {
     fetch(withBasePath(`/api/aios/deelnemer/${personId}/periode/${periodId}/rooster`))
@@ -101,20 +98,17 @@ export function AiosMijnRooster({
       ) : (
         <p className="text-sm font-medium">Dit rooster is definitief.</p>
       )}
-      {ruilMelding && (
-        <p role="status" className="text-sm text-green-800 bg-green-50 border border-green-200 rounded p-2">
-          {ruilMelding}
-        </p>
-      )}
       {rooster.diensten.length === 0 ? (
         <p className="text-sm text-neutral-700">Je hebt in dit kwartaal geen diensten.</p>
       ) : (
-        <ul className="divide-y text-sm">
+        // max-w: on a wide screen "Dienst ruilen" stays near its dienst, not at the far edge of the card (2.12.0).
+        <ul className="divide-y text-sm max-w-2xl">
           {rooster.diensten.map((d) => {
             const eenheid = eenheidVan(d.dienst_id);
             const weg = eenheid ? undefined : voorbijVan(d.dienst_id);
+            const lopend = lopendVan(d.dienst_id);
             return (
-              <li key={d.dienst_id} className="py-1.5 flex items-center justify-between gap-2" data-datum={d.datum}>
+              <li key={d.dienst_id} className="py-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1" data-datum={d.datum}>
                 <span className="min-w-0">
                   <span className="font-medium">{datumLang(d.datum)}</span>
                   {d.feestdag && <span> ★ {d.feestdag}</span>}
@@ -122,12 +116,18 @@ export function AiosMijnRooster({
                     {d.naam}, {d.start_tijd} tot {d.eind_tijd}
                     {d.blok ? ` · ${d.blok}` : ''}
                   </span>
+                  {lopend && (
+                    <span className="block text-xs font-medium text-neutral-900" data-testid="aios-ruil-lopend" data-soort={lopend}>
+                      ⇄ {AIOS_LOPEND_TEKST[lopend]}
+                    </span>
+                  )}
                 </span>
                 {eenheid && (
                   <button
                     type="button"
                     onClick={() => {
                       setRuilMelding(null);
+                      setBevestigDienst(d.dienst_id);
                       setRuilen(eenheid);
                     }}
                     aria-label={`Dienst ruilen: ${d.naam}, ${datumLang(d.datum)}`}
@@ -150,13 +150,19 @@ export function AiosMijnRooster({
                     <span className="text-xs text-neutral-600">{weg.blok_begonnen ? 'Blok al begonnen' : 'Al geweest'}</span>
                   </span>
                 )}
+                {bevestigDienst === d.dienst_id && (
+                  <div role="status" className="basis-full" data-testid="aios-ruil-bevestiging">
+                    {ruilMelding && <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded p-2">{ruilMelding}</p>}
+                  </div>
+                )}
               </li>
             );
           })}
         </ul>
       )}
       <p className="text-sm text-neutral-800">
-        {rooster.diensten.length === 1 ? '1 dienst' : `${rooster.diensten.length} diensten`}, {rooster.punten.toLocaleString('nl-NL')} punten.
+        {rooster.diensten.length === 1 ? '1 dienst' : `${rooster.diensten.length} diensten`}, {rooster.punten.toLocaleString('nl-NL')}{' '}
+        {rooster.punten === 1 ? 'punt' : 'punten'}.
         {rooster.dienstpercentage !== null &&
           ` Je dienstpercentage dit kwartaal: ${procent(rooster.dienstpercentage)}${rooster.dienstpercentage > 0.25 ? ', boven 25%' : ''}.`}
         {rooster.jaar_kwartalen > 1 &&

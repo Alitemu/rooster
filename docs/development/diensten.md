@@ -251,6 +251,21 @@ in lib/aiosToegang.ts. The AIOS's:
   voorlopig roster or a dienst gone by has none.
   The e2e tests open them with openSecties (tests/e2e/setup.ts), also after
   a reload, which closes them again.
+  Since 2.12.0 a dienst gone by keeps the button, grey and disabled, with
+  "Al geweest" under it (lib/ruilKnop.ts ruilKnop: RUILEN, GEWEEST, GEEN);
+  the AIOS's swap overview gives `voorbij`, an eenheid that started before
+  today, "Blok al begonnen" while its block runs. The planner can still
+  change a past dienst (a last-minute takeover). After a request the
+  confirmation is in the row of the dienst offered, in a live region put
+  there at the click, and the row says "Ruilverzoek loopt"; the colleague's
+  row of the dienst asked of them says it waits for their answer (the
+  achterwacht: lib/ruilWachtend.ts lopendeRuilen, from the list the page
+  already reads; the AIOS: `lopend` in aiosRuilOverzicht,
+  lib/aiosRuilLopend.ts). The AIOS's page reads /ruilen once, in AiosRuilen,
+  and hands it to AiosMijnRooster through the page (`onOverzicht`, `ruil`):
+  both read it at every load before. The header of the AIOS's Ruilverzoeken
+  bekijken now says what waits, as the achterwacht's did since 1.5.0. Both
+  sections take `nietOpPapier`: on paper an empty card with a title.
   A colleague's swap request that waits for an answer shows on the closed
   page (1.5.0, the achterwacht, lib/ruilWachtend.ts): the header of Ruilen
   says "1 verzoek wacht op je antwoord" and the list is open by itself. It

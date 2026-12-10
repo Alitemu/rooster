@@ -9099,6 +9099,42 @@ const MUTATIONS = [
     replace: "<AiosRoosterbureauWijzigingen periodId={period.id} versie={0} />",
     tests: ["app/roosterGewijzigdSweep"],
   },
+  // A dienst in an open swap request says so in its row (2.12.0).
+  {
+    name: "2.12.0: an answered request still marks the row",
+    file: "lib/ruilWachtend.ts",
+    find: "    if (v.status !== 'PENDING') continue;\n",
+    replace: "",
+    tests: ["lib/ruilWachtend"],
+  },
+  {
+    name: "2.12.0: the colleague's row marks the dienst offered to them, not the one asked of them",
+    file: "lib/ruilWachtend.ts",
+    find: "lopend.set(`${v.gevraagde_datum}/${v.gevraagde_type}`, 'ONTVANGEN')",
+    replace: "lopend.set(`${v.aangeboden_datum}/${v.aangeboden_type}`, 'ONTVANGEN')",
+    tests: ["lib/ruilWachtend"],
+  },
+  {
+    name: "2.12.0: aios: an answered request still marks the row",
+    file: "lib/aiosRuilen.ts",
+    find: "    if (r.status !== 'IN_BEHANDELING') continue;\n",
+    replace: "",
+    tests: ["app/api/aios/aiosRuilen"],
+  },
+  {
+    name: "2.12.0: aios: the colleague's row marks what is offered to them",
+    file: "lib/aiosRuilen.ts",
+    find: "if (r.respondent_id === personId) for (const d of lijstVan(r.gevraagd_json))",
+    replace: "if (r.respondent_id === personId) for (const d of lijstVan(r.aangeboden_json))",
+    tests: ["app/api/aios/aiosRuilen"],
+  },
+  {
+    name: "2.12.0: aios: the header counts answered requests as waiting",
+    file: "lib/aiosRuilLopend.ts",
+    find: "ontvangen.filter((r) => r.status === 'IN_BEHANDELING').length",
+    replace: "ontvangen.length",
+    tests: ["lib/aiosRuilLopend"],
+  },
   // Every codenaam in a mail marked for the flow, {[staf07]} (2.12.0).
   {
     name: "2.12.0: codenamen in the achterwacht's mails unmarked",

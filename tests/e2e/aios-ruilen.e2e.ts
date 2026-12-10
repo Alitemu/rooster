@@ -109,6 +109,17 @@ test('one AIOS asks, the other approves, and both rosters show the swap', async 
   await kandidaten.getByRole('button', { name: `Vraag ${naamB}: Dagdienst, za 11 sep` }).click();
   await expect(kandidaten).toHaveCount(0);
   await expect(a.getByTestId('aios-mijn-rooster').getByText(/^Je ruilverzoek is verstuurd\./)).toBeVisible();
+  // 2.12.0: the confirmation in the row of the dienst, where the eye is, and the row says the request runs.
+  const rijA = a.getByTestId('aios-mijn-rooster').locator('li', { hasText: 'za 4 sep' });
+  await expect(rijA.getByTestId('aios-ruil-bevestiging')).toContainText('Je ruilverzoek is verstuurd.');
+  await expect(rijA.getByTestId('aios-ruil-lopend')).toHaveText('⇄ Ruilverzoek loopt');
+  await expect(a.getByTestId('aios-mijn-rooster').getByTestId('aios-ruil-lopend')).toHaveCount(1);
+  // Nothing waits for A's own answer: no words in the header.
+  await expect(a.getByTestId('aios-sectie-ruilen')).not.toContainText('wacht op je antwoord');
+  // On paper not even the header of Ruilverzoeken bekijken, an empty card there (2.12.0).
+  await a.emulateMedia({ media: 'print' });
+  await expect(a.getByTestId('aios-sectie-ruilen')).toBeHidden();
+  await a.emulateMedia({ media: 'screen' });
   // Their requests: "Jouw ruilverzoeken" with a filter and the number behind every status.
   const verzonden = ruilenA.getByTestId('aios-ruilen-verzonden');
   await expect(verzonden.getByRole('heading', { name: 'Jouw ruilverzoeken' })).toBeVisible();
@@ -137,6 +148,10 @@ test('one AIOS asks, the other approves, and both rosters show the swap', async 
   const b = await ctxB.newPage();
   await b.goto(ids.linkB);
   await openSecties(b);
+  // 2.12.0: the header of Ruilverzoeken bekijken says a request waits, and the row of the dienst asked of B says so.
+  await expect(b.getByTestId('aios-sectie-ruilen')).toContainText('1 verzoek wacht op je antwoord');
+  const rijB = b.getByTestId('aios-mijn-rooster').locator('li', { hasText: 'za 11 sep' });
+  await expect(rijB.getByTestId('aios-ruil-lopend')).toHaveText('⇄ Ruilverzoek ontvangen, wacht op je antwoord');
   const ontvangen = b.getByTestId('aios-ruilen-ontvangen');
   await expect(ontvangen.getByRole('heading', { name: 'Ontvangen ruilverzoeken' })).toBeVisible();
   await expect(ontvangen.getByLabel('Filter op status: Ontvangen ruilverzoeken').locator('option').first()).toHaveText('Alle statussen (1)');
@@ -146,6 +161,9 @@ test('one AIOS asks, the other approves, and both rosters show the swap', async 
   await verzoek.getByRole('button', { name: 'Goedkeuren' }).click();
   await expect(b.getByText('Goedgekeurd. Je rooster is aangepast.', { exact: false })).toBeVisible();
   await expect(b.getByTestId('aios-mijn-rooster').getByText(/za 4 sep/)).toBeVisible();
+  // Answered: the header and the rows say nothing any more.
+  await expect(b.getByTestId('aios-sectie-ruilen')).not.toContainText('wacht op je antwoord');
+  await expect(b.getByTestId('aios-ruil-lopend')).toHaveCount(0);
 
   expect(wieHeeft(ids.ddA)).toBe(ids.b);
   expect(wieHeeft(ids.ddB)).toBe(ids.a);

@@ -206,10 +206,16 @@ dus er gaat niets echt weg.
 ## Blok D. Ruilen en afwezigheid (achterwacht)
 
 - [ ] **D1.** Als medewerker, bij een definitief rooster: in *Jouw rooster* staat
-  achter elke dienst van vandaag of later de knop *Dienst ruilen*, achter een
-  dienst die al geweest is niet. Klik erop. Je ziet: *Ruilverzoek indienen*
-  opent met die dienst al ingevuld bij *Dienst die je aanbiedt*. Dien het
-  verzoek in. Bij een voorlopig rooster staat er geen knop.
+  achter elke dienst van vandaag of later de knop *Dienst ruilen*. Achter een
+  dienst die al geweest is staat dezelfde knop grijs, met *Al geweest*
+  eronder. Hij doet niets. Klik op een werkende knop. Je ziet:
+  *Ruilverzoek indienen* opent met die dienst al ingevuld bij *Dienst die je
+  aanbiedt*. Dien het verzoek in. Je ziet: de bevestiging staat in de regel
+  van die dienst, niet bovenaan. In die regel staat *Ruilverzoek loopt*. Bij
+  een voorlopig rooster staat er geen knop.
+- [ ] **D1d.** Op een breed scherm staat *Dienst ruilen* dicht bij de dienst,
+  niet helemaal rechts. Bij *Afdrukken* staat *Ruilverzoeken bekijken* niet
+  op papier, ook de kop niet.
 - [ ] **D1b.** Kies in het venster een andere dienst en klik *Annuleren*. Klik bij
   een dienst weer op *Dienst ruilen*. Je ziet: alleen die dienst is ingevuld,
   ook niet heel even de vorige keuze.
@@ -217,7 +223,8 @@ dus er gaat niets echt weg.
   Daarin staan alleen de verzoeken, zonder de kop *Diensten ruilen* en zonder
   de knop *+ Ruilverzoek*.
 - [ ] **D2.** Open de link van de collega. Je ziet: naast *Ruilverzoeken bekijken*
-  staat dat er een verzoek op antwoord wacht. *Goedkeuren* vraagt eerst
+  staat dat er een verzoek op antwoord wacht. In de regel van de gevraagde
+  dienst staat *Ruilverzoek ontvangen, wacht op je antwoord*. *Goedkeuren* vraagt eerst
   om bevestiging. Kies *Ja, ruilen*. Je ziet: de diensten zijn gewisseld in het
   rooster van beiden.
 - [ ] **D3.** Een ruil afwijzen en een ruil laten intrekken door het rooster
@@ -279,8 +286,12 @@ overslaan:
   scherm van 1920 pixels breed past de hele tabel zonder opzij te scrollen.
 - [ ] **E5.** Publiceren, definitief maken, daarna ruilen tussen twee AIOS met
   *Dienst ruilen* achter een dienst in *Jouw rooster*. Bij een dienst in een
-  blok biedt het venster het hele blok aan. Het verzoek staat daarna bij
-  *Ruilverzoeken bekijken*. Bij een voorlopig rooster staat er geen knop en
+  blok biedt het venster het hele blok aan. De bevestiging staat in de regel
+  van die dienst, met *Ruilverzoek loopt*. Het verzoek staat daarna bij
+  *Ruilverzoeken bekijken*. Bij de collega staat naast *Ruilverzoeken
+  bekijken* dat er een verzoek op antwoord wacht. Een dienst die al geweest
+  is of een blok dat al begonnen is heeft een grijze knop met *Al geweest*
+  of *Blok al begonnen*. Bij een voorlopig rooster staat er geen knop en
   zegt de app dat ruilen pas kan als het definitief is.
 - [ ] **E6.** Een AIOS ziet niets van een andere AIOS en niets van de
   achterwacht.
@@ -341,6 +352,19 @@ overslaan:
   sturen* er niet. Bij een definitief rooster zegt de tekst erbij dat het
   rooster al verstuurd is. Na bevestiging stuurt de knop alleen die ene
   mail.
+
+- [ ] **G7.** Pas eerst de stroom aan volgens *Had je de stroom al gebouwd?*
+  (2.12.0). Stuur een herinnering aan jezelf en keur een ruil goed. Je ziet:
+  in onderwerp en tekst staat de naam, nergens `{[` of `]}`. Een woord als
+  *maandag* is heel gebleven, ook bij een codenaam als `ma`.
+- [ ] **G8.** Wijzig een dienst van een definitief rooster met de hand
+  (achterwacht en AIOS). Je ziet: een venster vraagt of alleen die wijziging
+  naar het roosterbureau moet, met *Versturen* en *Later*. Kies *Later*. Je
+  ziet: een melding blijft staan, ook na herladen. Klik daar op *Versturen*.
+  Je krijgt één mail met alleen de gewijzigde diensten, met wie de dienst
+  had en wie hem nu heeft. Daarna is de melding weg. Wijzig ook een dienst
+  die al geweest is: dat kan als planner. Die wijziging komt ook in het
+  venster.
 
 ## Blok H. Op elk scherm
 

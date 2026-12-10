@@ -96,8 +96,9 @@ sends from, the contactadres per dienst and the backup address, all entered
 by the beheerder.) It hands a "verzendlijst" (lib/verzendlijst.ts: fixed subject
 `DIENSTROOSTER-VERZENDLIJST` + a JSON attachment: summary fields plus
 `berichten`, each `{soort, codenaam, personen, onderwerp, tekst}`; `personen` = every codenaam
-the text names, longest first, so a flow can swap in real names from its
-sheet without "Persoon-1" matching inside "Persoon-10") to a Power Automate flow on the planner's
+the text names, longest first; since 2.12.0 each codenaam in onderwerp and tekst stands as
+`{[codenaam]}` (naamInMail), so the flow replaces the marker whole and never a word that holds a
+codenaam: see "Codenamen marked for the flow" below) to a Power Automate flow on the planner's
 side, which looks each codenaam up in its own Excel list and sends the
 mail. The server sends that mail itself (lib/verzendlijstMail.ts) once an
 account is set up, in the app only ("Mailinstellingen" under Exporteren &
@@ -390,3 +391,35 @@ The planner's wishes, after a voorlopig roster went round twice:
   (app/api/exports/reminders) hands texts to the planner and sends nothing itself. The AIOS's links are its
   own code and stay as they were (soort ROOSTER by default). The beheerder's page shows the kind and "Vervangen
   door een nieuwere link".
+
+
+## Codenamen marked for the flow, a hand change to the roosterbureau (2.12.0)
+
+- **The marker.** The flow swapped a codenaam for a name with a plain `replace`: a codenaam `ma` changed
+  "maandag", and only in the tekst (the subject was left alone, the guide split the text at "http" to spare
+  the link). Now every codenaam in onderwerp and tekst of every verzendlijst stands as `{[staf07]}`:
+  `naamInMail` in lib/verzendlijst.ts, its copy `aiosNaamInMail` in lib/aiosVerzendlijst.ts (empty for an
+  empty codenaam, never `{[]}`). The flow replaces `concat('{[', codenaam, ']}')` and then strips any `{[` and
+  `]}` left over (docs/verzendlijst-power-automate.md, step 4c point 4 and 4d). The planner's own reminder
+  text (app/api/exports/reminders) is marked with `markeerCodenaam`: the codenaam as a whole word only. In
+  meldingMail.deliver only the placeholders that hold a name of `genoemd` are marked; the in-app notice
+  takes the same placeholders unmarked: a participant reads their inbox in the app, not through the flow.
+  The user's choice: visible, not an invisible character (which a mail client or an editor can lose). A flow
+  not changed at the install shows `{[staf07]}`: README, todo and the guide say so.
+- **The guard.** tests/smtpSink.ts verzendlijstPayload runs `naamMarkeringFouten` on every verzendlijst a
+  test reads: a codenaam of `personen` unmarked as a whole word, or a marker naming someone not in
+  `personen`, throws. So a new mail text that forgets the marker fails in every test that reads it.
+- **A hand change to the roosterbureau.** dienstrooster_roosterbureau_stand (period_id, slot_id, person_id,
+  verstuurd_op), shared by both diensten, is what the roosterbureau last got. "Definitief maken" and "Naar
+  het roosterbureau sturen" write the whole stand once the mail went (lib/roosterbureauStand.ts,
+  lib/aiosRoosterbureauStand.ts); a swap passed on (deliverDoorgeven, legRuilBijRoosterbureauVast) writes
+  its rows, only when the stand is known. The changes are the assignments whose person differs from the
+  stand. GET/POST .../roosterbureau-wijzigingen (app/api/planner/period, app/api/aios/periode) list them and
+  send them as ROOSTER_ROOSTERBUREAU with only those diensten, "was" and "nu"; the POST takes the list the
+  planner saw and refuses when it changed. After a hand change the page opens a pop-up (Versturen, Later):
+  the achterwacht through the window event `dienstrooster:rooster-gewijzigd` (lib/roosterGewijzigd.ts,
+  meldRoosterGewijzigd from every screen that changes an assignment, app/roosterGewijzigdSweep.test.ts), the
+  AIOS through a `versie` prop. "Later" leaves a notice until sent. A voorlopig roster sends nothing. A
+  roster made definitief before 2.12.0 has no stand: the notice says the app does not know what the
+  roosterbureau has and offers the whole roster.
+

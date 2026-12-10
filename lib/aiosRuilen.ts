@@ -34,6 +34,7 @@
  * herinnerAiosRuil).
  */
 
+import type { AiosLopendeDienst, AiosLopendeRuil } from '@/lib/aiosRuilLopend';
 import { randomUUID } from 'crypto';
 import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
 import { db } from '@/db/client';
@@ -363,7 +364,15 @@ export function aiosRuilOverzicht(
   now = new Date(),
   // False for a planner looking at the page on their behalf: that is not the AIOS reading their requests.
   markeerGezien = true
-): { ruilen_kan: boolean; contact_planner: string | null; eenheden: EigenEenheid[]; voorbij: VoorbijeDienst[]; uit: RuilUit[]; in: RuilUit[] } {
+): {
+  ruilen_kan: boolean;
+  contact_planner: string | null;
+  eenheden: EigenEenheid[];
+  voorbij: VoorbijeDienst[];
+  lopend: AiosLopendeDienst[];
+  uit: RuilUit[];
+  in: RuilUit[];
+} {
   meldAiosRuilenIngetrokken(period, trekOnmogelijkeAiosRuilenIn(period.id, now));
   const s = stand(period);
   const dag = vandaag(now);
@@ -391,9 +400,25 @@ export function aiosRuilOverzicht(
           .filter((e) => e.houder === personId && e.van < dag)
           .flatMap((e) => e.diensten.map((dienst_id) => ({ dienst_id, blok_begonnen: e.diensten.length > 1 && e.tot >= dag })))
       : [],
+    // 2.12.0: their own diensten in an open request, so the row in their roster says so (lib/aiosRuilLopend.ts).
+    lopend: lopendeDiensten(rijen, personId),
     uit: alle.filter((_, i) => rijen[i].aanvrager_id === personId),
     in: alle.filter((_, i) => rijen[i].respondent_id === personId),
   };
+}
+
+/**
+ * The diensten (slot ids) of their own in requests still open: the ones they offered, and the ones a colleague asks
+ * of them. A dienst in both reads ONTVANGEN: what waits for their answer is what the row should say.
+ */
+function lopendeDiensten(rijen: RuilRij[], personId: string): AiosLopendeDienst[] {
+  const lopend = new Map<string, AiosLopendeRuil>();
+  for (const r of rijen) {
+    if (r.status !== 'IN_BEHANDELING') continue;
+    if (r.respondent_id === personId) for (const d of lijstVan(r.gevraagd_json)) lopend.set(d, 'ONTVANGEN');
+    else if (r.aanvrager_id === personId) for (const d of lijstVan(r.aangeboden_json)) if (!lopend.has(d)) lopend.set(d, 'VERSTUURD');
+  }
+  return [...lopend].map(([dienst_id, soort]) => ({ dienst_id, soort }));
 }
 
 /** The planner's view: every request of the period. */

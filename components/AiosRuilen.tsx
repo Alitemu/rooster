@@ -14,7 +14,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { withBasePath } from '@/lib/basePath';
 import { AiosRuilHerinnering } from '@/components/AiosRuilHerinnering';
-import type { EenheidUit, RuilStatus, RuilUit } from '@/lib/aiosRuilen';
+import type { EenheidUit, EigenEenheid, RuilStatus, RuilUit, VoorbijeDienst } from '@/lib/aiosRuilen';
+import type { AiosLopendeDienst } from '@/lib/aiosRuilLopend';
 import { foutTekst } from '@/lib/aiosFoutTekst';
 
 const kort = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -33,11 +34,14 @@ const STATUS_STIJL: Record<RuilStatus, string> = {
   INGETROKKEN: 'bg-neutral-100 text-neutral-700',
 };
 
-interface Overzicht {
+/** What the swap route gives (lib/aiosRuilen.ts aiosRuilOverzicht); Jouw rooster reads its part through the page. */
+export interface AiosRuilOverzicht {
   ruilen_kan: boolean;
   /** The planner's address for what is wrong in a voorlopig roster; null when the beheerder has not set one. */
   contact_planner: string | null;
-  eenheden: EenheidUit[];
+  eenheden: EigenEenheid[];
+  voorbij: VoorbijeDienst[];
+  lopend: AiosLopendeDienst[];
   uit: RuilUit[];
   in: RuilUit[];
 }
@@ -94,6 +98,7 @@ export function AiosRuilen({
   onGeruild,
   inSectie = false,
   verversen = 0,
+  onOverzicht,
 }: {
   personId: string;
   periodId: string;
@@ -101,8 +106,13 @@ export function AiosRuilen({
   inSectie?: boolean;
   /** Raised when a request was made elsewhere on the page (Jouw rooster): read the requests again. */
   verversen?: number;
+  /**
+   * Each load (2.12.0): the page hands it to Jouw rooster and says in the header what waits. Read once, here: Jouw
+   * rooster read the same route itself, a second time at every page load.
+   */
+  onOverzicht?: (overzicht: AiosRuilOverzicht) => void;
 }) {
-  const [overzicht, setOverzicht] = useState<Overzicht | null>(null);
+  const [overzicht, setOverzicht] = useState<AiosRuilOverzicht | null>(null);
   const [reden, setReden] = useState<Record<string, string>>({});
   const [bezig, setBezig] = useState(false);
   const [melding, setMelding] = useState<{ fout: boolean; tekst: string } | null>(null);
@@ -112,9 +122,12 @@ export function AiosRuilen({
   const laad = useCallback(() => {
     fetch(withBasePath(`/api/aios/deelnemer/${personId}/periode/${periodId}/ruilen`))
       .then((res) => json(res, 'Laden van het ruilen is mislukt.'))
-      .then(setOverzicht)
+      .then((data: AiosRuilOverzicht) => {
+        setOverzicht(data);
+        onOverzicht?.(data);
+      })
       .catch((err) => setMelding({ fout: true, tekst: foutTekst(err, 'Laden is mislukt.') }));
-  }, [personId, periodId]);
+  }, [personId, periodId, onOverzicht]);
   useEffect(() => laad(), [laad, verversen]);
 
   const doe = async (rest: string, body: unknown, gelukt: string, geruild = false) => {
@@ -268,8 +281,12 @@ export function AiosRuilen({
         leeg="Je hebt geen ruilverzoeken ontvangen."
       />
 
-      {melding && (
-        <p role={melding.fout ? 'alert' : 'status'} className={`text-sm ${melding.fout ? 'text-red-700' : 'text-neutral-800'}`}>
+      {/* The live region is there before its words (2.12.0): one put on the page together with them is often not read out. */}
+      <p role="status" className="text-sm text-neutral-800">
+        {melding && !melding.fout ? melding.tekst : ''}
+      </p>
+      {melding?.fout && (
+        <p role="alert" className="text-sm text-red-700">
           {melding.tekst}
         </p>
       )}

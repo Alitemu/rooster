@@ -82,6 +82,7 @@ export function AiosSectie({
   testId,
   blijfGeladen = false,
   printOpen = false,
+  nietOpPapier = false,
   children,
 }: {
   sleutel: string;
@@ -91,6 +92,8 @@ export function AiosSectie({
   blijfGeladen?: boolean;
   /** On paper the body is there although the section is closed (a roster to print, 0.111.0). */
   printOpen?: boolean;
+  /** Not on paper at all, the header neither: a section with only buttons and requests printed as an empty card (2.12.0). */
+  nietOpPapier?: boolean;
   children: ReactNode;
 }) {
   const harmonica = useContext(HarmonicaContext)!;
@@ -111,7 +114,7 @@ export function AiosSectie({
     // element for the two cases threw away the unsaved choices about the feestdag blocks on the way to "Periode").
     // scroll-mt: under the blue bar, which sticks to the top below 1100 px. The title takes the focus after a choice.
     return (
-      <div hidden={!actief} className="card p-4 sm:p-6 scroll-mt-28 min-[1100px]:scroll-mt-4" data-testid={testId} data-onderdeel={actief ? sleutel : undefined}>
+      <div hidden={!actief} className={`card p-4 sm:p-6 scroll-mt-28 min-[1100px]:scroll-mt-4${nietOpPapier ? ' print:hidden' : ''}`} data-testid={testId} data-onderdeel={actief ? sleutel : undefined}>
         <h2 tabIndex={-1} className="text-xl font-bold text-neutral-900 focus:outline-none">
           {titel}
         </h2>
@@ -126,7 +129,7 @@ export function AiosSectie({
   const bodyBestaat = isOpen || blijfGeladen || printOpen;
   const bodyId = `aios-sectie-${sleutel}`;
   return (
-    <div className="card overflow-hidden" data-testid={testId}>
+    <div className={`card overflow-hidden${nietOpPapier ? ' print:hidden' : ''}`} data-testid={testId}>
       <div
         onClick={() => harmonica.wissel(sleutel)}
         className="flex items-center justify-between gap-3 p-4 cursor-pointer select-none hover:bg-neutral-50"

@@ -244,6 +244,14 @@ describe('a request', () => {
     expect(verzoek.tekst).toContain('Jij geeft: nachtblok wo t/m vr van woensdag 28 juli 2094 tot en met vrijdag 30 juli 2094');
     expect(verzoek.tekst).toContain('Toelichting: ik heb een cursus');
     expect(lijsten.find((l) => l.soort === 'RUIL_BEVESTIGING')!.berichten[0].codenaam).toBe(cn('x'));
+    // 2.12.0: each of the two reads the request in the rows of their own roster; the one who offered "loopt", the
+    // colleague asked "ontvangen"; nobody else anything.
+    const lopend = (wie: string) =>
+      aiosRuilOverzicht(aiosUitnodigPeriode(w.period)!, wie, new Date(), false).lopend.sort((a, b) => a.dienst_id.localeCompare(b.dienst_id));
+    const als = (blok: string, soort: string) => blokDiensten(blok).map((dienst_id) => ({ dienst_id, soort })).sort((a, b) => a.dienst_id.localeCompare(b.dienst_id));
+    expect(lopend(w.x)).toEqual(als(blokVan('ND', '2094-07-14'), 'VERSTUURD'));
+    expect(lopend(w.y)).toEqual(als(blokVan('ND', '2094-07-28'), 'ONTVANGEN'));
+    expect(lopend(w.z)).toEqual([]);
     expect((await vraag(w.x, `blok:${blokVan('ND', '2094-07-14')}`, `blok:${blokVan('ND', '2094-07-28')}`)).json.error.code).toBe('DUPLICATE');
   });
 
@@ -363,8 +371,13 @@ describe('the answer', () => {
     await waitForMails(sink, 2);
     expect((await intrekken(preq(w.z, `/${id}/intrekken`, 'POST', {}), rctx(w.z, id))).status).toBe(404);
     sink.received.length = 0;
+    const opDagdienst = () =>
+      aiosRuilOverzicht(aiosUitnodigPeriode(w.period)!, w.x, new Date(), false).lopend.filter((l) => l.dienst_id === slot('DD', '2094-07-24').id);
+    expect(opDagdienst()).toEqual([{ dienst_id: slot('DD', '2094-07-24').id, soort: 'VERSTUURD' }]);
     expect((await intrekken(preq(w.x, `/${id}/intrekken`, 'POST', {}), rctx(w.x, id))).status).toBe(200);
     expect(status(id)).toBe('INGETROKKEN');
+    // Taken back: the row no longer says a request runs (2.12.0).
+    expect(opDagdienst()).toEqual([]);
     await waitForMails(sink, 1);
     expect(verzendlijstPayload(sink.received[0].raw).berichten[0]).toMatchObject({ soort: 'RUIL_INGETROKKEN', codenaam: cn('z') });
   });

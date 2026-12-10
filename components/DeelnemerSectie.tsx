@@ -62,6 +62,7 @@ export function DeelnemerSectie({
   testId,
   blijfGeladen = false,
   printOpen = false,
+  nietOpPapier = false,
   children,
 }: {
   sleutel: string;
@@ -71,6 +72,8 @@ export function DeelnemerSectie({
   blijfGeladen?: boolean;
   /** On paper the body is there although the section is closed (a roster to print, 0.111.0). */
   printOpen?: boolean;
+  /** Not on paper at all, the header neither: a section with only buttons and requests printed as an empty card (2.12.0). */
+  nietOpPapier?: boolean;
   children: ReactNode;
 }) {
   const harmonica = useContext(DeelnemerHarmonicaContext)!;
@@ -79,7 +82,7 @@ export function DeelnemerSectie({
   const bodyBestaat = isOpen || blijfGeladen || printOpen;
   const bodyId = `deelnemer-sectie-${sleutel}`;
   return (
-    <div className="card overflow-hidden" data-testid={testId}>
+    <div className={`card overflow-hidden${nietOpPapier ? ' print:hidden' : ''}`} data-testid={testId}>
       <div
         onClick={() => harmonica.wissel(sleutel)}
         className="flex items-center justify-between gap-3 p-4 cursor-pointer select-none hover:bg-neutral-50"

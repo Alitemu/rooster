@@ -160,14 +160,21 @@ Reken op ongeveer een uur. Het rooster maken duurt zelf een paar minuten.
     dienst. Het venster *Ruilverzoek indienen* opent met die dienst, bij een
     dienst in een blok met het hele blok. Geef een toelichting en klik bij
     een collega op *Vraag aan*.
-    - Je ziet: "Je ruilverzoek is verstuurd." en het verzoek bij
-      *Ruilverzoeken bekijken*, onder *Jouw ruilverzoeken*.
-    - Open in het andere venster de link van die collega. Bij *Ontvangen
-      ruilverzoeken* staat het verzoek met de toelichting. Klik op
-      *Goedkeuren*.
+    - Je ziet: "Je ruilverzoek is verstuurd." in de regel van die dienst, met
+      *Ruilverzoek loopt*. Het verzoek staat bij *Ruilverzoeken bekijken*,
+      onder *Jouw ruilverzoeken*.
+    - Open in het andere venster de link van die collega. Naast *Ruilverzoeken
+      bekijken* staat "1 verzoek wacht op je antwoord". In de regel van de
+      gevraagde dienst staat *Ruilverzoek ontvangen, wacht op je antwoord*.
+      Bij *Ontvangen ruilverzoeken* staat het verzoek met de toelichting.
+      Klik op *Goedkeuren*.
     - Je ziet bij beide AIOS het aangepaste rooster. Bij de planner staat de
       ruil onder het tabblad *Ruilverzoeken* van *Dienstrooster* als
       goedgekeurd.
+21. **Een wijziging met de hand.** Wijzig bij de planner een dienst van het
+    definitieve rooster. Je ziet: een venster vraagt of alleen die wijziging
+    naar het roosterbureau moet. Kies *Later*: de melding blijft staan tot je
+    op *Versturen* klikt.
 
 ## Afronden
 

@@ -20,7 +20,7 @@ import { DeelnemerHarmonica, DeelnemerSectie } from '@/components/DeelnemerSecti
 import { SwapManagementPanel } from './SwapManagementPanel';
 import { telwoord } from '@/lib/telwoord';
 import { bereikInWoorden } from '@/lib/bereikInWoorden';
-import { aantalWachtend, wachtHint, type RuilVerzoekKort } from '@/lib/ruilWachtend';
+import { aantalWachtend, lopendeRuilen, LOPEND_TEKST, wachtHint, type RuilVerzoekLopend } from '@/lib/ruilWachtend';
 import { localIsoDate } from '@/lib/localDate';
 import { ruilKnop } from '@/lib/ruilKnop';
 import { isoNaarInvoer } from '@/lib/datumInvoer';
@@ -104,11 +104,17 @@ export function PersonalRosterView({
   const [ruilDienst, setRuilDienst] = useState<{ datum: string; teller: string } | null>(null);
   // 'vertraagd': created, but the mail to the colleague follows later.
   const [swapSuccessMessage, setSwapSuccessMessage] = useState<'ok' | 'vertraagd' | null>(null);
+  // The row whose "Dienst ruilen" was pressed last (2.12.0): the confirmation shows there, where the eye is, not at
+  // the top of the card out of sight. Its live region is on the page from the click on, before the words come.
+  const [bevestigRij, setBevestigRij] = useState<string | null>(null);
   const [swapListRefreshKey, setSwapListRefreshKey] = useState(0);
   // A colleague's request that waits for an answer (1.5.0): the header of "Ruilverzoeken bekijken" says so,
   // so it is not out of sight with nothing pointing at it. Read here as well, so the header says it before the
   // list has loaded; the list then reports every change (onWachtend below).
-  const [wachtend, setWachtend] = useState(0);
+  // The same list marks the diensten in an open request (2.12.0, lib/ruilWachtend.ts lopendeRuilen).
+  const [verzoeken, setVerzoeken] = useState<RuilVerzoekLopend[]>([]);
+  const wachtend = aantalWachtend(verzoeken, personId);
+  const lopend = lopendeRuilen(verzoeken, personId);
   useEffect(() => {
     if (!definitief) return;
     let actueel = true;
@@ -116,7 +122,7 @@ export function PersonalRosterView({
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!actueel || !data?.success) return;
-        setWachtend(aantalWachtend(data.data.swap_requests as RuilVerzoekKort[], personId));
+        setVerzoeken(data.data.swap_requests as RuilVerzoekLopend[]);
       })
       .catch(() => {});
     return () => {
@@ -289,18 +295,8 @@ export function PersonalRosterView({
           had no room for a button at 375 pixels. */}
       <div className="card p-4 sm:p-6">
         <h3 className="font-bold text-lg mb-4">Diensten per week</h3>
-        {swapSuccessMessage && (
-          <div role="status" className="mb-4 bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-green-800">
-            Ruilverzoek aangemaakt. Je ziet het bij Ruilverzoeken bekijken.
-            {swapSuccessMessage === 'vertraagd' && (
-              <p className="mt-1 text-amber-900">
-                Er kan op dit moment geen mail verstuurd worden. Je collega ziet het verzoek wel in de app. De mail
-                gaat alsnog zodra het versturen weer werkt.
-              </p>
-            )}
-          </div>
-        )}
-        <div className="space-y-4">
+        {/* max-w: on a wide screen "Dienst ruilen" stays near its dienst, not at the far edge of the card (2.12.0). */}
+        <div className="space-y-4 max-w-2xl">
           {Array.from(weekView.values())
             .sort((a, b) => a.isoJaar * 100 + a.isoWeek - (b.isoJaar * 100 + b.isoWeek))
             .map((group) => (
@@ -316,12 +312,13 @@ export function PersonalRosterView({
                     ];
                     const isBlockedOverride = blockedOverrideSet.has(shift);
                     const isSoftBlocked = softBlockSet.has(shift);
+                    const ruil = lopend.get(shift);
 
                     return (
                       <li
                         key={shift}
                         data-datum={datum}
-                        className={`flex items-center justify-between gap-2 rounded px-3 py-2 text-sm ${
+                        className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded px-3 py-2 text-sm ${
                           isBlockedOverride
                             ? 'bg-red-100 border-2 border-red-400'
                             : isSoftBlocked
@@ -337,11 +334,21 @@ export function PersonalRosterView({
                           {/* In words too, not in colour alone: on paper and for whoever cannot tell the colours apart. */}
                           {isBlockedOverride && <span className="block text-xs text-red-900">Geblokkeerde dag, toch ingedeeld</span>}
                           {!isBlockedOverride && isSoftBlocked && <span className="block text-xs text-amber-900">Liever niet</span>}
+                          {/* An open request on this dienst (2.12.0): in words, so the row says it without the list. */}
+                          {ruil && (
+                            <span className="block text-xs font-medium text-neutral-900" data-testid="ruil-lopend" data-soort={ruil}>
+                              ⇄ {LOPEND_TEKST[ruil]}
+                            </span>
+                          )}
                         </span>
                         {knopVoor(datum) === 'RUILEN' && (
                           <button
                             type="button"
-                            onClick={() => setRuilDienst({ datum, teller })}
+                            onClick={() => {
+                              setSwapSuccessMessage(null);
+                              setBevestigRij(shift);
+                              setRuilDienst({ datum, teller });
+                            }}
                             aria-label={`Dienst ruilen: ${isoNaarInvoer(datum)}, ${counterSingularLower[teller] ?? teller.toLowerCase()}`}
                             className="shrink-0 px-3 py-1.5 rounded font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors print:hidden"
                           >
@@ -362,6 +369,21 @@ export function PersonalRosterView({
                             <span className="text-xs text-neutral-600">Al geweest</span>
                           </span>
                         )}
+                        {bevestigRij === shift && (
+                          <div role="status" className="basis-full" data-testid="ruil-bevestiging">
+                            {swapSuccessMessage && (
+                              <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-green-800">
+                                Ruilverzoek aangemaakt. Je ziet het bij Ruilverzoeken bekijken.
+                                {swapSuccessMessage === 'vertraagd' && (
+                                  <p className="mt-1 text-amber-900">
+                                    Er kan op dit moment geen mail verstuurd worden. Je collega ziet het verzoek wel in de app.
+                                    De mail gaat alsnog zodra het versturen weer werkt.
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </li>
                     );
                   })}
@@ -380,7 +402,7 @@ export function PersonalRosterView({
     </div>
     </DeelnemerSectie>
 
-    <DeelnemerSectie sleutel="ruilen" titel="Ruilverzoeken bekijken" hint={wachtHint(wachtend)} testId="deelnemer-sectie-ruilen" blijfGeladen>
+    <DeelnemerSectie sleutel="ruilen" titel="Ruilverzoeken bekijken" hint={wachtHint(wachtend)} testId="deelnemer-sectie-ruilen" blijfGeladen nietOpPapier>
     {/* Only the requests (2.11.0): a new one starts at "Dienst ruilen" behind a dienst in Jouw rooster. Not on
         paper: a printed roster is for reading, the buttons do nothing there. */}
     <div className="space-y-4 print:hidden">
@@ -409,7 +431,7 @@ export function PersonalRosterView({
             periodId={periodId}
             refreshKey={swapListRefreshKey}
             onSwapsChanged={onRosterChanged}
-            onWachtend={setWachtend}
+            onVerzoeken={setVerzoeken}
           />
         </>
       )}
@@ -424,8 +446,10 @@ export function PersonalRosterView({
         isOpen={ruilDienst !== null}
         voorgekozen={ruilDienst}
         onClose={() => setRuilDienst(null)}
-        onSuccess={({ mailVertraagd }) => {
+        onSuccess={({ mailVertraagd, aangeboden }) => {
           setRuilDienst(null);
+          // Another dienst chosen in the dialog than the one whose button opened it: the confirmation goes there.
+          if (aangeboden) setBevestigRij(`${aangeboden.datum}/${aangeboden.teller}`);
           setSwapListRefreshKey((k) => k + 1);
           setSwapSuccessMessage(mailVertraagd ? 'vertraagd' : 'ok');
           // Longer when there is more to read.

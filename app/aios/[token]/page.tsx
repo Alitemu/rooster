@@ -24,7 +24,8 @@ import { AiosDeeltijdEditor } from '@/components/AiosDeeltijdEditor';
 import { AiosAfwezigheid, type Absence } from '@/components/AiosAfwezigheid';
 import { AiosBevestigen, AiosVoorkeuren } from '@/components/AiosPreferences';
 import { AiosMijnRooster } from '@/components/AiosMijnRooster';
-import { AiosRuilen } from '@/components/AiosRuilen';
+import { AiosRuilen, type AiosRuilOverzicht } from '@/components/AiosRuilen';
+import { aiosAantalWachtend, aiosWachtHint } from '@/lib/aiosRuilLopend';
 import { AiosHarmonica, AiosSectie } from '@/components/AiosSectie';
 import { PeriodeVerwijderd } from '@/components/PeriodeVerwijderd';
 import { isoNaarInvoer } from '@/lib/datumInvoer';
@@ -94,6 +95,9 @@ function AiosLinkPagina() {
   const [geruild, setGeruild] = useState(0);
   // A swap request made in Jouw rooster (2.11.0): Ruilverzoeken bekijken reads its list again.
   const [verzocht, setVerzocht] = useState(0);
+  // The swap overview, read once by Ruilverzoeken bekijken (2.12.0): Jouw rooster takes its buttons and the open
+  // requests from it, and the header of Ruilverzoeken bekijken says what waits for an answer.
+  const [ruilOverzicht, setRuilOverzicht] = useState<AiosRuilOverzicht | null>(null);
 
   useEffect(() => {
     const start = async () => {
@@ -309,10 +313,31 @@ function AiosLinkPagina() {
         // Open for input, the page stays as it was: the steps one after the other.
         <AiosHarmonica>
           <AiosSectie sleutel="rooster" titel="Jouw rooster" testId="aios-sectie-rooster" printOpen>
-            <AiosMijnRooster key={geruild} personId={personId} periodId={periode.id} inSectie onRuilverzoek={() => setVerzocht((n) => n + 1)} />
+            <AiosMijnRooster
+              key={geruild}
+              personId={personId}
+              periodId={periode.id}
+              inSectie
+              onRuilverzoek={() => setVerzocht((n) => n + 1)}
+              ruil={ruilOverzicht}
+            />
           </AiosSectie>
-          <AiosSectie sleutel="ruilen" titel="Ruilverzoeken bekijken" testId="aios-sectie-ruilen" blijfGeladen>
-            <AiosRuilen personId={personId} periodId={periode.id} onGeruild={() => setGeruild((n) => n + 1)} inSectie verversen={verzocht} />
+          <AiosSectie
+            sleutel="ruilen"
+            titel="Ruilverzoeken bekijken"
+            hint={aiosWachtHint(aiosAantalWachtend(ruilOverzicht?.in ?? []))}
+            testId="aios-sectie-ruilen"
+            blijfGeladen
+            nietOpPapier
+          >
+            <AiosRuilen
+              personId={personId}
+              periodId={periode.id}
+              onGeruild={() => setGeruild((n) => n + 1)}
+              inSectie
+              verversen={verzocht}
+              onOverzicht={setRuilOverzicht}
+            />
           </AiosSectie>
           <AiosSectie sleutel="voorkeuren" titel="Voorkeuren" testId="aios-sectie-voorkeuren" blijfGeladen>
             <div className="space-y-6">{voorkeurenInhoud}</div>

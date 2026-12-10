@@ -62,8 +62,11 @@ interface Props {
   periodId: string;
   isOpen: boolean;
   onClose: () => void;
-  /** mailVertraagd: the mail to the colleague could not go out right now and follows later. */
-  onSuccess?: (result: { mailVertraagd: boolean }) => void;
+  /**
+   * mailVertraagd: the mail to the colleague could not go out right now and follows later. aangeboden: the dienst
+   * offered, maybe another than the one the dialog opened with: its row shows the confirmation (2.12.0).
+   */
+  onSuccess?: (result: { mailVertraagd: boolean; aangeboden: { datum: string; teller: string } | null }) => void;
   /** The dienst whose "Dienst ruilen" opened the dialog (2.11.0): offered from the start, still changeable. */
   voorgekozen?: { datum: string; teller: string } | null;
 }
@@ -192,7 +195,12 @@ function SwapRequestForm({ personId, periodId, onClose, onSuccess, voorgekozen }
         throw new Error((typeof data?.error === 'string' ? data.error : data?.error?.message) || 'Aanmaken van ruilverzoek mislukt');
       }
 
-      if (onSuccess) onSuccess({ mailVertraagd: Boolean(data?.data?.mail_vertraagd) });
+      const aangeboden = getOfferedSlot();
+      if (onSuccess)
+        onSuccess({
+          mailVertraagd: Boolean(data?.data?.mail_vertraagd),
+          aangeboden: aangeboden ? { datum: aangeboden.datum, teller: aangeboden.teller } : null,
+        });
       onClose();
     } catch (err) {
       setError(foutTekst(err, 'Aanmaken van ruilverzoek mislukt'));
