@@ -94,8 +94,10 @@ function mailRegel(datum: string, code: string): string {
   return `- ${DAG[d.getUTCDay()]} ${d.getUTCDate()} ${MAAND[d.getUTCMonth()]} ${d.getUTCFullYear()}: ${CODE_NAAM[code]}`;
 }
 
-function mail(): Map<string, string> {
-  expect(sink.received).toHaveLength(1);
+/** The participants' verzendlijst, always the first; definitief also sends the roosterbureau's (2.10.0). */
+function mail(definitief = false): Map<string, string> {
+  expect(sink.received).toHaveLength(definitief ? 2 : 1);
+  if (definitief) expect(verzendlijstPayload(sink.received[1].raw).soort).toBe('ROOSTER_ROOSTERBUREAU');
   const lijst = verzendlijstPayload(sink.received[0].raw);
   return new Map(lijst.berichten.map((b) => [b.codenaam, b.tekst]));
 }
@@ -222,7 +224,7 @@ describe('changed by hand after publishing voorlopig', () => {
     await geef('AD', '2094-07-14', w.y, w.x, 'x heeft onderwijs');
     await geef('ND', '2094-07-08', w.x, w.z, 'terug naar het blok');
     expect((await doe(definitief, 'definitief-maken')).status).toBe(200);
-    const berichten = mail();
+    const berichten = mail(true);
     controleerMail(berichten);
     expect(jeDiensten(berichten.get(naam('x'))!)).toEqual(['2094-07-07', '2094-07-08', '2094-07-09'].map((d) => mailRegel(d, 'ND')));
     expect(jeDiensten(berichten.get(naam('z'))!)).toEqual([]);
