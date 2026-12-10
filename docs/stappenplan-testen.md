@@ -324,6 +324,13 @@ overslaan:
   1 weekenddienst"), niet "ongeveer 3". Bij de AIOS staat "Het rooster voor AIOS
   2027 Q2", niet "van de AIOS voor AIOS".
 
+- [ ] **G6.** Op de echte stroom, na de aanpassing uit *Had je de stroom al
+  gebouwd?* (2.10.0), met jouw eigen adres in de rij `Roosterbureau`: maak een
+  rooster definitief (achterwacht en AIOS). Je krijgt één mail met een
+  Excelbestand dat opent, met het hele rooster. Bij een voorlopig rooster staat
+  de knop *Naar het roosterbureau sturen* er niet. Bij een definitief rooster
+  stuurt hij na bevestiging alleen die ene mail.
+
 ## Blok H. Op elk scherm
 
 - [ ] **H1.** Telefoon of venster van 375 px: geen zijwaarts scrollen op de

@@ -8858,6 +8858,49 @@ const MUTATIONS = [
     replace: "      <div key={String(actief)} hidden={!actief} className=\"card p-4 sm:p-6 scroll-mt-28 min-[1100px]:scroll-mt-4\" data-testid={testId} data-onderdeel={actief ? sleutel : undefined}>",
     tests: ["lib/aiosIndeling"],
   },
+  // The roster to the roosterbureau as Excel (2.10.0), for both diensten.
+  {
+    name: "2.10.0: definitief maken sends the roosterbureau nothing",
+    file: "app/api/planner/period/[id]/finalize/route.ts",
+    find: "    const roosterbureau = await sendRoosterbureauMail(period);",
+    replace: "    const roosterbureau = { verstuurd: true as const };",
+    tests: ["app/api/planner/period/[id]/finalize/route"],
+  },
+  {
+    name: "2.10.0: the roosterbureau mail without the Excel",
+    file: "lib/publication.ts",
+    find: "    bijlage: { naam: xlsxBestandsnaam('rooster', period.naam), type: XLSX_MIME, inhoud },",
+    replace: "",
+    tests: ["app/api/planner/period/[id]/finalize/route"],
+  },
+  {
+    name: "2.10.0: a voorlopig roster can go to the roosterbureau",
+    file: "app/api/planner/period/[id]/roosterbureau-mail/route.ts",
+    find: "    if (period.status !== 'GEPUBLICEERD' || !period.definitief_op) {",
+    replace: "    if (false) {",
+    tests: ["app/api/planner/period/[id]/finalize/route"],
+  },
+  {
+    name: "2.10.0: aios definitief maken sends the roosterbureau nothing",
+    file: "lib/aiosPublicatie.ts",
+    find: "  return { ok: true, mail: uitslag, roosterbureau: await mailAiosRoosterbureau(period) };",
+    replace: "  return { ok: true, mail: uitslag, roosterbureau: { verstuurd: true } };",
+    tests: ["app/api/aios/aiosPublicatie"],
+  },
+  {
+    name: "2.10.0: the aios roosterbureau mail without the Excel",
+    file: "lib/aiosPublicatie.ts",
+    find: "    bijlage: { naam: xlsxBestandsnaam('rooster-aios', period.naam), type: XLSX_MIME, inhoud },",
+    replace: "",
+    tests: ["app/api/aios/aiosPublicatie"],
+  },
+  {
+    name: "2.10.0: a voorlopig aios roster can go to the roosterbureau",
+    file: "lib/aiosPublicatie.ts",
+    find: "  if (!aiosIsDefinitief(period.id)) {\n    return { ok: false, status: 409, code: 'NOT_FINAL'",
+    replace: "  if (false) {\n    return { ok: false, status: 409, code: 'NOT_FINAL'",
+    tests: ["app/api/aios/aiosPublicatie"],
+  },
 ];
 
 const args = process.argv.slice(2);

@@ -3,6 +3,8 @@
  * published roster made definitief, by hand: the check again (as
  * publiceren), then every AIOS mailed their final diensten with what
  * changed for them (lib/aiosPublicatie.ts). The audit row is written there.
+ * The roosterbureau gets the whole roster as Excel (2.10.0), its outcome
+ * in `roosterbureau`.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -31,7 +33,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       const { status, code, message, controle } = uitkomst;
       return NextResponse.json({ success: false, error: { code, message, ...(controle ? { controle } : {}) } }, { status });
     }
-    return NextResponse.json({ success: true, data: { mail: uitkomst.mail } });
+    return NextResponse.json({ success: true, data: { mail: uitkomst.mail, roosterbureau: uitkomst.roosterbureau } });
   } catch (error) {
     return internalErrorResponse('aios-definitief-maken', error);
   }

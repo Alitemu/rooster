@@ -7,6 +7,8 @@ import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, typ
 import { POST as finalize } from './route';
 import { POST as publish } from '../publish/route';
 import { POST as unpublish } from '../unpublish/route';
+import { POST as naarRoosterbureau } from '../roosterbureau-mail/route';
+import { readFirstSheet } from '@/lib/xlsx';
 
 /**
  * The rules: publishing makes a roster voorlopig and mails everyone their
@@ -271,3 +273,95 @@ describe('voorlopig publiceren en definitief maken', () => {
     expect(periodRow(f.periodId).definitief_op).toBeNull();
   });
 });
+
+/**
+ * 2.10.0: once definitief the roosterbureau gets the whole roster as Excel, in a verzendlijst of its own
+ * (soort ROOSTER_ROOSTERBUREAU, to the codenaam Roosterbureau, the workbook in `bijlage`). A voorlopig
+ * roster never goes there. "Naar het roosterbureau sturen" sends it again, to the roosterbureau alone.
+ */
+describe('het rooster naar het roosterbureau', () => {
+  const roosterbureauLijst = (raw: string) => verzendlijstPayload(raw);
+  const blad = (inhoud: string) => readFirstSheet(Buffer.from(inhoud, 'base64'));
+
+  it('making it definitief sends the roosterbureau the whole roster as Excel, after the mail to everyone', async () => {
+    configureSmtp(sink);
+    const f = createFixture();
+    await call(publish, f.periodId, f.planner);
+    sink.received.length = 0;
+
+    const res = await call(finalize, f.periodId, f.planner);
+    expect((await res.json()).data.roosterbureau).toEqual({ verstuurd: true });
+    expect(sink.received).toHaveLength(2);
+    expect(verzendlijstPayload(sink.received[0].raw).soort).toBe('ROOSTER_DEFINITIEF');
+
+    const lijst = roosterbureauLijst(sink.received[1].raw);
+    expect(lijst.soort).toBe('ROOSTER_ROOSTERBUREAU');
+    expect(lijst.dienst).toBe('ACHTERWACHT');
+    expect(lijst.berichten).toHaveLength(1);
+    const [b] = lijst.berichten;
+    expect(b.codenaam).toBe('Roosterbureau');
+    expect(b.personen).toEqual([]);
+    expect(b.onderwerp).toBe('Definitief rooster achterwacht Voorjaar');
+    expect(b.tekst).toContain('van maandag 4 januari 2027 tot en met zondag 17 januari 2027');
+    expect(b.bijlage?.naam).toBe('rooster_Voorjaar.xlsx');
+    expect(b.bijlage?.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    // The workbook of "Rooster downloaden": a row per dienst, the codenaam of who has it.
+    const rijen = blad(b.bijlage!.inhoud);
+    expect(rijen[0]).toEqual(['Datum', 'Week', 'Diensttype', 'Codenaam']);
+    expect(rijen.slice(1).map((r) => r[3])).toEqual([`A-${f.tag}`, `B-${f.tag}`]);
+  });
+
+  it('a voorlopig roster goes nowhere near the roosterbureau', async () => {
+    configureSmtp(sink);
+    const f = createFixture();
+    await call(publish, f.periodId, f.planner);
+    expect(sink.received).toHaveLength(1);
+    const lijst = verzendlijstPayload(sink.received[0].raw);
+    expect(lijst.soort).toBe('ROOSTER_VOORLOPIG');
+    expect(lijst.berichten.map((b) => b.codenaam)).not.toContain('Roosterbureau');
+    for (const b of lijst.berichten) expect(b.bijlage).toBeUndefined();
+
+    sink.received.length = 0;
+    const res = await call(naarRoosterbureau, f.periodId, f.planner, {});
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe('NOT_FINAL');
+    expect(sink.received).toHaveLength(0);
+  });
+
+  it('"Naar het roosterbureau sturen" sends it again to the roosterbureau alone, as the roster is now', async () => {
+    configureSmtp(sink);
+    const f = createFixture();
+    await call(publish, f.periodId, f.planner);
+    await call(finalize, f.periodId, f.planner);
+    sink.received.length = 0;
+
+    // A correction by hand after definitief: B's shift on the 12th goes to A.
+    db.prepare('UPDATE dienstrooster_assignment SET person_id = ? WHERE slot_id = ?').run(f.a, f.slots['2027-01-12']);
+    const res = await call(naarRoosterbureau, f.periodId, f.planner, {});
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.roosterbureau).toEqual({ verstuurd: true });
+    expect(sink.received).toHaveLength(1);
+    const lijst = verzendlijstPayload(sink.received[0].raw);
+    expect(lijst.soort).toBe('ROOSTER_ROOSTERBUREAU');
+    expect(lijst.berichten.map((b) => b.codenaam)).toEqual(['Roosterbureau']);
+    expect(blad(lijst.berichten[0].bijlage!.inhoud).slice(1).map((r) => r[3])).toEqual([`A-${f.tag}`, `A-${f.tag}`]);
+
+    const audit = db
+      .prepare(`SELECT nieuw_json FROM dienstrooster_audit_log WHERE entiteit_id = ? AND nieuw_json LIKE '%roosterbureau%'`)
+      .all(f.periodId) as Array<{ nieuw_json: string }>;
+    expect(audit.map((a) => JSON.parse(a.nieuw_json))).toEqual([{ wijziging: 'rooster naar het roosterbureau verstuurd', verstuurd: true }]);
+  });
+
+  it('without mail set up it says the roosterbureau did not get it, and the roster is definitief all the same', async () => {
+    const f = createFixture();
+    await call(publish, f.periodId, f.planner);
+    const fin = await (await call(finalize, f.periodId, f.planner)).json();
+    expect(fin.data.roosterbureau).toMatchObject({ verstuurd: false, reden: 'NIET_INGESTELD' });
+    expect(fin.data.roosterbureau.melding).toContain('Het roosterbureau heeft het rooster niet gekregen');
+    expect(periodRow(f.periodId).definitief_op).not.toBeNull();
+    const opnieuw = await (await call(naarRoosterbureau, f.periodId, f.planner, {})).json();
+    expect(opnieuw.data.roosterbureau).toMatchObject({ verstuurd: false, reden: 'NIET_INGESTELD' });
+    expect(sink.received).toHaveLength(0);
+  });
+});
+

@@ -16,6 +16,7 @@
 import { createContext, useContext, useState, useEffect, useRef, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { RoosterbureauVersturen } from '@/components/RoosterbureauVersturen';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import { useDialogDismiss } from '@/lib/useDialogDismiss';
 import { ExportDialog, type ExportType } from './ExportDialog';
@@ -1404,6 +1405,10 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
             >
               📅 Rooster downloaden (Excel)
             </a>
+          )}
+          {/* 2.10.0: "Definitief maken" mails it already; this sends it again, to the roosterbureau alone. */}
+          {dashboard.status === 'GEPUBLICEERD' && dashboard.definitief_op && (
+            <RoosterbureauVersturen periodId={periodId} verzendlijstAan={verzendlijstAan} />
           )}
           {/* Also in the dialog behind "Uitnodigingen en herinneringen", where nobody looked for it (audit 1.2.2). */}
           <a

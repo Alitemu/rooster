@@ -175,6 +175,29 @@ Voor de stroom zijn het allemaal gewone berichten: er hoeft niets aan te
 veranderen. Filtert jouw stroom per soort, zet de twee nieuwe soorten er dan
 bij.
 
+### Het rooster naar het roosterbureau
+
+Vanaf versie 2.10.0 krijgt het roosterbureau bij *Definitief maken* het hele
+rooster als Excelbestand: een rij per dienst met de datum, de week, de soort
+dienst en de codenaam. Dat is één bericht aan de codenaam `Roosterbureau`
+(`soort` `ROOSTER_ROOSTERBUREAU`), in een eigen verzendlijst. Het bestand zit
+in het bericht zelf, in het veld `bijlage` (stap 4a). De stroom moet het als
+bijlage aan de mail hangen (stap 4c, punt 6). Zonder die aanpassing krijgt
+het roosterbureau wel de mail, maar zonder het bestand.
+
+Met de knop *Naar het roosterbureau sturen* stuur je het definitieve rooster
+nog eens, alleen naar het roosterbureau. Bij de achterwacht staat hij bij
+*Exporteren & communicatie*, bij de AIOS bij *Periode* onder *Rooster per
+dag*.
+Dat is handig na een correctie met de hand, als de mail bij *Definitief
+maken* mislukte of voor een rooster dat al definitief was vóór 2.10.0. De
+deelnemers krijgen dan niets. Een voorlopig rooster gaat nooit naar het
+roosterbureau.
+
+In het bestand staan codenamen, geen namen. Weet het roosterbureau niet wie
+achter een codenaam zit, dan moet het die lijst van jou krijgen. De app kent
+de echte namen niet en kan ze er dus niet in zetten.
+
 ### Twee links per periode
 
 Elke mail met een persoonlijke link zegt onder de link dat oudere links
@@ -404,11 +427,16 @@ de stroom is voor beide diensten hetzelfde.
         `RUIL_INGETROKKEN`, `RUIL_HERINNERING`,
         `RUIL_HERINNERING_BEVESTIGING`, `LINK_AANVRAAG`, `ROOSTER_VOORLOPIG`,
         `ROOSTER_DEFINITIEF`, `RUIL_DOORGEVEN`, `DEADLINE_DEFINITIEF` (aan
-        `Planner`, vanaf 2.9.0) of `ROOSTER_INGETROKKEN` (vanaf 2.9.0).
+        `Planner`, vanaf 2.9.0), `ROOSTER_INGETROKKEN` (vanaf 2.9.0) of
+        `ROOSTER_ROOSTERBUREAU` (aan `Roosterbureau`, vanaf 2.10.0).
       - `cc` (bij `RUIL_DOORGEVEN`, anders afwezig): de codenamen die in
         de CC horen, de twee die geruild hebben en `Planner`. Zoek ze op
         zoals `codenaam`, in dezelfde lijst. Kent je stroom dit veld niet,
         dan gaat de mail zonder CC naar het Roosterbureau.
+      - `bijlage` (bij `ROOSTER_ROOSTERBUREAU`, anders afwezig): een bestand
+        dat aan de mail moet hangen, met `naam` (de bestandsnaam), `type`
+        (het soort bestand) en `inhoud` (het bestand in base64). Hoe de
+        stroom het aan de mail hangt, staat in stap 4c, punt 6.
       - `aanvraag_email` en `kandidaten` zijn alleen gevuld bij
         `LINK_AANVRAAG` (stap e), anders `null`.
       - `html` is dezelfde tekst, klaar om als hoofdtekst van de mail te
@@ -452,6 +480,14 @@ de stroom is voor beide diensten hetzelfde.
                 "codenaam": { "type": "string" },
                 "personen": { "type": "array", "items": { "type": "string" } },
                 "cc": { "type": "array", "items": { "type": "string" } },
+                "bijlage": {
+                  "type": "object",
+                  "properties": {
+                    "naam": { "type": "string" },
+                    "type": { "type": "string" },
+                    "inhoud": { "type": "string" }
+                  }
+                },
                 "onderwerp": { "type": "string" },
                 "tekst": { "type": "string" },
                 "html": { "type": "string" }
@@ -577,7 +613,12 @@ de stroom is voor beide diensten hetzelfde.
          - In *Indien ja*: **Een e-mail verzenden (V2)** met Aan =
            `outputs('Adres_email')`, CC = `variables('ccadressen')`,
            Onderwerp = `variables('onderwerp')` en Hoofdtekst =
-           `variables('tekst')`. Daarna twee keer **Toevoegen aan
+           `variables('tekst')`. Open bij *Geavanceerde parameters* het veld
+           *Bijlagen* en schakel het om naar invoer van een hele matrix (het
+           knopje rechtsboven bij het veld). Zet daar de expressie
+           `if(empty(items('Berichten')?['bijlage']), json('[]'), createArray(addProperty(addProperty(json('{}'), 'Name', items('Berichten')?['bijlage']?['naam']), 'ContentBytes', items('Berichten')?['bijlage']?['inhoud'])))`.
+           Een bericht zonder `bijlage` gaat dan zonder bijlage, het rooster
+           voor het roosterbureau met het Excelbestand. Daarna twee keer **Toevoegen aan
            matrixvariabele**: `rapport` met
            `addProperty(addProperty(addProperty(json('{}'), 'Codenaam', items('Berichten')?['codenaam']), 'Uitkomst', 'Verstuurd'), 'Onderwerp', variables('onderwerp'))`
            en `teVerplaatsen` met
@@ -709,6 +750,21 @@ zou kunnen worden. Staat iemand niet in de lijst of heeft iemand geen
 voornaam, dan blijft de codenaam gewoon staan.
 
 ## Had je de stroom al gebouwd?
+
+**Vanaf versie 2.10.0 krijgt het roosterbureau het definitieve rooster als
+Excelbestand.** Pas daarvoor twee dingen aan in je stroom:
+
+1. Zet bij **JSON parseren** het schema uit stap 4a (met `bijlage`). Het oude
+   schema laat het veld ook door, maar dan kun je het in de ontwerper niet
+   kiezen.
+2. Zet bij **Een e-mail verzenden (V2)** het veld *Bijlagen* zoals in stap
+   4c, punt 6.
+
+Doe je niets, dan krijgt het roosterbureau de mail zonder het bestand. In de
+mail staat dan dat het rooster bij de planner op te vragen is. Deze
+aanpassing is niet in een echte stroom getest: stuur na het aanpassen eerst
+een rooster naar het roosterbureau met jouw eigen adres in de rij
+`Roosterbureau` en open het bestand.
 
 **Een stroom uit een eerdere versie van deze handleiding of een eigen
 stroom.** Stap 4 beschrijft de stroom zoals hij nu is getest. Het verschil met
@@ -867,6 +923,10 @@ zegt van wie ze is, en de stroom leest dan alleen het bestand van die dienst.
   eens per 24 uur.
 - Een goedgekeurde ruil gaat als één bericht aan de codenaam `Roosterbureau`
   (soort `RUIL_DOORGEVEN`), met in `cc` de twee AIOS en `Planner`.
+- Definitief maken stuurt ook het hele rooster als Excelbestand naar het
+  `Roosterbureau` (soort `ROOSTER_ROOSTERBUREAU`, vanaf 2.10.0): een rij
+  per dag met per dienst de codenaam. Zie Het rooster naar het
+  roosterbureau hierboven.
 - Op de startpagina van de AIOS kan iemand de link opnieuw aanvragen
   (`LINK_AANVRAAG`). De stroom zoekt het adres in het bestand van de AIOS,
   zoals bij stap 4e. Een adres dat alleen bij de achterwacht staat, krijgt dan
@@ -881,5 +941,6 @@ Controleer dan dat (a) elke mail aankomt, (b) een codenaam die niet in het
 bestand staat in de Nee-tak belandt, (c) een goedgekeurde testruil één mail aan
 het Roosterbureau van die dienst geeft, met de CC erbij, (d) een link-aanvraag
 met jouw adres alleen jouw eigen bericht oplevert, en alleen van de dienst
-waar je de aanvraag deed, en (e) een bijlage met een onbekende `dienst` niets
-verstuurt.
+waar je de aanvraag deed, (e) een bijlage met een onbekende `dienst` niets
+verstuurt en (f) *Naar het roosterbureau sturen* een mail met een Excelbestand
+geeft dat opent.

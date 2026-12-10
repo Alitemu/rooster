@@ -44,7 +44,9 @@ export interface XlsxSheet {
   printGrid?: boolean;
 }
 
-const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+/** The media type of a workbook: for a download and for a file attached to a mail (2.10.0). */
+export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const MIME = XLSX_MIME;
 const MAIN_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -368,12 +370,20 @@ export function sanitizeFilenamePart(value: string): string {
  */
 export function xlsxAttachment(prefix: string, naam: string): string {
   const name = `${prefix}_${sanitizeFilenamePart(naam.replace(/ /g, '_'))}.xlsx`;
-  const ascii = name
+  const ascii = xlsxBestandsnaam(prefix, naam);
+  const encoded = encodeURIComponent(name).replace(/[\x27()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
+/**
+ * The plain ASCII name `${prefix}_${naam}.xlsx`, as `filename` in xlsxAttachment: for a workbook attached to
+ * a mail (the roster for the roosterbureau, 2.10.0), where a flow and every mail program must read the name.
+ */
+export function xlsxBestandsnaam(prefix: string, naam: string): string {
+  return `${prefix}_${sanitizeFilenamePart(naam.replace(/ /g, '_'))}.xlsx`
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\x20-\x7e]/g, '_');
-  const encoded = encodeURIComponent(name).replace(/[\x27()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
 /** The download response for a sheet, or several as tabs. Not cached: it holds codenamen and, for the invitations, personal links. */

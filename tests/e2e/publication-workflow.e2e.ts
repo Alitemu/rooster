@@ -177,6 +177,10 @@ test.describe('Roster Publication Workflow - E2E', () => {
     await expect(page.getByTestId('kop-periode')).toContainText('Voorlopig gepubliceerd');
     await expect(page.getByRole('button', { name: '✅ Voorlopig publiceren' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '🔏 Definitief maken' })).toBeVisible();
+    // 2.10.0: a voorlopig roster goes nowhere outside the app, so no button to the roosterbureau yet.
+    const exporteren = await openOnderdeel(page, 'Exporteren & communicatie');
+    await expect(exporteren.getByRole('link', { name: '📅 Rooster downloaden (Excel)' })).toBeVisible();
+    await expect(page.getByTestId('roosterbureau-versturen')).toHaveCount(0);
   });
 
   test('making the roster definitief warns about the mail and is a one-time step', async ({ page }) => {
@@ -195,6 +199,14 @@ test.describe('Roster Publication Workflow - E2E', () => {
       .prepare('SELECT definitief_op FROM dienstrooster_schedule_period WHERE id = ?')
       .get(testData.period.id) as { definitief_op: string | null };
     expect(row.definitief_op).toBeTruthy();
+
+    // 2.10.0: once definitief the roster can go to the roosterbureau again, after a yes.
+    await openOnderdeel(page, 'Exporteren & communicatie');
+    const roosterbureau = page.getByTestId('roosterbureau-versturen');
+    await roosterbureau.getByRole('button', { name: '📨 Naar het roosterbureau sturen' }).click();
+    await expect(roosterbureau.getByText('De deelnemers krijgen niets.', { exact: false })).toBeVisible();
+    await roosterbureau.getByRole('button', { name: 'Ja, versturen' }).click();
+    await expect(roosterbureau.locator('[role=status], [role=alert]')).toContainText('roosterbureau');
   });
 
   test('republishing a published period is refused by the API', async ({ page }) => {

@@ -139,6 +139,7 @@ test('the planner reads in the history, publishes, the AIOS sees their diensten,
   await expect(page.getByTestId('aios-periode-status')).toContainText('Status: Voorlopig gepubliceerd');
   await expect(paneel.getByTestId('aios-excel-pas-definitief')).toBeVisible();
   await expect(paneel.getByRole('link', { name: 'Rooster per dag' })).toHaveCount(0);
+  await expect(paneel.getByTestId('aios-roosterbureau-versturen')).toHaveCount(0);
   const nog = await page.request.get(`${getBaseUrl()}/api/aios/periode/${ids.period}/download-rooster`);
   expect(nog.status()).toBe(409);
 
@@ -168,6 +169,13 @@ test('the planner reads in the history, publishes, the AIOS sees their diensten,
   const excel = await page.request.get(`${getBaseUrl()}/api/aios/periode/${ids.period}/download-rooster`);
   expect(excel.status()).toBe(200);
   expect(excel.headers()['content-type']).toContain('spreadsheetml');
+  // 2.10.0: and to the roosterbureau again, after a yes, the AIOS getting nothing.
+  const naarBureau = paneel.getByTestId('aios-roosterbureau-versturen');
+  await naarBureau.getByRole('button', { name: '📨 Naar het roosterbureau sturen' }).click();
+  await expect(naarBureau.getByText('De AIOS krijgen niets.', { exact: false })).toBeVisible();
+  await naarBureau.getByRole('button', { name: 'Ja, versturen' }).click();
+  await expect(naarBureau.locator('[role=status], [role=alert]')).toContainText('roosterbureau');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await aios.reload();
   await openSecties(aios);
   await expect(mijn.getByText('Dit rooster is definitief.')).toBeVisible();

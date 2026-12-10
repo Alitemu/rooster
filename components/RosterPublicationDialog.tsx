@@ -69,6 +69,9 @@ type RosterMailResult =
   | { verstuurd: true; aantal: number }
   | { verstuurd: false; reden: 'NIET_INGESTELD' | 'MISLUKT'; melding: string };
 
+/** lib/publication.ts RoosterbureauMailResult, as the finalize route sends it (2.10.0). */
+type RoosterbureauMailResult = { verstuurd: true } | { verstuurd: false; reden: 'NIET_INGESTELD' | 'MISLUKT'; melding: string };
+
 interface Props {
   periodId: string;
   /** Publish (voorlopig) or make the published roster definitief. */
@@ -87,6 +90,8 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
   const [error, setError] = useState<string | null>(null);
   const [mailKlaar, setMailKlaar] = useState<boolean | null>(null);
   const [resultaat, setResultaat] = useState<RosterMailResult | null>(null);
+  // 2.10.0: after "Definitief maken", whether the roosterbureau got the roster as Excel.
+  const [roosterbureau, setRoosterbureau] = useState<RoosterbureauMailResult | null>(null);
   const [verzendlijstAan, setVerzendlijstAan] = useState<string | null>(null);
   // 2.9.0: before the voorlopig roster goes out, the date it is made definitief (the staff's deadline for remarks).
   const [definitiefDeadline, setDefinitiefDeadline] = useState('');
@@ -157,6 +162,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
       // Stay open on the outcome: whether everyone got their mail is
       // something the planner needs to see.
       setResultaat(data.data?.mail ?? { verstuurd: true, aantal: 0 });
+      setRoosterbureau(data.data?.roosterbureau ?? null);
       if (onSuccess) onSuccess();
     } catch (err) {
       setError(foutTekst(err, 'Publiceren van rooster mislukt'));
@@ -232,6 +238,20 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
                   <p className="text-sm text-amber-900">{resultaat.melding}</p>
                   <p className="text-sm text-amber-900 mt-1">
                     Iedereen ziet het rooster wel in de app, via de eigen link.
+                  </p>
+                </div>
+              )}
+              {/* Not set up is said once, above: the same reason for both mails. */}
+              {roosterbureau?.verstuurd && (
+                <p className="text-sm text-neutral-700" data-testid="roosterbureau-resultaat">
+                  Het roosterbureau krijgt het hele rooster als Excelbestand.
+                </p>
+              )}
+              {roosterbureau && !roosterbureau.verstuurd && roosterbureau.reden === 'MISLUKT' && (
+                <div className="p-4 rounded-lg bg-amber-50 border border-amber-200" data-testid="roosterbureau-resultaat">
+                  <p className="text-sm text-amber-900">{roosterbureau.melding}</p>
+                  <p className="text-sm text-amber-900 mt-1">
+                    Stuur het later opnieuw met de knop Naar het roosterbureau sturen bij Exporteren &amp; communicatie.
                   </p>
                 </div>
               )}
@@ -374,7 +394,9 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
               ) : (
                 <p className="text-sm text-blue-900">
                   <strong>Let op:</strong> iedereen krijgt meteen een e-mail met het eigen rooster
-                  {definitief ? ' en met wat er sinds het voorlopige rooster veranderd is.' : '.'}
+                  {definitief
+                    ? ' en met wat er sinds het voorlopige rooster veranderd is. Het roosterbureau krijgt het hele rooster als Excelbestand.'
+                    : '.'}
                 </p>
               )}
             </div>

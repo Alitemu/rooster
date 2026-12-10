@@ -29,7 +29,9 @@ export type VerzendlijstSoort =
   | 'LINK_AANVRAAG'
   | 'ROOSTER_VOORLOPIG'
   | 'ROOSTER_DEFINITIEF'
-  | 'RUIL_DOORGEVEN';
+  | 'RUIL_DOORGEVEN'
+  // 2.10.0: the definitieve roster as Excel to the codenaam Roosterbureau, the file in `bijlage`.
+  | 'ROOSTER_ROOSTERBUREAU';
 
 export interface VerzendlijstBericht {
   soort: VerzendlijstSoort;
@@ -43,6 +45,18 @@ export interface VerzendlijstBericht {
    * its own sheet, like `codenaam`. Absent on every other bericht.
    */
   cc?: string[];
+  /**
+   * A file the flow attaches to the mail, only on ROOSTER_ROOSTERBUREAU (2.10.0): the definitieve roster as
+   * Excel. `inhoud` is the file itself in base64, as Outlook's ContentBytes takes it. Absent on every other
+   * bericht; a flow that does not know the field sends the text without the file.
+   */
+  bijlage?: VerzendlijstBijlage;
+}
+
+export interface VerzendlijstBijlage {
+  naam: string;
+  type: string;
+  inhoud: string;
 }
 
 /**

@@ -9,6 +9,7 @@
  * longer in this deployment - see that screen's upload,
  * app/planner/period/[id]/prior-assignments/page.tsx, and
  * import-csv/route.ts, which is built to read exactly this shape back).
+ * The sheet itself is lib/roosterExcel.ts: the roosterbureau gets the same one by mail (2.10.0).
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -17,7 +18,7 @@ import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-cont
 import { periodDienstDenial } from '@/lib/dienstAccess';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { xlsxDownload } from '@/lib/xlsxWrite';
-import { TELLER_LABELS } from '@/lib/importSjablonen';
+import { achterwachtRoosterBlad } from '@/lib/roosterExcel';
 import type { ApiErrorResponse } from '@/types';
 
 
@@ -45,27 +46,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ 'period-i
       return NextResponse.json(response, { status: 404 });
     }
 
-    const rows = db
-      .prepare(
-        `SELECT s.datum, s.iso_week, st.teller, p.codenaam
-         FROM dienstrooster_assignment a
-         JOIN dienstrooster_shift_slot s ON s.id = a.slot_id
-         JOIN dienstrooster_shift_type st ON st.id = s.shift_type_id
-         JOIN dienstrooster_person p ON p.id = a.person_id
-         WHERE a.schedule_version_id = ?
-         ORDER BY s.datum, st.teller`
-      )
-      .all(periodId) as Array<{ datum: string; iso_week: number; teller: string; codenaam: string }>;
-
-    return xlsxDownload(
-      {
-        name: 'Rooster',
-        columns: [{ header: 'Datum' }, { header: 'Week' }, { header: 'Diensttype' }, { header: 'Codenaam' }],
-        rows: rows.map((r) => [{ date: r.datum }, r.iso_week, TELLER_LABELS[r.teller] || r.teller, r.codenaam]),
-      },
-      'rooster',
-      period.naam
-    );
+    return xlsxDownload(achterwachtRoosterBlad(periodId), 'rooster', period.naam);
   } catch (error) {
     return internalErrorResponse('export-assignments', error);
   }

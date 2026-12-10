@@ -25,7 +25,7 @@ import { trashedPeriodDenial } from '@/lib/periodTrash';
 import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
 import { runPublicationCheck } from '@/lib/publicationCheck';
 import { insertNotification } from '@/lib/notifications';
-import { publicationRecipients, readVoorlopigSnapshot, sendRosterMail } from '@/lib/publication';
+import { publicationRecipients, readVoorlopigSnapshot, sendRoosterbureauMail, sendRosterMail } from '@/lib/publication';
 import { resolveBaseUrl } from '@/lib/baseUrl';
 import { rememberBaseUrl } from '@/lib/periodInvitations';
 
@@ -118,10 +118,16 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       baseUrl,
       readVoorlopigSnapshot(period.voorlopig_rooster_json)
     );
+    const roosterbureau = await sendRoosterbureauMail(period);
 
     return NextResponse.json({
       success: true,
-      data: { period: { id: periodId, status: 'GEPUBLICEERD', definitief_op: now }, notifications_sent: people.length, mail },
+      data: {
+        period: { id: periodId, status: 'GEPUBLICEERD', definitief_op: now },
+        notifications_sent: people.length,
+        mail,
+        roosterbureau,
+      },
     });
   } catch (error) {
     return internalErrorResponse('finalize', error);
