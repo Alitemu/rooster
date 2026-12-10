@@ -147,18 +147,21 @@ Reken op ongeveer een uur. Het rooster maken duurt zelf een paar minuten.
       roosterbureau staat nog niet klaar: die komt pas bij een definitief
       rooster.
     - Open de link van aios01. Je ziet het eigen rooster met de punten en het
-      dienstpercentage. Daaronder staat *Ruilen*. Bij een voorlopig rooster zegt
-      die: ruilen kan pas als het rooster definitief is. Klopt er iets niet,
+      dienstpercentage. Daaronder staat *Ruilverzoeken bekijken*. Bij een
+      voorlopig rooster zegt die: ruilen kan pas als het rooster definitief is.
+      Achter de diensten staat nog geen knop *Dienst ruilen*. Klopt er iets niet,
       dan meld je dat bij de planner.
 19. **Definitief maken.** Klik bij de planner in *Periode* op *Definitief maken*
     en daarna op *Ja, definitief maken*.
     - Download *Rooster per dag* (met *Fellow* op de nacht voor de toets).
       Er is geen lijst met compensatiedagen: het roosterbureau kiest die zelf.
     - De voortgangstoets ligt nu vast: wijzigen kan niet meer.
-20. **Ruilen.** Kies bij aios01 een dienst of blok en klik op *Ruilen*. Kies
-    een collega bij *Vraag aan* en geef een toelichting.
-    - Je ziet: "Je ruilverzoek is verstuurd." en het verzoek bij *Jouw
-      ruilverzoeken*.
+20. **Ruilen.** Klik bij aios01 in *Jouw rooster* op *Dienst ruilen* achter een
+    dienst. Het venster *Ruilverzoek indienen* opent met die dienst, bij een
+    dienst in een blok met het hele blok. Geef een toelichting en klik bij
+    een collega op *Vraag aan*.
+    - Je ziet: "Je ruilverzoek is verstuurd." en het verzoek bij
+      *Ruilverzoeken bekijken*, onder *Jouw ruilverzoeken*.
     - Open in het andere venster de link van die collega. Bij *Ontvangen
       ruilverzoeken* staat het verzoek met de toelichting. Klik op
       *Goedkeuren*.

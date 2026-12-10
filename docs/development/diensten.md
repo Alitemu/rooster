@@ -240,6 +240,15 @@ in lib/aiosToegang.ts. The AIOS's:
   PersonalRosterView, with its own copy of the folding,
   components/DeelnemerSectie.tsx (the achterwacht may not import AiosSectie).
   All closed at first; a page whose roster is not published is as it was.
+  Since 2.11.0 "Ruilen" is "Ruilverzoeken bekijken" on both pages, the
+  requests only: a new one starts at "Dienst ruilen" behind a dienst in
+  "Jouw rooster". The achterwacht's opens SwapRequestDialog with that
+  dienst offered (`voorgekozen`; shown by lib/ruilKnop.ts dienstRuilbaar:
+  definitief, today or later). The AIOS's opens its own
+  components/AiosRuilVenster.tsx with the eenheid the dienst is in (a whole
+  block), found in the `diensten` the swap overview now gives every own
+  eenheid (lib/aiosRuilen.ts EigenEenheid); no eenheid, no button, so a
+  voorlopig roster or a dienst gone by has none.
   The e2e tests open them with openSecties (tests/e2e/setup.ts), also after
   a reload, which closes them again.
   A colleague's swap request that waits for an answer shows on the closed

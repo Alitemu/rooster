@@ -37,8 +37,9 @@ Codenamen: aios01, aios02 enzovoort.
   een maand voor de start gepubliceerd (K2). Voor 6 januari 2027 is dat 11
   november en 6 december 2026.
 - Herinneringen, voorlopig publiceren en daarna definitief maken zoals bij de
-  achterwacht (K5). Het rooster gaat als Excel naar het roosterbureau (K6; vanaf
-  2.10.0 vanzelf bij Definitief maken, als bijlage in de mail), dat
+  achterwacht (K5). Het rooster gaat naar het roosterbureau (K6; vanaf
+  2.10.0 vanzelf bij Definitief maken, vanaf 2.11.0 als tekst in de mail met
+  een regel per dienst; als Excel bij Rooster per dag), dat
   ook het werkrooster overdag maakt, de compensatiedagen inplant en de uren
   bijhoudt (C7, K7).
 - In de app (0.78.0): een lege dienst houdt het publiceren tegen (D2). Een

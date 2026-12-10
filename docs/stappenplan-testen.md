@@ -205,14 +205,19 @@ dus er gaat niets echt weg.
 
 ## Blok D. Ruilen en afwezigheid (achterwacht)
 
-- [ ] **D1.** Als medewerker: *+ Ruilverzoek* indienen voor een dienst in een
-  definitief rooster. Bij een voorlopig rooster kan het niet.
-- [ ] **D1b.** Open *+ Ruilverzoek* nog eens, kies een dienst en klik *Annuleren*.
-  Open het opnieuw. Je ziet: het venster is leeg, ook niet heel even met de
-  vorige keuze. Bij *Dienst die je wilt* staat *Kies een dienst*, niet
-  *Collega's laden…*.
-- [ ] **D2.** Open de link van de collega. Je ziet: naast *Ruilen* staat dat er een
-  verzoek op antwoord wacht en de lijst staat al open. *Goedkeuren* vraagt eerst
+- [ ] **D1.** Als medewerker, bij een definitief rooster: in *Jouw rooster* staat
+  achter elke dienst van vandaag of later de knop *Dienst ruilen*, achter een
+  dienst die al geweest is niet. Klik erop. Je ziet: *Ruilverzoek indienen*
+  opent met die dienst al ingevuld bij *Dienst die je aanbiedt*. Dien het
+  verzoek in. Bij een voorlopig rooster staat er geen knop.
+- [ ] **D1b.** Kies in het venster een andere dienst en klik *Annuleren*. Klik bij
+  een dienst weer op *Dienst ruilen*. Je ziet: alleen die dienst is ingevuld,
+  ook niet heel even de vorige keuze.
+- [ ] **D1c.** Het onderdeel onder *Jouw rooster* heet *Ruilverzoeken bekijken*.
+  Daarin staan alleen de verzoeken, zonder de kop *Diensten ruilen* en zonder
+  de knop *+ Ruilverzoek*.
+- [ ] **D2.** Open de link van de collega. Je ziet: naast *Ruilverzoeken bekijken*
+  staat dat er een verzoek op antwoord wacht. *Goedkeuren* vraagt eerst
   om bevestiging. Kies *Ja, ruilen*. Je ziet: de diensten zijn gewisseld in het
   rooster van beiden.
 - [ ] **D3.** Een ruil afwijzen en een ruil laten intrekken door het rooster
@@ -272,8 +277,11 @@ overslaan:
   of in rood wat er niet klopt ("4 nachten tekort", "3 weekavonden te veel"), met
   een rood ▲ of ▼ bij de balk. Bij feestdagen nooit een vak of pijl. Op een
   scherm van 1920 pixels breed past de hele tabel zonder opzij te scrollen.
-- [ ] **E5.** Publiceren, definitief maken, daarna ruilen tussen twee AIOS. Bij
-  een voorlopig rooster zegt de app dat ruilen pas kan als het definitief is.
+- [ ] **E5.** Publiceren, definitief maken, daarna ruilen tussen twee AIOS met
+  *Dienst ruilen* achter een dienst in *Jouw rooster*. Bij een dienst in een
+  blok biedt het venster het hele blok aan. Het verzoek staat daarna bij
+  *Ruilverzoeken bekijken*. Bij een voorlopig rooster staat er geen knop en
+  zegt de app dat ruilen pas kan als het definitief is.
 - [ ] **E6.** Een AIOS ziet niets van een andere AIOS en niets van de
   achterwacht.
 
@@ -325,11 +333,14 @@ overslaan:
   2027 Q2", niet "van de AIOS voor AIOS".
 
 - [ ] **G6.** Op de echte stroom, na de aanpassing uit *Had je de stroom al
-  gebouwd?* (2.10.0), met jouw eigen adres in de rij `Roosterbureau`: maak een
-  rooster definitief (achterwacht en AIOS). Je krijgt één mail met een
-  Excelbestand dat opent, met het hele rooster. Bij een voorlopig rooster staat
-  de knop *Naar het roosterbureau sturen* er niet. Bij een definitief rooster
-  stuurt hij na bevestiging alleen die ene mail.
+  gebouwd?* (2.11.0), met jouw eigen adres in de rij `Roosterbureau`: maak een
+  rooster definitief (achterwacht en AIOS). Het venster zegt vooraf dat het
+  roosterbureau het rooster krijgt. Je krijgt meteen één mail met elke dienst
+  op een eigen regel, onder elkaar. Achter elke dienst staan de voor- en
+  achternaam. Bij een voorlopig rooster staat de knop *Naar het roosterbureau
+  sturen* er niet. Bij een definitief rooster zegt de tekst erbij dat het
+  rooster al verstuurd is. Na bevestiging stuurt de knop alleen die ene
+  mail.
 
 ## Blok H. Op elk scherm
 

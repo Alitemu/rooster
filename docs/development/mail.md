@@ -71,22 +71,22 @@ adding one would change the contract with both flows.
 The roster to the roosterbureau (2.10.0, both diensten): "Definitief
 maken" also sends ONE bericht to the codenaam Roosterbureau, soort
 ROOSTER_ROOSTERBUREAU, in its own verzendlijst (every bericht in one
-verzendlijst has the same soort), carrying the roster workbook in a new
-field `bijlage` {naam, type, inhoud (base64)}. The achterwacht's is the
-download of "Rooster downloaden (Excel)" (lib/roosterExcel.ts, shared by
-the exports route and sendRoosterbureauMail in lib/publication.ts); the
-AIOS's is the "Rooster per dag" workbook (mailAiosRoosterbureau in
-lib/aiosPublicatie.ts). A failed or unset mail never undoes "Definitief
+verzendlijst has the same soort), right away and without a step of its
+own. 2.10.0 attached the workbook (a field `bijlage`); 2.11.0 dropped it
+at the user's wish: the roster is in the text, every dienst on a line of
+its own per ISO week, a dienst without anyone "nog niemand"
+(lib/roosterTekst.ts for the achterwacht, from the slots;
+lib/aiosRoosterTekst.ts for the AIOS, with the times). Every codenaam in
+it is in `personen`, so the flow's step 5 puts in the full names, as for
+RUIL_DOORGEVEN; the guide's expression for Naam knows both soorten. A failed or unset mail never undoes "Definitief
 maken": the result says the roosterbureau did not get it. "Naar het
 roosterbureau sturen" (POST .../roosterbureau-mail under
 app/api/planner/period and app/api/aios/periode) sends it again to the
 roosterbureau alone, only for a definitief roster (409 NOT_FINAL), with
-an in-flight claim and an audit row. The flow hangs `bijlage` on the mail
-with an expression in the Bijlagen field of its send step
-(docs/verzendlijst-power-automate.md, untested in a real flow at 2.10.0);
-an old flow sends the mail without the file, so the text tells the
-roosterbureau to ask the planner when the attachment is missing. The
-workbook holds codenamen only: the app knows no real names.
+an in-flight claim and an audit row; its text says the roster already
+went at "Definitief maken". The app itself knows no real names: without
+step 5 (or with the old Naam expression) the roosterbureau reads
+codenamen (or first names).
 What follows is the achterwacht's, unchanged for the AIOS
 (docs/development/diensten.md, "Copied, not changed").
 
