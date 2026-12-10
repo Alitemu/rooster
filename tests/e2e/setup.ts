@@ -44,12 +44,18 @@ interface TestData {
  * real invitation links are created) so /api/auth/verify-link resolves it
  * directly instead of falling back to auto-detecting an OPEN period.
  */
+// Two calls in one millisecond (createTestPeriod, then createTestUsers in the
+// same beforeAll) gave the same codenaam and a UNIQUE error: the batch number
+// keeps them apart.
+let batches = 0;
+
 export function createTestUsers(count: number = 5, periodId?: string): TestUser[] {
   const users: TestUser[] = [];
+  const batch = ++batches;
 
   for (let i = 0; i < count; i++) {
     const id = uuid();
-    const codenaam = `E2ETest-${Date.now()}-${i}`;
+    const codenaam = `E2ETest-${Date.now()}-${batch}-${i}`;
     const token = generateAccessToken();
 
     db.prepare(`
