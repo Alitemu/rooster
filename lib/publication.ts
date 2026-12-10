@@ -21,6 +21,7 @@ import { db } from '@/db/client';
 import { buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from './verzendlijst';
 import { DOORGEVEN_AAN } from './swapMailDetails';
 import { achterwachtRoosterTekst, type RoosterTekst } from './roosterTekst';
+import { huidigeIndeling, legHeleStandVast } from './roosterbureauStand';
 import { LINK_VERVANGT, issuePersonLink, laatOudereLinksVervallen, linkGrens } from './periodInvitations';
 import { deadlineZinVoorlopig } from './definitiefDeadline';
 import { formatSwapDate } from './swapMailDetails';
@@ -270,11 +271,14 @@ export async function sendRoosterbureauMail(
       melding: 'Het roosterbureau heeft het rooster niet gekregen, omdat automatisch versturen nog niet is ingesteld. Dat doet de beheerder bij Mailinstellingen.',
     };
   }
+  // What the mail says, read with its text: on success this is what the roosterbureau has (2.12.0).
+  const indeling = huidigeIndeling(period.id);
   const result = await sendVerzendlijst(
     buildVerzendlijst({ soort: 'ROOSTER_ROOSTERBUREAU', automatisch: false, periode: period.naam }, [
       roosterbureauBericht(period, achterwachtRoosterTekst(period.id)),
     ])
   );
+  if (result.ok) legHeleStandVast(period.id, indeling);
   return result.ok
     ? { verstuurd: true }
     : { verstuurd: false, reden: 'MISLUKT', melding: `Het roosterbureau heeft het rooster niet gekregen: ${result.message}` };

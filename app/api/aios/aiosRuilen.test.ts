@@ -5,7 +5,7 @@ import { ensureAiosShiftTypes } from '@/lib/aiosPool';
 import { aiosShiftTypes, persistAiosSlots } from '@/lib/aiosSlots';
 import { bewaarAiosStroomAdres } from '@/lib/aiosMail';
 import { aiosPersoonlijkeLink, aiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
-import { aiosEenheden, aiosRuilKandidaten, aiosRuilQuotumBereikt, losseSleutel, MAX_AIOS_RUILVERZOEKEN_PER_DAG } from '@/lib/aiosRuilen';
+import { aiosEenheden, aiosRuilKandidaten, aiosRuilOverzicht, aiosRuilQuotumBereikt, losseSleutel, MAX_AIOS_RUILVERZOEKEN_PER_DAG } from '@/lib/aiosRuilen';
 import { trekAiosPublicatieIn } from '@/lib/aiosPublicatie';
 import { loadAiosPeriode, setAiosVoorkeur } from '@/lib/aiosPreferences';
 import { saveAiosReden } from '@/lib/aiosReden';
@@ -184,6 +184,37 @@ describe('"Dienst ruilen" behind every dienst of Jouw rooster (2.11.0)', () => {
     for (const e of pagina.eenheden) {
       if (e.id.startsWith('blok:')) expect(e.diensten).toEqual(blokDiensten(e.id.slice('blok:'.length)));
       else expect(e.diensten).toEqual([e.id.slice('dienst:'.length)]);
+    }
+  });
+});
+
+describe('a dienst that can no longer be swapped gets the button grey (2.12.0)', () => {
+  it('a block that started: its diensten blok_begonnen, out of the eenheden; once over, al geweest; a dienst still to come is not in it', () => {
+    const periode = aiosUitnodigPeriode(w.period)!;
+    const blok = blokDiensten(blokVan('ND', '2094-07-14'));
+    const dd = slot('DD', '2094-07-24').id;
+    // 15 juli: x's night block (14 to 16 juli) started, the dagdienst of 24 juli still to come.
+    const midden = aiosRuilOverzicht(periode, w.x, new Date(2094, 6, 15, 10, 0), false);
+    expect([...midden.voorbij].sort((a, b) => a.dienst_id.localeCompare(b.dienst_id))).toEqual(
+      [...blok].sort().map((dienst_id) => ({ dienst_id, blok_begonnen: true }))
+    );
+    expect(midden.eenheden.flatMap((e) => e.diensten)).toEqual([dd]);
+    // 25 juli: everything of x is past, nothing started and still running.
+    const na = aiosRuilOverzicht(periode, w.x, new Date(2094, 6, 25, 10, 0), false);
+    expect(na.eenheden).toEqual([]);
+    expect([...na.voorbij].sort((a, b) => a.dienst_id.localeCompare(b.dienst_id))).toEqual(
+      [...blok, dd].sort().map((dienst_id) => ({ dienst_id, blok_begonnen: false }))
+    );
+    // The day itself still counts as to come, as the server allows a request for it.
+    expect(aiosRuilOverzicht(periode, w.x, new Date(2094, 6, 24, 10, 0), false).voorbij.some((v) => v.dienst_id === dd)).toBe(false);
+  });
+
+  it('a voorlopig roster: no grey buttons either', () => {
+    db.prepare(`UPDATE dienstrooster_schedule_period SET definitief_op = NULL WHERE id = ?`).run(w.period);
+    try {
+      expect(aiosRuilOverzicht(aiosUitnodigPeriode(w.period)!, w.x, new Date(2094, 6, 25, 10, 0), false).voorbij).toEqual([]);
+    } finally {
+      db.prepare(`UPDATE dienstrooster_schedule_period SET definitief_op = ? WHERE id = ?`).run(now, w.period);
     }
   });
 });

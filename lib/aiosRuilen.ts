@@ -190,6 +190,15 @@ export interface EenheidUit {
 
 const uitgeschreven = (e: Eenheid): EenheidUit => ({ id: e.id, naam: e.naam, van: e.van, tot: e.tot });
 
+/**
+ * One of the AIOS's own diensten that can no longer be swapped (2.12.0): its eenheid started before today. A block
+ * that started and has diensten still to come is `blok_begonnen`: the roster says "Blok al begonnen", not "Al geweest".
+ */
+export interface VoorbijeDienst {
+  dienst_id: string;
+  blok_begonnen: boolean;
+}
+
 /** One of the AIOS's own eenheden, with the diensten (slot ids) in it: "Dienst ruilen" behind each of them in their roster opens it (2.11.0). */
 export interface EigenEenheid extends EenheidUit {
   diensten: string[];
@@ -354,7 +363,7 @@ export function aiosRuilOverzicht(
   now = new Date(),
   // False for a planner looking at the page on their behalf: that is not the AIOS reading their requests.
   markeerGezien = true
-): { ruilen_kan: boolean; contact_planner: string | null; eenheden: EigenEenheid[]; uit: RuilUit[]; in: RuilUit[] } {
+): { ruilen_kan: boolean; contact_planner: string | null; eenheden: EigenEenheid[]; voorbij: VoorbijeDienst[]; uit: RuilUit[]; in: RuilUit[] } {
   meldAiosRuilenIngetrokken(period, trekOnmogelijkeAiosRuilenIn(period.id, now));
   const s = stand(period);
   const dag = vandaag(now);
@@ -376,6 +385,12 @@ export function aiosRuilOverzicht(
     ruilen_kan: kan,
     contact_planner: aiosContactAdres(),
     eenheden: kan ? s.eenheden.filter((e) => e.houder === personId && e.van >= dag).map((e) => ({ ...uitgeschreven(e), diensten: e.diensten })) : [],
+    // 2.12.0: their own diensten that can no longer be swapped on the date, so the roster says why (a grey button).
+    voorbij: kan
+      ? s.eenheden
+          .filter((e) => e.houder === personId && e.van < dag)
+          .flatMap((e) => e.diensten.map((dienst_id) => ({ dienst_id, blok_begonnen: e.diensten.length > 1 && e.tot >= dag })))
+      : [],
     uit: alle.filter((_, i) => rijen[i].aanvrager_id === personId),
     in: alle.filter((_, i) => rijen[i].respondent_id === personId),
   };

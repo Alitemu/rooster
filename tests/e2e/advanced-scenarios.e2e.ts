@@ -61,7 +61,7 @@ test.describe('Concurrent Operations - E2E', () => {
       // client-side fetch and failed about 3 runs in 5.
       const openDialog = async (page: typeof page1) => {
         await openSecties(page);
-        const button = page.getByRole('button', { name: /^Dienst ruilen/ }).first();
+        const button = page.getByRole('button', { name: /^Dienst ruilen/, disabled: false }).first();
         await button.waitFor({ state: 'visible', timeout: 15000 });
         await button.click();
         await expect(page.getByRole('dialog', { name: 'Ruilverzoek indienen' })).toBeVisible();

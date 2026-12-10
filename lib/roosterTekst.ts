@@ -11,7 +11,7 @@
 import { db } from '@/db/client';
 import { formatSwapDate } from '@/lib/swapMailDetails';
 
-const DIENST: Record<string, string> = {
+export const DIENST: Record<string, string> = {
   AVOND: 'avonddienst',
   WEEKEND: 'weekenddienst',
   FEESTDAG: 'feestdagdienst',

@@ -11,6 +11,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { sorteerOpRuimte } from '@/lib/vooraf';
 import { getHolidayInfo } from '@/lib/holidays';
 import { withBasePath } from '@/lib/basePath';
+import { meldRoosterGewijzigd } from '@/lib/roosterGewijzigd';
 import { foutTekst } from '@/lib/foutTekst';
 import { DatumTekst } from '@/components/DatumVeld';
 import { rijSleutel, toonLegeDiensten } from '@/lib/rosterLijst';
@@ -213,6 +214,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
       setReason('');
       await loadAssignments(true);
       onChanged?.();
+      meldRoosterGewijzigd(periodId);
     } catch (err) {
       setError(foutTekst(err, 'Verwijderen van toewijzing mislukt'));
     } finally {
@@ -283,6 +285,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
       setEligiblePeople(null);
       await loadAssignments(true);
       onChanged?.();
+      meldRoosterGewijzigd(periodId);
     } catch (err) {
       setError(foutTekst(err, 'Wisselen van toewijzing mislukt'));
     } finally {

@@ -16,6 +16,7 @@
  */
 
 import { db } from '@/db/client';
+import { legAiosStandVast } from '@/lib/aiosRoosterbureauStand';
 import { aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
 import { aiosMailBasisUrl, aiosPersoonlijkeLink } from '@/lib/aiosUitnodigen';
 import { buildVerzendlijst, verzendlijstPersonen, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
@@ -83,7 +84,27 @@ async function lever(mail: AiosRuilMail): Promise<Aflevering> {
     console.error(`[aios-ruilmail] ${mail.soort} niet verstuurd: ${resultaat.message}`);
     return 'MISLUKT';
   }
+  if (mail.soort === 'RUIL_DOORGEVEN') legRuilBijRoosterbureauVast(mail.periodId, mail.ruilId);
   return 'VERSTUURD';
+}
+
+/**
+ * The roosterbureau knows the swapped diensten now, as the swap left them (2.12.0, lib/aiosRoosterbureauStand.ts):
+ * what was offered is the colleague's, what was asked the requester's.
+ */
+function legRuilBijRoosterbureauVast(periodId: string, ruilId: string): void {
+  const r = db
+    .prepare(`SELECT aanvrager_id, respondent_id, aangeboden_json, gevraagd_json FROM dienstrooster_aios_ruil WHERE id = ? AND status = 'GOEDGEKEURD'`)
+    .get(ruilId) as { aanvrager_id: string; respondent_id: string; aangeboden_json: string; gevraagd_json: string } | undefined;
+  if (!r) return;
+  const ids = (json: string): string[] => {
+    const lijst: unknown = JSON.parse(json);
+    return Array.isArray(lijst) ? lijst.filter((x): x is string => typeof x === 'string') : [];
+  };
+  legAiosStandVast(periodId, [
+    ...ids(r.aangeboden_json).map((slot_id) => ({ slot_id, person_id: r.respondent_id })),
+    ...ids(r.gevraagd_json).map((slot_id) => ({ slot_id, person_id: r.aanvrager_id })),
+  ]);
 }
 
 function zetInWachtrij(mail: AiosRuilMail): void {

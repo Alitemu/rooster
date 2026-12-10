@@ -16,6 +16,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { withBasePath } from '@/lib/basePath';
+import { meldRoosterGewijzigd } from '@/lib/roosterGewijzigd';
 import { foutTekst } from '@/lib/foutTekst';
 
 /** "di 2 mrt": a calendar day, so no timezone may shift it. */
@@ -111,6 +112,7 @@ export function RebalanceSuggestions({ periodId, isPublished, onApplied, onCount
       // just removing this one row.
       await load();
       onApplied?.();
+      meldRoosterGewijzigd(periodId);
     } catch (err) {
       setActionError({
         assignmentId: suggestion.assignment_id,

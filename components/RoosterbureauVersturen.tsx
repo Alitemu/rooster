@@ -2,13 +2,15 @@
 
 /**
  * "Naar het roosterbureau sturen" (2.10.0): the definitieve roster once more to the roosterbureau, and to
- * nobody else (POST /api/planner/period/[id]/roosterbureau-mail). "Definitief maken" sends it already; this
- * is for after a correction by hand, a mail that failed, or a roster made definitief before 2.10.0. Asks
- * first, as "Rooster opnieuw mailen" does.
+ * nobody else (POST /api/planner/period/[id]/roosterbureau-mail). "Definitief maken" sends it already, and a
+ * change by hand goes on its own since 2.12.0 (components/RoosterbureauWijzigingen.tsx); this is for a mail
+ * that failed, a roster made definitief before, or when the roosterbureau asks for it. Asks first, as
+ * "Rooster opnieuw mailen" does. The explanation claims nothing it cannot know (audit after 2.11.0).
  */
 
 import { useState } from 'react';
 import { withBasePath } from '@/lib/basePath';
+import { meldRoosterbureauVerstuurd } from '@/lib/roosterGewijzigd';
 import { mailControleZin } from '@/components/RosterPublicationDialog';
 
 export function RoosterbureauVersturen({ periodId, verzendlijstAan }: { periodId: string; verzendlijstAan: string | null }) {
@@ -26,6 +28,7 @@ export function RoosterbureauVersturen({ periodId, verzendlijstAan }: { periodId
         setMelding({ fout: true, tekst: data?.error?.message ?? 'Versturen naar het roosterbureau is mislukt.' });
       } else if (data.data.roosterbureau.verstuurd) {
         setMelding({ fout: false, tekst: `Het rooster is naar het roosterbureau verstuurd. ${mailControleZin(verzendlijstAan)}` });
+        meldRoosterbureauVerstuurd(periodId);
       } else {
         setMelding({ fout: true, tekst: data.data.roosterbureau.melding });
       }
@@ -66,7 +69,8 @@ export function RoosterbureauVersturen({ periodId, verzendlijstAan }: { periodId
       ) : (
         <>
         <p className="text-sm text-neutral-700" data-testid="roosterbureau-uitleg">
-          Het rooster is bij Definitief maken al vanzelf naar het roosterbureau gestuurd. Heb je daarna iets met de hand gewijzigd? Stuur het hele rooster dan opnieuw.
+          Bij Definitief maken gaat het hele rooster vanzelf naar het roosterbureau. Een wijziging met de hand stuur je daarna los, vanuit de melding
+          bovenaan de pagina. Hier stuur je het hele rooster nog een keer.
         </p>
         <button
           type="button"

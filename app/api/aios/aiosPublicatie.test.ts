@@ -17,6 +17,7 @@ import { POST as intrekken } from './periode/[id]/publicatie-intrekken/route';
 import { POST as roosterMail } from './periode/[id]/rooster-mail/route';
 import { POST as naarRoosterbureau } from './periode/[id]/roosterbureau-mail/route';
 import { claimAiosVerzending } from '@/lib/aiosInFlight';
+import { aiosRoosterbureauStand } from '@/lib/aiosRoosterbureauStand';
 import { GET as downloadRooster } from './periode/[id]/download-rooster/route';
 import { POST as wijzigen } from './periode/[id]/rooster/wijzigen/route';
 import { POST as genereren } from './periode/[id]/genereren/route';
@@ -293,6 +294,8 @@ describe('definitief', () => {
     expect(lijst.soort).toBe('ROOSTER_DEFINITIEF');
     // 2.10.0: then the roosterbureau, the whole roster through the AIOS's flow; as text since 2.11.0.
     expect(r.json.data.roosterbureau).toEqual({ verstuurd: true });
+    // 2.12.0: what it got is kept, so a change by hand later goes out as that change alone.
+    expect(aiosRoosterbureauStand(w.period)).toMatchObject({ definitief: true, bekend: true, wijzigingen: [] });
     expect(sink.received).toHaveLength(2);
     expect(sink.received[1].to).toEqual([AAN_AIOS]);
     const rb = verzendlijstPayload(sink.received[1].raw);

@@ -40,6 +40,7 @@ import { MailWarning } from './MailWarning';
 import { MailStatus } from './MailStatus';
 import { PreferencesImportButton } from './PreferencesImportDialog';
 import { withBasePath } from '@/lib/basePath';
+import { meldRoosterGewijzigd, meldRoosterbureauVerstuurd } from '@/lib/roosterGewijzigd';
 import { herinnerdOpTekst, isRecentHerinnerd } from '@/lib/herinnerdOp';
 import { foutTekst } from '@/lib/foutTekst';
 import { telwoord } from '@/lib/telwoord';
@@ -49,6 +50,7 @@ import { voorafNaam } from '@/lib/vooraf';
 import { volgendeStap, type StapDoel } from '@/lib/volgendeStap';
 import { ADRES, actiefOnderdeel, onderdeelVanStap, onderdelenInLijst, periodeOnderdelen, roosterStand, sleutelUitAdres, startOnderdeel, type OnderdeelSleutel } from '@/lib/periodeIndeling';
 import { OnderdelenMenu, PeriodeInKop, toonOnderdeel, type OnderdelenWaarde } from './PeriodeOnderdelen';
+import { RoosterbureauWijzigingen } from './RoosterbureauWijzigingen';
 import { InPlek } from './InPlek';
 import { DatumTekst } from './DatumVeld';
 
@@ -416,6 +418,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
       }
       setUndoReasonPromptOpen(false);
       setUndoReason('');
+      meldRoosterGewijzigd(periodId);
       await loadData(false);
       // The list and the calendar load again in place; remounting them made the page jump (2.0.2).
       setRijenVernieuwen((k) => k + 1);
@@ -447,6 +450,8 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
       await loadData();
       // The status badge at the top of the page is the page's own state.
       onPeriodChanged?.();
+      // No longer definitief: the notice about the roosterbureau reads again (2.12.0).
+      meldRoosterbureauVerstuurd(periodId);
     } catch (err) {
       setUnpublishError(foutTekst(err, 'Intrekken van publicatie mislukt'));
     } finally {
@@ -945,6 +950,12 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
           exactly what "Status voorkeuren" already shows in its own
           section hint below (visible whether that section is open or
           closed), just phrased slightly differently. */}
+
+      {/* What the roosterbureau does not have yet of a definitief roster (2.12.0): above the sections, so it
+          is in sight whichever section is open. */}
+      <div className="mb-4 space-y-3 empty:hidden">
+        <RoosterbureauWijzigingen periodId={periodId} />
+      </div>
 
       <IndelingContext.Provider value={indeling}>
       <OnderdelenMenu waarde={indeling} naWisselRef={naWisselRef}>

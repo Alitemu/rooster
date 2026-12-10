@@ -30,6 +30,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { withBasePath } from '@/lib/basePath';
+import { meldRoosterGewijzigd } from '@/lib/roosterGewijzigd';
 import { foutTekst } from '@/lib/foutTekst';
 import { botsingenInRonde, sorteerOpRuimte } from '@/lib/vooraf';
 
@@ -291,6 +292,7 @@ export function FillGapsPanel({ periodId, onAllFilled, onAssignmentsChanged }: P
       if (!res.ok) throw new Error(data.error?.message || 'Ongedaan maken mislukt');
       setUndo(null);
       onAssignmentsChanged?.();
+      meldRoosterGewijzigd(periodId);
       await load();
     } catch (err) {
       setUndoError(foutTekst(err, 'Ongedaan maken mislukt'));
@@ -368,6 +370,7 @@ export function FillGapsPanel({ periodId, onAllFilled, onAssignmentsChanged }: P
     // failed, since nothing actually changed in that case.
     if (failures.length < entries.length) {
       onAssignmentsChanged?.();
+      meldRoosterGewijzigd(periodId);
     }
 
     // Reloading re-derives `slots` from the database and (via load()'s own

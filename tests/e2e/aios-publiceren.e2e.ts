@@ -164,6 +164,8 @@ test('the planner reads in the history, publishes, the AIOS sees their diensten,
   await paneel.getByRole('button', { name: /^Ja, (toch )?definitief maken$/ }).click();
   await expect(paneel.getByText(/^Het rooster is definitief\./)).toBeVisible();
   await expect(page.getByTestId('aios-periode-status')).toContainText('Status: Definitief');
+  // 2.12.0: definitief now, and no mail set up here: nobody knows what the roosterbureau has, the notice says so.
+  await expect(page.getByTestId('aios-roosterbureau-onbekend')).toContainText('Het is niet bekend of het roosterbureau dit definitieve rooster heeft.');
   // Now the workbook, as the planner downloads it for the roosterbureau.
   await expect(paneel.getByRole('link', { name: 'Rooster per dag' })).toBeVisible();
   const excel = await page.request.get(`${getBaseUrl()}/api/aios/periode/${ids.period}/download-rooster`);

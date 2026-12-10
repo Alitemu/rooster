@@ -14,7 +14,7 @@ import { withBasePath } from '@/lib/basePath';
 import type { AiosEigenRooster } from '@/lib/aiosPublicatie';
 import { KWARTALEN_WOORD } from '@/lib/aiosFte';
 import { foutTekst } from '@/lib/aiosFoutTekst';
-import type { EigenEenheid } from '@/lib/aiosRuilen';
+import type { EigenEenheid, VoorbijeDienst } from '@/lib/aiosRuilen';
 import { AiosRuilVenster } from '@/components/AiosRuilVenster';
 
 const datumLang = (d: string) =>
@@ -41,17 +41,24 @@ export function AiosMijnRooster({
   // Their own eenheden still to come, from the swap overview: only on a definitief roster, so on a voorlopig
   // one no dienst gets the button (lib/aiosRuilen.ts aiosRuilOverzicht).
   const [eenheden, setEenheden] = useState<EigenEenheid[]>([]);
+  // Their own diensten that can no longer be swapped (2.12.0): the button stays, grey, with the reason.
+  const [voorbij, setVoorbij] = useState<VoorbijeDienst[]>([]);
   const [ruilen, setRuilen] = useState<EigenEenheid | null>(null);
   const [ruilMelding, setRuilMelding] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(withBasePath(`/api/aios/deelnemer/${personId}/periode/${periodId}/ruilen`))
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => data?.success && setEenheden(data.data.eenheden ?? []))
+      .then((data) => {
+        if (!data?.success) return;
+        setEenheden(data.data.eenheden ?? []);
+        setVoorbij(data.data.voorbij ?? []);
+      })
       // Without it no dienst gets the button; Ruilverzoeken bekijken says what went wrong.
       .catch(() => {});
   }, [personId, periodId]);
   const eenheidVan = (dienstId: string) => eenheden.find((e) => e.diensten.includes(dienstId));
+  const voorbijVan = (dienstId: string) => voorbij.find((v) => v.dienst_id === dienstId);
 
   useEffect(() => {
     fetch(withBasePath(`/api/aios/deelnemer/${personId}/periode/${periodId}/rooster`))
@@ -105,6 +112,7 @@ export function AiosMijnRooster({
         <ul className="divide-y text-sm">
           {rooster.diensten.map((d) => {
             const eenheid = eenheidVan(d.dienst_id);
+            const weg = eenheid ? undefined : voorbijVan(d.dienst_id);
             return (
               <li key={d.dienst_id} className="py-1.5 flex items-center justify-between gap-2" data-datum={d.datum}>
                 <span className="min-w-0">
@@ -127,6 +135,20 @@ export function AiosMijnRooster({
                   >
                     Dienst ruilen
                   </button>
+                )}
+                {/* Past, or its block already started: the same button, grey and unusable, with the reason in words (2.12.0). */}
+                {weg && (
+                  <span className="shrink-0 flex flex-col items-end gap-0.5 print:hidden" data-testid="aios-ruilen-voorbij">
+                    <button
+                      type="button"
+                      disabled
+                      aria-label={`Dienst ruilen: ${d.naam}, ${datumLang(d.datum)}, kan niet meer: ${weg.blok_begonnen ? 'blok al begonnen' : 'al geweest'}`}
+                      className="px-3 py-1.5 rounded text-sm font-medium bg-neutral-200 text-neutral-500 border border-dashed border-neutral-400 cursor-not-allowed"
+                    >
+                      Dienst ruilen
+                    </button>
+                    <span className="text-xs text-neutral-600">{weg.blok_begonnen ? 'Blok al begonnen' : 'Al geweest'}</span>
+                  </span>
                 )}
               </li>
             );

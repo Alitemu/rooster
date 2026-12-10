@@ -16,6 +16,7 @@ import { withBasePath } from '@/lib/basePath';
 import { periodeStatusTekst } from '@/lib/statusLabels';
 import { ADRES, onderdelenInLijst, periodeOnderdelen, type OnderdeelSleutel } from '@/lib/periodeIndeling';
 import { OnderdelenMenu, PeriodeInKop, type OnderdelenWaarde } from './PeriodeOnderdelen';
+import { RoosterbureauWijzigingen } from './RoosterbureauWijzigingen';
 
 interface Stand {
   naam: string;
@@ -108,7 +109,11 @@ export function PeriodeOmlijsting({ periodId, children }: { periodId: string | n
       <div className="container-main py-8 min-[1100px]:flex-1 min-[1100px]:min-w-0">
         {periodId && stand?.naam && <PeriodeInKop naam={stand.naam} status={stand.statusTekst} alsKop={false} />}
         <OnderdelenMenu waarde={stand?.waarde ?? leeg(periodId ?? '')} zonderLijst={!periodId}>
-          <div className="space-y-6">{children}</div>
+          <div className="space-y-6">
+            {/* What the roosterbureau does not have yet (2.12.0): above every page behind the period. */}
+            {periodId && <RoosterbureauWijzigingen periodId={periodId} />}
+            {children}
+          </div>
         </OnderdelenMenu>
       </div>
     </div>

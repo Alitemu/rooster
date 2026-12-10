@@ -124,6 +124,7 @@ afterEach(() => {
   sink.received.length = 0;
   for (const id of created.periods) {
     db.prepare('DELETE FROM dienstrooster_audit_log WHERE entiteit_id = ?').run(id);
+    db.prepare('DELETE FROM dienstrooster_roosterbureau_stand WHERE period_id = ?').run(id);
     db.prepare('DELETE FROM dienstrooster_notification WHERE periode_id = ?').run(id);
     db.prepare('DELETE FROM dienstrooster_assignment WHERE schedule_version_id = ?').run(id);
     db.prepare('DELETE FROM dienstrooster_shift_slot WHERE period_id = ?').run(id);

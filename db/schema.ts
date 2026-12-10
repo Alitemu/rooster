@@ -1071,3 +1071,24 @@ export const mailQueue = sqliteTable('dienstrooster_mail_queue', {
   aangemaakt_op: text('aangemaakt_op').notNull(),
 });
 
+
+/**
+ * What the roosterbureau last got of a definitief roster, per dienst (2.12.0): who had it in the mail, or
+ * nobody (person_id null). Written when the whole roster went out (Definitief maken, Naar het roosterbureau
+ * sturen), when changes went out, and when a swap was passed on (RUIL_DOORGEVEN). The difference with the
+ * roster now is what the roosterbureau does not have yet (lib/roosterbureauStand.ts, lib/aiosRoosterbureauStand.ts).
+ * No rows for a period: the app does not know which version the roosterbureau has. The slot has no foreign key:
+ * a slot that is gone is simply never asked for.
+ */
+export const roosterbureauStand = sqliteTable(
+  'dienstrooster_roosterbureau_stand',
+  {
+    period_id: text('period_id').notNull().references(() => schedulePeriod.id),
+    slot_id: text('slot_id').notNull(),
+    person_id: text('person_id'),
+    verstuurd_op: text('verstuurd_op').notNull(),
+  },
+  (table) => ({
+    uniq: uniqueIndex('roosterbureau_stand_uniq').on(table.period_id, table.slot_id),
+  })
+);

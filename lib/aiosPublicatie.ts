@@ -41,6 +41,7 @@ import { BLOK_VORM_LABELS } from '@/lib/aiosDiensten';
 import { DOORGEVEN_AAN, meldAiosRuilenIngetrokken, trekAlleOpenAiosRuilenIn, type IngetrokkenRuil } from '@/lib/aiosRuilen';
 import { aiosRoosterTekst, type AiosRoosterTekst } from '@/lib/aiosRoosterTekst';
 import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
+import { aiosHuidigeIndeling, legAiosHeleStandVast } from '@/lib/aiosRoosterbureauStand';
 
 export interface AiosGepubliceerd {
   person_id: string;
@@ -397,9 +398,12 @@ export async function mailAiosRoosterbureau(period: AiosUitnodigPeriode): Promis
       melding: 'Het roosterbureau heeft het rooster niet gekregen, omdat de mail voor de AIOS nog niet is ingesteld. Dat doe je bij de mailinstellingen van de AIOS.',
     };
   }
+  // What the mail says, read with its text: on success this is what the roosterbureau has (2.12.0).
+  const indeling = aiosHuidigeIndeling(period.id);
   const uit = await verstuurAiosVerzendlijst(
     buildVerzendlijst({ soort: 'ROOSTER_ROOSTERBUREAU', automatisch: false, periode: period.naam }, [aiosRoosterbureauBericht(period, aiosRoosterTekst(period))])
   );
+  if (uit.ok) legAiosHeleStandVast(period.id, indeling);
   return uit.ok ? { verstuurd: true } : { verstuurd: false, melding: `Het roosterbureau heeft het rooster niet gekregen: ${uit.message}` };
 }
 

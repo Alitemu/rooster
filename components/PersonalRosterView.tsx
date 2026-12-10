@@ -22,7 +22,7 @@ import { telwoord } from '@/lib/telwoord';
 import { bereikInWoorden } from '@/lib/bereikInWoorden';
 import { aantalWachtend, wachtHint, type RuilVerzoekKort } from '@/lib/ruilWachtend';
 import { localIsoDate } from '@/lib/localDate';
-import { dienstRuilbaar } from '@/lib/ruilKnop';
+import { ruilKnop } from '@/lib/ruilKnop';
 import { isoNaarInvoer } from '@/lib/datumInvoer';
 
 interface AssignedShift {
@@ -144,9 +144,9 @@ export function PersonalRosterView({
     setWeekView(grouped);
   }, [assignedShifts]);
 
-  // A dienst today or later can be swapped, and only on a definitief roster (lib/ruilKnop.ts).
+  // A dienst today or later can be swapped, only on a definitief roster; one already past gets the button grey (lib/ruilKnop.ts).
   const vandaag = localIsoDate();
-  const kanRuilen = (datum: string) => dienstRuilbaar(datum, definitief, vandaag);
+  const knopVoor = (datum: string) => ruilKnop(datum, definitief, vandaag);
 
   // Map counter type to display name
   const counterDisplayName: Record<string, string> = {
@@ -338,7 +338,7 @@ export function PersonalRosterView({
                           {isBlockedOverride && <span className="block text-xs text-red-900">Geblokkeerde dag, toch ingedeeld</span>}
                           {!isBlockedOverride && isSoftBlocked && <span className="block text-xs text-amber-900">Liever niet</span>}
                         </span>
-                        {kanRuilen(datum) && (
+                        {knopVoor(datum) === 'RUILEN' && (
                           <button
                             type="button"
                             onClick={() => setRuilDienst({ datum, teller })}
@@ -347,6 +347,20 @@ export function PersonalRosterView({
                           >
                             Dienst ruilen
                           </button>
+                        )}
+                        {/* Past: the same button, grey and unusable, with the reason under it in words (2.12.0). */}
+                        {knopVoor(datum) === 'GEWEEST' && (
+                          <span className="shrink-0 flex flex-col items-end gap-0.5 print:hidden" data-testid="ruilen-geweest">
+                            <button
+                              type="button"
+                              disabled
+                              aria-label={`Dienst ruilen: ${isoNaarInvoer(datum)}, ${counterSingularLower[teller] ?? teller.toLowerCase()}, kan niet meer: al geweest`}
+                              className="px-3 py-1.5 rounded font-medium bg-neutral-200 text-neutral-500 border border-dashed border-neutral-400 cursor-not-allowed"
+                            >
+                              Dienst ruilen
+                            </button>
+                            <span className="text-xs text-neutral-600">Al geweest</span>
+                          </span>
                         )}
                       </li>
                     );

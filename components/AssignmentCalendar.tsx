@@ -21,6 +21,7 @@ import { useContextMenuDismiss } from '@/lib/useContextMenuDismiss';
 import { parseISO, getHolidayInfo } from '@/lib/holidays';
 import { buildMonthGroups } from '@/lib/calendarMonths';
 import { withBasePath } from '@/lib/basePath';
+import { meldRoosterGewijzigd } from '@/lib/roosterGewijzigd';
 import { foutTekst } from '@/lib/foutTekst';
 
 interface SlotAssignment {
@@ -300,6 +301,7 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
         setPendingReason('');
         await loadSlots(true);
         onChanged?.();
+        meldRoosterGewijzigd(periodId);
       } catch (err) {
         setActionError(foutTekst(err, 'Bijwerken van toewijzing mislukt'));
       } finally {

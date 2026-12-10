@@ -24,6 +24,7 @@ import { renderNotificationTemplate, renderTemplate } from './notifications';
 import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
 import { buildVerzendlijst, verzendlijstPersonen, type VerzendlijstSoort } from './verzendlijst';
 import { DOORGEVEN_AAN, DOORGEVEN_CC_PLANNER, swapDoorgevenBericht, type SwapShift } from './swapMailDetails';
+import { legStandVast } from './roosterbureauStand';
 
 export interface MeldingMail {
   personId: string;
@@ -128,6 +129,7 @@ async function deliverDoorgeven(mail: DoorgevenMail): Promise<Delivery> {
   const swap = db
     .prepare(
       `SELECT p.naam AS periode, a.codenaam AS aanvrager, r.codenaam AS collega,
+              sr.periode_id, sr.aangeboden_slot_id, sr.gevraagde_slot_id, sr.aanvrager_person_id, sr.respondent_person_id,
               os.datum AS aangeboden_datum, ot.teller AS aangeboden_teller,
               gs.datum AS gevraagd_datum, gt.teller AS gevraagd_teller
        FROM dienstrooster_swap_request sr
@@ -145,6 +147,11 @@ async function deliverDoorgeven(mail: DoorgevenMail): Promise<Delivery> {
         periode: string;
         aanvrager: string;
         collega: string;
+        periode_id: string;
+        aangeboden_slot_id: string;
+        gevraagde_slot_id: string;
+        aanvrager_person_id: string;
+        respondent_person_id: string;
         aangeboden_datum: string;
         aangeboden_teller: string;
         gevraagd_datum: string;
@@ -175,6 +182,11 @@ async function deliverDoorgeven(mail: DoorgevenMail): Promise<Delivery> {
     console.error(`[melding-mail] RUIL_DOORGEVEN not sent: ${result.message}`);
     return 'FAILED';
   }
+  // The roosterbureau knows these two diensten now, as the swap left them (2.12.0, lib/roosterbureauStand.ts).
+  legStandVast(swap.periode_id, [
+    { slot_id: swap.aangeboden_slot_id, person_id: swap.respondent_person_id },
+    { slot_id: swap.gevraagde_slot_id, person_id: swap.aanvrager_person_id },
+  ]);
   return 'SENT';
 }
 

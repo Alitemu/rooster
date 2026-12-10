@@ -306,6 +306,7 @@ export function getPersonalLinkUrl(token: string): string {
 export function cleanupTestData(periodId: string, userIds: string[]): void {
   // Delete all Phase 3 related data
   db.prepare('DELETE FROM dienstrooster_swap_request WHERE periode_id = ?').run(periodId);
+  db.prepare('DELETE FROM dienstrooster_roosterbureau_stand WHERE period_id = ?').run(periodId);
   db.prepare('DELETE FROM dienstrooster_notification WHERE periode_id = ?').run(periodId);
   db.prepare('DELETE FROM dienstrooster_assignment_edit WHERE periode_id = ?').run(periodId);
   db.prepare('DELETE FROM dienstrooster_assignment WHERE schedule_version_id = ?').run(periodId);
@@ -354,12 +355,12 @@ export async function toonRuilverzoeken(page: Page): Promise<void> {
 
 /**
  * "Dienst ruilen" behind a dienst in Jouw rooster (2.11.0): the dienst of that date, or the first one with
- * the button. The dialog opens with that dienst offered.
+ * the button that works (a past dienst has it grey, 2.12.0). The dialog opens with that dienst offered.
  */
 export async function openRuilvenster(page: Page, datum?: string): Promise<void> {
   const knoppen = datum
-    ? page.locator(`li[data-datum="${datum}"]`).getByRole('button', { name: /^Dienst ruilen/ })
-    : page.getByRole('button', { name: /^Dienst ruilen/ });
+    ? page.locator(`li[data-datum="${datum}"]`).getByRole('button', { name: /^Dienst ruilen/, disabled: false })
+    : page.getByRole('button', { name: /^Dienst ruilen/, disabled: false });
   await knoppen.first().click();
   await expect(page.getByRole('dialog', { name: 'Ruilverzoek indienen' })).toBeVisible();
 }

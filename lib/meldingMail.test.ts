@@ -28,6 +28,7 @@ import { STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { encryptSetting } from './settingsCrypto';
 import { sendVerzendlijst } from './verzendlijstMail';
 import { buildVerzendlijst } from './verzendlijst';
+import { huidigeIndeling, legHeleStandVast, roosterbureauStand } from './roosterbureauStand';
 
 /**
  * The rules:
@@ -245,6 +246,7 @@ afterEach(async () => {
     }>) {
       // Swap mails that could not go out wait here (lib/meldingMail.ts).
       db.prepare('DELETE FROM dienstrooster_mail_queue WHERE period_id = ?').run(id);
+      db.prepare('DELETE FROM dienstrooster_roosterbureau_stand WHERE period_id = ?').run(id);
       db.prepare('DELETE FROM dienstrooster_swap_request WHERE periode_id = ?').run(id);
       db.prepare('DELETE FROM dienstrooster_notification WHERE periode_id = ?').run(id);
       db.prepare('DELETE FROM dienstrooster_person_access_link WHERE geldt_voor_periode_id = ?').run(id);
@@ -363,6 +365,39 @@ describe('mail about swap requests', () => {
       expect(JSON.stringify(b)).not.toContain('@');
     }
     expect([...uitkomst.personen].sort()).toEqual([codenaam(f.aanvrager), codenaam(f.collega)].sort());
+  });
+
+  it('2.12.0: a swap passed on is known to the roosterbureau, one that could not go out is still a change', async () => {
+    for (const mailAan of [true, false]) {
+      if (mailAan) configureSmtp(sink);
+      else clearSmtpConfig();
+      const f = createFixture();
+      // The roosterbureau got the whole roster (Definitief maken).
+      legHeleStandVast(f.periodId, huidigeIndeling(f.periodId));
+      const swapId = await requestSwap(f);
+      if (mailAan) await waitForMails(sink, 2);
+      const res = await approveSwap(
+        new NextRequest(`http://localhost/api/person/${f.collega}/swap-requests/${swapId}/approve`, {
+          method: 'POST',
+          headers: { Cookie: cookie(f.collega) },
+        }),
+        { params: Promise.resolve({ id: f.collega, 'swap-id': swapId }) }
+      );
+      expect(res.status).toBe(200);
+      if (mailAan) await waitForMails(sink, 5);
+      await new Promise((r) => setTimeout(r, 50));
+      await mailQueueSettled();
+      const open = roosterbureauStand(f.periodId).wijzigingen.map((w) => [w.slot_id, w.nu_id]);
+      expect(open).toEqual(
+        mailAan
+          ? []
+          : expect.arrayContaining([
+              [f.offered, f.collega],
+              [f.requested, f.aanvrager],
+            ])
+      );
+      sink.received.length = 0;
+    }
   });
 
   it('mails the requester when the colleague rejects, with the reason and without claiming a swap', async () => {

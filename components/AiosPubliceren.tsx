@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AiosRoosterbureauVersturen } from '@/components/AiosRoosterbureauVersturen';
+import { meldAiosRoosterbureauVerstuurd } from '@/lib/aiosRoosterGewijzigd';
 import { withBasePath } from '@/lib/basePath';
 import type { AiosPublicatieControle, AiosPublicatieStand } from '@/lib/aiosPublicatie';
 import { foutTekst } from '@/lib/aiosFoutTekst';
@@ -74,7 +75,7 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
       const mail = data.data.mail as { verstuurd: boolean; aantal?: number; melding?: string };
       // 2.10.0: after "Definitief maken", whether the roosterbureau got the roster. Not set up is said once, in the mail's own sentence.
       const roosterbureau = data.data.roosterbureau as { verstuurd: boolean; melding?: string } | undefined;
-      const rbZin = !roosterbureau || !mail.verstuurd ? '' : roosterbureau.verstuurd ? ' Het roosterbureau heeft het hele rooster per e-mail gekregen.' : ` ${roosterbureau.melding}`;
+      const rbZin = !roosterbureau || !mail.verstuurd ? '' : roosterbureau.verstuurd ? ' Het hele rooster is naar het roosterbureau gestuurd.' : ` ${roosterbureau.melding}`;
       const wat =
         actie === 'publiceren'
           ? 'Voorlopig gepubliceerd.'
@@ -93,6 +94,8 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
               : `${wat} ${mail.melding}`,
       });
       setZeker(null);
+      // Definitief or withdrawn: the notice about the roosterbureau reads again (2.12.0).
+      meldAiosRoosterbureauVerstuurd(periodId);
       onChanged();
       laad();
     } catch (err) {

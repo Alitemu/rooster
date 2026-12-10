@@ -29,6 +29,7 @@ import { AiosExporteren } from '@/components/AiosExporteren';
 import { AiosToegangslinksSectie } from '@/components/AiosToegangslinks';
 import { AiosDienstpercentage, AiosRoosterMaken } from '@/components/AiosRoosterMaken';
 import { AiosGeschiedenis } from '@/components/AiosGeschiedenis';
+import { AiosRoosterbureauWijzigingen } from '@/components/AiosRoosterbureauWijzigingen';
 import { AiosDienstrooster } from '@/components/AiosDienstrooster';
 import { AiosVoortgangstoets } from '@/components/AiosVoortgangstoets';
 import { AiosPeriodeStatus } from '@/components/AiosPeriodeStatus';
@@ -648,6 +649,11 @@ function Pagina({
           {rooster}
         </>
       )}
+
+      {/* What the roosterbureau does not have yet of the definitieve roster (2.12.0): a notice, and a pop-up after a change by hand. */}
+      <div className="space-y-3 empty:hidden">
+        <AiosRoosterbureauWijzigingen periodId={period.id} versie={handmatigVersie} />
+      </div>
 
       {/* The history from before the app is the first section (the planner's wish): the quarter starts from it. */}
       <AiosGeschiedenis periodId={period.id} />

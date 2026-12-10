@@ -29,6 +29,7 @@ import { useState, useEffect } from 'react';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import { useDialogDismiss } from '@/lib/useDialogDismiss';
 import { withBasePath } from '@/lib/basePath';
+import { meldRoosterbureauVerstuurd } from '@/lib/roosterGewijzigd';
 import { foutTekst } from '@/lib/foutTekst';
 import { DatumVeld } from './DatumVeld';
 import { localIsoDate } from '@/lib/localDate';
@@ -163,6 +164,8 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
       // something the planner needs to see.
       setResultaat(data.data?.mail ?? { verstuurd: true, aantal: 0 });
       setRoosterbureau(data.data?.roosterbureau ?? null);
+      // Definitief now: the notice above the sections reads what the roosterbureau has (2.12.0).
+      if (definitief) meldRoosterbureauVerstuurd(periodId);
       if (onSuccess) onSuccess();
     } catch (err) {
       setError(foutTekst(err, 'Publiceren van rooster mislukt'));
@@ -244,7 +247,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
               {/* Not set up is said once, above: the same reason for both mails. */}
               {roosterbureau?.verstuurd && (
                 <p className="text-sm text-neutral-700" data-testid="roosterbureau-resultaat">
-                  Het roosterbureau heeft het hele rooster per e-mail gekregen.
+                  Het hele rooster is naar het roosterbureau gestuurd.
                 </p>
               )}
               {roosterbureau && !roosterbureau.verstuurd && roosterbureau.reden === 'MISLUKT' && (
