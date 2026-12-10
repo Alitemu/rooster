@@ -8858,6 +8858,28 @@ const MUTATIONS = [
     replace: "      <div key={String(actief)} hidden={!actief} className=\"card p-4 sm:p-6 scroll-mt-28 min-[1100px]:scroll-mt-4\" data-testid={testId} data-onderdeel={actief ? sleutel : undefined}>",
     tests: ["lib/aiosIndeling"],
   },
+  // "Dienst ruilen" behind a dienst on the participant's page (2.11.0).
+  {
+    name: "2.11.0: dienst ruilen on a voorlopig roster",
+    file: "lib/ruilKnop.ts",
+    find: "  return definitief && datum >= vandaag;",
+    replace: "  return datum >= vandaag;",
+    tests: ["lib/ruilKnop"],
+  },
+  {
+    name: "2.11.0: dienst ruilen on a dienst that was yesterday",
+    file: "lib/ruilKnop.ts",
+    find: "  return definitief && datum >= vandaag;",
+    replace: "  return definitief;",
+    tests: ["lib/ruilKnop"],
+  },
+  {
+    name: "2.11.0: no dienst ruilen on a dienst today",
+    file: "lib/ruilKnop.ts",
+    find: "  return definitief && datum >= vandaag;",
+    replace: "  return definitief && datum > vandaag;",
+    tests: ["lib/ruilKnop"],
+  },
   // The roster to the roosterbureau as Excel (2.10.0), for both diensten.
   {
     name: "2.10.0: definitief maken sends the roosterbureau nothing",

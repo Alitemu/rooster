@@ -336,13 +336,24 @@ export function cleanupTestData(periodId: string, userIds: string[]): void {
 }
 
 /**
- * The list of swap requests on a participant's page of the achterwacht. It
- * is open by itself when a colleague's request waits for an answer (1.5.0,
- * lib/ruilWachtend.ts); otherwise "Ruilverzoeken bekijken" opens it.
+ * The list of swap requests on a participant's page of the achterwacht: the section "Ruilverzoeken
+ * bekijken" (2.11.0; until then "Ruilen", with a button inside to show the list), opened if it is closed.
  */
 export async function toonRuilverzoeken(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
-  const bekijken = page.getByRole('button', { name: 'Ruilverzoeken bekijken' });
-  if ((await bekijken.count()) > 0) await bekijken.click();
-  await expect(page.getByRole('button', { name: 'Ruilverzoeken verbergen' })).toBeVisible();
+  const kop = page.getByTestId('deelnemer-sectie-ruilen').getByRole('heading').getByRole('button');
+  if ((await kop.getAttribute('aria-expanded')) !== 'true') await kop.click();
+  await expect(page.getByTestId('swap-verzonden')).toBeVisible();
+}
+
+/**
+ * "Dienst ruilen" behind a dienst in Jouw rooster (2.11.0): the dienst of that date, or the first one with
+ * the button. The dialog opens with that dienst offered.
+ */
+export async function openRuilvenster(page: Page, datum?: string): Promise<void> {
+  const knoppen = datum
+    ? page.locator(`li[data-datum="${datum}"]`).getByRole('button', { name: /^Dienst ruilen/ })
+    : page.getByRole('button', { name: /^Dienst ruilen/ });
+  await knoppen.first().click();
+  await expect(page.getByRole('dialog', { name: 'Ruilverzoek indienen' })).toBeVisible();
 }

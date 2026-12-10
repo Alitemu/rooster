@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { createTestPeriod, getPersonalLinkUrl, cleanupTestData, openSecties } from './setup';
+import { createTestPeriod, getPersonalLinkUrl, cleanupTestData, openSecties, openRuilvenster } from './setup';
 
 /**
  * One shift may be offered to several colleagues at once: whoever approves
@@ -24,7 +24,7 @@ test.describe('Eén dienst aan meerdere collega’s aanbieden', () => {
     )!.slotId;
 
     const openDialog = async () => {
-      await page.getByRole('button', { name: '+ Ruilverzoek' }).click();
+      await openRuilvenster(page);
       await page.locator('select[name="offered-slot"]').selectOption(offeredSlot);
       await page.waitForFunction(() => document.querySelectorAll('select[name="requested-slot"] option').length > 2);
     };

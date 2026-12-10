@@ -6,8 +6,10 @@
  * Displays assigned shifts after publication/deadline.
  * Shows balance in human-readable words.
  * Highlights soft-blocked days (prefer-not) that were assigned.
- * Mobile-responsive calendar view.
- * Includes shift swap request functionality.
+ * Mobile-responsive: a line per dienst, per week.
+ * Behind every dienst still to come on a definitief roster a button "Dienst
+ * ruilen" opens the swap request with that dienst chosen (2.11.0); the section
+ * below only shows the requests ("Ruilverzoeken bekijken").
  */
 
 import { useState, useEffect } from 'react';
@@ -19,6 +21,9 @@ import { SwapManagementPanel } from './SwapManagementPanel';
 import { telwoord } from '@/lib/telwoord';
 import { bereikInWoorden } from '@/lib/bereikInWoorden';
 import { aantalWachtend, wachtHint, type RuilVerzoekKort } from '@/lib/ruilWachtend';
+import { localIsoDate } from '@/lib/localDate';
+import { dienstRuilbaar } from '@/lib/ruilKnop';
+import { isoNaarInvoer } from '@/lib/datumInvoer';
 
 interface AssignedShift {
   datum: string;
@@ -95,14 +100,14 @@ export function PersonalRosterView({
     </>
   ) : null;
   const [weekView, setWeekView] = useState<Map<string, WeekGroup>>(new Map());
-  const [swapDialogOpen, setSwapDialogOpen] = useState(false);
-  const [showSwapManagement, setShowSwapManagement] = useState(false);
+  // The dienst whose "Dienst ruilen" was pressed: the dialog opens with it chosen (2.11.0).
+  const [ruilDienst, setRuilDienst] = useState<{ datum: string; teller: string } | null>(null);
   // 'vertraagd': created, but the mail to the colleague follows later.
   const [swapSuccessMessage, setSwapSuccessMessage] = useState<'ok' | 'vertraagd' | null>(null);
   const [swapListRefreshKey, setSwapListRefreshKey] = useState(0);
-  // A colleague's request that waits for an answer (1.5.0): the header of Ruilen says so and the list is
-  // open, so it is not two taps away with nothing pointing at it. Read here because the list itself is
-  // only on the page once it is opened. While it is, it reports every change (onWachtend below).
+  // A colleague's request that waits for an answer (1.5.0): the header of "Ruilverzoeken bekijken" says so,
+  // so it is not out of sight with nothing pointing at it. Read here as well, so the header says it before the
+  // list has loaded; the list then reports every change (onWachtend below).
   const [wachtend, setWachtend] = useState(0);
   useEffect(() => {
     if (!definitief) return;
@@ -111,9 +116,7 @@ export function PersonalRosterView({
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!actueel || !data?.success) return;
-        const aantal = aantalWachtend(data.data.swap_requests as RuilVerzoekKort[], personId);
-        setWachtend(aantal);
-        if (aantal > 0) setShowSwapManagement(true);
+        setWachtend(aantalWachtend(data.data.swap_requests as RuilVerzoekKort[], personId));
       })
       .catch(() => {});
     return () => {
@@ -140,6 +143,10 @@ export function PersonalRosterView({
 
     setWeekView(grouped);
   }, [assignedShifts]);
+
+  // A dienst today or later can be swapped, and only on a definitief roster (lib/ruilKnop.ts).
+  const vandaag = localIsoDate();
+  const kanRuilen = (datum: string) => dienstRuilbaar(datum, definitief, vandaag);
 
   // Map counter type to display name
   const counterDisplayName: Record<string, string> = {
@@ -278,114 +285,13 @@ export function PersonalRosterView({
         </div>
       )}
 
-      {/* Shifts by week */}
-      <div className="card p-6">
+      {/* Shifts by week: a line per dienst (2.11.0), with "Dienst ruilen" behind it. Seven tiny cells a week
+          had no room for a button at 375 pixels. */}
+      <div className="card p-4 sm:p-6">
         <h3 className="font-bold text-lg mb-4">Diensten per week</h3>
-        <div className="space-y-4">
-          {Array.from(weekView.values())
-            .sort((a, b) => a.isoJaar * 100 + a.isoWeek - (b.isoJaar * 100 + b.isoWeek))
-            .map((group) => (
-              <div key={`${group.isoJaar}-${group.isoWeek}`} className="border-b pb-4 last:border-b-0">
-                <h4 className="font-semibold text-neutral-800 mb-2">Week {group.isoWeek}</h4>
-                <div className="grid grid-cols-7 gap-2">
-                  {group.shifts.map((shift) => {
-                    const [datum, teller] = shift.split('/');
-                    const date = parseISO(datum);
-                    const dayName = ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'][
-                      date.getDay()
-                    ];
-                    const maand = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'][
-                      date.getMonth()
-                    ];
-                    const isBlockedOverride = blockedOverrideSet.has(shift);
-                    const isSoftBlocked = softBlockSet.has(shift);
-
-                    return (
-                      <div
-                        key={shift}
-                        className={`p-2 rounded text-center text-xs ${
-                          isBlockedOverride
-                            ? 'bg-red-100 border-2 border-red-400'
-                            : isSoftBlocked
-                              ? 'bg-amber-100 border border-amber-300'
-                              : 'bg-blue-100 border border-blue-300'
-                        }`}
-                        title={isBlockedOverride ? 'Geblokkeerde dag toch toegewezen' : undefined}
-                      >
-                        <div className="font-bold text-neutral-900">
-                          {dayName} {date.getDate()}
-                        </div>
-                        <div className="text-[10px] text-neutral-600">{maand}</div>
-                        <div className="text-neutral-700 font-semibold">
-                          {teller[0]}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-        </div>
-      </div>
-
-      {/* Help text */}
-      <div className="bg-neutral-50 p-4 rounded text-sm text-neutral-600 space-y-2">
-        <p>
-          <strong>A</strong> = Avonddienst | <strong>W</strong> = Weekenddienst |{' '}
-          <strong>F</strong> = Feestdagdienst
-        </p>
-        <p data-testid="vragen-rooster">
-          Vragen over je rooster? Neem contact op met de planner{plannerAdres}.
-        </p>
-      </div>
-    </div>
-    </DeelnemerSectie>
-
-    <DeelnemerSectie sleutel="ruilen" titel="Ruilen" hint={wachtHint(wachtend)} testId="deelnemer-sectie-ruilen" blijfGeladen>
-    <div className="space-y-8">
-      {/* Shift Swap Management - not on paper: a printed roster is for
-          reading, the buttons do nothing there. */}
-      <div className="space-y-4 print:hidden">
-        {/* Stacks on narrow screens: side by side, the button cannot shrink
-            and pushed this row ~18px past the viewport at 375px, which
-            CLAUDE.md rules out ("readable on 375px width"). */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h3 className="font-bold text-lg">Diensten ruilen</h3>
-            <p className="text-sm text-neutral-600 mt-1">
-              Vraag een collega om een dienst te ruilen
-            </p>
-          </div>
-          {definitief && (
-            <button
-              onClick={() => setSwapDialogOpen(true)}
-              className="shrink-0 px-4 py-2 rounded font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors"
-            >
-              + Ruilverzoek
-            </button>
-          )}
-        </div>
-
-        {!definitief && (
-          <p className="text-sm text-neutral-800" data-testid="ruilen-voorlopig">
-            Ruilen kan pas als het rooster definitief is. Klopt er iets niet in je voorlopige rooster? Meld dat bij de planner
-            {contactPlanner ? (
-              <>
-                {': mail naar '}
-                <a className="underline font-medium break-all" href={`mailto:${contactPlanner}`}>
-                  {contactPlanner}
-                </a>
-                .
-              </>
-            ) : (
-              '.'
-            )}
-          </p>
-        )}
-
         {swapSuccessMessage && (
-          <div role="status" className="bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-green-800">
-            Ruilverzoek aangemaakt
+          <div role="status" className="mb-4 bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-green-800">
+            Ruilverzoek aangemaakt. Je ziet het bij Ruilverzoeken bekijken.
             {swapSuccessMessage === 'vertraagd' && (
               <p className="mt-1 text-amber-900">
                 Er kan op dit moment geen mail verstuurd worden. Je collega ziet het verzoek wel in de app. De mail
@@ -394,35 +300,105 @@ export function PersonalRosterView({
             )}
           </div>
         )}
+        <div className="space-y-4">
+          {Array.from(weekView.values())
+            .sort((a, b) => a.isoJaar * 100 + a.isoWeek - (b.isoJaar * 100 + b.isoWeek))
+            .map((group) => (
+              <div key={`${group.isoJaar}-${group.isoWeek}`} className="border-b pb-4 last:border-b-0">
+                <h4 className="font-semibold text-neutral-800 mb-2">Week {group.isoWeek}</h4>
+                <ul className="space-y-2" data-testid="mijn-diensten">
+                  {group.shifts.map((shift) => {
+                    const [datum, teller] = shift.split('/');
+                    const date = parseISO(datum);
+                    const dayName = ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'][date.getDay()];
+                    const maand = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'][
+                      date.getMonth()
+                    ];
+                    const isBlockedOverride = blockedOverrideSet.has(shift);
+                    const isSoftBlocked = softBlockSet.has(shift);
 
-        {/* Show/Hide swap requests */}
-        {showSwapManagement && (
-          <div className="mt-4 pt-4 border-t">
-            <button
-              onClick={() => setShowSwapManagement(false)}
-              className="text-sm text-neutral-600 hover:text-neutral-900 mb-3"
-            >
-              Ruilverzoeken verbergen
-            </button>
-            <SwapManagementPanel
-              personId={personId}
-              periodId={periodId}
-              refreshKey={swapListRefreshKey}
-              onSwapsChanged={onRosterChanged}
-              onWachtend={setWachtend}
-            />
-          </div>
-        )}
-        {!showSwapManagement && (
-          <button
-            onClick={() => setShowSwapManagement(true)}
-            className="text-sm text-blue-600 hover:text-blue-700 font-medium"
-          >
-            Ruilverzoeken bekijken
-          </button>
-        )}
+                    return (
+                      <li
+                        key={shift}
+                        data-datum={datum}
+                        className={`flex items-center justify-between gap-2 rounded px-3 py-2 text-sm ${
+                          isBlockedOverride
+                            ? 'bg-red-100 border-2 border-red-400'
+                            : isSoftBlocked
+                              ? 'bg-amber-100 border border-amber-300'
+                              : 'bg-blue-50 border border-blue-300'
+                        }`}
+                      >
+                        <span className="min-w-0">
+                          <span className="font-bold text-neutral-900">
+                            {dayName} {date.getDate()} {maand}
+                          </span>{' '}
+                          <span className="text-neutral-800">{counterSingularLower[teller] ?? teller.toLowerCase()}</span>
+                          {/* In words too, not in colour alone: on paper and for whoever cannot tell the colours apart. */}
+                          {isBlockedOverride && <span className="block text-xs text-red-900">Geblokkeerde dag, toch ingedeeld</span>}
+                          {!isBlockedOverride && isSoftBlocked && <span className="block text-xs text-amber-900">Liever niet</span>}
+                        </span>
+                        {kanRuilen(datum) && (
+                          <button
+                            type="button"
+                            onClick={() => setRuilDienst({ datum, teller })}
+                            aria-label={`Dienst ruilen: ${isoNaarInvoer(datum)}, ${counterSingularLower[teller] ?? teller.toLowerCase()}`}
+                            className="shrink-0 px-3 py-1.5 rounded font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors print:hidden"
+                          >
+                            Dienst ruilen
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+        </div>
       </div>
 
+      {/* Help text */}
+      <div className="bg-neutral-50 p-4 rounded text-sm text-neutral-600 space-y-2">
+        <p data-testid="vragen-rooster">
+          Vragen over je rooster? Neem contact op met de planner{plannerAdres}.
+        </p>
+      </div>
+    </div>
+    </DeelnemerSectie>
+
+    <DeelnemerSectie sleutel="ruilen" titel="Ruilverzoeken bekijken" hint={wachtHint(wachtend)} testId="deelnemer-sectie-ruilen" blijfGeladen>
+    {/* Only the requests (2.11.0): a new one starts at "Dienst ruilen" behind a dienst in Jouw rooster. Not on
+        paper: a printed roster is for reading, the buttons do nothing there. */}
+    <div className="space-y-4 print:hidden">
+      {!definitief ? (
+        <p className="text-sm text-neutral-800" data-testid="ruilen-voorlopig">
+          Ruilen kan pas als het rooster definitief is. Klopt er iets niet in je voorlopige rooster? Meld dat bij de planner
+          {contactPlanner ? (
+            <>
+              {': mail naar '}
+              <a className="underline font-medium break-all" href={`mailto:${contactPlanner}`}>
+                {contactPlanner}
+              </a>
+              .
+            </>
+          ) : (
+            '.'
+          )}
+        </p>
+      ) : (
+        <>
+          <p className="text-sm text-neutral-600">
+            Een dienst ruilen? Klik bij Jouw rooster op Dienst ruilen achter die dienst.
+          </p>
+          <SwapManagementPanel
+            personId={personId}
+            periodId={periodId}
+            refreshKey={swapListRefreshKey}
+            onSwapsChanged={onRosterChanged}
+            onWachtend={setWachtend}
+          />
+        </>
+      )}
     </div>
     </DeelnemerSectie>
     </div>
@@ -431,11 +407,11 @@ export function PersonalRosterView({
       <SwapRequestDialog
         personId={personId}
         periodId={periodId}
-        isOpen={swapDialogOpen}
-        onClose={() => setSwapDialogOpen(false)}
+        isOpen={ruilDienst !== null}
+        voorgekozen={ruilDienst}
+        onClose={() => setRuilDienst(null)}
         onSuccess={({ mailVertraagd }) => {
-          setSwapDialogOpen(false);
-          setShowSwapManagement(true);
+          setRuilDienst(null);
           setSwapListRefreshKey((k) => k + 1);
           setSwapSuccessMessage(mailVertraagd ? 'vertraagd' : 'ok');
           // Longer when there is more to read.

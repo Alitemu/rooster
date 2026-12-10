@@ -64,6 +64,8 @@ interface Props {
   onClose: () => void;
   /** mailVertraagd: the mail to the colleague could not go out right now and follows later. */
   onSuccess?: (result: { mailVertraagd: boolean }) => void;
+  /** The dienst whose "Dienst ruilen" opened the dialog (2.11.0): offered from the start, still changeable. */
+  voorgekozen?: { datum: string; teller: string } | null;
 }
 
 // dd-mm-jjjj like every date the app shows (1.2.2).
@@ -82,7 +84,7 @@ export function SwapRequestDialog(props: Props) {
   return <SwapRequestForm {...props} />;
 }
 
-function SwapRequestForm({ personId, periodId, onClose, onSuccess }: Props) {
+function SwapRequestForm({ personId, periodId, onClose, onSuccess, voorgekozen }: Props) {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [candidatesLoading, setCandidatesLoading] = useState(false);
@@ -105,8 +107,11 @@ function SwapRequestForm({ personId, periodId, onClose, onSuccess }: Props) {
         if (!ownRes.ok) throw new Error('Laden van rooster mislukt');
 
         const ownData = await ownRes.json();
-        setAssignments(ownData.data.assignments);
+        const eigen: Assignment[] = ownData.data.assignments;
+        setAssignments(eigen);
         setCandidates(null);
+        const gekozen = voorgekozen && eigen.find((a) => a.datum === voorgekozen.datum && a.teller === voorgekozen.teller);
+        if (gekozen) setOfferedSlotId(gekozen.slot_id);
       } catch (err) {
         setError(foutTekst(err, 'Laden van rooster mislukt'));
       } finally {
@@ -122,6 +127,7 @@ function SwapRequestForm({ personId, periodId, onClose, onSuccess }: Props) {
         if (data?.success) setContacts(data.data);
       })
       .catch(() => {});
+    // `voorgekozen` read once, at the opening: the form is fresh at every opening (above).
   }, [personId, periodId]);
 
   // Who could take the offered shift, and how each of them stands towards

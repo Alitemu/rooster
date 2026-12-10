@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { createTestPeriod, getPersonalLinkUrl, getBaseUrl, cleanupTestData, openSecties, toonRuilverzoeken } from './setup';
+import { createTestPeriod, getPersonalLinkUrl, getBaseUrl, cleanupTestData, openSecties, toonRuilverzoeken, openRuilvenster } from './setup';
 import { db } from '@/db/client';
 import { v4 as uuid } from 'uuid';
 
@@ -126,7 +126,7 @@ test.describe('Swap Request Workflow - E2E', () => {
       // a new request used to appear only after reloading the page.
       await toonRuilverzoeken(page);
 
-      await page.getByRole('button', { name: '+ Ruilverzoek' }).click();
+      await openRuilvenster(page);
       await expect(page.getByRole('heading', { name: 'Ruilverzoek indienen' })).toBeVisible();
 
       // Offer one of my own shifts, ask for one of someone else's.
@@ -194,9 +194,9 @@ test.describe('Swap Request Workflow - E2E', () => {
       await page.waitForLoadState('networkidle');
       await expect(page.getByTestId('deelnemer-sectie-ruilen')).toContainText(/\d+ verzoek(en)? wacht(en)? op je antwoord/);
       await openSecties(page);
-      // And the list is open by itself: no "Ruilverzoeken bekijken" to find first.
-      await expect(page.getByRole('button', { name: 'Ruilverzoeken verbergen' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Ruilverzoeken bekijken' })).toHaveCount(0);
+      // And the list is there once the section is open: no button inside to find first (2.11.0).
+      await expect(page.getByTestId('swap-ontvangen')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Ruilverzoeken verbergen' })).toHaveCount(0);
 
       const pendingRow = page.locator('[data-status="PENDING"]');
       await expect(pendingRow.first()).toBeVisible();
@@ -396,7 +396,7 @@ test.describe('Swap Request Workflow - E2E', () => {
       await page.goto(getPersonalLinkUrl(user.token));
       await openSecties(page);
       await page.waitForLoadState('networkidle');
-      await page.getByRole('button', { name: '+ Ruilverzoek' }).click();
+      await openRuilvenster(page);
 
       const requested = page.locator('select[name="requested-slot"]');
       await expect(requested).toBeVisible();

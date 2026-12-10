@@ -1,11 +1,12 @@
 import { test, expect, type Route } from '@playwright/test';
-import { createTestPeriod, getPersonalLinkUrl, cleanupTestData, openSecties } from './setup';
+import { createTestPeriod, getPersonalLinkUrl, cleanupTestData, openSecties, openRuilvenster } from './setup';
 
 /**
- * The swap dialog starts empty at every opening (2.6.3, components/SwapRequestDialogOpenen.test.ts). It
- * used to show the previous choice again until an effect wiped it: a choice made in that moment was lost
- * (tests/e2e/swap-multi.e2e.ts hung on it once in a full run), and the colleague's field said
- * "Collega's laden…" while nothing loaded.
+ * The swap dialog is fresh at every opening (2.6.3, components/SwapRequestDialogOpenen.test.ts). It used to
+ * show the previous choice again until an effect wiped it: a choice made in that moment was lost
+ * (tests/e2e/swap-multi.e2e.ts hung on it once in a full run), and the colleague's field said "Collega's
+ * laden…" while nothing loaded. Since 2.11.0 it opens from "Dienst ruilen" behind a dienst, with that dienst
+ * offered: never the one chosen at the previous opening.
  */
 test.describe('het ruilvenster bij elke opening', () => {
   let testData: ReturnType<typeof createTestPeriod>;
@@ -16,24 +17,27 @@ test.describe('het ruilvenster bij elke opening', () => {
     cleanupTestData(testData.period.id, testData.users.map((u) => u.id));
   });
 
-  // users[1] holds an evening shift (swap-multi.e2e.ts offers the same one).
+  // users[1] holds an evening shift (swap-multi.e2e.ts offers the same one) and a weekend shift.
   const aanbod = () => {
     const user = testData.users[1];
-    const slotId = testData.assignments.find(
-      (a) => a.personId === user.id && testData.slots.find((s) => s.id === a.slotId)?.type === 'AVOND'
-    )!.slotId;
-    return { user, slotId };
+    const eigen = testData.assignments.filter((a) => a.personId === user.id).map((a) => testData.slots.find((s) => s.id === a.slotId)!);
+    const avond = eigen.find((s) => s.type === 'AVOND')!;
+    const ander = eigen.find((s) => s.id !== avond.id)!;
+    return { user, slotId: avond.id, datum: avond.datum, anderSlot: ander.id };
   };
 
-  test('opnieuw geopend toont het nooit de vorige keuze en vraagt het veld voor de collega om een keuze', async ({ page }) => {
-    const { user, slotId } = aanbod();
+  test('opent met de dienst waar je op klikte, opnieuw geopend nooit met de vorige keuze', async ({ page }) => {
+    const { user, slotId, datum, anderSlot } = aanbod();
     await page.goto(getPersonalLinkUrl(user.token));
     await openSecties(page);
     await page.waitForLoadState('networkidle');
 
-    await page.getByRole('button', { name: '+ Ruilverzoek' }).click();
-    await page.locator('select[name="offered-slot"]').selectOption(slotId);
+    // "Dienst ruilen" behind the evening shift: that one is offered, its colleagues load by themselves.
+    await openRuilvenster(page, datum);
+    await expect(page.locator('select[name="offered-slot"]')).toHaveValue(slotId);
     await page.waitForFunction(() => document.querySelectorAll('select[name="requested-slot"] option').length > 2);
+    // Another shift chosen in the dialog, then cancelled.
+    await page.locator('select[name="offered-slot"]').selectOption(anderSlot);
     await page.getByRole('button', { name: 'Annuleren' }).click();
     await expect(page.getByRole('dialog', { name: 'Ruilverzoek indienen' })).toHaveCount(0);
 
@@ -52,17 +56,12 @@ test.describe('het ruilvenster bij elke opening', () => {
         }
       }).observe(document.body, { childList: true, subtree: true });
     });
-    await page.getByRole('button', { name: '+ Ruilverzoek' }).click();
+    await openRuilvenster(page, datum);
     const veld = page.locator('select[name="offered-slot"]');
-    await expect(veld).toBeVisible();
-    await expect(veld).toHaveValue('');
+    await expect(veld).toHaveValue(slotId);
     const gezien = await page.evaluate(() => (window as unknown as { gezien: string[] }).gezien);
     expect(gezien.length).toBeGreaterThan(0);
-    expect(gezien.filter((waarde) => waarde !== '')).toEqual([]);
-
-    const collega = page.locator('select[name="requested-slot"]');
-    await expect(collega).toBeDisabled();
-    await expect(collega.locator('option').first()).toHaveText('Kies een dienst');
+    expect(gezien.filter((waarde) => waarde !== '' && waarde !== slotId)).toEqual([]);
   });
 
   test('is de aangeboden dienst weer weg terwijl de collega’s laden, dan vraagt het veld weer om een keuze', async ({ page }) => {
@@ -76,9 +75,10 @@ test.describe('het ruilvenster bij elke opening', () => {
     await page.route('**/swap-requests/candidates**', (route) => {
       onderweg.push(route);
     });
-    await page.getByRole('button', { name: '+ Ruilverzoek' }).click();
+    await openRuilvenster(page);
     const veld = page.locator('select[name="offered-slot"]');
     const collega = page.locator('select[name="requested-slot"]');
+    await veld.selectOption('');
     await veld.selectOption(slotId);
     await expect(collega.locator('option').first()).toHaveText("Collega's laden…");
     await veld.selectOption('');

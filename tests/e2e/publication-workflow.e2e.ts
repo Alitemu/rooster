@@ -230,7 +230,7 @@ test.describe('Roster Publication Workflow - E2E', () => {
       await page.waitForLoadState('networkidle');
 
       // Foldable sections: the roster open from the start (2.1.0, R2-02), the swapping closed.
-      for (const [id, titel, open] of [['rooster', 'Jouw rooster', 'true'], ['ruilen', 'Ruilen', 'false']]) {
+      for (const [id, titel, open] of [['rooster', 'Jouw rooster', 'true'], ['ruilen', 'Ruilverzoeken bekijken', 'false']]) {
         await expect(page.getByTestId(`deelnemer-sectie-${id}`).getByRole('heading', { name: titel }).getByRole('button')).toHaveAttribute('aria-expanded', open);
       }
       await openSecties(page);
