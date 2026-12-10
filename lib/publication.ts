@@ -12,7 +12,7 @@
  *
  * Both mails go through the verzendlijst (lib/verzendlijst.ts), one bericht
  * per person with a fresh personal link. Once definitief the roosterbureau
- * gets the whole roster as Excel too (sendRoosterbureauMail, 2.10.0). The roster itself is already
+ * gets the whole roster in a mail too (sendRoosterbureauMail, 2.10.0). The roster itself is already
  * published when they go out: a mail that can't be sent is reported back
  * to the planner, never a reason to undo the publication.
  */
@@ -20,8 +20,7 @@
 import { db } from '@/db/client';
 import { buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from './verzendlijst';
 import { DOORGEVEN_AAN } from './swapMailDetails';
-import { achterwachtRoosterBlad } from './roosterExcel';
-import { XLSX_MIME, writeWorkbook, xlsxBestandsnaam } from './xlsxWrite';
+import { achterwachtRoosterTekst, type RoosterTekst } from './roosterTekst';
 import { LINK_VERVANGT, issuePersonLink, laatOudereLinksVervallen, linkGrens } from './periodInvitations';
 import { deadlineZinVoorlopig } from './definitiefDeadline';
 import { formatSwapDate } from './swapMailDetails';
@@ -235,31 +234,31 @@ export type RoosterbureauMailResult =
   | { verstuurd: false; reden: 'NIET_INGESTELD' | 'MISLUKT'; melding: string };
 
 /**
- * The mail to the codenaam Roosterbureau (2.10.0): the definitieve roster, the file in `bijlage`. Never
- * names anyone in its text: the codenamen are in the file.
+ * The mail to the codenaam Roosterbureau (2.10.0; as text since 2.11.0, the Excel attachment was dropped):
+ * the definitieve roster, every dienst on a line of its own (lib/roosterTekst.ts). `personen` holds every
+ * codenaam in it, so the flow puts the full names in (docs/verzendlijst-power-automate.md, stap 5).
  */
 export function roosterbureauBericht(
   period: { naam: string; start_datum: string; eind_datum: string },
-  inhoud: string
+  rooster: RoosterTekst
 ): VerzendlijstBericht {
   return {
     soort: 'ROOSTER_ROOSTERBUREAU',
     codenaam: DOORGEVEN_AAN,
-    personen: [],
+    personen: verzendlijstPersonen(DOORGEVEN_AAN, rooster.codenamen).filter((c) => c !== DOORGEVEN_AAN),
     onderwerp: `Definitief rooster achterwacht ${period.naam}`,
-    tekst: `Het rooster van de achterwacht voor ${period.naam} is definitief. In de bijlage staat het als Excelbestand: van ${formatSwapDate(period.start_datum)} tot en met ${formatSwapDate(period.eind_datum)}, een rij per dienst met de datum, de week, de soort dienst en de codenaam van wie de dienst heeft.
+    tekst: `Het rooster van de achterwacht voor ${period.naam} is definitief. Hieronder staat het hele rooster, van ${formatSwapDate(period.start_datum)} tot en met ${formatSwapDate(period.eind_datum)}: elke dienst op een eigen regel, met wie hem heeft.
 
-Dit is het hele rooster. Krijg je later een nieuwe versie, dan vervangt die deze. Een ruil krijg je zoals altijd in een aparte mail.
+Krijg je later een nieuwe versie, dan vervangt die deze. Een ruil krijg je zoals altijd in een aparte mail.
 
-Ontbreekt de bijlage? Vraag het rooster dan aan de planner.`,
-    bijlage: { naam: xlsxBestandsnaam('rooster', period.naam), type: XLSX_MIME, inhoud },
+${rooster.regels.join('\n')}`,
   };
 }
 
 /**
- * Sends the definitieve roster to the roosterbureau (2.10.0): the workbook of "Rooster downloaden"
- * (lib/roosterExcel.ts) attached, in its own verzendlijst of soort ROOSTER_ROOSTERBUREAU. After "Definitief
- * maken" and by hand from the period page; the caller sees to it that the roster is definitief.
+ * Sends the definitieve roster to the roosterbureau (2.10.0), in its own verzendlijst of soort
+ * ROOSTER_ROOSTERBUREAU. Right after "Definitief maken", without a step of its own, and again by hand from
+ * the period page; the caller sees to it that the roster is definitief.
  */
 export async function sendRoosterbureauMail(
   period: Pick<PublicationPeriod, 'id' | 'naam' | 'start_datum' | 'eind_datum'>
@@ -271,9 +270,10 @@ export async function sendRoosterbureauMail(
       melding: 'Het roosterbureau heeft het rooster niet gekregen, omdat automatisch versturen nog niet is ingesteld. Dat doet de beheerder bij Mailinstellingen.',
     };
   }
-  const inhoud = writeWorkbook(achterwachtRoosterBlad(period.id)).toString('base64');
   const result = await sendVerzendlijst(
-    buildVerzendlijst({ soort: 'ROOSTER_ROOSTERBUREAU', automatisch: false, periode: period.naam }, [roosterbureauBericht(period, inhoud)])
+    buildVerzendlijst({ soort: 'ROOSTER_ROOSTERBUREAU', automatisch: false, periode: period.naam }, [
+      roosterbureauBericht(period, achterwachtRoosterTekst(period.id)),
+    ])
   );
   return result.ok
     ? { verstuurd: true }

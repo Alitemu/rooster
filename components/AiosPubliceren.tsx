@@ -74,7 +74,7 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
       const mail = data.data.mail as { verstuurd: boolean; aantal?: number; melding?: string };
       // 2.10.0: after "Definitief maken", whether the roosterbureau got the roster. Not set up is said once, in the mail's own sentence.
       const roosterbureau = data.data.roosterbureau as { verstuurd: boolean; melding?: string } | undefined;
-      const rbZin = !roosterbureau || !mail.verstuurd ? '' : roosterbureau.verstuurd ? ' Het roosterbureau krijgt het hele rooster als Excelbestand.' : ` ${roosterbureau.melding}`;
+      const rbZin = !roosterbureau || !mail.verstuurd ? '' : roosterbureau.verstuurd ? ' Het roosterbureau heeft het hele rooster per e-mail gekregen.' : ` ${roosterbureau.melding}`;
       const wat =
         actie === 'publiceren'
           ? 'Voorlopig gepubliceerd.'
@@ -181,7 +181,7 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
         <div className="rounded border border-neutral-400 p-3 text-sm space-y-2" role="status">
           <p>
             {zeker === 'publiceren' && 'Alle AIOS krijgen nu tegelijk een mail met hun voorlopige diensten.'}
-            {zeker === 'definitief' && 'Alle AIOS krijgen nu tegelijk een mail met hun definitieve diensten. Het roosterbureau krijgt het hele rooster als Excelbestand.'}
+            {zeker === 'definitief' && 'Alle AIOS krijgen nu tegelijk een mail met hun definitieve diensten. Het roosterbureau krijgt direct het hele rooster per e-mail, met elke dienst op een eigen regel.'}
             {zeker === 'opnieuw' && 'Alle AIOS krijgen de mail met hun diensten nog een keer, ook wie hem al had.'}
             {zeker === 'intrekken' && 'Het rooster gaat terug naar gemaakt. De AIOS zien het niet meer, maar er gaat geen mail. Alle diensten blijven staan.'}
             {(zeker === 'publiceren' || zeker === 'definitief') && harde.length > 0 && ` ${hardeZin} Weet je zeker dat je dat bewust zo wilt?`}
@@ -250,8 +250,8 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
           </>
         ) : (
           <p className="text-sm text-neutral-700" data-testid="aios-excel-pas-definitief">
-            De Excel voor het roosterbureau, de opleider en de afdeling komt beschikbaar als het rooster definitief is. Het roosterbureau krijgt hem dan
-            ook per mail. Een voorlopig rooster gaat nergens heen.
+            De Excel voor het roosterbureau, de opleider en de afdeling komt beschikbaar als het rooster definitief is. Het roosterbureau krijgt het
+            rooster dan ook vanzelf per e-mail. Een voorlopig rooster gaat nergens heen.
           </p>
         )}
       </div>

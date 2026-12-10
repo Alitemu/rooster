@@ -21,10 +21,10 @@
  * withdrawal sends nothing: the verzendlijst has no kind for it, and the
  * AIOS's page shows the roster gone at once.
  *
- * Once definitief the roosterbureau gets the whole roster as Excel, the
- * workbook of "Rooster per dag", in a mail of its own (2.10.0,
- * mailAiosRoosterbureau): after "Definitief maken" and by hand from the
- * period page.
+ * Once definitief the roosterbureau gets the whole roster in a mail of its
+ * own, a line per dienst (2.10.0, as text since 2.11.0,
+ * mailAiosRoosterbureau): right after "Definitief maken" and by hand from
+ * the period page.
  */
 
 import { roosterVan } from '@/lib/aiosRoosterVan';
@@ -39,9 +39,8 @@ import { writeAuditLog } from '@/lib/auditLog';
 import { aiosPeriodeInOnderwerp, formatSwapDate, periodStatusLabel } from '@/lib/aiosTeksten';
 import { BLOK_VORM_LABELS } from '@/lib/aiosDiensten';
 import { DOORGEVEN_AAN, meldAiosRuilenIngetrokken, trekAlleOpenAiosRuilenIn, type IngetrokkenRuil } from '@/lib/aiosRuilen';
-import { aiosRoosterPerDag } from '@/lib/aiosRoosterDownloads';
+import { aiosRoosterTekst, type AiosRoosterTekst } from '@/lib/aiosRoosterTekst';
 import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
-import { XLSX_MIME, writeWorkbook, xlsxBestandsnaam } from '@/lib/xlsxWrite';
 
 export interface AiosGepubliceerd {
   person_id: string;
@@ -368,28 +367,28 @@ export async function maakAiosDefinitief(period: AiosUitnodigPeriode, bevestigd:
 }
 
 /**
- * The mail to the codenaam Roosterbureau (2.10.0): the definitieve roster, the file in `bijlage`. Never
- * names an AIOS in its text: the codenamen are in the file.
+ * The mail to the codenaam Roosterbureau (2.10.0; as text since 2.11.0, the Excel attachment was dropped):
+ * the definitieve roster, every dienst on a line of its own (lib/aiosRoosterTekst.ts). `personen` holds every
+ * codenaam in it, so the flow puts the full names in (docs/verzendlijst-power-automate.md, stap 5).
  */
-export function aiosRoosterbureauBericht(period: { naam: string; start_datum: string; eind_datum: string }, inhoud: string): VerzendlijstBericht {
+export function aiosRoosterbureauBericht(period: { naam: string; start_datum: string; eind_datum: string }, rooster: AiosRoosterTekst): VerzendlijstBericht {
   return {
     soort: 'ROOSTER_ROOSTERBUREAU',
     codenaam: DOORGEVEN_AAN,
-    personen: [],
+    personen: verzendlijstPersonen(DOORGEVEN_AAN, rooster.codenamen).filter((c) => c !== DOORGEVEN_AAN),
     onderwerp: `Definitief rooster ${aiosPeriodeInOnderwerp(period.naam)}`,
-    tekst: `Het rooster ${roosterVan(period.naam)} is definitief. In de bijlage staat het als Excelbestand: van ${formatSwapDate(period.start_datum)} tot en met ${formatSwapDate(period.eind_datum)}, een rij per dag met per dienst de codenaam van de AIOS die hem heeft.
+    tekst: `Het rooster ${roosterVan(period.naam)} is definitief. Hieronder staat het hele rooster, van ${formatSwapDate(period.start_datum)} tot en met ${formatSwapDate(period.eind_datum)}: elke dienst op een eigen regel, met de tijden en wie hem heeft.
 
-Dit is het hele rooster. Krijg je later een nieuwe versie, dan vervangt die deze. Een ruil krijg je zoals altijd in een aparte mail.
+Krijg je later een nieuwe versie, dan vervangt die deze. Een ruil krijg je zoals altijd in een aparte mail.
 
-Ontbreekt de bijlage? Vraag het rooster dan aan de planner.`,
-    bijlage: { naam: xlsxBestandsnaam('rooster-aios', period.naam), type: XLSX_MIME, inhoud },
+${rooster.regels.join('\n')}`,
   };
 }
 
 /**
- * Sends the definitieve roster to the roosterbureau (2.10.0): the workbook of "Rooster per dag"
- * (lib/aiosRoosterDownloads.ts) attached, in its own verzendlijst of soort ROOSTER_ROOSTERBUREAU, through
- * the AIOS's flow. The caller sees to it that the roster is definitief.
+ * Sends the definitieve roster to the roosterbureau (2.10.0), in its own verzendlijst of soort
+ * ROOSTER_ROOSTERBUREAU, through the AIOS's flow. Right after "Definitief maken", without a step of its own,
+ * and again by hand; the caller sees to it that the roster is definitief.
  */
 export async function mailAiosRoosterbureau(period: AiosUitnodigPeriode): Promise<AiosRoosterbureauUitslag> {
   if (!aiosMailIngesteld()) {
@@ -398,9 +397,8 @@ export async function mailAiosRoosterbureau(period: AiosUitnodigPeriode): Promis
       melding: 'Het roosterbureau heeft het rooster niet gekregen, omdat de mail voor de AIOS nog niet is ingesteld. Dat doe je bij de mailinstellingen van de AIOS.',
     };
   }
-  const inhoud = writeWorkbook(aiosRoosterPerDag(period)).toString('base64');
   const uit = await verstuurAiosVerzendlijst(
-    buildVerzendlijst({ soort: 'ROOSTER_ROOSTERBUREAU', automatisch: false, periode: period.naam }, [aiosRoosterbureauBericht(period, inhoud)])
+    buildVerzendlijst({ soort: 'ROOSTER_ROOSTERBUREAU', automatisch: false, periode: period.naam }, [aiosRoosterbureauBericht(period, aiosRoosterTekst(period))])
   );
   return uit.ok ? { verstuurd: true } : { verstuurd: false, melding: `Het roosterbureau heeft het rooster niet gekregen: ${uit.message}` };
 }

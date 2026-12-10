@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * "Naar het roosterbureau sturen" (2.10.0): the definitieve roster as Excel to the roosterbureau, and to
+ * "Naar het roosterbureau sturen" (2.10.0): the definitieve roster once more to the roosterbureau, and to
  * nobody else (POST /api/planner/period/[id]/roosterbureau-mail). "Definitief maken" sends it already; this
  * is for after a correction by hand, a mail that failed, or a roster made definitief before 2.10.0. Asks
  * first, as "Rooster opnieuw mailen" does.
@@ -42,7 +42,7 @@ export function RoosterbureauVersturen({ periodId, verzendlijstAan }: { periodId
       {vraag ? (
         <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 space-y-2">
           <p className="text-sm text-blue-900">
-            Het roosterbureau krijgt het hele definitieve rooster als Excelbestand. De deelnemers krijgen niets.
+            Het roosterbureau krijgt het hele definitieve rooster nog een keer per e-mail, met elke dienst op een eigen regel. De deelnemers krijgen niets.
           </p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -64,6 +64,10 @@ export function RoosterbureauVersturen({ periodId, verzendlijstAan }: { periodId
           </div>
         </div>
       ) : (
+        <>
+        <p className="text-sm text-neutral-700" data-testid="roosterbureau-uitleg">
+          Het rooster is bij Definitief maken al vanzelf naar het roosterbureau gestuurd. Heb je daarna iets met de hand gewijzigd? Stuur het hele rooster dan opnieuw.
+        </p>
         <button
           type="button"
           onClick={() => {
@@ -74,6 +78,7 @@ export function RoosterbureauVersturen({ periodId, verzendlijstAan }: { periodId
         >
           📨 Naar het roosterbureau sturen
         </button>
+        </>
       )}
       {melding && (
         <p role={melding.fout ? 'alert' : 'status'} className={`text-sm ${melding.fout ? 'text-red-700' : 'text-neutral-800'}`}>

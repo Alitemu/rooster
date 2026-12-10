@@ -1,10 +1,9 @@
 /**
  * The achterwacht's roster as a workbook: a row per dienst (datum, week, diensttype, codenaam).
  *
- * The same sheet in two places: the planner's download (/api/exports/assignments, "Rooster downloaden"),
- * which a later period's "Eerdere toewijzingen" can read back (import-csv/route.ts), and the attachment of
- * the mail to the roosterbureau once the roster is definitief (lib/publication.ts sendRoosterbureauMail,
- * 2.10.0). Codenamen only, as everywhere in the app.
+ * The planner's download (/api/exports/assignments, "Rooster downloaden"), which a later period's "Eerdere
+ * toewijzingen" can read back (import-csv/route.ts). The roosterbureau gets the roster as text instead
+ * (lib/roosterTekst.ts, 2.11.0). Codenamen only, as everywhere in the app.
  */
 
 import { db } from '@/db/client';

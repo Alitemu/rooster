@@ -291,7 +291,7 @@ describe('definitief', () => {
     expect(stand().definitief_op).not.toBeNull();
     const lijst = verzendlijstPayload(sink.received[0].raw);
     expect(lijst.soort).toBe('ROOSTER_DEFINITIEF');
-    // 2.10.0: then the roosterbureau, the whole roster as Excel, through the AIOS's flow.
+    // 2.10.0: then the roosterbureau, the whole roster through the AIOS's flow; as text since 2.11.0.
     expect(r.json.data.roosterbureau).toEqual({ verstuurd: true });
     expect(sink.received).toHaveLength(2);
     expect(sink.received[1].to).toEqual([AAN_AIOS]);
@@ -301,13 +301,20 @@ describe('definitief', () => {
     expect(rb.berichten.map((b) => b.codenaam)).toEqual(['Roosterbureau']);
     expect(rb.berichten[0].onderwerp).toBe(`Definitief rooster AIOS AiosPub-${tag}`);
     expect(rb.berichten[0].tekst).toContain('van woensdag 7 juli 2094 tot en met dinsdag 5 oktober 2094');
-    expect(rb.berichten[0].bijlage?.naam).toBe(`rooster-aios_AiosPub-${tag}.xlsx`);
-    const [kop, ...rijen] = readFirstSheet(Buffer.from(rb.berichten[0].bijlage!.inhoud, 'base64'));
-    expect(kop).toEqual(['Datum', 'Dag', 'Week', 'Feestdag', 'Uitloopdienst', 'Dagdienst', 'Avonddienst', 'Nachtdienst']);
-    expect(rijen).toHaveLength(91);
+    const rbTekst = rb.berichten[0].tekst;
+    expect(rb.berichten[0]).not.toHaveProperty('bijlage');
+    // A line per dienst, every slot of the quarter, below each other.
+    const dienstRegels = rbTekst.split('\n').filter((r) => / 2094(?: \([^)]*\))?, /.test(r));
+    const slots = (db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_shift_slot WHERE period_id = ?').get(w.period) as { n: number }).n;
+    expect(dienstRegels).toHaveLength(slots);
+    expect(rbTekst.split('\n')).toContain('Week 28');
+    expect(rb.berichten[0].html).toContain('<br>Week 28<br>');
     // As the roster is now: the uitloopdienst of 12 juli went to y by hand.
-    const twaalf = rijen.find((rij) => excelSerialToDate(Number(rij[0])) === '2094-07-12')!;
-    expect(twaalf[4]).toBe(`aiospub-y-${tag}`);
+    expect(dienstRegels).toContain(`maandag 12 juli 2094, uitloopdienst 17:36 tot 20:00: aiospub-y-${tag}`);
+    // Every codenaam in the text, so the flow can put the full names in.
+    const genoemd = [...new Set(dienstRegels.map((r) => r.slice(r.lastIndexOf(': ') + 2)).filter((c) => c !== 'nog niemand'))];
+    expect([...rb.berichten[0].personen].sort()).toEqual(genoemd.sort());
+    expect(rb.berichten[0].personen).toContain(`aiospub-y-${tag}`);
     const x = lijst.berichten.find((b) => b.codenaam === `aiospub-x-${tag}`)!;
     expect(x.tekst).toContain('Je hebt 3 diensten:');
     expect(x.tekst).toContain('Vervallen:\n- maandag 12 juli 2094: uitloopdienst');
@@ -361,7 +368,7 @@ describe('rooster opnieuw mailen', () => {
 });
 
 describe('naar het roosterbureau sturen (2.10.0)', () => {
-  it('sends the definitieve roster as Excel to the roosterbureau alone, and writes an audit row', async () => {
+  it('sends the definitieve roster to the roosterbureau alone, and writes an audit row', async () => {
     const voor = stand();
     const r = await doe(naarRoosterbureau, 'roosterbureau-mail');
     expect(r.status, JSON.stringify(r.json)).toBe(200);
@@ -370,12 +377,33 @@ describe('naar het roosterbureau sturen (2.10.0)', () => {
     const lijst = verzendlijstPayload(sink.received[0].raw);
     expect(lijst.soort).toBe('ROOSTER_ROOSTERBUREAU');
     expect(lijst.berichten.map((b) => b.codenaam)).toEqual(['Roosterbureau']);
-    expect(lijst.berichten[0].bijlage?.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    expect(lijst.berichten[0].tekst).toContain(`maandag 12 juli 2094, uitloopdienst 17:36 tot 20:00: aiospub-y-${tag}`);
     expect(stand()).toEqual(voor);
     const rij = db
       .prepare(`SELECT nieuw_json FROM dienstrooster_audit_log WHERE entiteit_id = ? AND nieuw_json LIKE '%naar het roosterbureau verstuurd%'`)
       .get(w.period) as { nieuw_json: string };
     expect(JSON.parse(rij.nieuw_json)).toEqual({ wijziging: 'rooster AIOS naar het roosterbureau verstuurd', verstuurd: true });
+  });
+
+  it('names a dienst without an AIOS on its own line, "nog niemand"', async () => {
+    const rij = db
+      .prepare(
+        `SELECT a.* FROM dienstrooster_assignment a JOIN dienstrooster_shift_slot s ON s.id = a.slot_id
+         WHERE a.schedule_version_id = ? AND s.datum = '2094-07-12' LIMIT 1`
+      )
+      .get(w.period) as Record<string, unknown>;
+    db.prepare('DELETE FROM dienstrooster_assignment WHERE id = ?').run(rij.id);
+    try {
+      const r = await doe(naarRoosterbureau, 'roosterbureau-mail');
+      expect(r.status).toBe(200);
+      const tekst = verzendlijstPayload(sink.received[0].raw).berichten[0].tekst;
+      expect(tekst).toMatch(/^maandag 12 juli 2094, [a-z ]+ \d\d:\d\d tot \d\d:\d\d: nog niemand$/m);
+    } finally {
+      const kolommen = Object.keys(rij);
+      db.prepare(`INSERT INTO dienstrooster_assignment (${kolommen.join(', ')}) VALUES (${kolommen.map(() => '?').join(', ')})`).run(
+        ...kolommen.map((k) => rij[k])
+      );
+    }
   });
 
   it('without the mail of the AIOS set up it says the roosterbureau did not get it', async () => {

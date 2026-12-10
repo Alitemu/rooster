@@ -8,7 +8,6 @@ import { POST as finalize } from './route';
 import { POST as publish } from '../publish/route';
 import { POST as unpublish } from '../unpublish/route';
 import { POST as naarRoosterbureau } from '../roosterbureau-mail/route';
-import { readFirstSheet } from '@/lib/xlsx';
 
 /**
  * The rules: publishing makes a roster voorlopig and mails everyone their
@@ -275,15 +274,17 @@ describe('voorlopig publiceren en definitief maken', () => {
 });
 
 /**
- * 2.10.0: once definitief the roosterbureau gets the whole roster as Excel, in a verzendlijst of its own
- * (soort ROOSTER_ROOSTERBUREAU, to the codenaam Roosterbureau, the workbook in `bijlage`). A voorlopig
- * roster never goes there. "Naar het roosterbureau sturen" sends it again, to the roosterbureau alone.
+ * 2.10.0: once definitief the roosterbureau gets the whole roster, in a verzendlijst of its own (soort
+ * ROOSTER_ROOSTERBUREAU, to the codenaam Roosterbureau). Since 2.11.0 as text, a line per dienst, every
+ * codenaam in `personen` so the flow can put the full names in. A voorlopig roster never goes there.
+ * "Naar het roosterbureau sturen" sends it again, to the roosterbureau alone.
  */
 describe('het rooster naar het roosterbureau', () => {
   const roosterbureauLijst = (raw: string) => verzendlijstPayload(raw);
-  const blad = (inhoud: string) => readFirstSheet(Buffer.from(inhoud, 'base64'));
+  /** The lines of the roster itself: everything after the text above it, which ends in a blank line. */
+  const rosterRegels = (tekst: string) => tekst.slice(tekst.indexOf('Week ')).split('\n');
 
-  it('making it definitief sends the roosterbureau the whole roster as Excel, after the mail to everyone', async () => {
+  it('making it definitief sends the roosterbureau the whole roster, a line per dienst, after the mail to everyone', async () => {
     configureSmtp(sink);
     const f = createFixture();
     await call(publish, f.periodId, f.planner);
@@ -300,15 +301,20 @@ describe('het rooster naar het roosterbureau', () => {
     expect(lijst.berichten).toHaveLength(1);
     const [b] = lijst.berichten;
     expect(b.codenaam).toBe('Roosterbureau');
-    expect(b.personen).toEqual([]);
+    // Every codenaam in the text, so the flow swaps each for the full name.
+    expect([...b.personen].sort()).toEqual([`A-${f.tag}`, `B-${f.tag}`]);
     expect(b.onderwerp).toBe('Definitief rooster achterwacht Voorjaar');
     expect(b.tekst).toContain('van maandag 4 januari 2027 tot en met zondag 17 januari 2027');
-    expect(b.bijlage?.naam).toBe('rooster_Voorjaar.xlsx');
-    expect(b.bijlage?.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    // The workbook of "Rooster downloaden": a row per dienst, the codenaam of who has it.
-    const rijen = blad(b.bijlage!.inhoud);
-    expect(rijen[0]).toEqual(['Datum', 'Week', 'Diensttype', 'Codenaam']);
-    expect(rijen.slice(1).map((r) => r[3])).toEqual([`A-${f.tag}`, `B-${f.tag}`]);
+    expect(rosterRegels(b.tekst)).toEqual([
+      'Week 1',
+      `dinsdag 5 januari 2027, avonddienst: A-${f.tag}`,
+      '',
+      'Week 2',
+      `dinsdag 12 januari 2027, avonddienst: B-${f.tag}`,
+    ]);
+    // Below each other in the mail too, not after each other.
+    expect(b.html).toContain(`avonddienst: A-${f.tag}<br><br>Week 2<br>dinsdag 12 januari 2027`);
+    expect(b).not.toHaveProperty('bijlage');
   });
 
   it('a voorlopig roster goes nowhere near the roosterbureau', async () => {
@@ -319,7 +325,7 @@ describe('het rooster naar het roosterbureau', () => {
     const lijst = verzendlijstPayload(sink.received[0].raw);
     expect(lijst.soort).toBe('ROOSTER_VOORLOPIG');
     expect(lijst.berichten.map((b) => b.codenaam)).not.toContain('Roosterbureau');
-    for (const b of lijst.berichten) expect(b.bijlage).toBeUndefined();
+    for (const b of lijst.berichten) expect(b.tekst).not.toContain('Week 1');
 
     sink.received.length = 0;
     const res = await call(naarRoosterbureau, f.periodId, f.planner, {});
@@ -328,15 +334,16 @@ describe('het rooster naar het roosterbureau', () => {
     expect(sink.received).toHaveLength(0);
   });
 
-  it('"Naar het roosterbureau sturen" sends it again to the roosterbureau alone, as the roster is now', async () => {
+  it('"Naar het roosterbureau sturen" sends it again to the roosterbureau alone, as the roster is now, an empty dienst named', async () => {
     configureSmtp(sink);
     const f = createFixture();
     await call(publish, f.periodId, f.planner);
     await call(finalize, f.periodId, f.planner);
     sink.received.length = 0;
 
-    // A correction by hand after definitief: B's shift on the 12th goes to A.
+    // Corrections by hand after definitief: B's shift on the 12th goes to A, nobody has the 5th any more.
     db.prepare('UPDATE dienstrooster_assignment SET person_id = ? WHERE slot_id = ?').run(f.a, f.slots['2027-01-12']);
+    db.prepare('DELETE FROM dienstrooster_assignment WHERE slot_id = ?').run(f.slots['2027-01-05']);
     const res = await call(naarRoosterbureau, f.periodId, f.planner, {});
     expect(res.status).toBe(200);
     expect((await res.json()).data.roosterbureau).toEqual({ verstuurd: true });
@@ -344,7 +351,14 @@ describe('het rooster naar het roosterbureau', () => {
     const lijst = verzendlijstPayload(sink.received[0].raw);
     expect(lijst.soort).toBe('ROOSTER_ROOSTERBUREAU');
     expect(lijst.berichten.map((b) => b.codenaam)).toEqual(['Roosterbureau']);
-    expect(blad(lijst.berichten[0].bijlage!.inhoud).slice(1).map((r) => r[3])).toEqual([`A-${f.tag}`, `A-${f.tag}`]);
+    expect(rosterRegels(lijst.berichten[0].tekst)).toEqual([
+      'Week 1',
+      'dinsdag 5 januari 2027, avonddienst: nog niemand',
+      '',
+      'Week 2',
+      `dinsdag 12 januari 2027, avonddienst: A-${f.tag}`,
+    ]);
+    expect(lijst.berichten[0].personen).toEqual([`A-${f.tag}`]);
 
     const audit = db
       .prepare(`SELECT nieuw_json FROM dienstrooster_audit_log WHERE entiteit_id = ? AND nieuw_json LIKE '%roosterbureau%'`)

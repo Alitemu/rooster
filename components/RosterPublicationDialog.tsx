@@ -90,7 +90,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
   const [error, setError] = useState<string | null>(null);
   const [mailKlaar, setMailKlaar] = useState<boolean | null>(null);
   const [resultaat, setResultaat] = useState<RosterMailResult | null>(null);
-  // 2.10.0: after "Definitief maken", whether the roosterbureau got the roster as Excel.
+  // 2.10.0: after "Definitief maken", whether the roosterbureau got the roster (a mail with a line per dienst since 2.11.0).
   const [roosterbureau, setRoosterbureau] = useState<RoosterbureauMailResult | null>(null);
   const [verzendlijstAan, setVerzendlijstAan] = useState<string | null>(null);
   // 2.9.0: before the voorlopig roster goes out, the date it is made definitief (the staff's deadline for remarks).
@@ -244,7 +244,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
               {/* Not set up is said once, above: the same reason for both mails. */}
               {roosterbureau?.verstuurd && (
                 <p className="text-sm text-neutral-700" data-testid="roosterbureau-resultaat">
-                  Het roosterbureau krijgt het hele rooster als Excelbestand.
+                  Het roosterbureau heeft het hele rooster per e-mail gekregen.
                 </p>
               )}
               {roosterbureau && !roosterbureau.verstuurd && roosterbureau.reden === 'MISLUKT' && (
@@ -395,7 +395,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
                 <p className="text-sm text-blue-900">
                   <strong>Let op:</strong> iedereen krijgt meteen een e-mail met het eigen rooster
                   {definitief
-                    ? ' en met wat er sinds het voorlopige rooster veranderd is. Het roosterbureau krijgt het hele rooster als Excelbestand.'
+                    ? ' en met wat er sinds het voorlopige rooster veranderd is. Het roosterbureau krijgt direct het hele rooster per e-mail, met elke dienst op een eigen regel.'
                     : '.'}
                 </p>
               )}
