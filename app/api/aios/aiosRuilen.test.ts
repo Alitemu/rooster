@@ -169,6 +169,25 @@ describe('what can be swapped for what', () => {
   });
 });
 
+describe('"Dienst ruilen" behind every dienst of Jouw rooster (2.11.0)', () => {
+  it('the page lists each own eenheid with its diensten, so every dienst still to come finds the one it belongs to', async () => {
+    const pagina = (await (await overzicht(preq(w.x, ''), pctx(w.x))).json()).data as {
+      eenheden: Array<{ id: string; diensten: string[] }>;
+    };
+    const eigen = (
+      db.prepare('SELECT slot_id FROM dienstrooster_assignment WHERE schedule_version_id = ? AND person_id = ?').all(w.period, w.x) as Array<{ slot_id: string }>
+    ).map((r) => r.slot_id);
+    expect(eigen.length).toBeGreaterThan(0);
+    // Every dienst of theirs in exactly one eenheid, and nothing that is not theirs.
+    const genoemd = pagina.eenheden.flatMap((e) => e.diensten);
+    expect([...genoemd].sort()).toEqual([...eigen].sort());
+    for (const e of pagina.eenheden) {
+      if (e.id.startsWith('blok:')) expect(e.diensten).toEqual(blokDiensten(e.id.slice('blok:'.length)));
+      else expect(e.diensten).toEqual([e.id.slice('dienst:'.length)]);
+    }
+  });
+});
+
 describe('a request', () => {
   it('not for what is not equal, not theirs, or breaks a rule', async () => {
     const mijnBlok = `blok:${blokVan('ND', '2094-07-14')}`;

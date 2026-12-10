@@ -8880,6 +8880,13 @@ const MUTATIONS = [
     replace: "  return definitief && datum > vandaag;",
     tests: ["lib/ruilKnop"],
   },
+  {
+    name: "2.11.0: the aios page gets its eenheden without their diensten",
+    file: "lib/aiosRuilen.ts",
+    find: ".map((e) => ({ ...uitgeschreven(e), diensten: e.diensten }))",
+    replace: ".map((e) => ({ ...uitgeschreven(e), diensten: [] as string[] }))",
+    tests: ["app/api/aios/aiosRuilen"],
+  },
   // The roster to the roosterbureau as Excel (2.10.0), for both diensten.
   {
     name: "2.10.0: definitief maken sends the roosterbureau nothing",

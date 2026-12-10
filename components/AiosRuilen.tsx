@@ -1,21 +1,20 @@
 'use client';
 
 /**
- * Swapping on an AIOS's own page (docs/aios-rooster.md, "Ruilen";
- * lib/aiosRuilen.ts): one of their diensten or blocks still to come, the
- * colleagues' equal ones they could swap it for (only those that break no
- * hard rule for either), a request with a note. Then their requests in two
- * categories, "Jouw ruilverzoeken" (to take back or remind the colleague
- * of) and "Ontvangen ruilverzoeken" (to approve or reject), each with a
- * filter on status and the number behind every option. Without the
- * planner, and only on a definitief roster: on a voorlopig one the page
- * says why not.
+ * "Ruilverzoeken bekijken" on an AIOS's own page (docs/aios-rooster.md,
+ * "Ruilen"; lib/aiosRuilen.ts): their requests in two categories, "Jouw
+ * ruilverzoeken" (to take back or remind the colleague of) and "Ontvangen
+ * ruilverzoeken" (to approve or reject), each with a filter on status and
+ * the number behind every option. Without the planner, and only on a
+ * definitief roster: on a voorlopig one the page says why not. A new
+ * request starts at "Dienst ruilen" behind a dienst in Jouw rooster
+ * (components/AiosRuilVenster.tsx, 2.11.0); until then it was made here.
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { withBasePath } from '@/lib/basePath';
 import { AiosRuilHerinnering } from '@/components/AiosRuilHerinnering';
-import type { EenheidUit, Kandidaat, RuilStatus, RuilUit } from '@/lib/aiosRuilen';
+import type { EenheidUit, RuilStatus, RuilUit } from '@/lib/aiosRuilen';
 import { foutTekst } from '@/lib/aiosFoutTekst';
 
 const kort = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -94,16 +93,16 @@ export function AiosRuilen({
   periodId,
   onGeruild,
   inSectie = false,
+  verversen = 0,
 }: {
   personId: string;
   periodId: string;
   onGeruild: () => void;
   inSectie?: boolean;
+  /** Raised when a request was made elsewhere on the page (Jouw rooster): read the requests again. */
+  verversen?: number;
 }) {
   const [overzicht, setOverzicht] = useState<Overzicht | null>(null);
-  const [gekozen, setGekozen] = useState<EenheidUit | null>(null);
-  const [kandidaten, setKandidaten] = useState<Kandidaat[] | null>(null);
-  const [toelichting, setToelichting] = useState('');
   const [reden, setReden] = useState<Record<string, string>>({});
   const [bezig, setBezig] = useState(false);
   const [melding, setMelding] = useState<{ fout: boolean; tekst: string } | null>(null);
@@ -116,23 +115,7 @@ export function AiosRuilen({
       .then(setOverzicht)
       .catch((err) => setMelding({ fout: true, tekst: foutTekst(err, 'Laden is mislukt.') }));
   }, [personId, periodId]);
-  useEffect(() => laad(), [laad]);
-
-  // The unit chosen last: a slower answer for an earlier choice must not show its candidates under the new one.
-  const laatsteKeuze = useRef<string | null>(null);
-  const kies = async (e: EenheidUit) => {
-    laatsteKeuze.current = e.id;
-    setGekozen(e);
-    setKandidaten(null);
-    setMelding(null);
-    try {
-      const res = await fetch(withBasePath(`/api/aios/deelnemer/${personId}/periode/${periodId}/ruilen/kandidaten?eenheid=${encodeURIComponent(e.id)}`));
-      const lijst = await json(res, 'Laden is mislukt.');
-      if (laatsteKeuze.current === e.id) setKandidaten(lijst);
-    } catch (err) {
-      if (laatsteKeuze.current === e.id) setMelding({ fout: true, tekst: foutTekst(err, 'Laden is mislukt.') });
-    }
-  };
+  useEffect(() => laad(), [laad, verversen]);
 
   const doe = async (rest: string, body: unknown, gelukt: string, geruild = false) => {
     setBezig(true);
@@ -147,9 +130,6 @@ export function AiosRuilen({
         'Dat is mislukt.'
       );
       setMelding({ fout: false, tekst: data.mail ? gelukt : `${gelukt} Er ging geen mail: de mail voor de AIOS is nog niet ingesteld.` });
-      setGekozen(null);
-      setKandidaten(null);
-      setToelichting('');
       laad();
       if (geruild) onGeruild();
     } catch (err) {
@@ -253,7 +233,7 @@ export function AiosRuilen({
 
   return (
     <div className={inSectie ? 'space-y-4' : 'card p-4 space-y-4'} data-testid="aios-ruilen">
-      {!inSectie && <h2 className="text-xl font-semibold">Ruilen</h2>}
+      {!inSectie && <h2 className="text-xl font-semibold">Ruilverzoeken bekijken</h2>}
       {!overzicht.ruilen_kan ? (
         <p className="text-sm text-neutral-800" data-testid="aios-ruilen-voorlopig">
           Ruilen kan pas als het rooster definitief is. Klopt er iets niet in je voorlopige rooster? Meld dat bij de planner
@@ -266,68 +246,7 @@ export function AiosRuilen({
           )}
         </p>
       ) : (
-        <>
-          <p className="text-sm text-neutral-700">
-            Ruil een blok tegen een blok van dezelfde soort. Een losse dienst ruil je tegen een gelijkwaardige: een dagdienst en een avonddienst in
-            het weekend zijn gelijkwaardig. Je collega keurt het goed of wijst het af. De app laat alleen ruilen zien die voor jullie allebei binnen de
-            regels blijven.
-          </p>
-          <div className="space-y-2">
-            <h3 className="font-semibold">Een dienst ruilen</h3>
-            {overzicht.eenheden.length === 0 ? (
-              <p className="text-sm text-neutral-700">Je hebt geen diensten meer om te ruilen.</p>
-            ) : (
-              <ul className="divide-y text-sm">
-                {overzicht.eenheden.map((e) => (
-                  <li key={e.id} className="flex items-center justify-between gap-2 py-1.5">
-                    <span>{wat(e)}</span>
-                    <button type="button" className={knop} disabled={bezig} aria-pressed={gekozen?.id === e.id} onClick={() => kies(e)} aria-label={`Ruilen: ${wat(e)}`}>
-                      Ruilen
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {gekozen && (
-              <div className="rounded border border-neutral-400 p-3 text-sm space-y-2" data-testid="aios-ruil-kandidaten">
-                <p className="font-medium">Ruilen: {wat(gekozen)}</p>
-                {kandidaten === null ? (
-                  <p className="text-neutral-600">Laden...</p>
-                ) : kandidaten.length === 0 ? (
-                  <p>Er is geen collega met een gelijkwaardige dienst waarmee deze ruil binnen de regels blijft.</p>
-                ) : (
-                  <>
-                    <label className="block">
-                      <span className="block text-xs text-neutral-600">Toelichting voor je collega (mag leeg)</span>
-                      <input type="text" maxLength={200} value={toelichting} onChange={(e) => setToelichting(e.target.value)} className="w-full px-2 py-1 border rounded text-sm" />
-                    </label>
-                    <ul className="divide-y">
-                      {kandidaten.map((k) => (
-                        <li key={k.eenheid.id} className="flex items-center justify-between gap-2 py-1.5">
-                          <span>
-                            <span className="font-medium">{k.collega.codenaam}</span>: {wat(k.eenheid)}
-                          </span>
-                          <button
-                            type="button"
-                            className={knop}
-                            disabled={bezig}
-                            aria-label={`Vraag ${k.collega.codenaam}: ${wat(k.eenheid)}`}
-                            onClick={() => doe('', { aangeboden: gekozen.id, gevraagd: k.eenheid.id, toelichting }, 'Je ruilverzoek is verstuurd.')}
-                          >
-                            Vraag aan
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-                <button type="button" className={knop} onClick={() => setGekozen(null)}>
-                  Annuleren
-                </button>
-              </div>
-            )}
-          </div>
-        </>
+        <p className="text-sm text-neutral-600">Een dienst ruilen? Klik bij Jouw rooster op Dienst ruilen achter die dienst.</p>
       )}
 
       <Categorie

@@ -92,6 +92,8 @@ function AiosLinkPagina() {
   const [waarschuwing, setWaarschuwing] = useState<string | null>(null);
   // A swap changes their roster: the roster above loads again.
   const [geruild, setGeruild] = useState(0);
+  // A swap request made in Jouw rooster (2.11.0): Ruilverzoeken bekijken reads its list again.
+  const [verzocht, setVerzocht] = useState(0);
 
   useEffect(() => {
     const start = async () => {
@@ -307,10 +309,10 @@ function AiosLinkPagina() {
         // Open for input, the page stays as it was: the steps one after the other.
         <AiosHarmonica>
           <AiosSectie sleutel="rooster" titel="Jouw rooster" testId="aios-sectie-rooster" printOpen>
-            <AiosMijnRooster key={geruild} personId={personId} periodId={periode.id} inSectie />
+            <AiosMijnRooster key={geruild} personId={personId} periodId={periode.id} inSectie onRuilverzoek={() => setVerzocht((n) => n + 1)} />
           </AiosSectie>
-          <AiosSectie sleutel="ruilen" titel="Ruilen" testId="aios-sectie-ruilen" blijfGeladen>
-            <AiosRuilen personId={personId} periodId={periode.id} onGeruild={() => setGeruild((n) => n + 1)} inSectie />
+          <AiosSectie sleutel="ruilen" titel="Ruilverzoeken bekijken" testId="aios-sectie-ruilen" blijfGeladen>
+            <AiosRuilen personId={personId} periodId={periode.id} onGeruild={() => setGeruild((n) => n + 1)} inSectie verversen={verzocht} />
           </AiosSectie>
           <AiosSectie sleutel="voorkeuren" titel="Voorkeuren" testId="aios-sectie-voorkeuren" blijfGeladen>
             <div className="space-y-6">{voorkeurenInhoud}</div>

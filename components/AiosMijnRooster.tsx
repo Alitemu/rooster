@@ -4,7 +4,9 @@
  * An AIOS's own diensten of a published quarter (docs/aios-rooster.md,
  * step 4d): voorlopig with a notice to check them, then definitief; their
  * points and dienstpercentage (G12). Per dienst a line, readable at 375
- * pixels and on paper.
+ * pixels and on paper. On a definitief roster "Dienst ruilen" behind every
+ * dienst still to come opens the swap request for it (2.11.0,
+ * components/AiosRuilVenster.tsx): for a dienst in a block, the whole block.
  */
 
 import { useEffect, useState } from 'react';
@@ -12,15 +14,44 @@ import { withBasePath } from '@/lib/basePath';
 import type { AiosEigenRooster } from '@/lib/aiosPublicatie';
 import { KWARTALEN_WOORD } from '@/lib/aiosFte';
 import { foutTekst } from '@/lib/aiosFoutTekst';
+import type { EigenEenheid } from '@/lib/aiosRuilen';
+import { AiosRuilVenster } from '@/components/AiosRuilVenster';
 
 const datumLang = (d: string) =>
   new Date(`${d}T12:00:00`).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' });
 const procent = (x: number) => `${(x * 100).toLocaleString('nl-NL', { maximumFractionDigits: 1 })}%`;
 
-/** `inSectie`: on the page's foldable section, which has the title and the frame (0.110.0). */
-export function AiosMijnRooster({ personId, periodId, inSectie = false }: { personId: string; periodId: string; inSectie?: boolean }) {
+/**
+ * `inSectie`: on the page's foldable section, which has the title and the frame (0.110.0).
+ * `onRuilverzoek`: a request was made here, so "Ruilverzoeken bekijken" reads its list again.
+ */
+export function AiosMijnRooster({
+  personId,
+  periodId,
+  inSectie = false,
+  onRuilverzoek,
+}: {
+  personId: string;
+  periodId: string;
+  inSectie?: boolean;
+  onRuilverzoek?: () => void;
+}) {
   const [rooster, setRooster] = useState<AiosEigenRooster | null>(null);
   const [fout, setFout] = useState<string | null>(null);
+  // Their own eenheden still to come, from the swap overview: only on a definitief roster, so on a voorlopig
+  // one no dienst gets the button (lib/aiosRuilen.ts aiosRuilOverzicht).
+  const [eenheden, setEenheden] = useState<EigenEenheid[]>([]);
+  const [ruilen, setRuilen] = useState<EigenEenheid | null>(null);
+  const [ruilMelding, setRuilMelding] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(withBasePath(`/api/aios/deelnemer/${personId}/periode/${periodId}/ruilen`))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => data?.success && setEenheden(data.data.eenheden ?? []))
+      // Without it no dienst gets the button; Ruilverzoeken bekijken says what went wrong.
+      .catch(() => {});
+  }, [personId, periodId]);
+  const eenheidVan = (dienstId: string) => eenheden.find((e) => e.diensten.includes(dienstId));
 
   useEffect(() => {
     fetch(withBasePath(`/api/aios/deelnemer/${personId}/periode/${periodId}/rooster`))
@@ -63,20 +94,43 @@ export function AiosMijnRooster({ personId, periodId, inSectie = false }: { pers
       ) : (
         <p className="text-sm font-medium">Dit rooster is definitief.</p>
       )}
+      {ruilMelding && (
+        <p role="status" className="text-sm text-green-800 bg-green-50 border border-green-200 rounded p-2">
+          {ruilMelding}
+        </p>
+      )}
       {rooster.diensten.length === 0 ? (
         <p className="text-sm text-neutral-700">Je hebt in dit kwartaal geen diensten.</p>
       ) : (
         <ul className="divide-y text-sm">
-          {rooster.diensten.map((d) => (
-            <li key={d.dienst_id} className="py-1.5">
-              <span className="font-medium">{datumLang(d.datum)}</span>
-              {d.feestdag && <span> ★ {d.feestdag}</span>}
-              <span className="block text-neutral-700">
-                {d.naam}, {d.start_tijd} tot {d.eind_tijd}
-                {d.blok ? ` · ${d.blok}` : ''}
-              </span>
-            </li>
-          ))}
+          {rooster.diensten.map((d) => {
+            const eenheid = eenheidVan(d.dienst_id);
+            return (
+              <li key={d.dienst_id} className="py-1.5 flex items-center justify-between gap-2" data-datum={d.datum}>
+                <span className="min-w-0">
+                  <span className="font-medium">{datumLang(d.datum)}</span>
+                  {d.feestdag && <span> ★ {d.feestdag}</span>}
+                  <span className="block text-neutral-700">
+                    {d.naam}, {d.start_tijd} tot {d.eind_tijd}
+                    {d.blok ? ` · ${d.blok}` : ''}
+                  </span>
+                </span>
+                {eenheid && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRuilMelding(null);
+                      setRuilen(eenheid);
+                    }}
+                    aria-label={`Dienst ruilen: ${d.naam}, ${datumLang(d.datum)}`}
+                    className="shrink-0 px-3 py-1.5 rounded text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 print:hidden"
+                  >
+                    Dienst ruilen
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       <p className="text-sm text-neutral-800">
@@ -100,6 +154,19 @@ export function AiosMijnRooster({ personId, periodId, inSectie = false }: { pers
         ) : null}
         .
       </p>
+      {ruilen && (
+        <AiosRuilVenster
+          personId={personId}
+          periodId={periodId}
+          eenheid={ruilen}
+          onSluit={() => setRuilen(null)}
+          onVerstuurd={(melding) => {
+            setRuilen(null);
+            setRuilMelding(melding);
+            onRuilverzoek?.();
+          }}
+        />
+      )}
     </div>
   );
 }

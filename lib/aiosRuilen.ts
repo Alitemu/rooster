@@ -190,6 +190,11 @@ export interface EenheidUit {
 
 const uitgeschreven = (e: Eenheid): EenheidUit => ({ id: e.id, naam: e.naam, van: e.van, tot: e.tot });
 
+/** One of the AIOS's own eenheden, with the diensten (slot ids) in it: "Dienst ruilen" behind each of them in their roster opens it (2.11.0). */
+export interface EigenEenheid extends EenheidUit {
+  diensten: string[];
+}
+
 function codenamen(ids: string[]): Map<string, string> {
   if (ids.length === 0) return new Map();
   return new Map(
@@ -349,7 +354,7 @@ export function aiosRuilOverzicht(
   now = new Date(),
   // False for a planner looking at the page on their behalf: that is not the AIOS reading their requests.
   markeerGezien = true
-): { ruilen_kan: boolean; contact_planner: string | null; eenheden: EenheidUit[]; uit: RuilUit[]; in: RuilUit[] } {
+): { ruilen_kan: boolean; contact_planner: string | null; eenheden: EigenEenheid[]; uit: RuilUit[]; in: RuilUit[] } {
   meldAiosRuilenIngetrokken(period, trekOnmogelijkeAiosRuilenIn(period.id, now));
   const s = stand(period);
   const dag = vandaag(now);
@@ -370,7 +375,7 @@ export function aiosRuilOverzicht(
     // A voorlopig roster: the page says so, nothing can be swapped yet.
     ruilen_kan: kan,
     contact_planner: aiosContactAdres(),
-    eenheden: kan ? s.eenheden.filter((e) => e.houder === personId && e.van >= dag).map(uitgeschreven) : [],
+    eenheden: kan ? s.eenheden.filter((e) => e.houder === personId && e.van >= dag).map((e) => ({ ...uitgeschreven(e), diensten: e.diensten })) : [],
     uit: alle.filter((_, i) => rijen[i].aanvrager_id === personId),
     in: alle.filter((_, i) => rijen[i].respondent_id === personId),
   };

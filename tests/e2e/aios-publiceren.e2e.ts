@@ -148,7 +148,7 @@ test('the planner reads in the history, publishes, the AIOS sees their diensten,
   const aios = await aiosContext.newPage();
   await aios.goto(ids.link);
   // Once published: three foldable sections, all closed to begin with.
-  for (const [id, titel] of [['rooster', 'Jouw rooster'], ['ruilen', 'Ruilen'], ['voorkeuren', 'Voorkeuren']]) {
+  for (const [id, titel] of [['rooster', 'Jouw rooster'], ['ruilen', 'Ruilverzoeken bekijken'], ['voorkeuren', 'Voorkeuren']]) {
     await expect(aios.getByTestId(`aios-sectie-${id}`).getByRole('heading', { name: titel }).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
   }
   await openSecties(aios);

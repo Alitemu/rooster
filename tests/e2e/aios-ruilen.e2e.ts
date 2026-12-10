@@ -98,12 +98,17 @@ test('one AIOS asks, the other approves, and both rosters show the swap', async 
   await a.goto(ids.linkA);
   await openSecties(a);
   const ruilenA = a.getByTestId('aios-ruilen');
-  await expect(a.getByTestId('aios-sectie-ruilen').getByRole('heading', { name: 'Ruilen', exact: true })).toBeVisible();
-  await ruilenA.getByRole('button', { name: /^Ruilen: Dagdienst, za 4 sep/ }).click();
-  const kandidaten = ruilenA.getByTestId('aios-ruil-kandidaten');
+  await expect(a.getByTestId('aios-sectie-ruilen').getByRole('heading', { name: 'Ruilverzoeken bekijken', exact: true })).toBeVisible();
+  // 2.11.0: the request starts at "Dienst ruilen" behind the dienst in Jouw rooster, in a dialog.
+  await expect(ruilenA.getByRole('button', { name: /^Ruilen: / })).toHaveCount(0);
+  await a.getByTestId('aios-mijn-rooster').getByRole('button', { name: /^Dienst ruilen: Dagdienst, za 4 sep/ }).click();
+  const kandidaten = a.getByRole('dialog', { name: 'Ruilverzoek indienen' });
+  await expect(kandidaten).toContainText('Ruilen: Dagdienst, za 4 sep');
+  expect(await a.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await kandidaten.getByLabel('Toelichting voor je collega (mag leeg)').fill('familieweekend');
   await kandidaten.getByRole('button', { name: `Vraag ${naamB}: Dagdienst, za 11 sep` }).click();
-  await expect(ruilenA.getByText(/^Je ruilverzoek is verstuurd\./)).toBeVisible();
+  await expect(kandidaten).toHaveCount(0);
+  await expect(a.getByTestId('aios-mijn-rooster').getByText(/^Je ruilverzoek is verstuurd\./)).toBeVisible();
   // Their requests: "Jouw ruilverzoeken" with a filter and the number behind every status.
   const verzonden = ruilenA.getByTestId('aios-ruilen-verzonden');
   await expect(verzonden.getByRole('heading', { name: 'Jouw ruilverzoeken' })).toBeVisible();
@@ -163,7 +168,7 @@ test('on a voorlopig roster the page says why nothing can be swapped, and asks f
     await openSecties(page);
     const voorlopig = page.getByTestId('aios-ruilen-voorlopig');
     await expect(voorlopig).toContainText('Ruilen kan pas als het rooster definitief is. Klopt er iets niet in je voorlopige rooster? Meld dat bij de planner');
-    await expect(page.getByTestId('aios-ruilen').getByRole('button', { name: /^Ruilen: / })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Dienst ruilen/ })).toHaveCount(0);
     await ctx.close();
   } finally {
     db.prepare(`UPDATE dienstrooster_schedule_period SET definitief_op = datetime('now') WHERE id = ?`).run(ids.period);
