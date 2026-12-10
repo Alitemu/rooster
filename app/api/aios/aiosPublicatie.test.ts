@@ -313,9 +313,9 @@ describe('definitief', () => {
     expect(rbTekst.split('\n')).toContain('Week 28');
     expect(rb.berichten[0].html).toContain('<br>Week 28<br>');
     // As the roster is now: the uitloopdienst of 12 juli went to y by hand.
-    expect(dienstRegels).toContain(`maandag 12 juli 2094, uitloopdienst 17:36 tot 20:00: aiospub-y-${tag}`);
+    expect(dienstRegels).toContain(`maandag 12 juli 2094, uitloopdienst 17:36 tot 20:00: {[aiospub-y-${tag}]}`);
     // Every codenaam in the text, so the flow can put the full names in.
-    const genoemd = [...new Set(dienstRegels.map((r) => r.slice(r.lastIndexOf(': ') + 2)).filter((c) => c !== 'nog niemand'))];
+    const genoemd = [...new Set(dienstRegels.map((r) => r.slice(r.lastIndexOf(': ') + 2)).filter((c) => c !== 'nog niemand').map((c) => c.replace(/^\{\[|\]\}$/g, '')))];
     expect([...rb.berichten[0].personen].sort()).toEqual(genoemd.sort());
     expect(rb.berichten[0].personen).toContain(`aiospub-y-${tag}`);
     const x = lijst.berichten.find((b) => b.codenaam === `aiospub-x-${tag}`)!;
@@ -380,7 +380,7 @@ describe('naar het roosterbureau sturen (2.10.0)', () => {
     const lijst = verzendlijstPayload(sink.received[0].raw);
     expect(lijst.soort).toBe('ROOSTER_ROOSTERBUREAU');
     expect(lijst.berichten.map((b) => b.codenaam)).toEqual(['Roosterbureau']);
-    expect(lijst.berichten[0].tekst).toContain(`maandag 12 juli 2094, uitloopdienst 17:36 tot 20:00: aiospub-y-${tag}`);
+    expect(lijst.berichten[0].tekst).toContain(`maandag 12 juli 2094, uitloopdienst 17:36 tot 20:00: {[aiospub-y-${tag}]}`);
     expect(stand()).toEqual(voor);
     const rij = db
       .prepare(`SELECT nieuw_json FROM dienstrooster_audit_log WHERE entiteit_id = ? AND nieuw_json LIKE '%naar het roosterbureau verstuurd%'`)

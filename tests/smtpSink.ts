@@ -141,7 +141,31 @@ export function verzendlijstPayload(raw: string): Verzendlijst {
   const text = /Content-Transfer-Encoding: base64/i.test(headers)
     ? Buffer.from(body.replace(/\s+/g, ''), 'base64').toString('utf8')
     : body;
-  return JSON.parse(text);
+  const lijst = JSON.parse(text) as Verzendlijst;
+  const fouten = [...lijst.berichten, ...(lijst.kandidaten ?? [])].flatMap(naamMarkeringFouten);
+  if (fouten.length > 0) throw new Error(`codenamen in de mail niet gemarkeerd (2.12.0):\n${fouten.join('\n')}`);
+  return lijst;
+}
+
+const woord = (c: string) => new RegExp(`(?<![\\p{L}\\p{N}_-])${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_-])`, 'u');
+
+/**
+ * Every codenaam a mail names is marked for the flow, `{[staf07]}` (lib/verzendlijst.ts naamInMail): none of
+ * `personen` stands unmarked in the onderwerp or the tekst, and no marker names someone outside `personen` (the flow would leave it as it is). Checked on every verzendlijst a test
+ * reads, so a mail added later that forgets the marker fails in its own test.
+ */
+export function naamMarkeringFouten(b: { codenaam: string; onderwerp: string; tekst: string; personen?: string[] }): string[] {
+  const personen = b.personen ?? [];
+  const fouten: string[] = [];
+  for (const veld of ['onderwerp', 'tekst'] as const) {
+    const tekst = b[veld];
+    for (const m of tekst.matchAll(/\{\[([^\]]*)\]\}/g)) {
+      if (!personen.includes(m[1])) fouten.push(`${b.codenaam} ${veld}: {[${m[1]}]} staat niet in personen`);
+    }
+    const zonder = tekst.replace(/\{\[[^\]]*\]\}/g, ' ');
+    for (const p of personen) if (woord(p).test(zonder)) fouten.push(`${b.codenaam} ${veld}: ${p} zonder markering`);
+  }
+  return fouten;
 }
 
 /** Just the berichten of a verzendlijst. */

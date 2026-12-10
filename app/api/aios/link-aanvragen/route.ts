@@ -17,7 +17,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJsonBody, internalErrorResponse } from '@/lib/api-errors';
 import { checkRateLimit, getClientIp, rateLimitedResponseBody, recordAttempt } from '@/lib/rateLimit';
-import { buildVerzendlijst, deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
+import { aiosNaamInMail, buildVerzendlijst, deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
 import { deadlinePassed } from '@/lib/aiosInvoer';
 import { aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
 import { actieveAiosPeriodes, aiosDeelnemers, aiosMailBasisUrl, aiosPersoonlijkeLink } from '@/lib/aiosUitnodigen';
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           personen: verzendlijstPersonen(d.codenaam),
           onderwerp: `Je persoonlijke link voor het dienstrooster ${period.naam}`,
           tekst:
-            `Beste ${d.codenaam},\n\nJe hebt je persoonlijke link voor het dienstrooster aangevraagd.\n\n` +
+            `Beste ${aiosNaamInMail(d.codenaam)},\n\nJe hebt je persoonlijke link voor het dienstrooster aangevraagd.\n\n` +
             `${uitleg}\n\n${aiosPersoonlijkeLink(d.id, period.id, baseUrl)}\n\n` +
             'Heb je dit niet zelf aangevraagd? Dan kun je deze e-mail negeren.\n\n' +
             'Heb je vragen? Neem dan contact op met de planner.',

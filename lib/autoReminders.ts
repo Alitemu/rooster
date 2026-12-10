@@ -39,7 +39,7 @@ import { claimVerzending } from './inFlight';
 import {
   buildVerzendlijst,
   deadlineTekst,
-  verzendlijstPersonen,
+  naamInMail, verzendlijstPersonen,
   type VerzendlijstBericht,
   type VerzendlijstSoort,
 } from './verzendlijst';
@@ -201,7 +201,7 @@ export function reminderBericht(
     personen: verzendlijstPersonen(ontvanger.codenaam),
     onderwerp,
     tekst:
-      `Beste ${ontvanger.codenaam},\n\n${kern}\n\n${slot}` +
+      `Beste ${naamInMail(ontvanger.codenaam)},\n\n${kern}\n\n${slot}` +
       `Ga naar je persoonlijke link:\n${link}\n\n${LINK_VERVANGT.ROOSTER}\n\nHeb je vragen? Neem dan contact op met de planner.`,
   };
 }

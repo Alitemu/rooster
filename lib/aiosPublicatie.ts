@@ -29,7 +29,7 @@
 
 import { roosterVan } from '@/lib/aiosRoosterVan';
 import { db } from '@/db/client';
-import { buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
+import { aiosNaamInMail, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
 import { verstuurAiosVerzendlijst, aiosMailIngesteld, aiosContactAdres } from '@/lib/aiosMail';
 import { aiosDeelnemers, aiosMailBasisUrl, aiosPersoonlijkeLink, type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { laadAiosRooster, type AiosRooster } from '@/lib/aiosRooster';
@@ -199,7 +199,7 @@ export function aiosVoorlopigBericht(
     codenaam,
     personen: verzendlijstPersonen(codenaam),
     onderwerp: `Voorlopig rooster ${aiosPeriodeInOnderwerp(period.naam)}`,
-    tekst: `Beste ${codenaam},
+    tekst: `Beste ${aiosNaamInMail(codenaam)},
 
 Het voorlopige rooster van de AIOS voor ${period.naam} staat klaar. ${dienstenTekst(eigen, percentage)}
 
@@ -243,7 +243,7 @@ export function aiosDefinitiefBericht(
     codenaam,
     personen: verzendlijstPersonen(codenaam),
     onderwerp: `Definitief rooster ${aiosPeriodeInOnderwerp(period.naam)}`,
-    tekst: `Beste ${codenaam},
+    tekst: `Beste ${aiosNaamInMail(codenaam)},
 
 Het rooster ${roosterVan(period.naam)} is nu definitief. ${dienstenTekst(eigen, percentage)}
 

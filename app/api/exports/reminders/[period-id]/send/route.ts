@@ -23,7 +23,7 @@ import { aiosNotYetDenial } from '@/lib/aiosPeriod';
 import { trashedPeriodDenial } from '@/lib/periodTrash';
 import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
 import { getInvitationPeriod } from '@/lib/periodInvitations';
-import { buildVerzendlijst, verzendlijstPersonen } from '@/lib/verzendlijst';
+import { buildVerzendlijst, markeerCodenaam, verzendlijstPersonen } from '@/lib/verzendlijst';
 import { checkRemindersAllowed } from '@/lib/reminderGate';
 import { logRemindersSent, recentlyReminded, reminderGroupCounts } from '@/lib/autoReminders';
 import { sendVerzendlijst, verzendlijstMailConfigured } from '@/lib/verzendlijstMail';
@@ -126,7 +126,14 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
           deadline: period.deadline,
           groepen: reminderGroupCounts(period.id, personIds),
         },
-        berichten.map((b) => ({ ...b, soort: 'HERINNERING' as const, personen: verzendlijstPersonen(b.codenaam) }))
+        berichten.map((b) => ({
+          ...b,
+          // The planner's text names the reader as a whole word (lib/reminderText.ts): marked for the flow (2.12.0).
+          onderwerp: markeerCodenaam(b.onderwerp, b.codenaam),
+          tekst: markeerCodenaam(b.tekst, b.codenaam),
+          soort: 'HERINNERING' as const,
+          personen: verzendlijstPersonen(b.codenaam),
+        }))
       )
     );
     if (!result.ok) return fail(502, 'MAIL_FAILED', result.message);

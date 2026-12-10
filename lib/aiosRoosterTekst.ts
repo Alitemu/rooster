@@ -11,6 +11,7 @@
 
 import { laadAiosRooster } from '@/lib/aiosRooster';
 import { formatSwapDate } from '@/lib/aiosTeksten';
+import { aiosNaamInMail } from '@/lib/aiosVerzendlijst';
 import type { AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 
 export const AIOS_NIEMAND = 'nog niemand';
@@ -36,7 +37,7 @@ export function aiosRoosterTekst(period: AiosUitnodigPeriode): AiosRoosterTekst 
     const datum = `${formatSwapDate(dag.datum)}${dag.feestdag_naam ? ` (${dag.feestdag_naam})` : ''}`;
     for (const d of dag.diensten) {
       const naam = d.code === 'ND' && d.blok === null ? 'tweede nachtdienst' : d.naam.toLowerCase();
-      regels.push(`${datum}, ${naam} ${d.start_tijd} tot ${d.eind_tijd}: ${d.aios?.codenaam ?? AIOS_NIEMAND}`);
+      regels.push(`${datum}, ${naam} ${d.start_tijd} tot ${d.eind_tijd}: ${d.aios ? aiosNaamInMail(d.aios.codenaam) : AIOS_NIEMAND}`);
       if (d.aios) codenamen.add(d.aios.codenaam);
     }
     if (dag.fellow_nacht && !dag.diensten.some((d) => d.code === 'ND' && d.blok !== null)) {

@@ -308,13 +308,13 @@ describe('het rooster naar het roosterbureau', () => {
     expect(b.tekst).toContain('van maandag 4 januari 2027 tot en met zondag 17 januari 2027');
     expect(rosterRegels(b.tekst)).toEqual([
       'Week 1',
-      `dinsdag 5 januari 2027, avonddienst: A-${f.tag}`,
+      `dinsdag 5 januari 2027, avonddienst: {[A-${f.tag}]}`,
       '',
       'Week 2',
-      `dinsdag 12 januari 2027, avonddienst: B-${f.tag}`,
+      `dinsdag 12 januari 2027, avonddienst: {[B-${f.tag}]}`,
     ]);
     // Below each other in the mail too, not after each other.
-    expect(b.html).toContain(`avonddienst: A-${f.tag}<br><br>Week 2<br>dinsdag 12 januari 2027`);
+    expect(b.html).toContain(`avonddienst: {[A-${f.tag}]}<br><br>Week 2<br>dinsdag 12 januari 2027`);
     expect(b).not.toHaveProperty('bijlage');
   });
 
@@ -357,7 +357,7 @@ describe('het rooster naar het roosterbureau', () => {
       'dinsdag 5 januari 2027, avonddienst: nog niemand',
       '',
       'Week 2',
-      `dinsdag 12 januari 2027, avonddienst: A-${f.tag}`,
+      `dinsdag 12 januari 2027, avonddienst: {[A-${f.tag}]}`,
     ]);
     expect(lijst.berichten[0].personen).toEqual([`A-${f.tag}`]);
 

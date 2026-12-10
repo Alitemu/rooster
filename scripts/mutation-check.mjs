@@ -9099,6 +9099,63 @@ const MUTATIONS = [
     replace: "<AiosRoosterbureauWijzigingen periodId={period.id} versie={0} />",
     tests: ["app/roosterGewijzigdSweep"],
   },
+  // Every codenaam in a mail marked for the flow, {[staf07]} (2.12.0).
+  {
+    name: "2.12.0: codenamen in the achterwacht's mails unmarked",
+    file: "lib/verzendlijst.ts",
+    find: "  return codenaam ? `{[${codenaam}]}` : '';",
+    replace: "  return codenaam;",
+    tests: ["lib/verzendlijst", "app/api/planner/period/[id]/finalize", "lib/meldingMail"],
+  },
+  {
+    name: "2.12.0: codenamen in the aios's mails unmarked",
+    file: "lib/aiosVerzendlijst.ts",
+    find: "  return codenaam ? `{[${codenaam}]}` : '';",
+    replace: "  return codenaam;",
+    tests: ["app/api/aios/aiosPublicatie", "app/api/aios/aiosRuilen"],
+  },
+  {
+    name: "2.12.0: an empty name becomes {[]}",
+    file: "lib/verzendlijst.ts",
+    find: "  return codenaam ? `{[${codenaam}]}` : '';",
+    replace: "  return `{[${codenaam}]}`;",
+    tests: ["lib/verzendlijst"],
+  },
+  {
+    name: "2.12.0: the planner's reminder text goes out unmarked",
+    file: "app/api/exports/reminders/[period-id]/send/route.ts",
+    find: "          tekst: markeerCodenaam(b.tekst, b.codenaam),\n",
+    replace: "",
+    tests: ["app/api/exports/reminders/[period-id]/send"],
+  },
+  {
+    name: "2.12.0: markeerCodenaam marks inside a word",
+    file: "lib/verzendlijst.ts",
+    find: "(?<![\\\\p{L}\\\\p{N}_\\\\-{\\\\[])${veilig}",
+    replace: "${veilig}",
+    tests: ["lib/verzendlijst"],
+  },
+  {
+    name: "2.12.0: a swap mail's placeholders unmarked",
+    file: "lib/meldingMail.ts",
+    find: "genoemd.has(v) ? naamInMail(v) : v",
+    replace: "v",
+    tests: ["lib/meldingMail"],
+  },
+  {
+    name: "2.12.0: the roosterbureau's swap mail unmarked",
+    file: "lib/swapMailDetails.ts",
+    find: "  const aanvrager = naamInMail(params.aanvrager);",
+    replace: "  const aanvrager = params.aanvrager;",
+    tests: ["lib/meldingMail"],
+  },
+  {
+    name: "2.12.0: the check on a verzendlijst lets a bare codenaam through",
+    file: "tests/smtpSink.ts",
+    find: "for (const p of personen) if (woord(p).test(zonder))",
+    replace: "for (const p of personen) if (false && woord(p).test(zonder))",
+    tests: ["lib/verzendlijst"],
+  },
 ];
 
 const args = process.argv.slice(2);

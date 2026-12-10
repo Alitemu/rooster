@@ -15,7 +15,7 @@ import { roosterVan } from '@/lib/aiosRoosterVan';
 import { db } from '@/db/client';
 import { generateAccessToken, hashToken } from '@/lib/auth';
 import { deadlinePassed } from '@/lib/aiosInvoer';
-import { deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
+import { aiosNaamInMail, deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
 
 export interface AiosUitnodigPeriode {
   id: string;
@@ -111,7 +111,7 @@ export function aiosUitnodiging(period: AiosUitnodigPeriode, codenaam: string, l
     codenaam,
     personen: verzendlijstPersonen(codenaam),
     onderwerp: `Geef je voorkeuren door voor ${period.naam}`,
-    tekst: `Beste ${codenaam},
+    tekst: `Beste ${aiosNaamInMail(codenaam)},
 
 Het rooster ${roosterVan(period.naam)} wordt gemaakt. Geef via je persoonlijke link per dienst aan wat je graag doet en wat liever niet. Een avond- of nachtblok geef je in één keer op.
 
@@ -174,7 +174,7 @@ export function aiosHerinnering(
     personen: verzendlijstPersonen(ontvanger.codenaam),
     onderwerp,
     tekst:
-      `Beste ${ontvanger.codenaam},\n\n${kern}\n\n` +
+      `Beste ${aiosNaamInMail(ontvanger.codenaam)},\n\n${kern}\n\n` +
       (laatste ? 'Dit is de laatste herinnering. Na de deadline kun je niets meer aanpassen.\n\n' : '') +
       `Ga naar je persoonlijke link:\n${link}\n\nHeb je vragen? Neem dan contact op met de planner.`,
   };

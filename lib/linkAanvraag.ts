@@ -28,7 +28,7 @@ import { getActivePeriods, type ActivePeriod } from '@/lib/activePeriod';
 import { deadlinePassed } from '@/lib/periodInputGate';
 import { mailBaseUrl } from '@/lib/baseUrl';
 import { issuePersonLink } from '@/lib/periodInvitations';
-import { deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/verzendlijst';
+import { deadlineTekst, naamInMail, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/verzendlijst';
 
 /** What the link opens, in the period's current state. */
 export function periodeUitleg(period: ActivePeriod, now: Date = new Date()): string {
@@ -80,7 +80,7 @@ export function linkAanvraagKandidaten(now: Date = new Date()): { periode: strin
         personen: verzendlijstPersonen(m.codenaam),
         onderwerp: `Je persoonlijke link voor het dienstrooster ${period.naam}`,
         tekst:
-          `Beste ${m.codenaam},\n\nJe hebt je persoonlijke link voor het dienstrooster aangevraagd.\n\n` +
+          `Beste ${naamInMail(m.codenaam)},\n\nJe hebt je persoonlijke link voor het dienstrooster aangevraagd.\n\n` +
           `${uitleg}\n\n${issuePersonLink(m.id, period.id, baseUrl)}\n\n` +
           'Heb je dit niet zelf aangevraagd? Dan kun je deze e-mail negeren.\n\n' +
           'Heb je vragen? Neem dan contact op met de planner.',

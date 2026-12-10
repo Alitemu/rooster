@@ -145,6 +145,16 @@ export function deadlineTekst(deadline: string): string {
   return new Date(deadline).toLocaleString('nl-NL', { dateStyle: 'full', timeStyle: 'short' });
 }
 
+/**
+ * A codenaam in a mail's onderwerp or tekst, marked for the flow (2.12.0): `{[aios03]}`. The flow replaces the
+ * whole marker by the person's name, or by the codenaam when the sheet has none. The AIOS's own copy of
+ * naamInMail in lib/verzendlijst.ts (docs/development/diensten.md, "Copied, not changed").
+ */
+export function aiosNaamInMail(codenaam: string): string {
+  // No one named, nothing to mark: an empty "{[]}" would reach the reader.
+  return codenaam ? `{[${codenaam}]}` : '';
+}
+
 /** The recipient plus anyone else named in the message: unique, longest first. */
 export function verzendlijstPersonen(codenaam: string, anderen: string[] = []): string[] {
   return [...new Set([codenaam, ...anderen].filter((c) => c.length > 0))].sort(

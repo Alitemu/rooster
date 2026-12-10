@@ -22,7 +22,7 @@ import { LINK_VERVANGT, issuePersonLink, laatOudereLinksVervallen, linkGrens } f
 import { mailBaseUrl } from './baseUrl';
 import { renderNotificationTemplate, renderTemplate } from './notifications';
 import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
-import { buildVerzendlijst, verzendlijstPersonen, type VerzendlijstSoort } from './verzendlijst';
+import { buildVerzendlijst, naamInMail, verzendlijstPersonen, type VerzendlijstSoort } from './verzendlijst';
 import { DOORGEVEN_AAN, DOORGEVEN_CC_PLANNER, swapDoorgevenBericht, type SwapShift } from './swapMailDetails';
 import { legStandVast } from './roosterbureauStand';
 
@@ -90,7 +90,13 @@ async function deliver(mail: Mail): Promise<Delivery> {
   const link = baseUrl
     ? `${melding.linkIntro}\n${issuePersonLink(melding.personId, melding.periodId, baseUrl, 'RUIL')}\n\n${LINK_WAARSCHUWING}\n\n${LINK_VERVANGT.RUIL}`
     : 'Open Dienstrooster via de persoonlijke link uit je uitnodiging.';
-  const placeholders = { ...melding.placeholders, link };
+  // A placeholder that is a codenaam of this mail (the reader's, or one of `anderen`) goes in marked for the
+  // flow (2.12.0, lib/verzendlijst.ts naamInMail); the same placeholders unmarked are the in-app notice's.
+  const genoemd = new Set([person.codenaam, ...melding.anderen].filter((c) => c.length > 0));
+  const placeholders = {
+    ...Object.fromEntries(Object.entries(melding.placeholders).map(([k, v]) => [k, genoemd.has(v) ? naamInMail(v) : v])),
+    link,
+  };
   const rendered =
     'sleutel' in melding.template
       ? renderNotificationTemplate(melding.template.sleutel, placeholders)

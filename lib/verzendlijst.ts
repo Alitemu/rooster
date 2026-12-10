@@ -164,6 +164,28 @@ export function deadlineTekst(deadline: string): string {
   return new Date(deadline).toLocaleString('nl-NL', { dateStyle: 'full', timeStyle: 'short' });
 }
 
+/**
+ * A codenaam in a mail's onderwerp or tekst, marked for the flow (2.12.0, the planner's choice): `{[staf07]}`.
+ * The flow replaces the whole marker by the person's name, or by the codenaam when the sheet has none, so it
+ * never touches a word that merely contains a codenaam ("ma" in "maandag", "04" in a link). Every codenaam
+ * in a mail goes through here where the text is made; `personen` keeps the plain codenamen. tests/smtpSink.ts
+ * checks every verzendlijst a test reads: no codenaam of `personen` unmarked, no marker for someone else.
+ */
+export function naamInMail(codenaam: string): string {
+  // No one named, nothing to mark: an empty "{[]}" would reach the reader.
+  return codenaam ? `{[${codenaam}]}` : '';
+}
+
+/**
+ * The same for a text someone typed (the planner's reminder text, components/ExportDialog.tsx): the codenaam
+ * as a whole word, the way lib/reminderText.ts put it in. Never part of a longer word or another codenaam.
+ */
+export function markeerCodenaam(tekst: string, codenaam: string): string {
+  if (!codenaam) return tekst;
+  const veilig = codenaam.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return tekst.replace(new RegExp(`(?<![\\p{L}\\p{N}_\\-{\\[])${veilig}(?![\\p{L}\\p{N}_\\-\\]}])`, 'gu'), () => naamInMail(codenaam));
+}
+
 /** The recipient plus anyone else named in the message: unique, longest first. */
 export function verzendlijstPersonen(codenaam: string, anderen: string[] = []): string[] {
   return [...new Set([codenaam, ...anderen].filter((c) => c.length > 0))].sort(

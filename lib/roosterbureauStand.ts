@@ -16,7 +16,7 @@
  */
 
 import { db } from '@/db/client';
-import { buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from './verzendlijst';
+import { buildVerzendlijst, naamInMail, verzendlijstPersonen, type VerzendlijstBericht } from './verzendlijst';
 import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
 import { DOORGEVEN_AAN, formatSwapDate } from './swapMailDetails';
 import { DIENST, NIEMAND } from './roosterTekst';
@@ -120,7 +120,7 @@ export function legStandVast(periodId: string, rijen: StandRij[], op = new Date(
 /** "zaterdag 6 maart 2027, weekenddienst: was staf03, nu staf07". */
 export function wijzigingRegel(w: Pick<RoosterbureauWijziging, 'datum' | 'teller' | 'feestdag_naam' | 'was' | 'nu'>): string {
   const feestdag = w.feestdag_naam ? ` (${w.feestdag_naam})` : '';
-  return `${formatSwapDate(w.datum)}${feestdag}, ${DIENST[w.teller] ?? w.teller.toLowerCase()}: was ${w.was ?? NIEMAND}, nu ${w.nu ?? NIEMAND}`;
+  return `${formatSwapDate(w.datum)}${feestdag}, ${DIENST[w.teller] ?? w.teller.toLowerCase()}: was ${w.was ? naamInMail(w.was) : NIEMAND}, nu ${w.nu ? naamInMail(w.nu) : NIEMAND}`;
 }
 
 export function wijzigingenBericht(period: { naam: string }, wijzigingen: RoosterbureauWijziging[]): VerzendlijstBericht {

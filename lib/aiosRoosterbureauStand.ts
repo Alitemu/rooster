@@ -11,7 +11,7 @@
  */
 
 import { db } from '@/db/client';
-import { buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
+import { aiosNaamInMail, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
 import { verstuurAiosVerzendlijst, aiosMailIngesteld } from '@/lib/aiosMail';
 import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
 import { aiosPeriodeInOnderwerp, formatSwapDate } from '@/lib/aiosTeksten';
@@ -129,7 +129,7 @@ export function legAiosStandVast(periodId: string, rijen: AiosStandRij[], op = n
 /** "maandag 7 juli 2094, nachtdienst 22:30 tot 08:30: was aios03, nu aios05". */
 export function aiosWijzigingRegel(w: Pick<AiosRoosterbureauWijziging, 'datum' | 'feestdag_naam' | 'dienst' | 'was' | 'nu'>): string {
   const feestdag = w.feestdag_naam ? ` (${w.feestdag_naam})` : '';
-  return `${formatSwapDate(w.datum)}${feestdag}, ${w.dienst}: was ${w.was ?? AIOS_NIEMAND}, nu ${w.nu ?? AIOS_NIEMAND}`;
+  return `${formatSwapDate(w.datum)}${feestdag}, ${w.dienst}: was ${w.was ? aiosNaamInMail(w.was) : AIOS_NIEMAND}, nu ${w.nu ? aiosNaamInMail(w.nu) : AIOS_NIEMAND}`;
 }
 
 export function aiosWijzigingenBericht(period: { naam: string }, wijzigingen: AiosRoosterbureauWijziging[]): VerzendlijstBericht {

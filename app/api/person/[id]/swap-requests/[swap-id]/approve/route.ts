@@ -15,6 +15,7 @@ import { aiosPersonDenial } from '@/lib/aiosPeriod';
 import { internalErrorResponse } from '@/lib/api-errors';
 import { renderNotificationTemplate, insertNotification } from '@/lib/notifications';
 import { formatSwapDate, swapMailDetails } from '@/lib/swapMailDetails';
+import { naamInMail } from '@/lib/verzendlijst';
 import { mailMelding, SWAP_APPROVED_COLLEAGUE_TEMPLATE } from '@/lib/meldingMail';
 import { closeLapsedSwaps } from '@/lib/swapLifecycle';
 import { checkSwapAllowed } from '@/lib/swapEligibility';
@@ -276,8 +277,9 @@ export async function POST(
         ...placeholders,
         details: swapMailDetails({
           lezer: 'aanvrager',
-          aanvrager: aanvrager?.codenaam ?? '',
-          collega: collega?.codenaam ?? 'je collega',
+          // Only in a mail: names marked for the flow (2.12.0, lib/verzendlijst.ts naamInMail).
+          aanvrager: naamInMail(aanvrager?.codenaam ?? ''),
+          collega: collega?.codenaam ? naamInMail(collega.codenaam) : 'je collega',
           aangeboden: offeredSlot ?? { datum: '', teller: '' },
           gevraagd: requestedSlot ?? { datum: '', teller: '' },
           // The swap went through: both named, so it can be passed on.
@@ -299,8 +301,8 @@ export async function POST(
         aanvrager: aanvrager?.codenaam ?? '',
         details: swapMailDetails({
           lezer: 'collega',
-          aanvrager: aanvrager?.codenaam ?? '',
-          collega: collega?.codenaam ?? '',
+          aanvrager: naamInMail(aanvrager?.codenaam ?? ''),
+          collega: naamInMail(collega?.codenaam ?? ''),
           aangeboden: offeredSlot ?? { datum: '', teller: '' },
           gevraagd: requestedSlot ?? { datum: '', teller: '' },
           goedgekeurd: true,

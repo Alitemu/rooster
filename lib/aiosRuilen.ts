@@ -37,7 +37,7 @@
 import { randomUUID } from 'crypto';
 import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
 import { db } from '@/db/client';
-import type { VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
+import { aiosNaamInMail, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
 import { aiosPeriodeInOnderwerp, formatSwapDate } from '@/lib/aiosTeksten';
 import { aiosContactAdres, aiosMailIngesteld } from '@/lib/aiosMail';
 import { mailAiosRuil } from '@/lib/aiosRuilMail';
@@ -463,7 +463,7 @@ export function meldAiosRuilenIngetrokken(period: AiosUitnodigPeriode, rijen: In
       'RUIL_INGETROKKEN',
       { personId: r.respondent_id },
       'Ruilverzoek ingetrokken',
-      `Beste ${collega},\n\nEen ruilverzoek aan jou is ingetrokken. ${reden} Je hoeft niets meer te doen. Je rooster blijft zoals het was.\n\nJij zou geven: ${vraag}\nJij zou krijgen: ${bied}`
+      `Beste ${aiosNaamInMail(collega)},\n\nEen ruilverzoek aan jou is ingetrokken. ${reden} Je hoeft niets meer te doen. Je rooster blijft zoals het was.\n\nJij zou geven: ${vraag}\nJij zou krijgen: ${bied}`
     );
     if (aanvragerOok) {
       const aanvrager = naam.get(r.aanvrager_id)!;
@@ -473,7 +473,7 @@ export function meldAiosRuilenIngetrokken(period: AiosUitnodigPeriode, rijen: In
         'RUIL_UITKOMST',
         { personId: r.aanvrager_id },
         'Je ruilverzoek is ingetrokken',
-        `Beste ${aanvrager},\n\nJe ruilverzoek is ingetrokken. ${reden} Je rooster blijft zoals het was.\n\nJe bood aan: ${bied}\nJe vroeg: ${vraag}`
+        `Beste ${aiosNaamInMail(aanvrager)},\n\nJe ruilverzoek is ingetrokken. ${reden} Je rooster blijft zoals het was.\n\nJe bood aan: ${bied}\nJe vroeg: ${vraag}`
       );
     }
   }
@@ -548,7 +548,7 @@ export function vraagAiosRuilAan(
     'RUILVERZOEK',
     { personId: hun.houder },
     'Nieuw ruilverzoek AIOS',
-    `Beste ${naam.get(hun.houder)},\n\nEen collega vraagt je om te ruilen in het rooster van de AIOS voor ${period.naam}.\n\nJij geeft: ${dienstTekst(b)}\nJij krijgt: ${dienstTekst(a)}${extra}\n\nKeur het goed of wijs het af op je pagina.`
+    `Beste ${aiosNaamInMail(naam.get(hun.houder)!)},\n\nEen collega vraagt je om te ruilen in het rooster van de AIOS voor ${period.naam}.\n\nJij geeft: ${dienstTekst(b)}\nJij krijgt: ${dienstTekst(a)}${extra}\n\nKeur het goed of wijs het af op je pagina.`
   );
   stuur(
     period,
@@ -556,7 +556,7 @@ export function vraagAiosRuilAan(
     'RUIL_BEVESTIGING',
     { personId },
     'Je ruilverzoek is verstuurd',
-    `Beste ${naam.get(personId)},\n\nJe ruilverzoek is verstuurd.\n\nJij geeft: ${dienstTekst(a)}\nJij krijgt: ${dienstTekst(b)}\n\nJe krijgt bericht zodra je collega heeft gereageerd. Tot die tijd blijft je rooster zoals het is.`
+    `Beste ${aiosNaamInMail(naam.get(personId)!)},\n\nJe ruilverzoek is verstuurd.\n\nJij geeft: ${dienstTekst(a)}\nJij krijgt: ${dienstTekst(b)}\n\nJe krijgt bericht zodra je collega heeft gereageerd. Tot die tijd blijft je rooster zoals het is.`
   );
   return { ok: true, id, mail };
 }
@@ -638,7 +638,7 @@ export function keurAiosRuilGoed(period: AiosUitnodigPeriode, personId: string, 
     'RUIL_UITKOMST',
     { personId: r.aanvrager_id },
     'Je ruil is goedgekeurd',
-    `Beste ${aanvrager},\n\n${collega} heeft je ruil goedgekeurd. Je rooster is aangepast.\n\nJij gaf: ${dienstTekst(ua)}\nJij kreeg: ${dienstTekst(ub)}${ingetrokkenRegel}\n\nHet Roosterbureau en de planner zijn hiervan op de hoogte gebracht.`,
+    `Beste ${aiosNaamInMail(aanvrager)},\n\n${aiosNaamInMail(collega)} heeft je ruil goedgekeurd. Je rooster is aangepast.\n\nJij gaf: ${dienstTekst(ua)}\nJij kreeg: ${dienstTekst(ub)}${ingetrokkenRegel}\n\nHet Roosterbureau en de planner zijn hiervan op de hoogte gebracht.`,
     { anderen: [collega] }
   );
   // The colleague who approved gets a confirmation as well.
@@ -648,7 +648,7 @@ export function keurAiosRuilGoed(period: AiosUitnodigPeriode, personId: string, 
     'RUIL_UITKOMST',
     { personId: r.respondent_id },
     'Je hebt een ruil goedgekeurd',
-    `Beste ${collega},\n\nJe hebt het ruilverzoek van ${aanvrager} goedgekeurd. Je rooster is aangepast.\n\nJij gaf: ${dienstTekst(ub)}\nJij kreeg: ${dienstTekst(ua)}\n\nHet Roosterbureau en de planner zijn hiervan op de hoogte gebracht.`,
+    `Beste ${aiosNaamInMail(collega)},\n\nJe hebt het ruilverzoek van ${aiosNaamInMail(aanvrager)} goedgekeurd. Je rooster is aangepast.\n\nJij gaf: ${dienstTekst(ub)}\nJij kreeg: ${dienstTekst(ua)}\n\nHet Roosterbureau en de planner zijn hiervan op de hoogte gebracht.`,
     { anderen: [aanvrager] }
   );
   // One bericht to the Roosterbureau, with the two who swapped and the Planner in the CC (the flow looks them up).
@@ -658,7 +658,7 @@ export function keurAiosRuilGoed(period: AiosUitnodigPeriode, personId: string, 
     'RUIL_DOORGEVEN',
     { codenaam: DOORGEVEN_AAN },
     `Ruil in het rooster ${aiosPeriodeInOnderwerp(period.naam)}`,
-    `Twee AIOS hebben geruild in het rooster voor ${period.naam}.\n\n${collega} doet nu: ${dienstTekst(ua)}\n${aanvrager} doet nu: ${dienstTekst(ub)}`,
+    `Twee AIOS hebben geruild in het rooster voor ${period.naam}.\n\n${aiosNaamInMail(collega)} doet nu: ${dienstTekst(ua)}\n${aiosNaamInMail(aanvrager)} doet nu: ${dienstTekst(ub)}`,
     { anderen: [aanvrager, collega], cc: [aanvrager, collega, DOORGEVEN_CC_PLANNER] }
   );
   return { ok: true, id: r.id, mail };
@@ -686,7 +686,7 @@ export function wijsAiosRuilAf(period: AiosUitnodigPeriode, personId: string, ru
     'RUIL_UITKOMST',
     { personId: r.aanvrager_id },
     'Je ruilverzoek is afgewezen',
-    `Beste ${aanvrager},\n\nJe ruilverzoek is afgewezen. Je rooster blijft zoals het was.\n\nJe bood aan: ${dienstTekst(beschrijf(lijstVan(r.aangeboden_json), slots))}\nJe vroeg: ${dienstTekst(beschrijf(lijstVan(r.gevraagd_json), slots))}${reden ? `\n\nReden: ${reden}` : ''}`
+    `Beste ${aiosNaamInMail(aanvrager)},\n\nJe ruilverzoek is afgewezen. Je rooster blijft zoals het was.\n\nJe bood aan: ${dienstTekst(beschrijf(lijstVan(r.aangeboden_json), slots))}\nJe vroeg: ${dienstTekst(beschrijf(lijstVan(r.gevraagd_json), slots))}${reden ? `\n\nReden: ${reden}` : ''}`
   );
   return { ok: true, id: r.id, mail };
 }
@@ -709,7 +709,7 @@ export function trekAiosRuilIn(period: AiosUitnodigPeriode, personId: string, ru
     'RUIL_INGETROKKEN',
     { personId: r.respondent_id },
     'Ruilverzoek ingetrokken',
-    `Beste ${collega},\n\nEen ruilverzoek aan jou is ingetrokken. Je hoeft niets te doen. Je rooster blijft zoals het was.\n\nJij zou geven: ${dienstTekst(beschrijf(lijstVan(r.gevraagd_json), slots))}\nJij zou krijgen: ${dienstTekst(beschrijf(lijstVan(r.aangeboden_json), slots))}`
+    `Beste ${aiosNaamInMail(collega)},\n\nEen ruilverzoek aan jou is ingetrokken. Je hoeft niets te doen. Je rooster blijft zoals het was.\n\nJij zou geven: ${dienstTekst(beschrijf(lijstVan(r.gevraagd_json), slots))}\nJij zou krijgen: ${dienstTekst(beschrijf(lijstVan(r.aangeboden_json), slots))}`
   );
   return { ok: true, id: r.id, mail };
 }
@@ -760,7 +760,7 @@ function stuurHerinnering(period: AiosUitnodigPeriode, r: RuilRij, door: Herinne
     'RUIL_HERINNERING',
     { personId: r.respondent_id },
     'Herinnering: een ruilverzoek wacht op jouw antwoord',
-    `Beste ${collega},\n\nEen collega wacht nog op je antwoord op een ruilverzoek in het rooster van de AIOS voor ${period.naam}.\n\nJij geeft: ${b}\nJij krijgt: ${a}${extra}\n\nKeur het goed of wijs het af op je pagina.`
+    `Beste ${aiosNaamInMail(collega)},\n\nEen collega wacht nog op je antwoord op een ruilverzoek in het rooster van de AIOS voor ${period.naam}.\n\nJij geeft: ${b}\nJij krijgt: ${a}${extra}\n\nKeur het goed of wijs het af op je pagina.`
   );
   stuur(
     period,
@@ -768,7 +768,7 @@ function stuurHerinnering(period: AiosUitnodigPeriode, r: RuilRij, door: Herinne
     'RUIL_HERINNERING_BEVESTIGING',
     { personId: r.aanvrager_id },
     'Er is een herinnering gestuurd voor je ruilverzoek',
-    `Beste ${aanvrager},\n\nEr is een herinnering gestuurd naar je collega voor je ruilverzoek. ${DOOR_TEKST[door]}\n\nJij geeft: ${a}\nJij krijgt: ${b}\n\nOverweeg de dienst ook te ruilen met een andere dag of collega. Je mag meer dan één verzoek tegelijk doen. Zodra iemand de ruil accepteert, wordt het andere verzoek automatisch ingetrokken.`
+    `Beste ${aiosNaamInMail(aanvrager)},\n\nEr is een herinnering gestuurd naar je collega voor je ruilverzoek. ${DOOR_TEKST[door]}\n\nJij geeft: ${a}\nJij krijgt: ${b}\n\nOverweeg de dienst ook te ruilen met een andere dag of collega. Je mag meer dan één verzoek tegelijk doen. Zodra iemand de ruil accepteert, wordt het andere verzoek automatisch ingetrokken.`
   );
   return mail;
 }

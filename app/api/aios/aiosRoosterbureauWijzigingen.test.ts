@@ -173,7 +173,7 @@ describe('a change by hand', () => {
     const b = lijst.berichten[0];
     expect(b.onderwerp).toMatch(/^Wijziging rooster /);
     expect(b.tekst).toContain('Hieronder staat de wijziging sinds de vorige versie die je kreeg');
-    expect(b.tekst).toMatch(new RegExp(`^dinsdag 10 augustus 2094, uitloopdienst \\d\\d:\\d\\d tot \\d\\d:\\d\\d: was ${cn('x')}, nu ${cn('y')}$`, 'm'));
+    expect(b.tekst).toMatch(new RegExp(`^dinsdag 10 augustus 2094, uitloopdienst \\d\\d:\\d\\d tot \\d\\d:\\d\\d: was \\{\\[${cn('x')}\\]\\}, nu \\{\\[${cn('y')}\\]\\}$`, 'm'));
     // Only the change: the other diensten are not in it.
     expect(b.tekst).not.toContain('2094-09');
     expect(b.tekst).not.toContain('17 augustus');
@@ -201,7 +201,7 @@ describe('a change by hand', () => {
     expect((await open()).wijzigingen).toEqual([expect.objectContaining({ slot_id: slot(XD[1]), was: cn('x'), nu: null })]);
     const r = await versturen([slot(XD[1])]);
     expect(r.json.data.roosterbureau).toEqual({ verstuurd: true, aantal: 1 });
-    expect(verzendlijstPayload(sink.received[0].raw).berichten[0].tekst).toMatch(new RegExp(`: was ${cn('x')}, nu nog niemand$`, 'm'));
+    expect(verzendlijstPayload(sink.received[0].raw).berichten[0].tekst).toMatch(new RegExp(`: was \\{\\[${cn('x')}\\]\\}, nu nog niemand$`, 'm'));
     await zet(XD[1], w.x, null);
     sink.received.length = 0;
     await versturen([slot(XD[1])]);

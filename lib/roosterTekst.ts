@@ -10,6 +10,7 @@
 
 import { db } from '@/db/client';
 import { formatSwapDate } from '@/lib/swapMailDetails';
+import { naamInMail } from '@/lib/verzendlijst';
 
 export const DIENST: Record<string, string> = {
   AVOND: 'avonddienst',
@@ -57,7 +58,7 @@ export function achterwachtRoosterTekst(periodId: string): RoosterTekst {
       week = dezeWeek;
     }
     const feestdag = r.feestdag_naam ? ` (${r.feestdag_naam})` : '';
-    regels.push(`${formatSwapDate(r.datum)}${feestdag}, ${DIENST[r.teller] ?? r.teller.toLowerCase()}: ${r.codenaam ?? NIEMAND}`);
+    regels.push(`${formatSwapDate(r.datum)}${feestdag}, ${DIENST[r.teller] ?? r.teller.toLowerCase()}: ${r.codenaam ? naamInMail(r.codenaam) : NIEMAND}`);
     if (r.codenaam) codenamen.add(r.codenaam);
   }
   return { regels, codenamen: [...codenamen] };

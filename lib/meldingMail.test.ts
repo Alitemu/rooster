@@ -333,16 +333,16 @@ describe('mail about swap requests', () => {
     const uitkomst = berichtenFor(f.aanvrager).find((b) => b.onderwerp === 'Je ruilverzoek is goedgekeurd')!;
     // The in-app **bold** is not left as asterisks in the mail.
     expect(uitkomst.tekst).toContain('Je ruilverzoek is goedgekeurd.');
-    expect(uitkomst.tekst).toContain(`Jij geeft: je avonddienst op dinsdag 3 maart 2099 aan ${codenaam(f.collega)}`);
-    expect(uitkomst.tekst).toContain(`Jij krijgt: de avonddienst op dinsdag 14 april 2099 van ${codenaam(f.collega)}`);
+    expect(uitkomst.tekst).toContain(`Jij geeft: je avonddienst op dinsdag 3 maart 2099 aan {[${codenaam(f.collega)}]}`);
+    expect(uitkomst.tekst).toContain(`Jij krijgt: de avonddienst op dinsdag 14 april 2099 van {[${codenaam(f.collega)}]}`);
     expect(uitkomst.tekst).toContain('Het Roosterbureau en de planner zijn hiervan op de hoogte gebracht.');
     expect(linkOwner(uitkomst.tekst)).toBe(f.aanvrager);
 
     // The colleague who approved gets a confirmation as well, now with the requester's name.
     const bevestiging = berichtenFor(f.collega).find((b) => b.onderwerp === 'Je hebt een ruil goedgekeurd')!;
     expect(bevestiging.soort).toBe('RUIL_UITKOMST');
-    expect(bevestiging.tekst).toContain(`Je hebt het ruilverzoek van ${codenaam(f.aanvrager)} goedgekeurd.`);
-    expect(bevestiging.tekst).toContain(`Jij geeft: je avonddienst op dinsdag 14 april 2099 aan ${codenaam(f.aanvrager)}`);
+    expect(bevestiging.tekst).toContain(`Je hebt het ruilverzoek van {[${codenaam(f.aanvrager)}]} goedgekeurd.`);
+    expect(bevestiging.tekst).toContain(`Jij geeft: je avonddienst op dinsdag 14 april 2099 aan {[${codenaam(f.aanvrager)}]}`);
     expect(linkOwner(bevestiging.tekst)).toBe(f.collega);
 
     // One bericht to the roster office, the two who swapped and the Planner in the CC: codenamen the
@@ -351,12 +351,12 @@ describe('mail about swap requests', () => {
     expect(doorgeven).toMatchObject({ automatisch: true, aantal: 1, aanvraag_email: null, kandidaten: null });
     expect(doorgeven.berichten.map((b) => b.codenaam)).toEqual(['Roosterbureau']);
     for (const b of doorgeven.berichten) {
-      expect(b.onderwerp).toBe(`Ruil goedgekeurd: ${codenaam(f.aanvrager)} en ${codenaam(f.collega)}`);
+      expect(b.onderwerp).toBe(`Ruil goedgekeurd: {[${codenaam(f.aanvrager)}]} en {[${codenaam(f.collega)}]}`);
       expect(b.tekst).toContain(
-        `${codenaam(f.aanvrager)} neemt de avonddienst op dinsdag 14 april 2099 over van ${codenaam(f.collega)}.`
+        `{[${codenaam(f.aanvrager)}]} neemt de avonddienst op dinsdag 14 april 2099 over van {[${codenaam(f.collega)}]}.`
       );
       expect(b.tekst).toContain(
-        `${codenaam(f.collega)} neemt de avonddienst op dinsdag 3 maart 2099 over van ${codenaam(f.aanvrager)}.`
+        `{[${codenaam(f.collega)}]} neemt de avonddienst op dinsdag 3 maart 2099 over van {[${codenaam(f.aanvrager)}]}.`
       );
       expect([...(b.cc ?? [])].sort()).toEqual([codenaam(f.aanvrager), codenaam(f.collega), 'Planner'].sort());
       // Both who swapped, so the flow writes them out in full; no personal link.

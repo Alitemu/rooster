@@ -1,3 +1,5 @@
+import { naamInMail } from './verzendlijst';
+
 /**
  * The swap itself, written out for a mail about it.
  *
@@ -133,13 +135,16 @@ export function swapDoorgevenBericht(params: {
   aangeboden: SwapShift;
   gevraagd: SwapShift;
 }): { onderwerp: string; tekst: string } {
+  // Marked for the flow (2.12.0, lib/verzendlijst.ts naamInMail): this text is only ever a mail.
+  const aanvrager = naamInMail(params.aanvrager);
+  const collega = naamInMail(params.collega);
   return {
-    onderwerp: `Ruil goedgekeurd: ${params.aanvrager} en ${params.collega}`,
+    onderwerp: `Ruil goedgekeurd: ${aanvrager} en ${collega}`,
     tekst: [
       `Er is een ruil goedgekeurd in Dienstrooster, periode ${params.periode}.`,
       '',
-      `${params.aanvrager} neemt de ${shift(params.gevraagd)} over van ${params.collega}.`,
-      `${params.collega} neemt de ${shift(params.aangeboden)} over van ${params.aanvrager}.`,
+      `${aanvrager} neemt de ${shift(params.gevraagd)} over van ${collega}.`,
+      `${collega} neemt de ${shift(params.aangeboden)} over van ${aanvrager}.`,
       '',
       'Het rooster in Dienstrooster is al aangepast.',
     ].join('\n'),

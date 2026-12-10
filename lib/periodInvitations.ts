@@ -13,7 +13,7 @@ import { db } from '@/db/client';
 import { TELLERS, type MemberTarget, type Teller } from '@/lib/rosterBands';
 import { bereikInWoorden } from '@/lib/bereikInWoorden';
 import { generateAccessToken, hashToken } from './auth';
-import { deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht } from './verzendlijst';
+import { deadlineTekst, naamInMail, verzendlijstPersonen, type VerzendlijstBericht } from './verzendlijst';
 
 export interface InvitationPeriod {
   id: string;
@@ -173,7 +173,7 @@ export function invitationBericht(
     codenaam,
     personen: verzendlijstPersonen(codenaam),
     onderwerp: `Geef je voorkeuren door voor ${period.naam}`,
-    tekst: `Beste ${codenaam},
+    tekst: `Beste ${naamInMail(codenaam)},
 
 Het rooster voor ${period.naam} wordt gemaakt. Geef via je persoonlijke link aan op welke dagen je liever wel of juist niet werkt.
 ${indicatie ? `\n${indicatie}\n` : ''}

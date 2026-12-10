@@ -208,7 +208,7 @@ describe('wijzigingen naar het roosterbureau', () => {
     expect(bericht.onderwerp).toBe('Wijziging rooster achterwacht Voorjaar');
     expect(bericht.tekst).toContain('Hieronder staat de wijziging sinds de vorige versie die je kreeg');
     expect(bericht.tekst.split('\n').filter((r) => r.includes('avonddienst:'))).toEqual([
-      `dinsdag 5 januari 2027, avonddienst: was A-${f.tag}, nu B-${f.tag}`,
+      `dinsdag 5 januari 2027, avonddienst: was {[A-${f.tag}]}, nu {[B-${f.tag}]}`,
     ]);
     expect(bericht.tekst).not.toContain('12 januari');
     expect(bericht.personen).toEqual([`A-${f.tag}`, `B-${f.tag}`].sort((a, b) => b.length - a.length || a.localeCompare(b)));
@@ -235,7 +235,7 @@ describe('wijzigingen naar het roosterbureau', () => {
     geef(f.slots['2027-01-12'], null);
     expect((await wijzigingen(f.periodId, f.planner)).wijzigingen.map((w) => [w.was, w.nu])).toEqual([[`B-${f.tag}`, null]]);
     await call(versturen, f.periodId, f.planner, { slot_ids: [f.slots['2027-01-12']] });
-    expect(roosterbureauMails()[0].tekst).toContain(`dinsdag 12 januari 2027, avonddienst: was B-${f.tag}, nu nog niemand`);
+    expect(roosterbureauMails()[0].tekst).toContain(`dinsdag 12 januari 2027, avonddienst: was {[B-${f.tag}]}, nu nog niemand`);
   });
 
   it('only the changes the planner saw go out: one made since waits for its own turn', async () => {

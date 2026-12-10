@@ -324,12 +324,12 @@ describe('the answer', () => {
     // The requester: the outcome, with the colleague's name.
     const aanvrager = berichten.find((l) => l.berichten[0].codenaam === cn('x'))!.berichten[0];
     expect(aanvrager.soort).toBe('RUIL_UITKOMST');
-    expect(aanvrager.tekst).toContain(`${cn('y')} heeft je ruil goedgekeurd`);
+    expect(aanvrager.tekst).toContain(`{[${cn('y')}]} heeft je ruil goedgekeurd`);
     // The colleague who approved: a confirmation, with the requester's name.
     const collega = berichten.find((l) => l.berichten[0].codenaam === cn('y'))!.berichten[0];
     expect(collega.soort).toBe('RUIL_UITKOMST');
     expect(collega.onderwerp).toBe('Je hebt een ruil goedgekeurd');
-    expect(collega.tekst).toContain(`Je hebt het ruilverzoek van ${cn('x')} goedgekeurd`);
+    expect(collega.tekst).toContain(`Je hebt het ruilverzoek van {[${cn('x')}]} goedgekeurd`);
     // One bericht to the Roosterbureau; the two and the Planner in the CC, codenamen only.
     const door = berichten.filter((l) => l.soort === 'RUIL_DOORGEVEN');
     expect(door).toHaveLength(1);

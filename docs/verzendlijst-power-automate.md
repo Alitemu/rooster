@@ -15,9 +15,12 @@ bestand van die dienst. Zo gaat het:
    `DIENSTROOSTER-VERZENDLIJST`. De bijlage is een JSON-bestand met bovenaan
    een samenvatting (wat voor verzending het is, voor welke periode en hoeveel
    berichten) en daaronder in `berichten` per persoon de codenaam, het
-   onderwerp en de tekst (met de eigen link erin). Het veld `personen` noemt
-   elke codenaam die in onderwerp of tekst staat. Dat heb je alleen nodig als
-   je echte namen wilt gebruiken (stap 5).
+   onderwerp en de tekst (met de eigen link erin). Een codenaam staat in
+   onderwerp en tekst altijd tussen `{[` en `]}`, bijvoorbeeld
+   `Beste {[staf07]},` (vanaf versie 2.12.0). Het veld `personen` noemt elke
+   codenaam die zo in het bericht staat. De stroom vervangt elke `{[...]}`
+   door de voornaam, of door de codenaam als er geen voornaam is (stap 4c,
+   punt 4, en stap 5).
 3. Die e-mail start je Power Automate-stroom. De stroom verplaatst de mail
    naar een map, zoekt elke codenaam op in je Excel-lijst en stuurt die
    persoon het eigen bericht.
@@ -183,8 +186,8 @@ rooster in de tekst van de mail, elke dienst op een eigen regel, per week:
 
 ```
 Week 1
-dinsdag 5 januari 2027, avonddienst: staf07
-zaterdag 9 januari 2027, weekenddienst: staf03
+dinsdag 5 januari 2027, avonddienst: {[staf07]}
+zaterdag 9 januari 2027, weekenddienst: {[staf03]}
 
 Week 2
 ...
@@ -421,8 +424,8 @@ de stroom is voor beide diensten hetzelfde.
             "codenaam": "aios03",
             "personen": ["aios03"],
             "onderwerp": "Laatste herinnering: geef je voorkeuren voor Voorjaar 2027 door",
-            "tekst": "Beste aios03, ...",
-            "html": "Beste aios03,<br><br>..."
+            "tekst": "Beste {[aios03]}, ...",
+            "html": "Beste {[aios03]},<br><br>..."
           }
         ]
       }
@@ -567,19 +570,27 @@ de stroom is voor beide diensten hetzelfde.
            staat de voornaam met de achternaam, in alle andere mails alleen
            de voornaam.
          - **Opstellen** `Nieuw onderwerp` met
-           `replace(variables('onderwerp'), items('Personen'), outputs('Naam'))`,
+           `replace(variables('onderwerp'), concat('{[', items('Personen'), ']}'), outputs('Naam'))`,
            daarna **Variabele instellen** `onderwerp` = uitvoer daarvan.
          - Hetzelfde voor de tekst: **Opstellen** `Nieuwe tekst` met
-           `concat(replace(first(split(variables('tekst'), 'http')), items('Personen'), outputs('Naam')), if(contains(variables('tekst'), 'http'), concat('http', join(skip(split(variables('tekst'), 'http'), 1), 'http')), ''))`,
-           daarna **Variabele instellen** `tekst` = uitvoer daarvan. Dit
-           vervangt de codenaam alleen in de tekst vóór de persoonlijke link.
-           Een link bestaat uit cijfers en de letters a tot en met f. Een
-           codenaam als `04` kan daarin voorkomen, en een gewone `replace`
-           zou de link dan kapotmaken.
+           `replace(variables('tekst'), concat('{[', items('Personen'), ']}'), outputs('Naam'))`,
+           daarna **Variabele instellen** `tekst` = uitvoer daarvan.
 
-         Het tussenstuk met *Opstellen* is nodig, omdat Power Automate niet
-         toestaat dat een variabele in één stap naar zichzelf verwijst. Zie
-         ook stap 5.
+         Dit vervangt alleen de codenaam met de tekens eromheen, bijvoorbeeld
+         `{[ma]}`. Een woord waar de codenaam in zit, zoals `maandag`, of een
+         stuk van de persoonlijke link blijft dus staan. Het tussenstuk met
+         *Opstellen* is nodig, omdat Power Automate niet toestaat dat een
+         variabele in één stap naar zichzelf verwijst. Zie ook stap 5.
+
+         Zet direct na de lus `Personen` (dus niet erin) nog twee keer
+         **Opstellen** met **Variabele instellen**, als vangnet:
+         `Onderwerp schoon` met
+         `replace(replace(variables('onderwerp'), '{[', ''), ']}', '')`, en
+         `Tekst schoon` met
+         `replace(replace(variables('tekst'), '{[', ''), ']}', '')`. Zet
+         `onderwerp` en `tekst` op de uitvoer daarvan. Staat er dan toch een
+         codenaam met tekens die de lus niet kende, dan leest de ontvanger de
+         codenaam zonder `{[` en `]}`.
       5. **De CC bij een goedgekeurde ruil (`RUIL_DOORGEVEN`).** Het bericht
          aan `Roosterbureau` heeft dan een veld `cc` met drie codenamen:
          de twee die geruild hebben en `Planner`. Doe dit voor elk bericht,
@@ -654,7 +665,7 @@ de stroom is voor beide diensten hetzelfde.
          - **Opstellen** `Link naam`:
            `if(empty(string(coalesce(outputs('Aanvrager_rij')?['Voornaam'], ''))), outputs('Aanvrager_rij')?['Codenaam'], string(outputs('Aanvrager_rij')?['Voornaam']))`.
          - **Opstellen** `Link onderwerp`:
-           `replace(first(body('Kandidaat'))?['onderwerp'], first(body('Kandidaat'))?['codenaam'], outputs('Link_naam'))`,
+           `replace(replace(replace(first(body('Kandidaat'))?['onderwerp'], concat('{[', first(body('Kandidaat'))?['codenaam'], ']}'), outputs('Link_naam')), '{[', ''), ']}', '')`,
            en **Opstellen** `Link tekst` met hetzelfde voor
            `first(body('Kandidaat'))?['html']`.
          - **Een e-mail verzenden (V2)**: Aan = `outputs('Aanvrager_email')`
@@ -720,7 +731,9 @@ De stap om codenamen door voornamen te vervangen zit in de stroom van stap 4
 (onder c, punt 4). Zonder voornamen in het Excel-bestand staat er in de mail
 bijvoorbeeld "Beste staf07, staf07 neemt de avonddienst op 3 maart over van
 staf03." Met voornamen: "Beste Anna, Anna neemt de avonddienst op 3 maart
-over van Bram." Dienstrooster zelf kent die namen nooit.
+over van Bram." Dienstrooster zelf kent die namen nooit. In de bijlage staat
+elke codenaam als `{[staf07]}`. De stroom vervangt dat geheel, de tekens
+erbij, door de naam.
 
 1. Vul de kolom `Voornaam` van de tabel `Adressen` (stap 3) in, in beide
    bestanden. Laat een cel leeg als je voor iemand de codenaam wilt houden.
@@ -737,12 +750,28 @@ over van Bram." Dienstrooster zelf kent die namen nooit.
 Gebruik in de kolom `Voornaam` gewone namen, zonder tekens als `<` of `>`: de
 naam komt zo in de HTML-tekst.
 
-De volgorde van `personen` is al goed: Dienstrooster zet langere codenamen
-vooraan. Zo wordt "staf10" altijd vervangen voordat "staf1" erin gevonden
-zou kunnen worden. Staat iemand niet in de lijst of heeft iemand geen
-voornaam, dan blijft de codenaam gewoon staan.
+Omdat elke codenaam tussen `{[` en `]}` staat, vindt de stroom `{[staf1]}`
+nooit in `{[staf10]}`, en een codenaam als `ma` nooit in `maandag` of in een
+link. Staat iemand niet in de lijst of heeft iemand geen voornaam, dan staat
+de codenaam er zonder de tekens.
 
 ## Had je de stroom al gebouwd?
+
+**Vanaf versie 2.12.0 staat elke codenaam als `{[staf07]}` in onderwerp en
+tekst.** Pas de stroom aan vóór of tegelijk met de installatie van 2.12.0.
+Doe je dat niet, dan lezen de ontvangers `Beste {[staf07]},`. Drie dingen:
+
+1. Bij `Nieuw onderwerp` en `Nieuwe tekst` (stap 4c, punt 4) de nieuwe
+   expressies met `concat('{[', items('Personen'), ']}')`. Het oude stuk met
+   `split(variables('tekst'), 'http')` is niet meer nodig.
+2. Na de lus `Personen` de twee stappen `Onderwerp schoon` en `Tekst schoon`
+   (ook stap 4c, punt 4).
+3. Bij de link-aanvraag (stap 4d) de nieuwe expressies voor `Link onderwerp`
+   en `Link tekst`.
+
+Ook dit is niet in een echte stroom getest. Stuur na de aanpassing een
+herinnering aan jezelf (een codenaam met jouw eigen adres in de lijst) en kijk
+of er een naam staat en geen `{[`.
 
 **Vanaf versie 2.11.0 staat het rooster voor het roosterbureau in de tekst
 van de mail, met de volledige namen.** Pas daarvoor één ding aan: vervang bij

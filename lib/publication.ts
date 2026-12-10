@@ -18,7 +18,7 @@
  */
 
 import { db } from '@/db/client';
-import { buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from './verzendlijst';
+import { buildVerzendlijst, naamInMail, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from './verzendlijst';
 import { DOORGEVEN_AAN } from './swapMailDetails';
 import { achterwachtRoosterTekst, type RoosterTekst } from './roosterTekst';
 import { huidigeIndeling, legHeleStandVast } from './roosterbureauStand';
@@ -132,7 +132,7 @@ export function voorlopigBericht(
     codenaam,
     personen: verzendlijstPersonen(codenaam),
     onderwerp: `Voorlopig rooster ${period.naam}`,
-    tekst: `Beste ${codenaam},
+    tekst: `Beste ${naamInMail(codenaam)},
 
 Het voorlopige rooster voor ${period.naam} staat klaar. ${dienstenBlok(eigen)}
 
@@ -166,7 +166,7 @@ export function definitiefBericht(
     codenaam,
     personen: verzendlijstPersonen(codenaam),
     onderwerp: `Definitief rooster ${period.naam}`,
-    tekst: `Beste ${codenaam},
+    tekst: `Beste ${naamInMail(codenaam)},
 
 Het rooster voor ${period.naam} is nu definitief. ${dienstenBlok(eigen)}
 
@@ -328,7 +328,7 @@ export function ingetrokkenBericht(period: { naam: string }, codenaam: string, w
     codenaam,
     personen: verzendlijstPersonen(codenaam),
     onderwerp: `${wasDefinitief ? 'Rooster' : 'Voorlopig rooster'} ${period.naam} ingetrokken`,
-    tekst: `Beste ${codenaam},
+    tekst: `Beste ${naamInMail(codenaam)},
 
 Het ${wasDefinitief ? 'definitieve' : 'voorlopige'} rooster van ${period.naam} is ingetrokken. De diensten uit de eerdere mail gelden niet meer.
 
