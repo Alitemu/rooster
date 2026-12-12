@@ -43,8 +43,6 @@ describe('the groups and the addresses', () => {
     expect(new Set(Object.values(ADRES)).size).toBe(ALLE.length);
     for (const k of ALLE) expect(sleutelUitAdres(ADRES[k])).toBe(k);
     expect(sleutelUitAdres('bestaat-niet')).toBeNull();
-    // A bookmark from before 2.13.0 opens what "Exporteren & communicatie" became first.
-    expect(sleutelUitAdres('exporteren')).toBe('versturen');
     expect(sleutelUitAdres(null)).toBeNull();
   });
 

@@ -68,12 +68,8 @@ export const ADRES: Record<OnderdeelSleutel, string> = {
   rooster: 'dienstrooster',
 };
 
-/** Addresses of sections that were split or renamed: a bookmark still opens where it pointed (2.13.0). */
-const OUD_ADRES: Record<string, OnderdeelSleutel> = { exporteren: 'versturen' };
-
 export function sleutelUitAdres(adres: string | null): OnderdeelSleutel | null {
   if (!adres) return null;
-  if (OUD_ADRES[adres]) return OUD_ADRES[adres];
   const gevonden = (Object.keys(ADRES) as OnderdeelSleutel[]).find((k) => ADRES[k] === adres);
   return gevonden ?? null;
 }

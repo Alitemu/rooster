@@ -9248,13 +9248,6 @@ const MUTATIONS = [
     replace: "${i.beheerder ? ', voorkeuren importeren' : ''}",
     tests: ["lib/periodeIndeling"],
   },
-  {
-    name: "2.13.0: a bookmark to Exporteren & communicatie opens nothing",
-    file: "lib/periodeIndeling.ts",
-    find: "  if (OUD_ADRES[adres]) return OUD_ADRES[adres];",
-    replace: "",
-    tests: ["lib/periodeIndeling"],
-  },
 ];
 
 const args = process.argv.slice(2);

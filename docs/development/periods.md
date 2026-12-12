@@ -522,8 +522,8 @@ work around it in groups by its kind, not by the order of the weeks.
 - **Exporteren & communicatie is split.** Versturen holds what goes out (Uitnodigingen en herinneringen,
   Deadlineherinnering, Naar het roosterbureau sturen, how the mail stands, the automatic reminders);
   Downloads the files (statusrapport, voorkeurenoverzicht, rooster, wijzigingsgeschiedenis) and
-  Voorkeuren importeren, the way back of the voorkeurenoverzicht. `?onderdeel=exporteren`, a bookmark from
-  before, opens Versturen (`OUD_ADRES`).
+  Voorkeuren importeren, the way back of the voorkeurenoverzicht. The old address `?onderdeel=exporteren`
+  opens the start section like any unknown one: nobody had it saved (the planner's choice).
 - **Mailinstellingen left the period.** The beheerder has it on the start page, and the notice in
   "Periode" that no mail goes out opens it (MailWarning `onOpenSettings`), so it is there when it matters.
 - When nothing is chosen and the start section is not there, the first section of the list top down shows
