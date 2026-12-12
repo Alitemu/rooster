@@ -102,10 +102,11 @@ test('an import and a correctie after the opening give each person that many shi
   await loginAsPlanner(page);
   await page.goto(`${getBaseUrl()}/planner/period/${ids.period}`);
 
-  // The first section of the list after "Periode" (2.0.0: the list on the left).
-  const lijst = page.locator('nav[aria-label="Onderdelen van de periode"]:visible').getByRole('link');
-  await expect(lijst.nth(0)).toHaveText(/^Periode/);
-  await expect(lijst.nth(1)).toHaveText(/^Import en correcties/);
+  // The first section of the group Instellen (2.13.0; until then the first after "Periode").
+  const nav = page.locator('nav[aria-label="Onderdelen van de periode"]:visible');
+  await expect(nav.getByRole('link').first()).toHaveText(/^Periode/);
+  const instellen = nav.locator('div', { has: page.locator('> p', { hasText: /^Instellen$/ }) });
+  await expect(instellen.getByRole('link').first()).toHaveText(/^Import en correcties/);
   await openOnderdeel(page, 'Import en correcties');
   const sectie = page.getByTestId('import-en-correcties');
   await expect(sectie).toBeVisible();
