@@ -1,4 +1,49 @@
 {
- "hernoemd": {},
- "verplaatst": []
+  "_uitleg": "2.13.0: the groups of the achterwacht's period list renamed (Voorbereiden is Instellen, Communicatie is Delen), the group Rooster gone because the roster stands on top, Exporteren & communicatie split in Versturen and Downloads; Mailinstellingen left the period for the start page.",
+  "hernoemd": {
+    "planner": {
+      "VOORBEREIDEN": "INSTELLEN",
+      "COMMUNICATIE": "DELEN",
+      "Exporteren & communicatie": "Versturen",
+      "ROOSTER": "Dienstrooster (automatisch ingevuld)"
+    },
+    "planner-concept": {
+      "VOORBEREIDEN": "INSTELLEN",
+      "COMMUNICATIE": "DELEN",
+      "Exporteren & communicatie": "Versturen"
+    },
+    "planner-open": {
+      "VOORBEREIDEN": "INSTELLEN",
+      "COMMUNICATIE": "DELEN",
+      "Exporteren & communicatie": "Versturen",
+      "ROOSTER": "Dienstrooster (handmatig deels ingevuld)"
+    },
+    "planner-gesloten": {
+      "VOORBEREIDEN": "INSTELLEN",
+      "COMMUNICATIE": "DELEN",
+      "Exporteren & communicatie": "Versturen",
+      "ROOSTER": "Dienstrooster (handmatig deels ingevuld)"
+    },
+    "planner-gegenereerd": {
+      "VOORBEREIDEN": "INSTELLEN",
+      "COMMUNICATIE": "DELEN",
+      "Exporteren & communicatie": "Versturen",
+      "ROOSTER": "Dienstrooster (automatisch ingevuld)"
+    },
+    "planner-voorlopig": {
+      "VOORBEREIDEN": "INSTELLEN",
+      "COMMUNICATIE": "DELEN",
+      "Exporteren & communicatie": "Versturen",
+      "ROOSTER": "Dienstrooster (automatisch ingevuld)"
+    },
+    "planner-definitief": {
+      "VOORBEREIDEN": "INSTELLEN",
+      "COMMUNICATIE": "DELEN",
+      "Exporteren & communicatie": "Versturen",
+      "ROOSTER": "Dienstrooster (automatisch ingevuld)"
+    }
+  },
+  "verplaatst": [
+    "Mailinstellingen"
+  ]
 }

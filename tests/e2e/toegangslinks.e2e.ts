@@ -32,7 +32,7 @@ test('the planner has no section Persoonlijke links, and no way to the list', as
   await loginAsPlanner(page);
   await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);
   const lijst = page.locator('nav[aria-label="Onderdelen van de periode"]:visible');
-  await expect(lijst.getByRole('link', { name: /^Exporteren & communicatie/ })).toBeVisible();
+  await expect(lijst.getByRole('link', { name: /^Versturen/ })).toBeVisible();
   await expect(lijst.getByRole('link', { name: /^Persoonlijke links/ })).toHaveCount(0);
   const res = await page.request.get(`${getBaseUrl()}/api/planner/period/${testData.period.id}/toegangslinks`);
   expect([401, 403]).toContain(res.status());

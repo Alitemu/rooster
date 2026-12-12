@@ -7,8 +7,8 @@ import { createTestPeriod, cleanupTestData, loginAsBeheerder, loginAsPlanner, ge
  * Four things on the planner's period page:
  * - "Ongedaan maken" is for the acute moment (lib/pendingUndo.ts): on the page
  *   where the change is made, gone after a reload, never offered on opening;
- * - "Mailinstellingen" under Exporteren & communicatie, Gmail only, and
- *   only for the beheerder (shared by the achterwacht and the AIOS; a
+ * - "Mailinstellingen" on the start page (in the period under Exporteren &
+ *   communicatie until 2.13.0), Gmail only, and only for the beheerder (shared by the achterwacht and the AIOS; a
  *   planner sees how the mail stands, 0.87.0);
  * - the version number next to the title;
  * - a warning at the top while no mail can go out.
@@ -84,11 +84,14 @@ test.describe('Periodepagina', () => {
 
   test('Mailinstellingen says Gmail only and refuses another address', async ({ page }) => {
     await loginAsBeheerder(page);
+    // 2.13.0: no longer in the period, where Versturen holds what goes out; the start page has it.
     await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);
     await page.waitForLoadState('networkidle');
-    const exportSection = await section(page, 'Exporteren & communicatie');
-    const button = exportSection.getByRole('button', { name: /Mailinstellingen/ });
-    await button.click();
+    const versturen = await section(page, 'Versturen');
+    await expect(versturen.getByRole('button', { name: /Uitnodigingen en herinneringen/ })).toBeVisible();
+    await expect(versturen.getByRole('button', { name: /Mailinstellingen/ })).toHaveCount(0);
+    await page.goto(`${getBaseUrl()}/planner`);
+    await page.getByRole('button', { name: 'Mailinstellingen' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Mailinstellingen' });
     await expect(dialog.getByText('De app werkt alleen met Gmail.')).toBeVisible();
@@ -148,7 +151,7 @@ test.describe('Periodepagina', () => {
     await loginAsPlanner(page);
     await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);
     await page.waitForLoadState('networkidle');
-    const exportSection = await section(page, 'Exporteren & communicatie');
+    const exportSection = await section(page, 'Versturen');
     const status = exportSection.getByTestId('mail-status');
     await expect(status).toContainText('Alleen de beheerder stelt de mail in.');
     await expect(exportSection.getByRole('button', { name: /Mailinstellingen/ })).toHaveCount(0);

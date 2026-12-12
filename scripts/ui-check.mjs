@@ -191,7 +191,7 @@ await kies(page, 'Status voorkeuren');
 const staffTableVisible = await page.locator('text=Geblokkeerde dagen').isVisible().catch(() => false);
 rec('Choosing "Status voorkeuren" shows its content', staffTableVisible);
 
-await kies(page, 'Exporteren & communicatie');
+await kies(page, 'Versturen');
 const staffTableStillVisible = await page.locator('text=Geblokkeerde dagen').isVisible().catch(() => false);
 const exportVisible = await page.locator('button:has-text("Uitnodigingen en herinneringen")').isVisible().catch(() => false);
 rec(

@@ -35,8 +35,9 @@ export async function houdtFocusVast(page: Page, dialoog: Locator, opener: Locat
 
 test('Mailinstellingen: focus in the dialog through Tab and Shift+Tab, and back on the button after Escape', async ({ page }) => {
   await loginAsBeheerder(page);
-  await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);
-  const opener = (await openOnderdeel(page, 'Exporteren & communicatie')).getByRole('button', { name: /Mailinstellingen/ });
+  // On the start page since 2.13.0.
+  await page.goto(`${getBaseUrl()}/planner`);
+  const opener = page.getByRole('button', { name: 'Mailinstellingen' });
   await opener.click();
   await houdtFocusVast(page, page.getByRole('dialog', { name: 'Mailinstellingen' }), opener);
 });
@@ -44,7 +45,7 @@ test('Mailinstellingen: focus in the dialog through Tab and Shift+Tab, and back 
 test('Exporteren: the same for the export dialog', async ({ page }) => {
   await loginAsBeheerder(page);
   await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);
-  await openOnderdeel(page, 'Exporteren & communicatie');
+  await openOnderdeel(page, 'Versturen');
   const opener = page.getByRole('button', { name: /Uitnodigingen en herinneringen/ }).first();
   await opener.click();
   await houdtFocusVast(page, page.getByRole('dialog', { name: 'Exporteren' }), opener);

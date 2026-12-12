@@ -178,8 +178,9 @@ test.describe('Roster Publication Workflow - E2E', () => {
     await expect(page.getByRole('button', { name: '✅ Voorlopig publiceren' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '🔏 Definitief maken' })).toBeVisible();
     // 2.10.0: a voorlopig roster goes nowhere outside the app, so no button to the roosterbureau yet.
-    const exporteren = await openOnderdeel(page, 'Exporteren & communicatie');
-    await expect(exporteren.getByRole('link', { name: '📅 Rooster downloaden (Excel)' })).toBeVisible();
+    const downloads = await openOnderdeel(page, 'Downloads');
+    await expect(downloads.getByRole('link', { name: '📅 Rooster downloaden (Excel)' })).toBeVisible();
+    await openOnderdeel(page, 'Versturen');
     await expect(page.getByTestId('roosterbureau-versturen')).toHaveCount(0);
   });
 
@@ -201,7 +202,7 @@ test.describe('Roster Publication Workflow - E2E', () => {
     expect(row.definitief_op).toBeTruthy();
 
     // 2.10.0: once definitief the roster can go to the roosterbureau again, after a yes.
-    await openOnderdeel(page, 'Exporteren & communicatie');
+    await openOnderdeel(page, 'Versturen');
     const roosterbureau = page.getByTestId('roosterbureau-versturen');
     await roosterbureau.getByRole('button', { name: '📨 Naar het roosterbureau sturen' }).click();
     await expect(roosterbureau.getByText('De deelnemers krijgen niets.', { exact: false })).toBeVisible();

@@ -208,7 +208,8 @@ rooster, statusrapport, voorkeurenoverzicht, uitnodigingen,
 wijzigingsgeschiedenis (app/api/exports). The wijzigingsgeschiedenis stood
 only in the dialog behind "Uitnodigingen en herinneringen", where the
 planner did not find it; since 1.3.0 it is a link of its own in
-"Exporteren & communicatie" for both diensten (components/exportKnoppen.test.ts).
+"Exporteren & communicatie" for both diensten (components/exportKnoppen.test.ts;
+for the achterwacht under Downloads since 2.13.0).
 Its rows came twice for a shift changed more than once: the export joined
 every audit entry of the assignment to every edit. Each edit now takes the
 one audit entry nearest in time (a correlated MIN(ABS(julianday)) in the

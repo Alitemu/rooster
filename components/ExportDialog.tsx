@@ -837,7 +837,7 @@ function NotConfiguredNotice() {
       <p className="text-sm font-semibold text-amber-900">Versturen is nog niet ingesteld</p>
       <p className="text-sm text-amber-900 mt-1">
         Er kan nog geen mail naar de Power Automate-stroom. De beheerder stelt het Gmail-account in via
-        de knop Mailinstellingen onder Exporteren &amp; communicatie. De stappen staan in
+        de knop Mailinstellingen op de startpagina. De stappen staan in
         docs/verzendlijst-power-automate.md.
       </p>
     </div>

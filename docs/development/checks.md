@@ -49,6 +49,12 @@ opens a "choose a new password" session (see Authentication):
   page shows for one moment only is seen with a MutationObserver installed
   before the click (tests/e2e/ruilvenster-openen.e2e.ts): a look after the
   opening comes too late.
+  tests/e2e/indeling-behoud.e2e.ts (2.13.0) holds that a new layout loses no
+  button or text: it compares every page of both diensten with
+  tests/fixtures/indeling-behoud.json; a rename on purpose goes in
+  tests/fixtures/indeling-hernoemd.json (docs/development/periods.md, "The
+  list regrouped"). With `INDELING_FOTOS=<folder>` it saves a screenshot of
+  each page, for a before and after.
 - `node scripts/full-check.mjs` - the API lifecycle against real data,
   including the solver's own hard rules on its untouched output (no
   ABSOLUUT violation, nobody twice in one ISO week, nobody's window rule

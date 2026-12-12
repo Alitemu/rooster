@@ -297,7 +297,7 @@ of the page (the sections as a list on the left) is on docs/todo.md.
 ## The new layout of the period page (1.9.0)
 
 The planner found the accordion awkward. Next to it, not instead of it, a layout with the sections as a
-list on the left (four groups: Voorbereiden, Deelnemers, Communicatie, Rooster) and one section on the
+list on the left (four groups: Voorbereiden, Deelnemers, Communicatie, Rooster; regrouped in 2.13.0, below) and one section on the
 right; the status and Volgende stap stay on top. Opt-in with the switch on the page ("Nieuwe indeling
 proberen") or `?indeling=nieuw`; 2.0.0 makes it the default (docs/todo.md) once the planners have tried it.
 
@@ -509,3 +509,33 @@ refused (the planner's choice): reassign and manual-assign answer `bereik_waarsc
 (lib/wisselBereik.ts, the range of computeMemberTargets, saldo included), the list shows it next to the
 warning about a blocked day or the window. app/api/planner/period/[id]/assignments/bereikWaarschuwing.test.ts
 holds it with real routes; the calendar view and Lege diensten aanvullen do not show it yet.
+
+## The list regrouped (2.13.0)
+
+The planner's choice out of six proposals after a design round: what is looked at most stands on top, the
+work around it in groups by its kind, not by the order of the weeks.
+
+- **On top, under no heading:** Periode, Dienstrooster and Voorstellen voor herverdeling (`BOVEN`,
+  lib/periodeIndeling.ts). `BOVENAAN` stays 'periode': the section of a button that changes the status.
+- **Groups:** Deelnemers (Status voorkeuren, Personeel beheren, Persoonlijke links), Instellen (Import en
+  correcties, Eerdere toewijzingen, Vooraf invullen) and Delen (Versturen, Downloads).
+- **Exporteren & communicatie is split.** Versturen holds what goes out (Uitnodigingen en herinneringen,
+  Deadlineherinnering, Naar het roosterbureau sturen, how the mail stands, the automatic reminders);
+  Downloads the files (statusrapport, voorkeurenoverzicht, rooster, wijzigingsgeschiedenis) and
+  Voorkeuren importeren, the way back of the voorkeurenoverzicht. `?onderdeel=exporteren`, a bookmark from
+  before, opens Versturen (`OUD_ADRES`).
+- **Mailinstellingen left the period.** The beheerder has it on the start page, and the notice in
+  "Periode" that no mail goes out opens it (MailWarning `onOpenSettings`), so it is there when it matters.
+- When nothing is chosen and the start section is not there, the first section of the list top down shows
+  (`actiefOnderdeel`), now Periode or Dienstrooster before the groups.
+- The AIOS keeps its own list (lib/aiosIndeling.ts) until it gets the same as a copy.
+
+**Nothing went missing:** tests/e2e/indeling-behoud.e2e.ts reads every button, link, tab, heading, label,
+table header and group name of the planner's and the participant's pages of both diensten, per period
+status, and compares them per part with the baseline taken on 2.12.1 (tests/fixtures/indeling-behoud.json,
+scripts/indelingBehoud.mjs). A text may move inside its part; one that is gone fails the test with the page
+it stood on. A rename or a move to another part is written down in tests/fixtures/indeling-hernoemd.json,
+which is how this release's renames are listed. Dates, numbers and test codenames are read as placeholders,
+so the check does not depend on the seed's day. `INDELING_FOTOS=<folder>` saves a full-page screenshot of
+every page it read, for a before and after; `INDELING_SCHRIJF=<file>` writes a new baseline.
+

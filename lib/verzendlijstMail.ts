@@ -3,8 +3,8 @@
  * mailbox over SMTP, so the Power Automate flow starts without the
  * planner having to download a file and attach it by hand.
  *
- * Configured in the app only ("Mailinstellingen" under Exporteren &
- * communicatie, lib/appSettings.ts): a Gmail account, its app password
+ * Configured in the app only ("Mailinstellingen" on the start page,
+ * lib/appSettings.ts): a Gmail account, its app password
  * and the mailbox the flow watches. The server is smtp.gmail.com:465;
  * SMTP_HOST/SMTP_PORT exist only so the tests can point it at their own
  * server (tests/smtpSink.ts).

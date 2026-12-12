@@ -14,6 +14,12 @@
  * The blue bar names the period and its status, the list stands all the way left under that bar, and on
  * a narrow screen its button is in the bar. Only Volgende stap stays above the section.
  *
+ * 2.13.0 (the planner's choice out of six proposals): the period and its roster on top under no heading,
+ * the work around them in three groups (Deelnemers, Instellen, Delen), and "Exporteren & communicatie"
+ * split in Versturen and Downloads: one section held ten buttons of two kinds. Mailinstellingen left the
+ * period: the beheerder has it on the start page, and the notice in "Periode" opens it when the mail is
+ * not set. tests/e2e/indeling-behoud.e2e.ts checks that no button or text went missing.
+ *
  * Pure: components/PlannerDashboard.tsx and components/PeriodeOnderdelen.tsx render it.
  */
 import type { StapDoel } from './volgendeStap';
@@ -28,20 +34,23 @@ export type OnderdeelSleutel =
   | 'vooraf'
   | 'personeel'
   | 'personeelbeheren'
-  | 'export'
+  | 'versturen'
+  | 'downloads'
   | 'links'
   | 'voorstellen'
   | 'rooster';
 
-/** On top of the list, under no heading: the period itself (the new layout only, 1.12.0). */
+/** The period itself: first in the list, and the section of a button that changes the status (1.12.0). */
 export const BOVENAAN: OnderdeelSleutel = 'periode';
 
-/** The groups of the list, in the order of the work. */
+/** On top of the list, under no heading: the period, its roster and the suggestions for it (2.13.0). */
+export const BOVEN: readonly OnderdeelSleutel[] = [BOVENAAN, 'rooster', 'voorstellen'];
+
+/** The groups under it (2.13.0). */
 export const GROEPEN: ReadonlyArray<{ naam: string; onderdelen: readonly OnderdeelSleutel[] }> = [
-  { naam: 'Voorbereiden', onderdelen: ['importcorrecties', 'overloop', 'vooraf'] },
   { naam: 'Deelnemers', onderdelen: ['personeel', 'personeelbeheren', 'links'] },
-  { naam: 'Communicatie', onderdelen: ['export'] },
-  { naam: 'Rooster', onderdelen: ['rooster', 'voorstellen'] },
+  { naam: 'Instellen', onderdelen: ['importcorrecties', 'overloop', 'vooraf'] },
+  { naam: 'Delen', onderdelen: ['versturen', 'downloads'] },
 ];
 
 /** The address of each section (?onderdeel=...), in Dutch words. */
@@ -52,14 +61,19 @@ export const ADRES: Record<OnderdeelSleutel, string> = {
   vooraf: 'vooraf-invullen',
   personeel: 'status-voorkeuren',
   personeelbeheren: 'personeel-beheren',
-  export: 'exporteren',
+  versturen: 'versturen',
+  downloads: 'downloads',
   links: 'persoonlijke-links',
   voorstellen: 'herverdeling',
   rooster: 'dienstrooster',
 };
 
+/** Addresses of sections that were split or renamed: a bookmark still opens where it pointed (2.13.0). */
+const OUD_ADRES: Record<string, OnderdeelSleutel> = { exporteren: 'versturen' };
+
 export function sleutelUitAdres(adres: string | null): OnderdeelSleutel | null {
   if (!adres) return null;
+  if (OUD_ADRES[adres]) return OUD_ADRES[adres];
   const gevonden = (Object.keys(ADRES) as OnderdeelSleutel[]).find((k) => ADRES[k] === adres);
   return gevonden ?? null;
 }
@@ -74,7 +88,7 @@ export function startOnderdeel(doel: StapDoel | null | undefined, status: string
   switch (doel) {
     case 'uitnodigingen':
     case 'herinneringen':
-      return 'export';
+      return 'versturen';
     case 'lege-diensten':
       return 'vooraf';
     case 'sluiten':
@@ -100,7 +114,7 @@ export function onderdeelVanStap(eigen: OnderdeelSleutel | undefined): Onderdeel
 export function actiefOnderdeel(gekozen: OnderdeelSleutel | null, start: OnderdeelSleutel, zichtbaar: ReadonlySet<OnderdeelSleutel>): OnderdeelSleutel {
   if (gekozen && zichtbaar.has(gekozen)) return gekozen;
   if (zichtbaar.has(start)) return start;
-  for (const groep of GROEPEN) for (const k of groep.onderdelen) if (zichtbaar.has(k)) return k;
+  for (const k of [...BOVEN, ...GROEPEN.flatMap((g) => g.onderdelen)]) if (zichtbaar.has(k)) return k;
   return start;
 }
 
@@ -171,9 +185,15 @@ export function periodeOnderdelen(i: OnderdelenInvoer): OnderdelenOverzicht {
       zichtbaar: true,
     },
     personeelbeheren: { titel: 'Personeel beheren', zichtbaar: true },
-    export: {
-      titel: 'Exporteren & communicatie',
-      hint: `uitnodigingen, herinneringen, statusrapport, voorkeurenoverzicht, wijzigingsgeschiedenis, ${i.beheerder ? 'mailinstellingen' : 'mail'}`,
+    versturen: {
+      titel: 'Versturen',
+      hint: 'uitnodigingen en herinneringen',
+      zichtbaar: true,
+    },
+    downloads: {
+      titel: 'Downloads',
+      // Importing is the beheerder's, until the roster is generated (components/PreferencesImportDialog.tsx).
+      hint: `statusrapport, voorkeuren, rooster, geschiedenis${i.beheerder && !['GEGENEREERD', 'GEPUBLICEERD'].includes(i.status) ? ', voorkeuren importeren' : ''}`,
       zichtbaar: true,
     },
     links: { titel: 'Persoonlijke links', hint: 'uitgegeven links en intrekken', zichtbaar: i.beheerder },

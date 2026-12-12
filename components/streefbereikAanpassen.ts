@@ -53,4 +53,4 @@ export function leesBereikInvoer(invoer: BereikInvoer): BereikUitkomst {
 
 /** The invitations name the expected number (lib/periodInvitations.ts indicatieTekst): sent already, they named the old one. */
 export const NA_UITNODIGING =
-  'De uitnodigingen zijn al verstuurd en noemden het oude aantal. Wil je dat iedereen het nieuwe aantal leest? Verstuur de uitnodigingen dan opnieuw onder Exporteren & communicatie.';
+  'De uitnodigingen zijn al verstuurd en noemden het oude aantal. Wil je dat iedereen het nieuwe aantal leest? Verstuur de uitnodigingen dan opnieuw onder Versturen.';

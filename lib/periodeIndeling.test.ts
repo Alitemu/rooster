@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { ADRES, BOVENAAN, GROEPEN, ROOSTER_TITEL, actiefOnderdeel, onderdeelVanStap, onderdelenInLijst, periodeOnderdelen, roosterStand, sleutelUitAdres, startOnderdeel, type OnderdeelSleutel, type OnderdelenInvoer } from './periodeIndeling';
+import { ADRES, BOVEN, BOVENAAN, GROEPEN, ROOSTER_TITEL, actiefOnderdeel, onderdeelVanStap, onderdelenInLijst, periodeOnderdelen, roosterStand, sleutelUitAdres, startOnderdeel, type OnderdeelSleutel, type OnderdelenInvoer } from './periodeIndeling';
 import { periodeStatusTekst } from './statusLabels';
 
 /**
@@ -18,26 +18,33 @@ import { periodeStatusTekst } from './statusLabels';
  *
  * 2.7.0, the planner's wish: the accordion is gone, and the list comes from one place (periodeOnderdelen)
  * for the period page and the pages behind it (components/PeriodeOnderdelen.tsx).
+ *
+ * 2.13.0, the planner's choice: the period and its roster on top, then Deelnemers, Instellen and Delen,
+ * and "Exporteren & communicatie" split in Versturen and Downloads.
  */
 /** The list, the menu and the period in the blue bar: their own file since 2.7.0. */
 const kaderBron = () => fs.readFileSync(path.resolve(__dirname, '..', 'components/PeriodeOnderdelen.tsx'), 'utf8');
 
-const IN_GROEPEN: OnderdeelSleutel[] = ['importcorrecties', 'overloop', 'vooraf', 'personeel', 'personeelbeheren', 'export', 'links', 'voorstellen', 'rooster'];
-const ALLE: OnderdeelSleutel[] = ['periode', ...IN_GROEPEN];
+const IN_GROEPEN: OnderdeelSleutel[] = ['importcorrecties', 'overloop', 'vooraf', 'personeel', 'personeelbeheren', 'versturen', 'downloads', 'links'];
+const ALLE: OnderdeelSleutel[] = ['periode', 'rooster', 'voorstellen', ...IN_GROEPEN];
 
 describe('the groups and the addresses', () => {
-  it('every section in exactly one group, in the order of the work, and the period itself on top under none', () => {
+  it('every section in exactly one group, and the period with its roster on top under none (2.13.0)', () => {
     const inGroepen = GROEPEN.flatMap((g) => g.onderdelen);
     expect([...inGroepen].sort()).toEqual([...IN_GROEPEN].sort());
     expect(BOVENAAN).toBe('periode');
-    expect(inGroepen).not.toContain(BOVENAAN);
-    expect(GROEPEN.map((g) => g.naam)).toEqual(['Voorbereiden', 'Deelnemers', 'Communicatie', 'Rooster']);
+    expect(BOVEN).toEqual(['periode', 'rooster', 'voorstellen']);
+    for (const k of BOVEN) expect(inGroepen).not.toContain(k);
+    expect(GROEPEN.map((g) => g.naam)).toEqual(['Deelnemers', 'Instellen', 'Delen']);
+    expect(GROEPEN.find((g) => g.naam === 'Delen')?.onderdelen).toEqual(['versturen', 'downloads']);
   });
 
   it('every section its own address, there and back', () => {
     expect(new Set(Object.values(ADRES)).size).toBe(ALLE.length);
     for (const k of ALLE) expect(sleutelUitAdres(ADRES[k])).toBe(k);
     expect(sleutelUitAdres('bestaat-niet')).toBeNull();
+    // A bookmark from before 2.13.0 opens what "Exporteren & communicatie" became first.
+    expect(sleutelUitAdres('exporteren')).toBe('versturen');
     expect(sleutelUitAdres(null)).toBeNull();
   });
 
@@ -45,8 +52,8 @@ describe('the groups and the addresses', () => {
 
 describe('the section that opens first', () => {
   it('is where Volgende stap points', () => {
-    expect(startOnderdeel('uitnodigingen', 'OPEN')).toBe('export');
-    expect(startOnderdeel('herinneringen', 'OPEN')).toBe('export');
+    expect(startOnderdeel('uitnodigingen', 'OPEN')).toBe('versturen');
+    expect(startOnderdeel('herinneringen', 'OPEN')).toBe('versturen');
     expect(startOnderdeel('sluiten', 'OPEN')).toBe('personeel');
     expect(startOnderdeel('lege-diensten', 'GEGENEREERD')).toBe('vooraf');
     for (const d of ['genereren', 'publiceren', 'definitief'] as const) expect(startOnderdeel(d, 'GESLOTEN')).toBe('rooster');
@@ -60,7 +67,7 @@ describe('the section that opens first', () => {
   it('the button of a step that changes the status is in "Periode", any other in its own section', () => {
     // Sluiten, genereren, publiceren and definitief have no section of their own (STAP_PLEK).
     expect(onderdeelVanStap(undefined)).toBe('periode');
-    expect(onderdeelVanStap('export')).toBe('export');
+    expect(onderdeelVanStap('versturen')).toBe('versturen');
     expect(onderdeelVanStap('vooraf')).toBe('vooraf');
     // The page still opens on what the step is about: the planner looks at the roster before publishing.
     expect(startOnderdeel('publiceren', 'GEGENEREERD')).not.toBe('periode');
@@ -78,10 +85,12 @@ describe('the section that opens first', () => {
   });
 
   it('a chosen section wins, unless it is not there', () => {
-    const er = new Set<OnderdeelSleutel>(['personeel', 'export', 'rooster']);
-    expect(actiefOnderdeel('export', 'personeel', er)).toBe('export');
+    const er = new Set<OnderdeelSleutel>(['personeel', 'versturen', 'rooster']);
+    expect(actiefOnderdeel('versturen', 'personeel', er)).toBe('versturen');
     expect(actiefOnderdeel('links', 'personeel', er)).toBe('personeel');
-    expect(actiefOnderdeel(null, 'vooraf', er)).toBe('personeel');
+    // Neither there: the first of the list, top down.
+    expect(actiefOnderdeel(null, 'vooraf', er)).toBe('rooster');
+    expect(actiefOnderdeel(null, 'vooraf', new Set<OnderdeelSleutel>(['downloads', 'personeel']))).toBe('personeel');
   });
 });
 
@@ -225,7 +234,7 @@ describe('on the period page', () => {
   });
 
   it('the sections of a group stand moved in under its heading, with a line down the group', () => {
-    expect(kader).toContain('{waarde.inLijst.has(BOVENAAN) && item(BOVENAAN)}');
+    expect(kader).toContain('{BOVEN.filter((k) => waarde.inLijst.has(k)).map((k) => item(k))}');
     expect(kader).toContain('<div className="ml-4 pl-1.5 border-l-2 border-neutral-300">{items.map((k) => item(k))}</div>');
   });
 });
@@ -288,7 +297,8 @@ describe('the list of sections in one place (2.7.0)', () => {
     expect(o.vooraf).toEqual({ titel: 'Rooster vooraf invullen', hint: undefined, zichtbaar: true });
     expect(o.personeel).toEqual({ titel: 'Status voorkeuren', hint: '15 personen · 3 bevestigd, 2 bezig, 10 niet begonnen', zichtbaar: true });
     expect(o.personeelbeheren).toEqual({ titel: 'Personeel beheren', zichtbaar: true });
-    expect(o.export.hint).toBe('uitnodigingen, herinneringen, statusrapport, voorkeurenoverzicht, wijzigingsgeschiedenis, mail');
+    expect(o.versturen).toEqual({ titel: 'Versturen', hint: 'uitnodigingen en herinneringen', zichtbaar: true });
+    expect(o.downloads).toEqual({ titel: 'Downloads', hint: 'statusrapport, voorkeuren, rooster, geschiedenis', zichtbaar: true });
     expect(o.links.zichtbaar).toBe(false);
     expect(o.voorstellen.zichtbaar).toBe(false);
     expect(o.rooster).toEqual({ titel: 'Dienstrooster (nog niet ingevuld)', zichtbaar: true });
@@ -299,7 +309,13 @@ describe('the list of sections in one place (2.7.0)', () => {
     expect(o.periode.hint).toBe('gegenereerd · 2 meldingen');
     expect(o.importcorrecties.hint).toBe('alleen vóór het genereren');
     expect(o.vooraf).toEqual({ titel: 'Lege diensten aanvullen', hint: '2 diensten nog niet ingevuld', zichtbaar: true });
-    expect(o.export.hint?.endsWith('mailinstellingen')).toBe(true);
+    // The beheerder alone imports preferences, and only before generating (PreferencesImportButton);
+    // Mailinstellingen left the period (2.13.0).
+    expect(o.downloads.hint).toBe('statusrapport, voorkeuren, rooster, geschiedenis');
+    for (const status of ['CONCEPT', 'OPEN', 'GESLOTEN']) {
+      expect(periodeOnderdelen({ ...basis, status, beheerder: true }).downloads.hint, status).toBe('statusrapport, voorkeuren, rooster, geschiedenis, voorkeuren importeren');
+    }
+    expect(JSON.stringify(o)).not.toContain('mailinstellingen');
     expect(o.links).toEqual({ titel: 'Persoonlijke links', hint: 'uitgegeven links en intrekken', zichtbaar: true });
     expect(o.voorstellen).toEqual({ titel: 'Voorstellen voor herverdeling', hint: '3 voorstellen', zichtbaar: true });
     expect(o.rooster.titel).toBe('Dienstrooster (automatisch ingevuld)');
@@ -315,7 +331,7 @@ describe('the list of sections in one place (2.7.0)', () => {
   it('before the period opens only what can be done then', () => {
     const o = periodeOnderdelen({ ...basis, status: 'CONCEPT', statusTekst: 'Concept' });
     for (const k of ['importcorrecties', 'overloop', 'vooraf', 'rooster'] as const) expect(o[k].zichtbaar, k).toBe(false);
-    for (const k of ['periode', 'personeel', 'personeelbeheren', 'export'] as const) expect(o[k].zichtbaar, k).toBe(true);
+    for (const k of ['periode', 'personeel', 'personeelbeheren', 'versturen', 'downloads'] as const) expect(o[k].zichtbaar, k).toBe(true);
   });
 
   it('Voorstellen is mounted to count before the list shows it, and goes once there is nothing to suggest', () => {

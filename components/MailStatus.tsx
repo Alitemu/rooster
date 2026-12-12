@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * What a planner sees of the mail under Exporteren & communicatie: whether
+ * What a planner sees of the mail under Versturen (Exporteren & communicatie until 2.13.0): whether
  * it goes out and where the verzendlijst goes. Only the beheerder sets it
  * up (components/MailSettingsDialog.tsx; the planner's choice in 0.87.0,
  * as on the AIOS's page): it is the Gmail account both diensten send from.

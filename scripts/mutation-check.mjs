@@ -8238,7 +8238,7 @@ const MUTATIONS = [
   {
     name: "1.9.0: the period page opens on the preferences when Volgende stap points at the invitations",
     file: "lib/periodeIndeling.ts",
-    find: "    case 'uitnodigingen':\n    case 'herinneringen':\n      return 'export';",
+    find: "    case 'uitnodigingen':\n    case 'herinneringen':\n      return 'versturen';",
     replace: "    case 'uitnodigingen':\n    case 'herinneringen':\n      return 'personeel';",
     tests: ["lib/periodeIndeling"],
   },
@@ -9219,6 +9219,41 @@ const MUTATIONS = [
     find: "      if (verplaatst.includes(t) && (ergens(t)",
     replace: "      if ((ergens(t)",
     tests: ["scripts/indelingBehoud"],
+  },
+  {
+    name: "2.13.0: the roster no longer stands on top of the list",
+    file: "lib/periodeIndeling.ts",
+    find: "export const BOVEN: readonly OnderdeelSleutel[] = [BOVENAAN, 'rooster', 'voorstellen'];",
+    replace: "export const BOVEN: readonly OnderdeelSleutel[] = [BOVENAAN];",
+    tests: ["lib/periodeIndeling"],
+  },
+  {
+    name: "2.13.0: Versturen and Downloads one section again",
+    file: "lib/periodeIndeling.ts",
+    find: "  { naam: 'Delen', onderdelen: ['versturen', 'downloads'] },",
+    replace: "  { naam: 'Delen', onderdelen: ['versturen'] },",
+    tests: ["lib/periodeIndeling"],
+  },
+  {
+    name: "2.13.0: the list shows only the period on top",
+    file: "components/PeriodeOnderdelen.tsx",
+    find: "      {BOVEN.filter((k) => waarde.inLijst.has(k)).map((k) => item(k))}",
+    replace: "      {BOVEN.slice(0, 1).filter((k) => waarde.inLijst.has(k)).map((k) => item(k))}",
+    tests: ["lib/periodeIndeling"],
+  },
+  {
+    name: "2.13.0: Downloads names the import also after generating",
+    file: "lib/periodeIndeling.ts",
+    find: "${i.beheerder && !['GEGENEREERD', 'GEPUBLICEERD'].includes(i.status) ? ', voorkeuren importeren' : ''}",
+    replace: "${i.beheerder ? ', voorkeuren importeren' : ''}",
+    tests: ["lib/periodeIndeling"],
+  },
+  {
+    name: "2.13.0: a bookmark to Exporteren & communicatie opens nothing",
+    file: "lib/periodeIndeling.ts",
+    find: "  if (OUD_ADRES[adres]) return OUD_ADRES[adres];",
+    replace: "",
+    tests: ["lib/periodeIndeling"],
   },
 ];
 

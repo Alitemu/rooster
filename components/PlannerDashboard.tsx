@@ -149,8 +149,8 @@ type SectionKey = OnderdeelSleutel;
 
 /** Where each next step is on the page (lib/volgendeStap.ts): the section to open first, and the button to go to. */
 const STAP_PLEK: Record<StapDoel, { sectie?: SectionKey; element: string }> = {
-  uitnodigingen: { sectie: 'export', element: 'knop-uitnodigingen' },
-  herinneringen: { sectie: 'export', element: 'knop-herinneringen' },
+  uitnodigingen: { sectie: 'versturen', element: 'knop-uitnodigingen' },
+  herinneringen: { sectie: 'versturen', element: 'knop-herinneringen' },
   // No section of its own: a button that changes the status. The accordion has them above the sections
   // (sluiten in the page's header, app/planner/period/[id]/page.tsx), the new layout in the section
   // "Periode" (onderdeelVanStap, lib/periodeIndeling.ts).
@@ -1354,7 +1354,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
         </div>
       </Section>
 
-      <Section sleutel="export">
+      <Section sleutel="versturen">
         <div className="flex gap-3 flex-wrap">
           <button
             onClick={() => {
@@ -1383,14 +1383,29 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
               📧 Deadlineherinnering versturen
             </button>
           )}
-          {beheerder && (
-            <button
-              onClick={() => setMailSettingsOpen(true)}
-              className="px-4 py-2 rounded font-medium bg-neutral-200 text-neutral-900 hover:bg-neutral-300 transition-colors"
-            >
-              ⚙️ Mailinstellingen
-            </button>
+          {/* 2.10.0: "Definitief maken" mails it already; this sends it again, to the roosterbureau alone. */}
+          {dashboard.status === 'GEPUBLICEERD' && dashboard.definitief_op && (
+            <RoosterbureauVersturen periodId={periodId} verzendlijstAan={verzendlijstAan} />
           )}
+        </div>
+        {!beheerder && (
+          <div className="mt-4">
+            <MailStatus refreshKey={`${mailSettingsKey}|${exportDialogOpen}`} />
+          </div>
+        )}
+        <div className="mt-4">
+          {/* Reloaded after a new deadline, a submission or closing the
+              export dialog (a reminder sent by hand moves people out of
+              the next automatic one). */}
+          <AutoReminderPanel
+            periodId={periodId}
+            refreshKey={`${dashboard.deadline}|${dashboard.status}|${dashboard.submission_stats.confirmed}|${dashboard.submission_stats.in_progress}|${exportDialogOpen}|${mailSettingsKey}`}
+          />
+        </div>
+      </Section>
+
+      <Section sleutel="downloads">
+        <div className="flex gap-3 flex-wrap">
           <a
             href={withBasePath(`/api/exports/status-report/${periodId}`)}
             className="px-4 py-2 rounded font-medium bg-neutral-200 text-neutral-900 hover:bg-neutral-300 transition-colors"
@@ -1417,10 +1432,6 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
               📅 Rooster downloaden (Excel)
             </a>
           )}
-          {/* 2.10.0: "Definitief maken" mails it already; this sends it again, to the roosterbureau alone. */}
-          {dashboard.status === 'GEPUBLICEERD' && dashboard.definitief_op && (
-            <RoosterbureauVersturen periodId={periodId} verzendlijstAan={verzendlijstAan} />
-          )}
           {/* Also in the dialog behind "Uitnodigingen en herinneringen", where nobody looked for it (audit 1.2.2). */}
           <a
             href={withBasePath(`/api/exports/audit-trail/${periodId}`)}
@@ -1428,20 +1439,6 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
           >
             📄 Wijzigingsgeschiedenis downloaden (Excel)
           </a>
-        </div>
-        {!beheerder && (
-          <div className="mt-4">
-            <MailStatus refreshKey={`${mailSettingsKey}|${exportDialogOpen}`} />
-          </div>
-        )}
-        <div className="mt-4">
-          {/* Reloaded after a new deadline, a submission or closing the
-              export dialog (a reminder sent by hand moves people out of
-              the next automatic one). */}
-          <AutoReminderPanel
-            periodId={periodId}
-            refreshKey={`${dashboard.deadline}|${dashboard.status}|${dashboard.submission_stats.confirmed}|${dashboard.submission_stats.in_progress}|${exportDialogOpen}|${mailSettingsKey}`}
-          />
         </div>
       </Section>
 

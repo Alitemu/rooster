@@ -63,7 +63,7 @@ test('checking and applying say the same number, and the list says it shows a pa
   await loginAsAdmin(page);
   await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);
   await page.waitForLoadState('networkidle');
-  await openOnderdeel(page, 'Exporteren & communicatie');
+  await openOnderdeel(page, 'Downloads');
   await page.getByRole('button', { name: /Voorkeuren importeren/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Voorkeuren importeren' });
 

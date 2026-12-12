@@ -115,7 +115,7 @@ dus er gaat niets echt weg.
   correctie in de lijst, in woorden ("1 avonddienst minder"). Na het genereren
   heeft die persoon zoveel diensten meer of minder. Is het rooster al
   gegenereerd, dan zegt de sectie dat het niet meer kan en waarom.
-- [ ] **C4.** *Exporteren & communicatie* en dan *Uitnodigingen en
+- [ ] **C4.** *Versturen* en dan *Uitnodigingen en
   herinneringen*: download de uitnodigingen. Je ziet: een bestand met per
   persoon een link.
 - [ ] **C5.** Open een link als medewerker (privévenster). Geef voorkeuren op:
@@ -307,7 +307,7 @@ overslaan:
   *Toon links*: de oude link voor het rooster is *Vervangen door een nieuwere link*,
   een link uit een mail over ruilen werkt nog. De medewerker die in de app zat, is
   niet uitgelogd. Onder de link in de mail staat dat oudere links vervallen.
-- [ ] **F2a.** Download bij *Exporteren & communicatie* de wijzigingsgeschiedenis
+- [ ] **F2a.** Download bij *Downloads* de wijzigingsgeschiedenis
   nadat je de deadline hebt aangepast. Je ziet: een tweede tabblad *Periode en
   instellingen* met die wijziging, de oude en de nieuwe deadline en je codenaam.
 - [ ] **F3.** *Intrekken* vraagt eerst om bevestiging. Annuleren verandert

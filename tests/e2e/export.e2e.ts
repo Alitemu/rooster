@@ -10,7 +10,7 @@ import { createTestPeriod, cleanupTestData, loginAsPlanner, getBaseUrl, openOnde
  * can send.
  */
 
-test.describe('Exporteren & communicatie', () => {
+test.describe('Versturen en Downloads (Exporteren & communicatie tot 2.13.0)', () => {
   let testData: ReturnType<typeof createTestPeriod>;
   test.beforeAll(() => {
     testData = createTestPeriod('OPEN');
@@ -23,7 +23,7 @@ test.describe('Exporteren & communicatie', () => {
     await loginAsPlanner(page);
     await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);
     await page.waitForLoadState('networkidle');
-    await openOnderdeel(page, 'Exporteren & communicatie');
+    await openOnderdeel(page, 'Versturen');
     await page.getByRole('button', { name: /Uitnodigingen en herinneringen/ }).click();
     return page.getByRole('dialog', { name: 'Exporteren' });
   };
@@ -38,11 +38,11 @@ test.describe('Exporteren & communicatie', () => {
   });
 
   // 1.3.0 (audit 1.2.2): the download stood only in the dialog behind "Uitnodigingen en herinneringen".
-  test('de wijzigingsgeschiedenis staat ook direct in de sectie en downloadt een Excel-bestand', async ({ page }) => {
+  test('de wijzigingsgeschiedenis staat ook direct bij Downloads en downloadt een Excel-bestand', async ({ page }) => {
     await loginAsPlanner(page);
     await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);
     await page.waitForLoadState('networkidle');
-    await openOnderdeel(page, 'Exporteren & communicatie');
+    await openOnderdeel(page, 'Downloads');
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('link', { name: 'Wijzigingsgeschiedenis downloaden (Excel)' }).click(),
@@ -69,7 +69,7 @@ test.describe('Exporteren & communicatie', () => {
     await loginAsPlanner(page);
     await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);
     await page.waitForLoadState('networkidle');
-    await openOnderdeel(page, 'Exporteren & communicatie');
+    await openOnderdeel(page, 'Versturen');
     await expect(page.getByRole('button', { name: /Deadlineherinnering versturen/ })).toBeDisabled();
     await openOnderdeel(page, 'Status voorkeuren');
     await expect(page.getByRole('button', { name: /Herinnering sturen aan iedereen/ })).toBeDisabled();
@@ -85,7 +85,7 @@ test.describe('Exporteren & communicatie', () => {
     await loginAsPlanner(page);
     await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);
     await page.waitForLoadState('networkidle');
-    await openOnderdeel(page, 'Exporteren & communicatie');
+    await openOnderdeel(page, 'Versturen');
     const panel = page.getByTestId('auto-herinneringen');
     await expect(panel).toContainText('Automatische herinneringen');
     await expect(panel).toContainText('versturen is nog niet ingesteld');

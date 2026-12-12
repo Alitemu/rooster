@@ -7,7 +7,8 @@ diensten, elk met een eigen Excel-bestand.** Elke bijlage zegt in het veld
 `dienst` van wie ze is (`ACHTERWACHT` of `AIOS`), en de stroom leest dan het
 bestand van die dienst. Zo gaat het:
 
-1. In Dienstrooster kies je bij **Exporteren & communicatie** voor
+1. In Dienstrooster kies je bij **Versturen** (bij de AIOS: **Exporteren &
+   communicatie**) voor
    *Uitnodigingen versturen* of *Herinneringen versturen*. Herinneringen kun
    je aan iedereen tegelijk sturen of per persoon.
 2. De server maakt voor iedereen een nieuwe persoonlijke link aan en mailt
@@ -147,7 +148,8 @@ een periode open staat:
 - Stond de server uit op het moment zelf, dan gaat de herinnering alsnog als
   hij binnen 12 uur weer draait. Anders wordt dat moment overgeslagen.
 
-Op de periodepagina, onder *Exporteren & communicatie*, zie je wanneer de
+Op de periodepagina, onder *Versturen* (bij de AIOS onder *Exporteren &
+communicatie*), zie je wanneer de
 volgende herinnering gaat en naar hoeveel mensen. Daar kun je ze voor een
 periode ook pauzeren. Elk bericht heeft een veld `soort` (bijvoorbeeld
 `HERINNERING` of `LAATSTE_HERINNERING`), voor als je de stroom per soort iets
@@ -275,8 +277,7 @@ voor deze manier van versturen.
 
 ## Stap 2. Het account instellen in Dienstrooster
 
-Open een periode en klik onder *Exporteren & communicatie* op
-**Mailinstellingen**. Vul in:
+Log in als beheerder en klik op de startpagina op **Mailinstellingen**. Vul in:
 
 - **Gmail-adres**: het account uit stap 1. De app werkt alleen met Gmail.
 - **App-wachtwoord**: de 16 letters uit stap 1, met of zonder spaties.

@@ -55,7 +55,8 @@ test('a list on the left, one section on the right, an address per section and t
   // Opens where the work is: before closing, the preferences.
   await expect(lijst(page).getByRole('link', { name: /^Status voorkeuren/ })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('onderdeel-status-voorkeuren')).toBeVisible();
-  for (const groep of ['Voorbereiden', 'Deelnemers', 'Communicatie', 'Rooster']) await expect(lijst(page).getByText(groep, { exact: true })).toBeVisible();
+  for (const groep of ['Deelnemers', 'Instellen', 'Delen']) await expect(lijst(page).getByText(groep, { exact: true })).toBeVisible();
+  for (const weg of ['Voorbereiden', 'Communicatie']) await expect(lijst(page).getByText(weg, { exact: true })).toHaveCount(0);
   // No accordion in the new layout.
   await expect(page.locator('h2 button[aria-expanded]')).toHaveCount(0);
 
@@ -66,8 +67,10 @@ test('a list on the left, one section on the right, an address per section and t
   expect(lijstVak.x).toBe(0);
   expect(Math.abs(lijstVak.y - (balk.y + balk.height))).toBeLessThanOrEqual(1);
   expect((await sectie(page).boundingBox())!.y).toBeLessThan(260);
-  // "Periode" on top, under no heading; the sections of a group moved in under theirs.
+  // "Periode" and its roster on top, under no heading (2.13.0); the sections of a group moved in under theirs.
   await expect(lijst(page).getByRole('link').first()).toHaveText(/^Periode/);
+  await expect(lijst(page).getByRole('link').nth(1)).toHaveText(/^Dienstrooster/);
+  expect((await lijst(page).getByRole('link', { name: /^Dienstrooster/ }).boundingBox())!.x).toBe((await lijst(page).getByRole('link', { name: /^Periode/ }).boundingBox())!.x);
   const periodeX = (await lijst(page).getByRole('link', { name: /^Periode/ }).boundingBox())!.x;
   expect((await lijst(page).getByRole('link', { name: /^Status voorkeuren/ }).boundingBox())!.x).toBeGreaterThanOrEqual(periodeX + 16);
 
@@ -83,8 +86,13 @@ test('a list on the left, one section on the right, an address per section and t
 
   await lijst(page).getByRole('link', { name: /^Personeel beheren/ }).click();
   await expect(page).toHaveURL(/onderdeel=personeel-beheren/);
-  await lijst(page).getByRole('link', { name: /^Exporteren & communicatie/ }).click();
-  await expect(page.getByTestId('onderdeel-exporteren')).toBeVisible();
+  await lijst(page).getByRole('link', { name: /^Versturen/ }).click();
+  await expect(page.getByTestId('onderdeel-versturen')).toBeVisible();
+  await expect(page).toHaveURL(/onderdeel=versturen/);
+  await lijst(page).getByRole('link', { name: /^Downloads/ }).click();
+  await expect(page.getByTestId('onderdeel-downloads')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('onderdeel-versturen')).toBeVisible();
   await page.goBack();
   await expect(page.getByTestId('onderdeel-personeel-beheren')).toBeVisible();
 
@@ -182,7 +190,7 @@ test('on a phone the page opens on a section, with the button of the list in the
   // The menu: "Periode", the groups and the sections, the one on screen marked and in focus.
   await menuKnop(page).click();
   await expect(menuKnop(page)).toHaveAttribute('aria-expanded', 'true');
-  for (const groep of ['Voorbereiden', 'Deelnemers', 'Communicatie', 'Rooster']) await expect(lijst(page).getByText(groep, { exact: true })).toBeVisible();
+  for (const groep of ['Deelnemers', 'Instellen', 'Delen']) await expect(lijst(page).getByText(groep, { exact: true })).toBeVisible();
   await expect(lijst(page).getByRole('link').first()).toHaveText(/^Periode/);
   await expect(lijst(page).getByRole('link', { name: /^Status voorkeuren/ })).toHaveAttribute('aria-current', 'page');
   await expect(lijst(page).getByRole('link', { name: /^Status voorkeuren/ })).toBeFocused();

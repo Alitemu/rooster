@@ -254,7 +254,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
                 <div className="p-4 rounded-lg bg-amber-50 border border-amber-200" data-testid="roosterbureau-resultaat">
                   <p className="text-sm text-amber-900">{roosterbureau.melding}</p>
                   <p className="text-sm text-amber-900 mt-1">
-                    Stuur het later opnieuw met de knop Naar het roosterbureau sturen bij Exporteren &amp; communicatie.
+                    Stuur het later opnieuw met de knop Naar het roosterbureau sturen bij Versturen.
                   </p>
                 </div>
               )}

@@ -1751,7 +1751,7 @@ export function SetupWizard({ period, onComplete }: Props) {
 
             <p className="text-sm text-neutral-600 italic">
               Zodra je de periode opent, kan het personeel voorkeuren indienen. De uitnodigingen
-              verstuur je daarna zelf, bij Exporteren &amp; communicatie op de periodepagina.
+              verstuur je daarna zelf, bij Versturen op de periodepagina.
             </p>
           </div>
         )}

@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
-import { ADRES, BOVENAAN, GROEPEN, type OnderdeelSleutel } from '@/lib/periodeIndeling';
+import { ADRES, BOVEN, GROEPEN, type OnderdeelSleutel } from '@/lib/periodeIndeling';
 import { InPlek } from './InPlek';
 
 export interface OnderdelenWaarde {
@@ -55,7 +55,7 @@ const gewoneKlik = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey
 
 /**
  * The sections: the list all the way left on a wide screen, the menu behind the button in the blue bar on
- * a narrow one. "Periode" on top under no heading; the sections of a group moved in under its heading
+ * a narrow one. "Periode" and its roster on top under no heading (2.13.0); the sections of a group moved in under its heading
  * with a thin line down the group (1.12.0, the planner's choice out of three sketches), so the headings
  * read as headings and it shows what belongs to each.
  */
@@ -85,7 +85,7 @@ function OnderdelenLijst({ waarde, naKeuze }: { waarde: OnderdelenWaarde; naKeuz
   };
   return (
     <>
-      {waarde.inLijst.has(BOVENAAN) && item(BOVENAAN)}
+      {BOVEN.filter((k) => waarde.inLijst.has(k)).map((k) => item(k))}
       {GROEPEN.map((groep) => {
         const items = groep.onderdelen.filter((k) => waarde.inLijst.has(k));
         if (items.length === 0) return null;
