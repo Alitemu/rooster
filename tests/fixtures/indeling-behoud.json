@@ -1,0 +1,2868 @@
+{
+ "planner": {
+  "#. Bevestigen": [
+   "wizard"
+  ],
+  "#. Correcties": [
+   "wizard"
+  ],
+  "#. Periode": [
+   "wizard"
+  ],
+  "#. Personeel": [
+   "wizard"
+  ],
+  "#. Saldi": [
+   "wizard"
+  ],
+  "#. Venster": [
+   "wizard"
+  ],
+  "#. Verdeling": [
+   "wizard"
+  ],
+  "Aanmaken en instellen": [
+   "start-open"
+  ],
+  "Accounts beheren": [
+   "accounts",
+   "start",
+   "start-open"
+  ],
+  "Actief": [
+   "personeel"
+  ],
+  "Acties": [
+   "accounts",
+   "eerdere-toewijzingen",
+   "personeel",
+   "start",
+   "start-open"
+  ],
+  "Annuleren": [
+   "start-open"
+  ],
+  "Automatisch afleiden uit vorige periode": [
+   "eerdere-toewijzingen"
+  ],
+  "Back-up": [
+   "start",
+   "start-open"
+  ],
+  "Back-up openen": [
+   "start",
+   "start-open"
+  ],
+  "Bekijken": [
+   "start",
+   "start-open"
+  ],
+  "Bewerken": [
+   "personeel"
+  ],
+  "Bron": [
+   "eerdere-toewijzingen"
+  ],
+  "COMMUNICATIE": [
+   "eerdere-toewijzingen",
+   "lege-diensten"
+  ],
+  "Codenaam": [
+   "accounts",
+   "personeel"
+  ],
+  "Codenaam van Persoon-# wijzigen": [
+   "personeel"
+  ],
+  "Codenaam van «codenaam» wijzigen": [
+   "personeel"
+  ],
+  "Codenaam wijzigen": [
+   "personeel"
+  ],
+  "DEELNEMERS": [
+   "eerdere-toewijzingen",
+   "lege-diensten"
+  ],
+  "Data": [
+   "start",
+   "start-open"
+  ],
+  "Datum": [
+   "eerdere-toewijzingen"
+  ],
+  "Deadline voorkeuren": [
+   "start-open",
+   "wizard"
+  ],
+  "Deelnamefactor": [
+   "personeel"
+  ],
+  "Dienst": [
+   "accounts",
+   "eerdere-toewijzingen"
+  ],
+  "Dienstrooster": [
+   "accounts",
+   "eerdere-toewijzingen",
+   "lege-diensten",
+   "personeel",
+   "start",
+   "start-open",
+   "wizard"
+  ],
+  "Dienstrooster (automatisch ingevuld)": [
+   "lege-diensten"
+  ],
+  "Dienstrooster (handmatig deels ingevuld)": [
+   "eerdere-toewijzingen"
+  ],
+  "Een collega die niet de hele periode in dienst is": [
+   "personeel"
+  ],
+  "Eerdere toewijzingen": [
+   "eerdere-toewijzingen",
+   "lege-diensten"
+  ],
+  "Eerdere toewijzingen bevestigen": [
+   "eerdere-toewijzingen"
+  ],
+  "Einddatum": [
+   "start-open",
+   "wizard"
+  ],
+  "Exporteren & communicatie": [
+   "eerdere-toewijzingen",
+   "lege-diensten"
+  ],
+  "Geldig tot": [
+   "personeel"
+  ],
+  "Geldig vanaf": [
+   "personeel"
+  ],
+  "Import en correcties": [
+   "eerdere-toewijzingen",
+   "lege-diensten"
+  ],
+  "Instellen vervolgen": [
+   "start",
+   "start-open"
+  ],
+  "Lege diensten aanvullen": [
+   "lege-diensten"
+  ],
+  "Maak er een": [
+   "accounts"
+  ],
+  "Mailinstellingen": [
+   "start",
+   "start-open"
+  ],
+  "Naam": [
+   "personeel",
+   "start",
+   "start-open"
+  ],
+  "Naam periode": [
+   "start-open",
+   "wizard"
+  ],
+  "Naam wijzigen": [
+   "start",
+   "start-open"
+  ],
+  "Nieuwe periode": [
+   "start"
+  ],
+  "Nieuwe periode aanmaken": [
+   "start-open"
+  ],
+  "Openen": [
+   "start",
+   "start-open"
+  ],
+  "Periode": [
+   "eerdere-toewijzingen",
+   "lege-diensten"
+  ],
+  "Periode en deadline": [
+   "wizard"
+  ],
+  "Periode instellen": [
+   "wizard"
+  ],
+  "Periodes": [
+   "accounts",
+   "start",
+   "start-open"
+  ],
+  "Personeel": [
+   "start",
+   "start-open"
+  ],
+  "Personeel beheren": [
+   "eerdere-toewijzingen",
+   "lege-diensten",
+   "personeel",
+   "start",
+   "start-open"
+  ],
+  "Persoonlijke links": [
+   "eerdere-toewijzingen",
+   "lege-diensten"
+  ],
+  "Pool": [
+   "start-open"
+  ],
+  "Prullenbak": [
+   "start",
+   "start-open"
+  ],
+  "ROOSTER": [
+   "eerdere-toewijzingen",
+   "lege-diensten"
+  ],
+  "Rol": [
+   "accounts"
+  ],
+  "Rooster vooraf invullen": [
+   "eerdere-toewijzingen"
+  ],
+  "Sjabloon downloaden (Excel)": [
+   "eerdere-toewijzingen"
+  ],
+  "Startdatum": [
+   "start-open",
+   "wizard"
+  ],
+  "Status": [
+   "accounts",
+   "start",
+   "start-open"
+  ],
+  "Status voorkeuren": [
+   "eerdere-toewijzingen",
+   "lege-diensten"
+  ],
+  "Terug": [
+   "wizard"
+  ],
+  "Terug naar periode": [
+   "lege-diensten"
+  ],
+  "Tijdelijk wachtwoord": [
+   "accounts"
+  ],
+  "Toegewezen aan": [
+   "eerdere-toewijzingen"
+  ],
+  "Toevoegen": [
+   "accounts",
+   "personeel"
+  ],
+  "Tot en met codenaam": [
+   "personeel"
+  ],
+  "Uitloggen": [
+   "start",
+   "start-open"
+  ],
+  "Uitschakelen": [
+   "accounts"
+  ],
+  "VOORBEREIDEN": [
+   "eerdere-toewijzingen",
+   "lege-diensten"
+  ],
+  "Van codenaam": [
+   "personeel"
+  ],
+  "Verwijderen": [
+   "personeel",
+   "start",
+   "start-open"
+  ],
+  "Voeg de reeks toe": [
+   "personeel"
+  ],
+  "Volgende": [
+   "wizard"
+  ],
+  "Vorige": [
+   "eerdere-toewijzingen",
+   "personeel"
+  ],
+  "Wachtwoord resetten": [
+   "accounts"
+  ],
+  "Wachtwoord wijzigen": [
+   "start",
+   "start-open"
+  ],
+  "Week": [
+   "eerdere-toewijzingen"
+  ]
+ },
+ "planner-concept": {
+  "Acties": [
+   "achterwacht-concept",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Alle links van «codenaam» intrekken": [
+   "achterwacht-concept-persoonlijke-links"
+  ],
+  "Alles intrekken": [
+   "achterwacht-concept-persoonlijke-links"
+  ],
+  "COMMUNICATIE": [
+   "achterwacht-concept",
+   "achterwacht-concept-exporteren",
+   "achterwacht-concept-periode",
+   "achterwacht-concept-personeel-beheren",
+   "achterwacht-concept-persoonlijke-links",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "DEELNEMERS": [
+   "achterwacht-concept",
+   "achterwacht-concept-exporteren",
+   "achterwacht-concept-periode",
+   "achterwacht-concept-personeel-beheren",
+   "achterwacht-concept-persoonlijke-links",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Deeltijd": [
+   "achterwacht-concept",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Deeltijd gecontroleerd": [
+   "achterwacht-concept",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Dienstrooster": [
+   "achterwacht-concept",
+   "achterwacht-concept-exporteren",
+   "achterwacht-concept-periode",
+   "achterwacht-concept-personeel-beheren",
+   "achterwacht-concept-persoonlijke-links",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Exporteren & communicatie": [
+   "achterwacht-concept",
+   "achterwacht-concept-exporteren",
+   "achterwacht-concept-periode",
+   "achterwacht-concept-personeel-beheren",
+   "achterwacht-concept-persoonlijke-links",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Fellow": [
+   "achterwacht-concept",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Geblokkeerde dagen": [
+   "achterwacht-concept",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Intrekken": [
+   "achterwacht-concept-persoonlijke-links"
+  ],
+  "Mailinstellingen": [
+   "achterwacht-concept-exporteren"
+  ],
+  "Mailinstellingen openen": [
+   "achterwacht-concept-periode"
+  ],
+  "Naam": [
+   "achterwacht-concept",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Periode": [
+   "achterwacht-concept",
+   "achterwacht-concept-exporteren",
+   "achterwacht-concept-periode",
+   "achterwacht-concept-personeel-beheren",
+   "achterwacht-concept-persoonlijke-links",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Personeel beheren": [
+   "achterwacht-concept",
+   "achterwacht-concept-exporteren",
+   "achterwacht-concept-periode",
+   "achterwacht-concept-personeel-beheren",
+   "achterwacht-concept-persoonlijke-links",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Persoon-#": [
+   "achterwacht-concept",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Persoonlijke links": [
+   "achterwacht-concept",
+   "achterwacht-concept-exporteren",
+   "achterwacht-concept-periode",
+   "achterwacht-concept-personeel-beheren",
+   "achterwacht-concept-persoonlijke-links",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Rooster downloaden (Excel)": [
+   "achterwacht-concept-exporteren"
+  ],
+  "Status": [
+   "achterwacht-concept",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Status voorkeuren": [
+   "achterwacht-concept",
+   "achterwacht-concept-exporteren",
+   "achterwacht-concept-periode",
+   "achterwacht-concept-personeel-beheren",
+   "achterwacht-concept-persoonlijke-links",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Statusrapport downloaden": [
+   "achterwacht-concept-exporteren"
+  ],
+  "Streefbereik": [
+   "achterwacht-concept",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "Toon de links van «codenaam»": [
+   "achterwacht-concept-persoonlijke-links"
+  ],
+  "Toon links": [
+   "achterwacht-concept-persoonlijke-links"
+  ],
+  "Uitnodigingen en herinneringen": [
+   "achterwacht-concept-exporteren"
+  ],
+  "Voorkeuren importeren": [
+   "achterwacht-concept-exporteren"
+  ],
+  "Voorkeurenoverzicht downloaden (Excel)": [
+   "achterwacht-concept-exporteren"
+  ],
+  "Wijzigingsgeschiedenis downloaden (Excel)": [
+   "achterwacht-concept-exporteren"
+  ],
+  "instelwizard": [
+   "achterwacht-concept-periode"
+  ],
+  "«codenaam»": [
+   "achterwacht-concept",
+   "achterwacht-concept-status-voorkeuren"
+  ],
+  "«periode»": [
+   "achterwacht-concept",
+   "achterwacht-concept-exporteren",
+   "achterwacht-concept-periode",
+   "achterwacht-concept-personeel-beheren",
+   "achterwacht-concept-persoonlijke-links",
+   "achterwacht-concept-status-voorkeuren"
+  ]
+ },
+ "planner-open": {
+  "Aanpassen": [
+   "achterwacht-open-periode"
+  ],
+  "Aantal": [
+   "achterwacht-open-import-en-correcties"
+  ],
+  "Acties": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-status-voorkeuren"
+  ],
+  "Alle links van «codenaam» intrekken": [
+   "achterwacht-open-persoonlijke-links"
+  ],
+  "Alles intrekken": [
+   "achterwacht-open-persoonlijke-links"
+  ],
+  "Beginsaldo importeren": [
+   "achterwacht-open-import-en-correcties"
+  ],
+  "Bron": [
+   "achterwacht-open-dienstrooster"
+  ],
+  "COMMUNICATIE": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "Correctie opslaan": [
+   "achterwacht-open-import-en-correcties"
+  ],
+  "Correctie toevoegen": [
+   "achterwacht-open-import-en-correcties"
+  ],
+  "DEELNEMERS": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "Datum": [
+   "achterwacht-open-dienstrooster"
+  ],
+  "Deadlineherinnering versturen": [
+   "achterwacht-open-exporteren"
+  ],
+  "Deeltijd": [
+   "achterwacht-open",
+   "achterwacht-open-status-voorkeuren"
+  ],
+  "Deeltijd gecontroleerd": [
+   "achterwacht-open",
+   "achterwacht-open-status-voorkeuren"
+  ],
+  "Dienstdoende": [
+   "achterwacht-open-dienstrooster"
+  ],
+  "Dienstrooster": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "Dienstrooster (handmatig deels ingevuld)": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "Diensttype": [
+   "achterwacht-open-dienstrooster"
+  ],
+  "Eerdere toewijzingen": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "Exporteren & communicatie": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "Fellow": [
+   "achterwacht-open",
+   "achterwacht-open-status-voorkeuren"
+  ],
+  "Geblokkeerde dagen": [
+   "achterwacht-open",
+   "achterwacht-open-status-voorkeuren"
+  ],
+  "Herinnering sturen": [
+   "achterwacht-open",
+   "achterwacht-open-status-voorkeuren"
+  ],
+  "Herinnering sturen aan iedereen die nog niet heeft ingediend (#)": [
+   "achterwacht-open",
+   "achterwacht-open-status-voorkeuren"
+  ],
+  "Import en correcties": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "Intrekken": [
+   "achterwacht-open-persoonlijke-links"
+  ],
+  "Kalender": [
+   "achterwacht-open-dienstrooster"
+  ],
+  "Lijst": [
+   "achterwacht-open-dienstrooster"
+  ],
+  "Mailinstellingen": [
+   "achterwacht-open-exporteren"
+  ],
+  "Mailinstellingen openen": [
+   "achterwacht-open-periode"
+  ],
+  "Meer diensten": [
+   "achterwacht-open-import-en-correcties"
+  ],
+  "Minder diensten": [
+   "achterwacht-open-import-en-correcties"
+  ],
+  "Naam": [
+   "achterwacht-open",
+   "achterwacht-open-status-voorkeuren"
+  ],
+  "Niemand toewijzen": [
+   "achterwacht-open-dienstrooster"
+  ],
+  "Periode": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "Periode sluiten": [
+   "achterwacht-open-periode"
+  ],
+  "Personeel beheren": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "Persoon": [
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-import-en-correcties"
+  ],
+  "Persoon-#": [
+   "achterwacht-open",
+   "achterwacht-open-status-voorkeuren"
+  ],
+  "Persoonlijke links": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "ROOSTER": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "Reden": [
+   "achterwacht-open-import-en-correcties"
+  ],
+  "Rooster downloaden (Excel)": [
+   "achterwacht-open-exporteren"
+  ],
+  "Rooster vooraf invullen": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "Ruilverzoeken": [
+   "achterwacht-open-dienstrooster"
+  ],
+  "Sjabloon downloaden (Excel)": [
+   "achterwacht-open-import-en-correcties"
+  ],
+  "Status": [
+   "achterwacht-open",
+   "achterwacht-open-status-voorkeuren"
+  ],
+  "Status voorkeuren": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "Statusrapport downloaden": [
+   "achterwacht-open-exporteren"
+  ],
+  "Streefbereik": [
+   "achterwacht-open",
+   "achterwacht-open-status-voorkeuren"
+  ],
+  "Toon de links van «codenaam»": [
+   "achterwacht-open-persoonlijke-links"
+  ],
+  "Toon links": [
+   "achterwacht-open-persoonlijke-links"
+  ],
+  "Type": [
+   "achterwacht-open-import-en-correcties"
+  ],
+  "Uitnodigingen en herinneringen": [
+   "achterwacht-open-exporteren"
+  ],
+  "VOORBEREIDEN": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ],
+  "Voorkeuren importeren": [
+   "achterwacht-open-exporteren"
+  ],
+  "Voorkeurenoverzicht downloaden (Excel)": [
+   "achterwacht-open-exporteren"
+  ],
+  "Week": [
+   "achterwacht-open-dienstrooster"
+  ],
+  "Wijzigingsgeschiedenis downloaden (Excel)": [
+   "achterwacht-open-exporteren"
+  ],
+  "Wisselen": [
+   "achterwacht-open-dienstrooster"
+  ],
+  "«codenaam»": [
+   "achterwacht-open",
+   "achterwacht-open-status-voorkeuren"
+  ],
+  "«periode»": [
+   "achterwacht-open",
+   "achterwacht-open-dienstrooster",
+   "achterwacht-open-eerdere-toewijzingen",
+   "achterwacht-open-exporteren",
+   "achterwacht-open-import-en-correcties",
+   "achterwacht-open-periode",
+   "achterwacht-open-personeel-beheren",
+   "achterwacht-open-persoonlijke-links",
+   "achterwacht-open-status-voorkeuren",
+   "achterwacht-open-vooraf-invullen"
+  ]
+ },
+ "planner-gesloten": {
+  "Aantal": [
+   "achterwacht-gesloten-import-en-correcties"
+  ],
+  "Acties": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-status-voorkeuren"
+  ],
+  "Alle links van «codenaam» intrekken": [
+   "achterwacht-gesloten-persoonlijke-links"
+  ],
+  "Alles intrekken": [
+   "achterwacht-gesloten-persoonlijke-links"
+  ],
+  "Beginsaldo importeren": [
+   "achterwacht-gesloten-import-en-correcties"
+  ],
+  "Bron": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster"
+  ],
+  "COMMUNICATIE": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Correctie opslaan": [
+   "achterwacht-gesloten-import-en-correcties"
+  ],
+  "Correctie toevoegen": [
+   "achterwacht-gesloten-import-en-correcties"
+  ],
+  "DEELNEMERS": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Datum": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster"
+  ],
+  "Deeltijd": [
+   "achterwacht-gesloten-status-voorkeuren"
+  ],
+  "Deeltijd gecontroleerd": [
+   "achterwacht-gesloten-status-voorkeuren"
+  ],
+  "Dienstdoende": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster"
+  ],
+  "Dienstrooster": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Dienstrooster (handmatig deels ingevuld)": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Diensttype": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster"
+  ],
+  "Eerdere toewijzingen": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Exporteren & communicatie": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Fellow": [
+   "achterwacht-gesloten-status-voorkeuren"
+  ],
+  "Geblokkeerde dagen": [
+   "achterwacht-gesloten-status-voorkeuren"
+  ],
+  "Import en correcties": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Intrekken": [
+   "achterwacht-gesloten-persoonlijke-links"
+  ],
+  "Kalender": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster"
+  ],
+  "Lijst": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster"
+  ],
+  "Mailinstellingen": [
+   "achterwacht-gesloten-exporteren"
+  ],
+  "Mailinstellingen openen": [
+   "achterwacht-gesloten-periode"
+  ],
+  "Meer diensten": [
+   "achterwacht-gesloten-import-en-correcties"
+  ],
+  "Minder diensten": [
+   "achterwacht-gesloten-import-en-correcties"
+  ],
+  "Naam": [
+   "achterwacht-gesloten-status-voorkeuren"
+  ],
+  "Naar Rooster genereren": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Niemand toewijzen": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster"
+  ],
+  "Periode": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Personeel beheren": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Persoon": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-import-en-correcties"
+  ],
+  "Persoon-#": [
+   "achterwacht-gesloten-status-voorkeuren"
+  ],
+  "Persoonlijke links": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "ROOSTER": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Reden": [
+   "achterwacht-gesloten-import-en-correcties"
+  ],
+  "Rooster aanvullen met solver": [
+   "achterwacht-gesloten-periode"
+  ],
+  "Rooster downloaden (Excel)": [
+   "achterwacht-gesloten-exporteren"
+  ],
+  "Rooster vooraf invullen": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Ruilverzoeken": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster"
+  ],
+  "Sjabloon downloaden (Excel)": [
+   "achterwacht-gesloten-import-en-correcties"
+  ],
+  "Status": [
+   "achterwacht-gesloten-status-voorkeuren"
+  ],
+  "Status voorkeuren": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Statusrapport downloaden": [
+   "achterwacht-gesloten-exporteren"
+  ],
+  "Streefbereik": [
+   "achterwacht-gesloten-status-voorkeuren"
+  ],
+  "Terug naar open": [
+   "achterwacht-gesloten-periode"
+  ],
+  "Toon de links van «codenaam»": [
+   "achterwacht-gesloten-persoonlijke-links"
+  ],
+  "Toon links": [
+   "achterwacht-gesloten-persoonlijke-links"
+  ],
+  "Type": [
+   "achterwacht-gesloten-import-en-correcties"
+  ],
+  "Uitnodigingen en herinneringen": [
+   "achterwacht-gesloten-exporteren"
+  ],
+  "VOORBEREIDEN": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ],
+  "Voorkeuren importeren": [
+   "achterwacht-gesloten-exporteren"
+  ],
+  "Voorkeurenoverzicht downloaden (Excel)": [
+   "achterwacht-gesloten-exporteren"
+  ],
+  "Week": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster"
+  ],
+  "Wijzigingsgeschiedenis downloaden (Excel)": [
+   "achterwacht-gesloten-exporteren"
+  ],
+  "Wisselen": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster"
+  ],
+  "«codenaam»": [
+   "achterwacht-gesloten-status-voorkeuren"
+  ],
+  "«periode»": [
+   "achterwacht-gesloten",
+   "achterwacht-gesloten-dienstrooster",
+   "achterwacht-gesloten-eerdere-toewijzingen",
+   "achterwacht-gesloten-exporteren",
+   "achterwacht-gesloten-import-en-correcties",
+   "achterwacht-gesloten-periode",
+   "achterwacht-gesloten-personeel-beheren",
+   "achterwacht-gesloten-persoonlijke-links",
+   "achterwacht-gesloten-status-voorkeuren",
+   "achterwacht-gesloten-vooraf-invullen"
+  ]
+ },
+ "planner-gegenereerd": {
+  "Acties": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-status-voorkeuren"
+  ],
+  "Alle links van «codenaam» intrekken": [
+   "achterwacht-gegenereerd-persoonlijke-links"
+  ],
+  "Alles intrekken": [
+   "achterwacht-gegenereerd-persoonlijke-links"
+  ],
+  "Beginsaldo importeren": [
+   "achterwacht-gegenereerd-import-en-correcties"
+  ],
+  "Bron": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster"
+  ],
+  "COMMUNICATIE": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Correctie toevoegen": [
+   "achterwacht-gegenereerd-import-en-correcties"
+  ],
+  "DEELNEMERS": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Datum": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster"
+  ],
+  "Deeltijd": [
+   "achterwacht-gegenereerd-status-voorkeuren"
+  ],
+  "Deeltijd gecontroleerd": [
+   "achterwacht-gegenereerd-status-voorkeuren"
+  ],
+  "Dienstdoende": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster"
+  ],
+  "Dienstrooster": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Dienstrooster (automatisch ingevuld)": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Diensttype": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster"
+  ],
+  "Eerdere toewijzingen": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Exporteren & communicatie": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Fellow": [
+   "achterwacht-gegenereerd-status-voorkeuren"
+  ],
+  "Geblokkeerde dagen": [
+   "achterwacht-gegenereerd-status-voorkeuren"
+  ],
+  "Import en correcties": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Intrekken": [
+   "achterwacht-gegenereerd-persoonlijke-links"
+  ],
+  "Kalender": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster"
+  ],
+  "Lege diensten aanvullen": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Lijst": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster"
+  ],
+  "Mailinstellingen": [
+   "achterwacht-gegenereerd-exporteren"
+  ],
+  "Mailinstellingen openen": [
+   "achterwacht-gegenereerd-periode"
+  ],
+  "Naam": [
+   "achterwacht-gegenereerd-status-voorkeuren"
+  ],
+  "Naar Voorlopig publiceren": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Niemand toewijzen": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster"
+  ],
+  "Periode": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Personeel beheren": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Persoon": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster"
+  ],
+  "Persoon-#": [
+   "achterwacht-gegenereerd-status-voorkeuren"
+  ],
+  "Persoonlijke links": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "ROOSTER": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Rooster downloaden (Excel)": [
+   "achterwacht-gegenereerd-exporteren"
+  ],
+  "Rooster opnieuw genereren met solver": [
+   "achterwacht-gegenereerd-periode"
+  ],
+  "Rooster verwijderen": [
+   "achterwacht-gegenereerd-periode"
+  ],
+  "Ruilverzoeken": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster"
+  ],
+  "Sjabloon downloaden (Excel)": [
+   "achterwacht-gegenereerd-import-en-correcties"
+  ],
+  "Status": [
+   "achterwacht-gegenereerd-status-voorkeuren"
+  ],
+  "Status voorkeuren": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Statusrapport downloaden": [
+   "achterwacht-gegenereerd-exporteren"
+  ],
+  "Streefbereik": [
+   "achterwacht-gegenereerd-status-voorkeuren"
+  ],
+  "Terug naar open": [
+   "achterwacht-gegenereerd-periode"
+  ],
+  "Toon de links van «codenaam»": [
+   "achterwacht-gegenereerd-persoonlijke-links"
+  ],
+  "Toon links": [
+   "achterwacht-gegenereerd-persoonlijke-links"
+  ],
+  "Uitnodigingen en herinneringen": [
+   "achterwacht-gegenereerd-exporteren"
+  ],
+  "VOORBEREIDEN": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ],
+  "Voorkeurenoverzicht downloaden (Excel)": [
+   "achterwacht-gegenereerd-exporteren"
+  ],
+  "Voorlopig publiceren": [
+   "achterwacht-gegenereerd-periode"
+  ],
+  "Week": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster"
+  ],
+  "Wijzigingsgeschiedenis downloaden (Excel)": [
+   "achterwacht-gegenereerd-exporteren"
+  ],
+  "Wisselen": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster"
+  ],
+  "«codenaam»": [
+   "achterwacht-gegenereerd-status-voorkeuren"
+  ],
+  "«periode»": [
+   "achterwacht-gegenereerd",
+   "achterwacht-gegenereerd-dienstrooster",
+   "achterwacht-gegenereerd-eerdere-toewijzingen",
+   "achterwacht-gegenereerd-exporteren",
+   "achterwacht-gegenereerd-import-en-correcties",
+   "achterwacht-gegenereerd-periode",
+   "achterwacht-gegenereerd-personeel-beheren",
+   "achterwacht-gegenereerd-persoonlijke-links",
+   "achterwacht-gegenereerd-status-voorkeuren",
+   "achterwacht-gegenereerd-vooraf-invullen"
+  ]
+ },
+ "planner-voorlopig": {
+  "Acties": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-status-voorkeuren"
+  ],
+  "Alle links van «codenaam» intrekken": [
+   "achterwacht-voorlopig-persoonlijke-links"
+  ],
+  "Alles intrekken": [
+   "achterwacht-voorlopig-persoonlijke-links"
+  ],
+  "Beginsaldo importeren": [
+   "achterwacht-voorlopig-import-en-correcties"
+  ],
+  "Bron": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster"
+  ],
+  "COMMUNICATIE": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Correctie toevoegen": [
+   "achterwacht-voorlopig-import-en-correcties"
+  ],
+  "DEELNEMERS": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Datum": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster"
+  ],
+  "Deeltijd": [
+   "achterwacht-voorlopig-status-voorkeuren"
+  ],
+  "Deeltijd gecontroleerd": [
+   "achterwacht-voorlopig-status-voorkeuren"
+  ],
+  "Definitief maken": [
+   "achterwacht-voorlopig-periode"
+  ],
+  "Dienstdoende": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster"
+  ],
+  "Dienstrooster": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Dienstrooster (automatisch ingevuld)": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Diensttype": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster"
+  ],
+  "Eerdere toewijzingen": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Exporteren & communicatie": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Fellow": [
+   "achterwacht-voorlopig-status-voorkeuren"
+  ],
+  "Geblokkeerde dagen": [
+   "achterwacht-voorlopig-status-voorkeuren"
+  ],
+  "Import en correcties": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Intrekken": [
+   "achterwacht-voorlopig-persoonlijke-links"
+  ],
+  "Kalender": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster"
+  ],
+  "Lege diensten aanvullen": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Lijst": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster"
+  ],
+  "Mailinstellingen": [
+   "achterwacht-voorlopig-exporteren"
+  ],
+  "Mailinstellingen openen": [
+   "achterwacht-voorlopig-periode"
+  ],
+  "Naam": [
+   "achterwacht-voorlopig-status-voorkeuren"
+  ],
+  "Naar Definitief maken": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Niemand toewijzen": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster"
+  ],
+  "Periode": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Personeel beheren": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Persoon": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster"
+  ],
+  "Persoon-#": [
+   "achterwacht-voorlopig-status-voorkeuren"
+  ],
+  "Persoonlijke links": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Publicatie intrekken": [
+   "achterwacht-voorlopig-periode"
+  ],
+  "ROOSTER": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Rooster downloaden (Excel)": [
+   "achterwacht-voorlopig-exporteren"
+  ],
+  "Rooster opnieuw mailen": [
+   "achterwacht-voorlopig-periode"
+  ],
+  "Ruilverzoeken": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster"
+  ],
+  "Sjabloon downloaden (Excel)": [
+   "achterwacht-voorlopig-import-en-correcties"
+  ],
+  "Status": [
+   "achterwacht-voorlopig-status-voorkeuren"
+  ],
+  "Status voorkeuren": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Statusrapport downloaden": [
+   "achterwacht-voorlopig-exporteren"
+  ],
+  "Streefbereik": [
+   "achterwacht-voorlopig-status-voorkeuren"
+  ],
+  "Toon de links van «codenaam»": [
+   "achterwacht-voorlopig-persoonlijke-links"
+  ],
+  "Toon links": [
+   "achterwacht-voorlopig-persoonlijke-links"
+  ],
+  "Uitnodigingen en herinneringen": [
+   "achterwacht-voorlopig-exporteren"
+  ],
+  "VOORBEREIDEN": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ],
+  "Voorkeurenoverzicht downloaden (Excel)": [
+   "achterwacht-voorlopig-exporteren"
+  ],
+  "Week": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster"
+  ],
+  "Wijzigingsgeschiedenis downloaden (Excel)": [
+   "achterwacht-voorlopig-exporteren"
+  ],
+  "Wisselen": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster"
+  ],
+  "«codenaam»": [
+   "achterwacht-voorlopig-status-voorkeuren"
+  ],
+  "«periode»": [
+   "achterwacht-voorlopig",
+   "achterwacht-voorlopig-dienstrooster",
+   "achterwacht-voorlopig-eerdere-toewijzingen",
+   "achterwacht-voorlopig-exporteren",
+   "achterwacht-voorlopig-import-en-correcties",
+   "achterwacht-voorlopig-periode",
+   "achterwacht-voorlopig-personeel-beheren",
+   "achterwacht-voorlopig-persoonlijke-links",
+   "achterwacht-voorlopig-status-voorkeuren",
+   "achterwacht-voorlopig-vooraf-invullen"
+  ]
+ },
+ "planner-definitief": {
+  "Acties": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-status-voorkeuren"
+  ],
+  "Alle links van «codenaam» intrekken": [
+   "achterwacht-definitief-persoonlijke-links"
+  ],
+  "Alles intrekken": [
+   "achterwacht-definitief-persoonlijke-links"
+  ],
+  "Beginsaldo importeren": [
+   "achterwacht-definitief-import-en-correcties"
+  ],
+  "Bron": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster"
+  ],
+  "COMMUNICATIE": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Correctie toevoegen": [
+   "achterwacht-definitief-import-en-correcties"
+  ],
+  "DEELNEMERS": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Datum": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster"
+  ],
+  "Deeltijd": [
+   "achterwacht-definitief-status-voorkeuren"
+  ],
+  "Deeltijd gecontroleerd": [
+   "achterwacht-definitief-status-voorkeuren"
+  ],
+  "Dienstdoende": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster"
+  ],
+  "Dienstrooster": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Dienstrooster (automatisch ingevuld)": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Diensttype": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster"
+  ],
+  "Eerdere toewijzingen": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Exporteren & communicatie": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Fellow": [
+   "achterwacht-definitief-status-voorkeuren"
+  ],
+  "Geblokkeerde dagen": [
+   "achterwacht-definitief-status-voorkeuren"
+  ],
+  "Hele rooster versturen": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Import en correcties": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Intrekken": [
+   "achterwacht-definitief-persoonlijke-links"
+  ],
+  "Kalender": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster"
+  ],
+  "Lege diensten aanvullen": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Lijst": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster"
+  ],
+  "Mailinstellingen": [
+   "achterwacht-definitief-exporteren"
+  ],
+  "Mailinstellingen openen": [
+   "achterwacht-definitief-periode"
+  ],
+  "Naam": [
+   "achterwacht-definitief-status-voorkeuren"
+  ],
+  "Naar het roosterbureau sturen": [
+   "achterwacht-definitief-exporteren"
+  ],
+  "Niemand toewijzen": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster"
+  ],
+  "Periode": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Personeel beheren": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Persoon": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster"
+  ],
+  "Persoon-#": [
+   "achterwacht-definitief-status-voorkeuren"
+  ],
+  "Persoonlijke links": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Publicatie intrekken": [
+   "achterwacht-definitief-periode"
+  ],
+  "ROOSTER": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Rooster downloaden (Excel)": [
+   "achterwacht-definitief-exporteren"
+  ],
+  "Rooster opnieuw mailen": [
+   "achterwacht-definitief-periode"
+  ],
+  "Ruilverzoeken": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster"
+  ],
+  "Sjabloon downloaden (Excel)": [
+   "achterwacht-definitief-import-en-correcties"
+  ],
+  "Status": [
+   "achterwacht-definitief-status-voorkeuren"
+  ],
+  "Status voorkeuren": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Statusrapport downloaden": [
+   "achterwacht-definitief-exporteren"
+  ],
+  "Streefbereik": [
+   "achterwacht-definitief-status-voorkeuren"
+  ],
+  "Toon de links van «codenaam»": [
+   "achterwacht-definitief-persoonlijke-links"
+  ],
+  "Toon links": [
+   "achterwacht-definitief-persoonlijke-links"
+  ],
+  "Uitnodigingen en herinneringen": [
+   "achterwacht-definitief-exporteren"
+  ],
+  "VOORBEREIDEN": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ],
+  "Voorkeurenoverzicht downloaden (Excel)": [
+   "achterwacht-definitief-exporteren"
+  ],
+  "Week": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster"
+  ],
+  "Wijzigingsgeschiedenis downloaden (Excel)": [
+   "achterwacht-definitief-exporteren"
+  ],
+  "Wisselen": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster"
+  ],
+  "«codenaam»": [
+   "achterwacht-definitief-status-voorkeuren"
+  ],
+  "«periode»": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-dienstrooster",
+   "achterwacht-definitief-eerdere-toewijzingen",
+   "achterwacht-definitief-exporteren",
+   "achterwacht-definitief-import-en-correcties",
+   "achterwacht-definitief-periode",
+   "achterwacht-definitief-personeel-beheren",
+   "achterwacht-definitief-persoonlijke-links",
+   "achterwacht-definitief-status-voorkeuren",
+   "achterwacht-definitief-vooraf-invullen"
+  ]
+ },
+ "planner-aios": {
+  "AIOS": [
+   "aios-definitief-dienstpercentage"
+  ],
+  "Alle links van «codenaam» intrekken": [
+   "aios-definitief-persoonlijke-links"
+  ],
+  "Alles intrekken": [
+   "aios-definitief-persoonlijke-links"
+  ],
+  "Avondblok wo t/m vr wo # «maand» t/m vr # «maand»: «codenaam». Wijzigen": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Avondblok zo t/m di zo # «maand» t/m di # «maand»: «codenaam». Wijzigen": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Avondblok «dag» za # «maand»: «codenaam». Wijzigen": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "COMMUNICATIE": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Code": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "DEELNEMERS": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Dagdienst za # «maand»: «codenaam». Wijzigen": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Dagdienst zo # «maand»: «codenaam». Wijzigen": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Dienst": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Dienstdoende": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Diensten": [
+   "aios-definitief-punten"
+  ],
+  "Diensten (toelichting)": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Dienstpercentage en saldo": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Dienstrooster": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Dienstrooster (gepubliceerd)": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Exporteren & communicatie": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Geschiedenis van vóór de app": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Hele rooster versturen": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Ingedeeld op liever niet dagen": [
+   "aios-definitief-dienstpercentage"
+  ],
+  "Intrekken": [
+   "aios-definitief-persoonlijke-links"
+  ],
+  "Kalender": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Lijst": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Mailinstellingen": [
+   "aios-definitief-exporteren"
+  ],
+  "N/A/D/U": [
+   "aios-definitief-dienstpercentage"
+  ],
+  "Naar het roosterbureau sturen": [
+   "aios-definitief-periode"
+  ],
+  "Nachtblok wo t/m vr wo # «maand» t/m vr # «maand»: «codenaam». Wijzigen": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Nachtblok zo t/m di zo # «maand» t/m di # «maand»: «codenaam». Wijzigen": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Nachtblok «dag» za # «maand»: «codenaam». Wijzigen": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Percentage": [
+   "aios-definitief-dienstpercentage"
+  ],
+  "Periode": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Periodes": [
+   "aios-definitief-periode"
+  ],
+  "Persoonlijke links": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Publicatie intrekken": [
+   "aios-definitief-periode"
+  ],
+  "Punten": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-punten"
+  ],
+  "Punten in dit kwartaal": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "ROOSTER": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Rooster downloaden (Excel)": [
+   "aios-definitief-exporteren"
+  ],
+  "Rooster opnieuw mailen": [
+   "aios-definitief-periode"
+  ],
+  "Rooster per dag": [
+   "aios-definitief-periode"
+  ],
+  "Ruilverzoeken": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Saldo": [
+   "aios-definitief-dienstpercentage"
+  ],
+  "Sjabloon downloaden": [
+   "aios-definitief-geschiedenis"
+  ],
+  "Soort": [
+   "aios-definitief-punten"
+  ],
+  "Status voorkeuren": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Statusrapport downloaden": [
+   "aios-definitief-exporteren"
+  ],
+  "Terug naar open": [
+   "aios-definitief-periode"
+  ],
+  "Tijd": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Toon de links van «codenaam»": [
+   "aios-definitief-persoonlijke-links"
+  ],
+  "Toon links": [
+   "aios-definitief-persoonlijke-links"
+  ],
+  "Uitloopdienst di # «maand»: «codenaam». Wijzigen": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Uitloopdienst do # «maand»: «codenaam». Wijzigen": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Uitloopdienst ma # «maand»: «codenaam». Wijzigen": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Uitloopdienst vr # «maand»: «codenaam». Wijzigen": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Uitloopdienst wo # «maand»: «codenaam». Wijzigen": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "Uitnodigingen en herinneringen": [
+   "aios-definitief-exporteren"
+  ],
+  "VOORBEREIDEN": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Vernieuwen": [
+   "aios-definitief-status-voorkeuren"
+  ],
+  "Voorkeuren van de AIOS": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Voorkeurenoverzicht downloaden (Excel)": [
+   "aios-definitief-exporteren"
+  ],
+  "Voortgangstoets": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ],
+  "Wijzigingsgeschiedenis downloaden (Excel)": [
+   "aios-definitief-exporteren"
+  ],
+  "di #": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "do #": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "ma #": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "vr #": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "wo #": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "za #": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "zo #": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "«codenaam»": [
+   "aios-definitief",
+   "aios-definitief-dienstrooster"
+  ],
+  "«periode»": [
+   "aios-definitief",
+   "aios-definitief-dienstpercentage",
+   "aios-definitief-dienstrooster",
+   "aios-definitief-exporteren",
+   "aios-definitief-geschiedenis",
+   "aios-definitief-periode",
+   "aios-definitief-persoonlijke-links",
+   "aios-definitief-punten",
+   "aios-definitief-status-voorkeuren",
+   "aios-definitief-voorkeuren",
+   "aios-definitief-voortgangstoets"
+  ]
+ },
+ "deelnemer-open": {
+  "Afwezigheid opgeven": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd"
+  ],
+  "Bevestig je voorkeuren": [
+   "achterwacht-open-bevestigen"
+  ],
+  "Bevestigen": [
+   "achterwacht-open",
+   "achterwacht-open-bevestigen",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "Bevestigen en indienen": [
+   "achterwacht-open-bevestigen"
+  ],
+  "DI": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "DO": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "Dag": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd"
+  ],
+  "Deeltijd": [
+   "achterwacht-open",
+   "achterwacht-open-bevestigen",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "Deeltijdpatroon instellen": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd"
+  ],
+  "Dienstrooster": [
+   "achterwacht-open",
+   "achterwacht-open-bevestigen",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "Frequentie": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd"
+  ],
+  "Geblokkeerde dagen controleren": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd"
+  ],
+  "Geblokkeerde dagen per diensttype": [
+   "achterwacht-open-bevestigen"
+  ],
+  "Ik ben fellow": [
+   "achterwacht-open-voorkeuren"
+  ],
+  "Ik heb geen deeltijddagen, ik werk het volledige rooster. Ik heb mijn afwezigheid hierboven gecontroleerd en bevestig dat die klopt.": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd"
+  ],
+  "Ingediend": [
+   "achterwacht-open",
+   "achterwacht-open-bevestigen",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "Ja, mijn vakantie en ander verlof staan erin": [
+   "achterwacht-open-bevestigen"
+  ],
+  "MA": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "Meldingen": [
+   "achterwacht-open",
+   "achterwacht-open-bevestigen",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "Notitie (optioneel)": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd"
+  ],
+  "Soort": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd"
+  ],
+  "Terug": [
+   "achterwacht-open-bevestigen",
+   "achterwacht-open-voorkeuren"
+  ],
+  "Toevoegen": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd"
+  ],
+  "Tot en met": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd"
+  ],
+  "Uitloggen": [
+   "achterwacht-open",
+   "achterwacht-open-bevestigen",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "VR": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "Van": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd"
+  ],
+  "Vanaf": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd"
+  ],
+  "Volgende: bevestigen": [
+   "achterwacht-open-voorkeuren"
+  ],
+  "Volgende: voorkeuren opgeven": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd"
+  ],
+  "Voorkeuren": [
+   "achterwacht-open",
+   "achterwacht-open-bevestigen",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "WK": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "WO": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "ZA": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "ZO": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "«dag» # «maand», Avonddiensten: beschikbaar": [
+   "achterwacht-open-voorkeuren"
+  ],
+  "«dag» # «maand», Weekenddiensten: beschikbaar": [
+   "achterwacht-open-voorkeuren"
+  ],
+  "«maand» #": [
+   "achterwacht-open",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ],
+  "«periode»": [
+   "achterwacht-open",
+   "achterwacht-open-bevestigen",
+   "achterwacht-open-deeltijd",
+   "achterwacht-open-voorkeuren"
+  ]
+ },
+ "deelnemer-definitief": {
+  "Dienst ruilen": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-open"
+  ],
+  "Dienst ruilen: #-#-#, avonddienst": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-open"
+  ],
+  "Dienst ruilen: #-#-#, weekenddienst": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-open"
+  ],
+  "Diensten per week": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-open"
+  ],
+  "Dienstrooster": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-open"
+  ],
+  "Herinnering sturen": [
+   "achterwacht-definitief-open"
+  ],
+  "Intrekken": [
+   "achterwacht-definitief-open"
+  ],
+  "Jouw rooster": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-open"
+  ],
+  "Jouw ruilverzoeken": [
+   "achterwacht-definitief-open"
+  ],
+  "Meldingen": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-open"
+  ],
+  "Ontvangen ruilverzoeken": [
+   "achterwacht-definitief-open"
+  ],
+  "Overzicht saldo": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-open"
+  ],
+  "Ruilverzoeken bekijken": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-open"
+  ],
+  "Uitloggen": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-open"
+  ],
+  "Vastzetten": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-open"
+  ],
+  "Week #": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-open"
+  ],
+  "«periode»": [
+   "achterwacht-definitief",
+   "achterwacht-definitief-open"
+  ]
+ },
+ "deelnemer-aios": {
+  "Afwezigheid opgeven": [
+   "aios-definitief-open"
+  ],
+  "Bevestigen": [
+   "aios-definitief-open"
+  ],
+  "Deeltijd": [
+   "aios-definitief-open"
+  ],
+  "Deeltijdpatroon instellen": [
+   "aios-definitief-open"
+  ],
+  "Dienst ruilen": [
+   "aios-definitief-open"
+  ],
+  "Dienst ruilen: Dagdienst, zo # «maand»": [
+   "aios-definitief-open"
+  ],
+  "Dienst ruilen: Nachtdienst, za # «maand»": [
+   "aios-definitief-open"
+  ],
+  "Dienst ruilen: Uitloopdienst, di # «maand»": [
+   "aios-definitief-open"
+  ],
+  "Dienst ruilen: Uitloopdienst, do # «maand»": [
+   "aios-definitief-open"
+  ],
+  "Dienst ruilen: Uitloopdienst, ma # «maand»": [
+   "aios-definitief-open"
+  ],
+  "Dienst ruilen: Uitloopdienst, vr # «maand»": [
+   "aios-definitief-open"
+  ],
+  "Dienst ruilen: Uitloopdienst, wo # «maand»": [
+   "aios-definitief-open"
+  ],
+  "Dienstrooster": [
+   "aios-definitief",
+   "aios-definitief-open"
+  ],
+  "Herinnering sturen": [
+   "aios-definitief-open"
+  ],
+  "Ingediend": [
+   "aios-definitief-open"
+  ],
+  "Intrekken": [
+   "aios-definitief-open"
+  ],
+  "Jouw rooster": [
+   "aios-definitief",
+   "aios-definitief-open"
+  ],
+  "Jouw ruilverzoeken": [
+   "aios-definitief-open"
+  ],
+  "Ontvangen ruilverzoeken": [
+   "aios-definitief-open"
+  ],
+  "Ruilverzoeken bekijken": [
+   "aios-definitief",
+   "aios-definitief-open"
+  ],
+  "Uitloggen": [
+   "aios-definitief",
+   "aios-definitief-open"
+  ],
+  "Vastzetten": [
+   "aios-definitief-open"
+  ],
+  "Volgende: voorkeuren opgeven": [
+   "aios-definitief-open"
+  ],
+  "Voorkeuren": [
+   "aios-definitief",
+   "aios-definitief-open"
+  ],
+  "«periode»": [
+   "aios-definitief",
+   "aios-definitief-open"
+  ]
+ }
+}

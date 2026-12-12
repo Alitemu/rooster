@@ -9192,6 +9192,34 @@ const MUTATIONS = [
     replace: "for (const p of personen) if (false && woord(p).test(zonder))",
     tests: ["lib/verzendlijst"],
   },
+  {
+    name: "2.13.0: indeling-behoud lets a text that is gone through",
+    file: "scripts/indelingBehoud.mjs",
+    find: "      if (hier.has(t)) continue;",
+    replace: "      if (true) continue;",
+    tests: ["scripts/indelingBehoud"],
+  },
+  {
+    name: "2.13.0: indeling-behoud takes a renamed text without its new one",
+    file: "scripts/indelingBehoud.mjs",
+    find: "      if (nieuw !== undefined && hier.has(nieuw)) continue;",
+    replace: "      if (nieuw !== undefined) continue;",
+    tests: ["scripts/indelingBehoud"],
+  },
+  {
+    name: "2.13.0: indeling-behoud reads every word as the same",
+    file: "scripts/indelingBehoud.mjs",
+    find: "  t = t.replace(/\\d+/g, '#');",
+    replace: "  t = t.replace(/\\w+/g, '#');",
+    tests: ["scripts/indelingBehoud"],
+  },
+  {
+    name: "2.13.0: indeling-behoud takes any text as moved",
+    file: "scripts/indelingBehoud.mjs",
+    find: "      if (verplaatst.includes(t) && (ergens(t)",
+    replace: "      if ((ergens(t)",
+    tests: ["scripts/indelingBehoud"],
+  },
 ];
 
 const args = process.argv.slice(2);
