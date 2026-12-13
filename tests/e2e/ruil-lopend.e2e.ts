@@ -80,7 +80,7 @@ test('the confirmation in the row, the request in both rosters, the button near 
   try {
     await ander.goto(getPersonalLinkUrl(collega.token));
     await openSecties(ander);
-    await expect(ander.getByTestId('deelnemer-sectie-ruilen')).toContainText('1 verzoek wacht op je antwoord');
+    await expect(ander.getByTestId('deelnemer-tab-ruilen')).toContainText('1 verzoek wacht op je antwoord');
     await expect(ander.locator(`li[data-datum="${verzoek.datum}"]`).getByTestId('ruil-lopend')).toHaveText(
       '⇄ Ruilverzoek ontvangen, wacht op je antwoord'
     );

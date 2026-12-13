@@ -241,9 +241,16 @@ in lib/aiosToegang.ts. The AIOS's:
   "Voorkeuren" (the steps, kept loaded while closed, with `inSectie` on
   AiosMijnRooster and AiosRuilen so the section brings the title and the
   frame), the achterwacht's into "Jouw rooster" and "Ruilen" inside
-  PersonalRosterView, with its own copy of the folding,
-  components/DeelnemerSectie.tsx (the achterwacht may not import AiosSectie).
-  All closed at first; a page whose roster is not published is as it was.
+  PersonalRosterView, with its own copy of the folding (the achterwacht may
+  not import AiosSectie). All closed at first; a page whose roster is not
+  published is as it was. Since 2.15.0 the achterwacht's two are tabs,
+  components/DeelnemerTabs.tsx: "Jouw rooster" chosen at first, the hint of
+  "Ruilverzoeken bekijken" under its title, every panel kept mounted (the
+  swap list reports what waits), the roster on paper whichever tab is
+  chosen, the swap panel and the tabs never (components/deelnemerTabs.test.ts,
+  tests/e2e/deelnemer-tabs.e2e.ts). The pin "Vastzetten" went with the
+  folding: a tab stays chosen by itself (tests/fixtures/indeling-hernoemd.json
+  `verwijderd`, which scripts/indelingBehoud.mjs takes for that part only).
   Since 2.11.0 "Ruilen" is "Ruilverzoeken bekijken" on both pages, the
   requests only: a new one starts at "Dienst ruilen" behind a dienst in
   "Jouw rooster". The achterwacht's opens SwapRequestDialog with that

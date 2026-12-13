@@ -30,22 +30,25 @@ export function normaal(tekst, vervang = []) {
  * pages, a period of one status, the participant's open or definitief page, the AIOS) is compared on its
  * own, so a button gone from one is not hidden by the same button in another. A text renamed on purpose
  * (`hernoemd`, part -> old -> new) counts as there when its new text is; a text moved on purpose to
- * another part (`verplaatst`) counts when it is in any part. Where it stood is in the line, so a person
+ * another part (`verplaatst`) counts when it is in any part. A text taken away on purpose (`verwijderd`,
+ * part -> text -> why) counts only for that part. Where it stood is in the line, so a person
  * sees what to look for.
  *
  * @param {Record<string, Record<string, string[]>>} was  part -> text -> places, as the test writes it
  * @param {Record<string, Set<string> | Map<string, unknown>>} nu  part -> the texts read now
  * @param {Record<string, Record<string, string>>} hernoemd  part -> old text -> new text
  * @param {string[]} [verplaatst]  texts that may be in another part now
+ * @param {Record<string, Record<string, string>>} [verwijderd]  part -> text taken away on purpose -> why
  * @returns {string[]}
  */
-export function verdwenen(was, nu, hernoemd, verplaatst = []) {
+export function verdwenen(was, nu, hernoemd, verplaatst = [], verwijderd = {}) {
   const weg = [];
   const ergens = (t) => Object.values(nu).some((hier) => hier.has(t));
   for (const kant of Object.keys(was)) {
     const hier = nu[kant] ?? new Set();
     for (const [t, plekken] of Object.entries(was[kant])) {
       if (hier.has(t)) continue;
+      if (verwijderd[kant]?.[t] !== undefined) continue;
       const nieuw = hernoemd[kant]?.[t];
       if (nieuw !== undefined && hier.has(nieuw)) continue;
       if (verplaatst.includes(t) && (ergens(t) || (nieuw !== undefined && ergens(nieuw)))) continue;

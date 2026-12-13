@@ -16,7 +16,7 @@ import { useState, useEffect } from 'react';
 import { parseISO } from '@/lib/holidays';
 import { withBasePath } from '@/lib/basePath';
 import { SwapRequestDialog } from './SwapRequestDialog';
-import { DeelnemerHarmonica, DeelnemerSectie } from '@/components/DeelnemerSectie';
+import { DeelnemerTab, DeelnemerTabs } from '@/components/DeelnemerTabs';
 import { SwapManagementPanel } from './SwapManagementPanel';
 import { telwoord } from '@/lib/telwoord';
 import { bereikInWoorden } from '@/lib/bereikInWoorden';
@@ -191,12 +191,16 @@ export function PersonalRosterView({
   );
 
   return (
-    // Two foldable sections (0.110.0, layout only): the roster and the swapping. The roster open from the start
-    // (2.1.0, R2-02): the page and the mail say "kijk je diensten goed na", and on a phone there was not one dienst
-    // to see until "Jouw rooster" was tapped.
-    <DeelnemerHarmonica beginOpen={['rooster']}>
-    <div className="space-y-4">
-    <DeelnemerSectie sleutel="rooster" titel="Jouw rooster" testId="deelnemer-sectie-rooster" printOpen>
+    // Two tabs (2.15.0; foldable sections from 0.110.0 until then): the roster and the swapping. The roster chosen
+    // from the start (2.1.0, R2-02): the page and the mail say "kijk je diensten goed na".
+    <DeelnemerTabs
+      begin="rooster"
+      tabs={[
+        { sleutel: 'rooster', titel: 'Jouw rooster' },
+        { sleutel: 'ruilen', titel: 'Ruilverzoeken bekijken', hint: wachtHint(wachtend) },
+      ]}
+    >
+    <DeelnemerTab sleutel="rooster" testId="deelnemer-sectie-rooster" printOpen>
     <div className="space-y-8">
       {/* Header */}
       <div>
@@ -405,9 +409,9 @@ export function PersonalRosterView({
         </p>
       </div>
     </div>
-    </DeelnemerSectie>
+    </DeelnemerTab>
 
-    <DeelnemerSectie sleutel="ruilen" titel="Ruilverzoeken bekijken" hint={wachtHint(wachtend)} testId="deelnemer-sectie-ruilen" blijfGeladen nietOpPapier>
+    <DeelnemerTab sleutel="ruilen" testId="deelnemer-sectie-ruilen" nietOpPapier>
     {/* Only the requests (2.11.0): a new one starts at "Dienst ruilen" behind a dienst in Jouw rooster. Not on
         paper: a printed roster is for reading, the buttons do nothing there. */}
     <div className="space-y-4 print:hidden">
@@ -441,8 +445,7 @@ export function PersonalRosterView({
         </>
       )}
     </div>
-    </DeelnemerSectie>
-    </div>
+    </DeelnemerTab>
 
       {/* Swap Request Dialog */}
       <SwapRequestDialog
@@ -461,6 +464,6 @@ export function PersonalRosterView({
           setTimeout(() => setSwapSuccessMessage(null), mailVertraagd ? 15000 : 5000);
         }}
       />
-    </DeelnemerHarmonica>
+    </DeelnemerTabs>
   );
 }

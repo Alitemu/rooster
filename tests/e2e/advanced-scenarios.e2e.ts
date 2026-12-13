@@ -217,7 +217,7 @@ test.describe('Error Handling - E2E', () => {
     // No roster may leak, and the page has to say something. In Dutch:
     // every user-facing string in this app is (CLAUDE.md), so matching
     // English words here only ever passed by never finding anything.
-    await expect(page.getByRole('heading', { name: 'Jouw rooster' })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Jouw rooster' })).toHaveCount(0);
     await expect(page.getByText(/ongeldig|verlopen|toegangsfout/i).first()).toBeVisible();
   });
 

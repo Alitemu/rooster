@@ -249,6 +249,12 @@ test('every button and text of before is still somewhere', async ({ browser }) =
   await lees(def, 'deelnemer-definitief', 'achterwacht-definitief');
   await openSecties(def);
   await lees(def, 'deelnemer-definitief', 'achterwacht-definitief-open');
+  // 2.15.0: tabs, one panel at a time: the other tab read too.
+  const ruilTab = def.getByTestId('deelnemer-tab-ruilen');
+  if ((await ruilTab.count()) > 0) {
+    await ruilTab.click();
+    await lees(def, 'deelnemer-definitief', 'achterwacht-definitief-ruilen');
+  }
 
   // The AIOS.
   const aios = await (await browser.newContext({ viewport: { width: 1366, height: 900 } })).newPage();
@@ -268,11 +274,12 @@ test('every button and text of before is still somewhere', async ({ browser }) =
   }
 
   const was = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'tests/fixtures/indeling-behoud.json'), 'utf8')) as Record<Kant, Record<string, string[]>>;
-  // What changed on purpose: renamed texts per part, and texts moved to another part.
+  // What changed on purpose: renamed texts per part, texts moved to another part, texts taken away.
   const bewust = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'tests/fixtures/indeling-hernoemd.json'), 'utf8')) as {
     hernoemd: Record<Kant, Record<string, string>>;
     verplaatst: string[];
+    verwijderd?: Record<Kant, Record<string, string>>;
   };
-  const weg = verdwenen(was, gevonden, bewust.hernoemd, bewust.verplaatst);
+  const weg = verdwenen(was, gevonden, bewust.hernoemd, bewust.verplaatst, bewust.verwijderd);
   expect(weg, `Verdwenen:\n${weg.join('\n')}`).toEqual([]);
 });

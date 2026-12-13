@@ -24,9 +24,9 @@ describe('R2-01: the expectation in the words of the range', () => {
 });
 
 describe('R2-02: the roster open from the start', () => {
-  it('the participant page opens "Jouw rooster", the accordion takes what to open', () => {
-    expect(lees('components/PersonalRosterView.tsx')).toContain("<DeelnemerHarmonica beginOpen={['rooster']}>");
-    expect(lees('components/DeelnemerSectie.tsx')).toContain('useState<Set<string>>(() => new Set(beginOpen))');
+  it('the participant page opens on "Jouw rooster", the tabs take which to choose first (2.15.0: tabs)', () => {
+    expect(lees('components/PersonalRosterView.tsx')).toContain('begin="rooster"');
+    expect(lees('components/DeelnemerTabs.tsx')).toContain('const [gekozen, setGekozen] = useState(begin);');
   });
 });
 

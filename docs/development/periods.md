@@ -539,7 +539,7 @@ which is how this release's renames are listed. Dates, numbers and test codename
 so the check does not depend on the seed's day. `INDELING_FOTOS=<folder>` saves a full-page screenshot of
 every page it read, for a before and after; `INDELING_SCHRIJF=<file>` writes a new baseline.
 
-## The start page per dienst (2.13.0, step 3)
+## The start page per dienst (2.14.0, step 3)
 
 app/planner/page.tsx shows the periods per pool (`perDienst`): a block per dienst with its name, its
 member count and Personeel beheren (the card Personeel above all periods is gone), then its periods. A

@@ -54,6 +54,12 @@ describe('indeling-behoud: what is gone', () => {
     expect(verdwenen(was, nergens, {}, ['Mailinstellingen'])).toHaveLength(1);
   });
 
+  it('a text taken away on purpose counts as there only for the part it is listed under', () => {
+    const nu = { planner: new Set(['Statusrapport downloaden', 'Mailinstellingen']), deelnemer: new Set<string>() };
+    expect(verdwenen(was, nu, {}, [], { deelnemer: { 'Herinnering sturen': 'weg' } })).toEqual([]);
+    expect(verdwenen(was, nu, {}, [], { planner: { 'Herinnering sturen': 'weg' } })).toHaveLength(1);
+  });
+
   it('the participant side is not the planner side: a text on the other side does not count', () => {
     const nu = { planner: new Set(['Statusrapport downloaden', 'Mailinstellingen', 'Herinnering sturen']), deelnemer: new Set<string>() };
     expect(verdwenen(was, nu, {})).toHaveLength(1);

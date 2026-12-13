@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { createTestPeriod, getPersonalLinkUrl, getBaseUrl, cleanupTestData, openSecties, toonRuilverzoeken, openRuilvenster } from './setup';
+import { createTestPeriod, getPersonalLinkUrl, getBaseUrl, cleanupTestData, openSecties, toonRuilverzoeken, openRuilvenster, kiesDeelnemerTab } from './setup';
 import { db } from '@/db/client';
 import { v4 as uuid } from 'uuid';
 
@@ -166,7 +166,9 @@ test.describe('Swap Request Workflow - E2E', () => {
       expect(swaps[0].aangeboden_slot_id).toBe(offeredValue);
       expect(swaps[0].gevraagde_slot_id).toBe(requestedValue);
 
-      // ...and it shows up in the already-open list straight away.
+      // ...and it shows up in the list straight away, on its tab, without a reload (2.15.0: the list
+      // stays mounted behind the tab Jouw rooster).
+      await kiesDeelnemerTab(page, 'ruilen');
       await expect(page.getByText('Family event that weekend')).toBeVisible({ timeout: 5000 });
     } finally {
       await context.close();
@@ -190,11 +192,11 @@ test.describe('Swap Request Workflow - E2E', () => {
 
     try {
       await page.goto(getPersonalLinkUrl(respondent.token));
-      // Before anything is opened the header of Ruilen says a request waits (1.5.0), in words.
+      // Before anything is opened the tab of Ruilverzoeken bekijken says a request waits (1.5.0; a tab since 2.15.0), in words.
       await page.waitForLoadState('networkidle');
-      await expect(page.getByTestId('deelnemer-sectie-ruilen')).toContainText(/\d+ verzoek(en)? wacht(en)? op je antwoord/);
-      await openSecties(page);
-      // And the list is there once the section is open: no button inside to find first (2.11.0).
+      await expect(page.getByTestId('deelnemer-tab-ruilen')).toContainText(/\d+ verzoek(en)? wacht(en)? op je antwoord/);
+      await kiesDeelnemerTab(page, 'ruilen');
+      // And the list is there once the tab is chosen: no button inside to find first (2.11.0).
       await expect(page.getByTestId('swap-ontvangen')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Ruilverzoeken verbergen' })).toHaveCount(0);
 

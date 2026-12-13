@@ -8728,15 +8728,15 @@ const MUTATIONS = [
   {
     name: "2.1.0: the participant's roster starts closed again",
     file: "components/PersonalRosterView.tsx",
-    find: "<DeelnemerHarmonica beginOpen={['rooster']}>",
-    replace: "<DeelnemerHarmonica>",
+    find: "      begin=\"rooster\"",
+    replace: "      begin=\"ruilen\"",
     tests: ["lib/correcties210"],
   },
   {
     name: "2.1.0: the accordion ignores what to open at the start",
-    file: "components/DeelnemerSectie.tsx",
-    find: "useState<Set<string>>(() => new Set(beginOpen))",
-    replace: "useState<Set<string>>(() => new Set())",
+    file: "components/DeelnemerTabs.tsx",
+    find: "  const [gekozen, setGekozen] = useState(begin);",
+    replace: "  const [gekozen, setGekozen] = useState('ruilen');",
     tests: ["lib/correcties210"],
   },
   {
@@ -9219,6 +9219,27 @@ const MUTATIONS = [
     find: "      if (verplaatst.includes(t) && (ergens(t)",
     replace: "      if ((ergens(t)",
     tests: ["scripts/indelingBehoud"],
+  },
+  {
+    name: "2.15.0: indeling-behoud takes a text taken away in one part for every part",
+    file: "scripts/indelingBehoud.mjs",
+    find: "      if (verwijderd[kant]?.[t] !== undefined) continue;",
+    replace: "      if (Object.values(verwijderd).some((v) => v[t] !== undefined)) continue;",
+    tests: ["scripts/indelingBehoud"],
+  },
+  {
+    name: "2.15.0: every participant tab stands in the Tab order",
+    file: "components/DeelnemerTabs.tsx",
+    find: "                tabIndex={actief ? 0 : -1}",
+    replace: "                tabIndex={0}",
+    tests: ["components/deelnemerTabs"],
+  },
+  {
+    name: "2.15.0: the roster tab not chosen stays off paper",
+    file: "components/DeelnemerTabs.tsx",
+    find: ": printOpen ? 'hidden print:block' : 'hidden';",
+    replace: ": 'hidden';",
+    tests: ["components/deelnemerTabs"],
   },
   {
     name: "2.13.0: the roster no longer stands on top of the list",

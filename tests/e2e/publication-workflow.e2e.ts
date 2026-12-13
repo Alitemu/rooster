@@ -230,13 +230,11 @@ test.describe('Roster Publication Workflow - E2E', () => {
       await page.goto(`${getBaseUrl()}/person/${user.token}`);
       await page.waitForLoadState('networkidle');
 
-      // Foldable sections: the roster open from the start (2.1.0, R2-02), the swapping closed.
-      for (const [id, titel, open] of [['rooster', 'Jouw rooster', 'true'], ['ruilen', 'Ruilverzoeken bekijken', 'false']]) {
-        await expect(page.getByTestId(`deelnemer-sectie-${id}`).getByRole('heading', { name: titel }).getByRole('button')).toHaveAttribute('aria-expanded', open);
+      // Tabs (2.15.0): the roster chosen from the start (2.1.0, R2-02), the swapping next to it.
+      for (const [id, titel, gekozen] of [['rooster', 'Jouw rooster', 'true'], ['ruilen', 'Ruilverzoeken bekijken', 'false']]) {
+        await expect(page.getByRole('tab', { name: new RegExp(`^${titel}`) })).toHaveAttribute('aria-selected', gekozen);
+        await expect(page.getByTestId(`deelnemer-sectie-${id}`)).toBeVisible({ visible: gekozen === 'true' });
       }
-      await openSecties(page);
-
-      await expect(page.getByRole('heading', { name: 'Jouw rooster' })).toBeVisible();
 
       const expected = (
         db
