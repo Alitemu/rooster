@@ -168,16 +168,17 @@ achterwacht's lib/periodeKortStap.ts, with the AIOS's own words and its own uitg
 itself is both diensten', as before; it may import that copy, app/dienstImports.test.ts.)
 
 (1.13.0: the new layout of the period page is a copy for the AIOS too:
-lib/aiosIndeling.ts (groups, addresses, first section), lib/aiosIndelingOnthouden.ts
-(the remembered choice, with the same key as the achterwacht's: one choice for
-both diensten), components/AiosInPlek.tsx (the slots of the blue bar). Unlike the
+lib/aiosIndeling.ts (groups, addresses, first section; since 2.16.0 grouped as the
+achterwacht's of 2.13.0, docs/development/periods.md), components/AiosInPlek.tsx (the
+slots of the blue bar). Unlike the
 achterwacht's page, whose sections are one list in one component, the AIOS's
 sections live in seven components: each AiosSectie tells the list itself that it
 is there (`meld` in components/AiosSectie.tsx), so the list holds what the page
 has for this status and account. The feestdag blocks are a section inside the card
 that makes the roster, which is inside "Periode": in the new layout they render
 through a portal to a place of their own, else they would be hidden with
-"Periode". The participant's page has no AiosIndeling and folds as it did. The
+"Periode". The participant's page has no AiosIndeling: tabs since 2.16.0
+(components/AiosDeelnemerTabs.tsx, a copy of the achterwacht's DeelnemerTabs). The
 links per person (lib/aiosLinksPerPersoon.ts) and the second tab of the
 wijzigingsgeschiedenis (lib/aiosPeriodeLogboek.ts) are copies as well, held word
 for word to the achterwacht's by their tests.)

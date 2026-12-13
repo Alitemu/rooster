@@ -483,8 +483,8 @@ The planner's wishes: remove the old layout, and keep the menu on the left on th
 - The achterwacht's accordion is gone from the code: Section draws only the chosen section, the state of
   folding and pinning is gone, and so are `nieuweIndeling` and lib/indelingOnthouden.ts. `?indeling=oud` and
   the hidden flag show the list (tests/e2e/indeling-nieuw.e2e.ts). The page's block about the period is only
-  the inside of "Periode" now (`periodeKop(acties)`). The AIOS's hidden accordion is its own code and stays
-  (lib/aiosIndelingOnthouden.ts, still under the key `dienstrooster.oudeIndeling`).
+  the inside of "Periode" now (`periodeKop(acties)`). The AIOS's hidden accordion was its own code and stayed
+  (lib/aiosIndelingOnthouden.ts, under the key `dienstrooster.oudeIndeling`) until 2.16.0, see below.
 - What the list holds is worked out in one place, lib/periodeIndeling.ts `periodeOnderdelen` (titles,
   summaries, which sections are there) with `onderdelenInLijst` (Voorstellen only once it counted something).
   lib/periodeIndeling.test.ts holds the titles and summaries the period page showed before the move.
@@ -561,3 +561,30 @@ the left edge (a phone, where the row wraps) it opens to the right of the button
 startpagina.e2e.ts; the other e2e tests open it with `openGebruikersmenu` (tests/e2e/setup.ts), and
 indeling-behoud reads it open as the page `start-menu`.
 
+## The AIOS the same, as a copy (2.16.0, step 6)
+
+The AIOS's period page and participant page follow the achterwacht's of 2.13.0 and 2.15.0, in its own files
+(docs/development/diensten.md "Copied, not changed"):
+
+- **The list:** Periode, Dienstrooster, Dienstpercentage en saldo and Punten in dit kwartaal on top under no
+  heading (`AIOS_BOVEN`, lib/aiosIndeling.ts), then Deelnemers (Voorkeuren van de AIOS, Status voorkeuren,
+  Persoonlijke links), Instellen (Geschiedenis van vóór de app, Blokken rond de feestdagen, Voortgangstoets)
+  and Delen (Versturen, Downloads). The roster's numbers stand next to it on top, where the group Rooster
+  was. The planner's old wish that the history comes first after Periode (0.86.0) gives way to the
+  achterwacht's order: the history is the first of Instellen.
+- **Exporteren & communicatie is split** in components/AiosExporteren.tsx, which draws two sections:
+  Versturen (Uitnodigingen en herinneringen, Deadlineherinnering, the mail and its settings, the automatic
+  reminders) and Downloads (statusrapport, voorkeurenoverzicht, Voorkeuren importeren, rooster,
+  wijzigingsgeschiedenis). Unlike the achterwacht's, Mailinstellingen stays at Versturen: the AIOS's mail is
+  its own, the start page's Mailinstellingen are the achterwacht's. `?onderdeel=exporteren` opens the start
+  section, as on the achterwacht's page.
+- **The accordion is gone.** `?indeling=oud`, the flag `dienstrooster.oudeIndeling`, aiosNieuweIndeling,
+  lib/aiosIndelingOnthouden.ts and AiosHarmonica: AiosSectie only draws a section of the list now
+  (lib/aiosIndeling.test.ts, tests/e2e/aios-indeling.e2e.ts sets the flag and the address and still sees the
+  list).
+- **The participant's page has tabs:** Jouw rooster, Ruilverzoeken bekijken, Voorkeuren
+  (components/AiosDeelnemerTabs.tsx, a copy of DeelnemerTabs, with tests/e2e/setup.ts `kiesAiosTab`). The
+  hint of the swap requests is on their tab; on paper only the roster. The three tabs against the
+  achterwacht's two: the AIOS sees its preferences after publication (0.110.0), the achterwacht does not.
+- indeling-behoud reads the AIOS's tabs one by one; tests/fixtures/indeling-hernoemd.json has the AIOS's
+  renamed groups, and the group Rooster and the pin Vastzetten under `verwijderd`.

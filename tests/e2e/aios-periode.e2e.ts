@@ -47,11 +47,16 @@ test('the beheerder makes an AIOS quarter and sees its diensten, blocks and poin
   made.push(page.url().split('/planner/period/')[1]);
   await expect(page.getByRole('heading', { name: `AIOS ${opties[opties.length - 1]}` })).toBeVisible();
 
-  // The sections as a list on the left, as on the achterwacht's page (2.0.0; they folded from 0.86.0): "Periode"
-  // first, the history from before the app first of the rest, the roster last (the planner's wish).
+  // The sections as a list on the left, as on the achterwacht's page (2.0.0; they folded from 0.86.0). Since
+  // 2.16.0 grouped as the achterwacht's: Periode and the roster on top, then Deelnemers, then Instellen with the
+  // history from before the app first.
   const titels = await onderdelenInLijst(page);
   expect(titels[0]).toBe('Periode');
-  expect(titels[1]).toBe('Geschiedenis van vóór de app');
+  expect(titels[1]).toBe('Dienstrooster (nog niet gegenereerd)');
+  const plek = (t: string) => titels.indexOf(t);
+  expect(plek('Punten in dit kwartaal')).toBeLessThan(plek('Voorkeuren van de AIOS'));
+  expect(plek('Voorkeuren van de AIOS')).toBeLessThan(plek('Geschiedenis van vóór de app'));
+  expect(plek('Geschiedenis van vóór de app')).toBeLessThan(plek('Voortgangstoets'));
   expect(titels).toEqual(expect.arrayContaining(['Voorkeuren van de AIOS', 'Voortgangstoets', 'Punten in dit kwartaal', 'Dienstrooster (nog niet gegenereerd)']));
   // One section at a time: a concept opens where it is opened.
   await expect(page.getByRole('heading', { level: 2, name: 'Voorkeuren van de AIOS' })).toBeVisible();

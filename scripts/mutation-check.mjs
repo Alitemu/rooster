@@ -8581,8 +8581,8 @@ const MUTATIONS = [
   {
     name: "1.13.0: an AIOS section in the new layout shows whether chosen or not",
     file: "components/AiosSectie.tsx",
-    find: "    const actief = indeling.actief === sleutel;",
-    replace: "    const actief = true;",
+    find: "  const actief = indeling.actief === sleutel;",
+    replace: "  const actief = true;",
     tests: ["lib/aiosIndeling"],
   },
   {
@@ -8595,8 +8595,8 @@ const MUTATIONS = [
   {
     name: "1.13.0: the AIOS's feestdag blocks stay inside the hidden section Periode",
     file: "components/AiosRoosterMaken.tsx",
-    find: "          <AiosInPlek plek=\"aios-feestdagblokken\">{feestdagSectie}</AiosInPlek>",
-    replace: "          feestdagSectie",
+    find: "      {kanMaken && <AiosInPlek plek=\"aios-feestdagblokken\">{feestdagSectie}</AiosInPlek>}",
+    replace: "      {kanMaken && feestdagSectie}",
     tests: ["lib/aiosIndeling"],
   },
   {
@@ -8607,18 +8607,39 @@ const MUTATIONS = [
     tests: ["lib/aiosIndeling"],
   },
   {
-    name: "2.0.0: the AIOS's page shows the accordion by default",
+    name: "2.16.0: the AIOS's roster no longer stands on top of the list",
     file: "lib/aiosIndeling.ts",
-    find: "  return oudeIndeling !== 'ja';",
-    replace: "  return oudeIndeling === 'nieuw';",
+    find: "export const AIOS_BOVEN: readonly AiosOnderdeel[] = [AIOS_BOVENAAN, 'dienstrooster', 'dienstpercentage', 'punten'];",
+    replace: "export const AIOS_BOVEN: readonly AiosOnderdeel[] = [AIOS_BOVENAAN];",
     tests: ["lib/aiosIndeling"],
   },
   {
-    name: "2.0.0: the AIOS's way back is not the achterwacht's",
-    file: "lib/aiosIndelingOnthouden.ts",
-    find: "const SLEUTEL = 'dienstrooster.oudeIndeling';",
-    replace: "const SLEUTEL = 'dienstrooster.oudeIndeling.aios';",
+    name: "2.16.0: the AIOS's Delen is one section again",
+    file: "lib/aiosIndeling.ts",
+    find: "  { naam: 'Delen', onderdelen: ['versturen', 'downloads'] },",
+    replace: "  { naam: 'Delen', onderdelen: ['versturen'] },",
     tests: ["lib/aiosIndeling"],
+  },
+  {
+    name: "2.16.0: the AIOS's list leaves out the top under Periode",
+    file: "components/AiosPeriodOverview.tsx",
+    find: "        {AIOS_BOVEN.map((k) => item(k))}",
+    replace: "        {item(AIOS_BOVEN[0])}",
+    tests: ["lib/aiosIndeling"],
+  },
+  {
+    name: "2.16.0: every AIOS participant tab stands in the Tab order",
+    file: "components/AiosDeelnemerTabs.tsx",
+    find: "                tabIndex={actief ? 0 : -1}",
+    replace: "                tabIndex={0}",
+    tests: ["components/aiosDeelnemerTabs"],
+  },
+  {
+    name: "2.16.0: the AIOS's roster tab not chosen stays off paper",
+    file: "components/AiosDeelnemerTabs.tsx",
+    find: ": printOpen ? 'hidden print:block' : 'hidden';",
+    replace: ": 'hidden';",
+    tests: ["components/aiosDeelnemerTabs"],
   },
   {
     name: "2.0.1: the AIOS's page jumps to the first section of the new status",
@@ -8854,8 +8875,8 @@ const MUTATIONS = [
   {
     name: "2.0.1: a hidden AIOS section is built up again on every return, losing unsaved choices",
     file: "components/AiosSectie.tsx",
-    find: "      <div hidden={!actief} className=\"card p-4 sm:p-6 scroll-mt-28 min-[1100px]:scroll-mt-4\" data-testid={testId} data-onderdeel={actief ? sleutel : undefined}>",
-    replace: "      <div key={String(actief)} hidden={!actief} className=\"card p-4 sm:p-6 scroll-mt-28 min-[1100px]:scroll-mt-4\" data-testid={testId} data-onderdeel={actief ? sleutel : undefined}>",
+    find: "    <div hidden={!actief} className=\"card p-4 sm:p-6 scroll-mt-28 min-[1100px]:scroll-mt-4\" data-testid={testId} data-onderdeel={actief ? sleutel : undefined}>",
+    replace: "    <div key={String(actief)} hidden={!actief} className=\"card p-4 sm:p-6 scroll-mt-28 min-[1100px]:scroll-mt-4\" data-testid={testId} data-onderdeel={actief ? sleutel : undefined}>",
     tests: ["lib/aiosIndeling"],
   },
   // "Dienst ruilen" behind a dienst on the participant's page (2.11.0).

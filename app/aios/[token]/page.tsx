@@ -26,7 +26,7 @@ import { AiosBevestigen, AiosVoorkeuren } from '@/components/AiosPreferences';
 import { AiosMijnRooster } from '@/components/AiosMijnRooster';
 import { AiosRuilen, type AiosRuilOverzicht } from '@/components/AiosRuilen';
 import { aiosAantalWachtend, aiosWachtHint } from '@/lib/aiosRuilLopend';
-import { AiosHarmonica, AiosSectie } from '@/components/AiosSectie';
+import { AiosDeelnemerTab, AiosDeelnemerTabs } from '@/components/AiosDeelnemerTabs';
 import { PeriodeVerwijderd } from '@/components/PeriodeVerwijderd';
 import { isoNaarInvoer } from '@/lib/datumInvoer';
 
@@ -309,10 +309,17 @@ function AiosLinkPagina() {
       </div>
 
       {periode.status === 'GEPUBLICEERD' ? (
-        // Once the roster is published: three foldable sections, all closed to begin with (0.110.0, layout only).
+        // Once the roster is published: three tabs, Jouw rooster chosen (2.16.0; folding sections since 0.110.0).
         // Open for input, the page stays as it was: the steps one after the other.
-        <AiosHarmonica>
-          <AiosSectie sleutel="rooster" titel="Jouw rooster" testId="aios-sectie-rooster" printOpen>
+        <AiosDeelnemerTabs
+          begin="rooster"
+          tabs={[
+            { sleutel: 'rooster', titel: 'Jouw rooster' },
+            { sleutel: 'ruilen', titel: 'Ruilverzoeken bekijken', hint: aiosWachtHint(aiosAantalWachtend(ruilOverzicht?.in ?? [])) },
+            { sleutel: 'voorkeuren', titel: 'Voorkeuren' },
+          ]}
+        >
+          <AiosDeelnemerTab sleutel="rooster" testId="aios-sectie-rooster" printOpen>
             <AiosMijnRooster
               key={geruild}
               personId={personId}
@@ -321,15 +328,8 @@ function AiosLinkPagina() {
               onRuilverzoek={() => setVerzocht((n) => n + 1)}
               ruil={ruilOverzicht}
             />
-          </AiosSectie>
-          <AiosSectie
-            sleutel="ruilen"
-            titel="Ruilverzoeken bekijken"
-            hint={aiosWachtHint(aiosAantalWachtend(ruilOverzicht?.in ?? []))}
-            testId="aios-sectie-ruilen"
-            blijfGeladen
-            nietOpPapier
-          >
+          </AiosDeelnemerTab>
+          <AiosDeelnemerTab sleutel="ruilen" testId="aios-sectie-ruilen" nietOpPapier>
             <AiosRuilen
               personId={personId}
               periodId={periode.id}
@@ -338,11 +338,11 @@ function AiosLinkPagina() {
               verversen={verzocht}
               onOverzicht={setRuilOverzicht}
             />
-          </AiosSectie>
-          <AiosSectie sleutel="voorkeuren" titel="Voorkeuren" testId="aios-sectie-voorkeuren" blijfGeladen>
+          </AiosDeelnemerTab>
+          <AiosDeelnemerTab sleutel="voorkeuren" testId="aios-sectie-voorkeuren">
             <div className="space-y-6">{voorkeurenInhoud}</div>
-          </AiosSectie>
-        </AiosHarmonica>
+          </AiosDeelnemerTab>
+        </AiosDeelnemerTabs>
       ) : (
         voorkeurenInhoud
       )}

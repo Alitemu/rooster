@@ -262,6 +262,13 @@ test('every button and text of before is still somewhere', async ({ browser }) =
   await lees(aios, 'deelnemer-aios', 'aios-definitief');
   await openSecties(aios);
   await lees(aios, 'deelnemer-aios', 'aios-definitief-open');
+  // 2.16.0: tabs, one panel at a time: the other tabs read too.
+  for (const sleutel of ['ruilen', 'voorkeuren']) {
+    const tab = aios.getByTestId(`aios-tab-${sleutel}`);
+    if ((await tab.count()) === 0) continue;
+    await tab.click();
+    await lees(aios, 'deelnemer-aios', `aios-definitief-${sleutel}`);
+  }
 
   const schrijf = process.env.INDELING_SCHRIJF;
   if (schrijf) {

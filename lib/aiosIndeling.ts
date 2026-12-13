@@ -5,8 +5,9 @@
  * header of the period and the card that makes the roster are the section "Periode" on top; the blue bar
  * names the period and its status. Below 1100 px the list is a menu behind a button in the blue bar.
  *
- * Since 2.0.0 the new layout is the layout, as on the achterwacht's page; the accordion is out of sight
- * (aiosNieuweIndeling).
+ * Since 2.0.0 the new layout is the layout, as on the achterwacht's page. Since 2.16.0 the accordion and its
+ * way back (?indeling=oud) are gone, and the list is grouped as the achterwacht's of 2.13.0: the roster on
+ * top, then Deelnemers, Instellen and Delen, with "Exporteren & communicatie" split in Versturen and Downloads.
  *
  * Pure: components/AiosPeriodOverview.tsx and components/AiosSectie.tsx render it.
  */
@@ -19,20 +20,26 @@ export type AiosOnderdeel =
   | 'voorkeuren'
   | 'status'
   | 'links'
-  | 'export'
+  | 'versturen'
+  | 'downloads'
   | 'dienstrooster'
   | 'dienstpercentage'
   | 'punten';
 
-/** On top of the list, under no heading. */
+/** The first of the list, under no heading. */
 export const AIOS_BOVENAAN: AiosOnderdeel = 'periode';
 
-/** The groups of the list, in the order of the work. */
+/**
+ * On top of the list, under no heading (2.16.0, as the achterwacht's BOVEN): the period, the roster and what
+ * the roster adds up to.
+ */
+export const AIOS_BOVEN: readonly AiosOnderdeel[] = [AIOS_BOVENAAN, 'dienstrooster', 'dienstpercentage', 'punten'];
+
+/** The groups under it, in the order of the achterwacht's (lib/periodeIndeling.ts GROEPEN). */
 export const AIOS_GROEPEN: ReadonlyArray<{ naam: string; onderdelen: readonly AiosOnderdeel[] }> = [
-  { naam: 'Voorbereiden', onderdelen: ['geschiedenis', 'feestdagblokken', 'toets'] },
   { naam: 'Deelnemers', onderdelen: ['voorkeuren', 'status', 'links'] },
-  { naam: 'Communicatie', onderdelen: ['export'] },
-  { naam: 'Rooster', onderdelen: ['dienstrooster', 'dienstpercentage', 'punten'] },
+  { naam: 'Instellen', onderdelen: ['geschiedenis', 'feestdagblokken', 'toets'] },
+  { naam: 'Delen', onderdelen: ['versturen', 'downloads'] },
 ];
 
 /** The address of each section (?onderdeel=...), in Dutch words. */
@@ -44,7 +51,8 @@ export const AIOS_ADRES: Record<AiosOnderdeel, string> = {
   voorkeuren: 'voorkeuren',
   status: 'status-voorkeuren',
   links: 'persoonlijke-links',
-  export: 'exporteren',
+  versturen: 'versturen',
+  downloads: 'downloads',
   dienstrooster: 'dienstrooster',
   dienstpercentage: 'dienstpercentage',
   punten: 'punten',
@@ -53,16 +61,6 @@ export const AIOS_ADRES: Record<AiosOnderdeel, string> = {
 export function aiosOnderdeelUitAdres(adres: string | null): AiosOnderdeel | null {
   if (!adres) return null;
   return (Object.keys(AIOS_ADRES) as AiosOnderdeel[]).find((k) => AIOS_ADRES[k] === adres) ?? null;
-}
-
-/**
- * Whether the page shows the new layout: since 2.0.0 it is the layout. The accordion shows only for
- * `?indeling=oud` in the address or the hidden flag of lib/aiosIndelingOnthouden.ts.
- */
-export function aiosNieuweIndeling(indeling: string | null, oudeIndeling: string | null = null): boolean {
-  if (indeling === 'nieuw') return true;
-  if (indeling === 'oud') return false;
-  return oudeIndeling !== 'ja';
 }
 
 /**
@@ -81,7 +79,7 @@ export function aiosStartOnderdeel(status: string): AiosOnderdeel {
 export function aiosActiefOnderdeel(gekozen: AiosOnderdeel | null, start: AiosOnderdeel, er: ReadonlySet<AiosOnderdeel>): AiosOnderdeel {
   if (gekozen && er.has(gekozen)) return gekozen;
   if (er.has(start)) return start;
-  if (er.has(AIOS_BOVENAAN)) return AIOS_BOVENAAN;
+  for (const k of AIOS_BOVEN) if (er.has(k)) return k;
   for (const groep of AIOS_GROEPEN) for (const k of groep.onderdelen) if (er.has(k)) return k;
   return start;
 }

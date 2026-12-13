@@ -3,10 +3,10 @@ import fs from 'fs';
 import path from 'path';
 import {
   AIOS_ADRES,
+  AIOS_BOVEN,
   AIOS_BOVENAAN,
   AIOS_GROEPEN,
   aiosActiefOnderdeel,
-  aiosNieuweIndeling,
   aiosOnderdeelUitAdres,
   aiosStartOnderdeel,
   aiosStatusTekst,
@@ -16,18 +16,26 @@ import {
 /**
  * The new layout of the AIOS's period page (1.13.0, the planner's wish), as the achterwacht's: the list
  * all the way left, one section at a time, "Periode" on top, the period's name and status in the blue
- * bar, a menu in the blue bar below 1100 px. Since 2.0.0 it is the layout; the accordion is out of sight and
- * the participant's page folds as it did. tests/e2e/aios-indeling.e2e.ts holds it in the browser.
+ * bar, a menu in the blue bar below 1100 px. Since 2.0.0 it is the layout; since 2.16.0 the accordion is gone and
+ * the list is grouped as the achterwacht's. tests/e2e/aios-indeling.e2e.ts holds it in the browser.
  */
-const ALLE: AiosOnderdeel[] = ['periode', 'geschiedenis', 'feestdagblokken', 'toets', 'voorkeuren', 'status', 'links', 'export', 'dienstrooster', 'dienstpercentage', 'punten'];
+const ALLE: AiosOnderdeel[] = ['periode', 'geschiedenis', 'feestdagblokken', 'toets', 'voorkeuren', 'status', 'links', 'versturen', 'downloads', 'dienstrooster', 'dienstpercentage', 'punten'];
 const lees = (f: string) => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');
 
 describe('the groups and the addresses', () => {
-  it('every section in one group, "Periode" on top under none', () => {
+  it('every section once: the period and the roster on top under none, the rest in a group', () => {
     const inGroepen = AIOS_GROEPEN.flatMap((g) => g.onderdelen);
-    expect(new Set(inGroepen).size).toBe(inGroepen.length);
-    expect([AIOS_BOVENAAN, ...inGroepen].sort()).toEqual([...ALLE].sort());
-    expect(AIOS_GROEPEN.map((g) => g.naam)).toEqual(['Voorbereiden', 'Deelnemers', 'Communicatie', 'Rooster']);
+    const alle = [...AIOS_BOVEN, ...inGroepen];
+    expect(new Set(alle).size).toBe(alle.length);
+    expect([...alle].sort()).toEqual([...ALLE].sort());
+    expect(AIOS_BOVEN[0]).toBe(AIOS_BOVENAAN);
+    expect(AIOS_BOVEN).toEqual(['periode', 'dienstrooster', 'dienstpercentage', 'punten']);
+  });
+
+  it('the groups of the achterwacht (2.13.0): Deelnemers, Instellen, Delen with Versturen and Downloads', () => {
+    expect(AIOS_GROEPEN.map((g) => g.naam)).toEqual(['Deelnemers', 'Instellen', 'Delen']);
+    expect(AIOS_GROEPEN.find((g) => g.naam === 'Delen')?.onderdelen).toEqual(['versturen', 'downloads']);
+    expect(AIOS_GROEPEN.find((g) => g.naam === 'Instellen')?.onderdelen).toEqual(['geschiedenis', 'feestdagblokken', 'toets']);
   });
 
   it('every section its own address, there and back', () => {
@@ -44,19 +52,13 @@ describe('the groups and the addresses', () => {
   });
 });
 
-describe('the choice of layout', () => {
-  it('the new layout is the layout since 2.0.0: the accordion only for ?indeling=oud or the hidden flag', () => {
-    expect(aiosNieuweIndeling(null)).toBe(true);
-    expect(aiosNieuweIndeling('oud')).toBe(false);
-    expect(aiosNieuweIndeling(null, 'ja')).toBe(false);
-    expect(aiosNieuweIndeling('nieuw', 'ja')).toBe(true);
-    for (const vlag of [null, 'nee', 'oud']) expect(aiosNieuweIndeling(null, vlag)).toBe(true);
-  });
-
-  it('its own hidden way back, under the key the achterwacht used until 2.7.0', () => {
-    const sleutel = (s: string) => /const SLEUTEL = '([^']+)'/.exec(s)?.[1];
-    expect(sleutel(lees('lib/aiosIndelingOnthouden.ts'))).toBe('dienstrooster.oudeIndeling');
-    expect(lees('components/AiosPeriodOverview.tsx')).toContain("from '@/lib/aiosIndelingOnthouden'");
+describe('no way back to the accordion (2.16.0)', () => {
+  it('the period page reads neither ?indeling nor a remembered flag', () => {
+    const pagina = lees('components/AiosPeriodOverview.tsx');
+    expect(pagina).not.toMatch(/get\('indeling'\)/);
+    expect(pagina).not.toContain('localStorage');
+    expect(pagina).not.toContain('AiosHarmonica');
+    expect(fs.existsSync(path.resolve(__dirname, 'aiosIndelingOnthouden.ts'))).toBe(false);
   });
 });
 
@@ -74,6 +76,8 @@ describe('the section that opens first', () => {
     expect(aiosActiefOnderdeel('dienstrooster', 'status', er)).toBe('dienstrooster');
     expect(aiosActiefOnderdeel('links', 'status', er)).toBe('status');
     expect(aiosActiefOnderdeel(null, 'punten', er)).toBe('periode');
+    // Without "Periode", the first of the top before any group.
+    expect(aiosActiefOnderdeel(null, 'links', new Set<AiosOnderdeel>(['status', 'dienstrooster']))).toBe('dienstrooster');
   });
 
   it('says the status as the planner reads it', () => {
@@ -89,8 +93,8 @@ describe('on the page', () => {
   const sectie = lees('components/AiosSectie.tsx');
   const maken = lees('components/AiosRoosterMaken.tsx');
 
-  it('a section in the new layout shows only when chosen, and tells the list it is there', () => {
-    expect(sectie).toMatch(/if \(indeling\) \{\s*const actief = indeling\.actief === sleutel;\s*if \(!actief && !blijfGeladen\) return null;/);
+  it('a section shows only when chosen, and tells the list it is there', () => {
+    expect(sectie).toMatch(/const actief = indeling\.actief === sleutel;\s*if \(!actief && !blijfGeladen\) return null;/);
     // Hidden in the same element it is shown in: unsaved choices survive a visit to another section (2.0.1).
     expect(sectie).toContain('<div hidden={!actief} className="card p-4 sm:p-6');
     expect(sectie).not.toContain('<div hidden>{children}</div>');
@@ -98,15 +102,18 @@ describe('on the page', () => {
     expect(sectie).toContain('return () => meld(sleutel as AiosOnderdeel, null);');
   });
 
-  it('the participant page folds as it did: it has no layout around its sections', () => {
-    expect(lees('app/aios/[token]/page.tsx')).not.toContain('AiosIndelingContext');
+  it('the participant page has tabs (2.16.0), not the sections of the period page', () => {
+    const deelnemer = lees('app/aios/[token]/page.tsx');
+    expect(deelnemer).not.toContain('AiosIndelingContext');
+    expect(deelnemer).not.toContain('AiosSectie');
+    expect(deelnemer).toContain('<AiosDeelnemerTabs');
   });
 
   it('the header and the card that makes the roster are the section "Periode", and the name is in the blue bar', () => {
-    expect(pagina).toMatch(/<AiosSectie sleutel="periode" titel="Periode" [^>]*blijfGeladen>\s*\{kop\(false\)\}\s*\{rooster\}/);
-    expect(pagina).toContain('{metNaam && <h1 ');
+    expect(pagina).toMatch(/<AiosSectie sleutel="periode" titel="Periode" [^>]*blijfGeladen>\s*\{kop\}\s*\{rooster\}/);
     expect(pagina).toMatch(/<AiosInPlek plek="kop-midden">\s*<div[\s\S]{0,300}data-testid="kop-periode"/);
-    expect(pagina).toContain('<div className="card p-6">{kop(true)}</div>');
+    // One h1 on the page: the name in the blue bar.
+    expect(pagina.match(/<h1 /g)).toHaveLength(1);
   });
 
   it('the feestdag blocks go to a place of their own in the new layout, not inside the hidden "Periode"', () => {
@@ -127,10 +134,14 @@ describe('on the page', () => {
     expect(pagina).toContain('<div className="ml-4 pl-1.5 border-l-2 border-neutral-300">{items.map((k) => item(k))}</div>');
   });
 
+  it('the list draws every section of the top under no heading, then the groups (2.16.0)', () => {
+    expect(pagina).toMatch(/<>\s*\{AIOS_BOVEN\.map\(\(k\) => item\(k\)\)\}\s*\{AIOS_GROEPEN\.map\(/);
+  });
+
   it('no switch any more', () => {
     expect(pagina).not.toContain('Nieuwe indeling proberen');
     expect(pagina).not.toContain('Terug naar de oude indeling');
-    expect(pagina).toContain('if (!zijbalk) return <Pagina period={period} zijbalk={false} onStatus={setStatus} />;');
+    expect(pagina).not.toContain('zijbalk');
   });
 });
 

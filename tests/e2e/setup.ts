@@ -284,23 +284,22 @@ export async function openDienstrooster(page: Page): Promise<void> {
 }
 
 /**
- * A published roster puts the AIOS's page in foldable sections, closed to begin with: open them all and
- * pin them, so the rest of a test sees the page as it saw it before. A page that is not published has
- * none and is left alone. The achterwacht's page has tabs since 2.15.0, one shown at a time: there a test
- * chooses one (`kiesDeelnemerTab`); its first, Jouw rooster, is chosen when the page comes up.
+ * The participant's page once it has loaded. A published roster puts both diensten's pages in tabs, one
+ * shown at a time (the achterwacht's since 2.15.0, the AIOS's since 2.16.0; foldable sections before): a
+ * test chooses one (`kiesDeelnemerTab`, `kiesAiosTab`); the first, Jouw rooster, is chosen when the page
+ * comes up.
  */
 export async function openSecties(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
-  const ids = ['aios-sectie-rooster', 'aios-sectie-ruilen', 'aios-sectie-voorkeuren'];
-  for (const id of ids) {
-    const sectie = page.getByTestId(id);
-    if ((await sectie.count()) === 0) continue;
-    const kop = sectie.getByRole('heading').getByRole('button');
-    if ((await kop.getAttribute('aria-expanded')) !== 'true') await kop.click();
-    await expect(kop).toHaveAttribute('aria-expanded', 'true');
-    const vast = sectie.getByRole('button', { name: /^Vastzetten|^Losmaken/ });
-    if ((await vast.getAttribute('aria-pressed')) !== 'true') await vast.click();
-  }
+}
+
+/** A tab of the AIOS participant's published page (2.16.0): 'rooster', 'ruilen' or 'voorkeuren'. */
+export async function kiesAiosTab(page: Page, sleutel: 'rooster' | 'ruilen' | 'voorkeuren'): Promise<void> {
+  await page.waitForLoadState('networkidle');
+  const tab = page.getByTestId(`aios-tab-${sleutel}`);
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId(`aios-sectie-${sleutel}`)).toBeVisible();
 }
 
 /**
@@ -377,6 +376,7 @@ export async function kiesDeelnemerTab(page: Page, sleutel: 'rooster' | 'ruilen'
 export async function openRuilvenster(page: Page, datum?: string): Promise<void> {
   // The swap buttons are on the achterwacht's Jouw rooster tab (2.15.0).
   if ((await page.getByTestId('deelnemer-tab-rooster').count()) > 0) await kiesDeelnemerTab(page, 'rooster');
+  if ((await page.getByTestId('aios-tab-rooster').count()) > 0) await kiesAiosTab(page, 'rooster');
   const knoppen = datum
     ? page.locator(`li[data-datum="${datum}"]`).getByRole('button', { name: /^Dienst ruilen/, disabled: false })
     : page.getByRole('button', { name: /^Dienst ruilen/, disabled: false });

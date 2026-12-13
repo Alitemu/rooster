@@ -1,5 +1,5 @@
 {
-  "_uitleg": "2.13.0: the groups of the achterwacht's period list renamed (Voorbereiden is Instellen, Communicatie is Delen), the group Rooster gone because the roster stands on top, Exporteren & communicatie split in Versturen and Downloads; Mailinstellingen left the period for the start page. 2.13.0 step 3: the card Personeel above the periods is gone, its link Personeel beheren is in each dienst's block. 2.15.0: the participant's published page has tabs, so the pin Vastzetten of its sections is gone.",
+  "_uitleg": "2.13.0: the groups of the achterwacht's period list renamed (Voorbereiden is Instellen, Communicatie is Delen), the group Rooster gone because the roster stands on top, Exporteren & communicatie split in Versturen and Downloads; Mailinstellingen left the period for the start page. 2.13.0 step 3: the card Personeel above the periods is gone, its link Personeel beheren is in each dienst's block. 2.15.0: the participant's published page has tabs, so the pin Vastzetten of its sections is gone. 2.16.0: the AIOS the same, as a copy: its groups renamed (Voorbereiden is Instellen, Communicatie is Delen), Exporteren & communicatie split in Versturen and Downloads, the group Rooster gone because the roster stands on top; its participant's page has tabs, so the pin Vastzetten is gone there too.",
   "hernoemd": {
     "planner": {
       "VOORBEREIDEN": "INSTELLEN",
@@ -42,6 +42,11 @@
       "COMMUNICATIE": "DELEN",
       "Exporteren & communicatie": "Versturen",
       "ROOSTER": "Dienstrooster (automatisch ingevuld)"
+    },
+    "planner-aios": {
+      "VOORBEREIDEN": "INSTELLEN",
+      "COMMUNICATIE": "DELEN",
+      "Exporteren & communicatie": "Versturen"
     }
   },
   "verplaatst": [
@@ -50,6 +55,12 @@
   "verwijderd": {
     "deelnemer-definitief": {
       "Vastzetten": "2.15.0: tabbladen in plaats van secties, een tabblad blijft vanzelf gekozen"
+    },
+    "planner-aios": {
+      "ROOSTER": "2.16.0: de groep Rooster is weg, het rooster staat bovenaan in de lijst"
+    },
+    "deelnemer-aios": {
+      "Vastzetten": "2.16.0: tabbladen in plaats van secties, een tabblad blijft vanzelf gekozen"
     }
   }
 }

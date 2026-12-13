@@ -119,7 +119,7 @@ async function wat(page: Page, personId: string): Promise<string> {
 
 async function voorkeurenOverzicht(page: Page): Promise<string[][]> {
   await page.goto(`${getBaseUrl()}/planner/period/${ids.period}`);
-  await openAiosSectie(page, 'Exporteren & communicatie');
+  await openAiosSectie(page, 'Downloads');
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /Voorkeurenoverzicht downloaden/ }).click()]);
   return readFirstSheet(fs.readFileSync((await download.path())!));
 }
@@ -428,7 +428,7 @@ test('status, the roster, empty diensten that stay, and back to open', async ({ 
   });
 });
 
-test('the planner of the AIOS: Exporteren & communicatie without the beheerder\'s buttons, closing and opening, and nothing of the achterwacht', async ({
+test('the planner of the AIOS: Versturen and Downloads without the beheerder\'s buttons, closing and opening, and nothing of the achterwacht', async ({
   page,
   browser,
 }) => {
@@ -457,8 +457,8 @@ test('the planner of the AIOS: Exporteren & communicatie without the beheerder\'
   await p.waitForURL(/\/planner\/?$/);
 
   await p.goto(`${getBaseUrl()}/planner/period/${ids.period}`);
-  await openAiosSectie(p, 'Exporteren & communicatie');
-  const sectie = p.getByTestId('aios-exporteren');
+  await openAiosSectie(p, 'Downloads');
+  const sectie = p.getByTestId('aios-downloads');
   await expect(sectie.getByRole('link', { name: /Voorkeurenoverzicht downloaden/ })).toBeVisible();
   await expect(sectie.getByRole('link', { name: /Statusrapport downloaden/ })).toBeVisible();
   // 1.3.0: the change history straight in the section, not only behind "Uitnodigingen en herinneringen".
@@ -469,9 +469,11 @@ test('the planner of the AIOS: Exporteren & communicatie without the beheerder\'
   const plannerRijen = readFirstSheet(Buffer.from(await bestand.body()));
   expect(plannerRijen.flat().some((cel) => String(cel).includes(TEKST_A_NIEUW) || String(cel).includes(TEKST_B))).toBe(false);
   expect(plannerRijen.flat().some((cel) => String(cel).startsWith('geblokkeerd'))).toBe(true);
-  // The beheerder's: the mail settings and the import.
-  await expect(p.getByRole('button', { name: /Mailinstellingen/ })).toHaveCount(0);
+  // The beheerder's: the import (Downloads) and the mail settings (Versturen), where a planner reads how the mail stands.
   await expect(p.getByRole('button', { name: /Voorkeuren importeren/ })).toHaveCount(0);
+  await openAiosSectie(p, 'Versturen');
+  await expect(p.getByTestId('aios-versturen').getByRole('button', { name: /Uitnodigingen en herinneringen/ })).toBeVisible();
+  await expect(p.getByRole('button', { name: /Mailinstellingen/ })).toHaveCount(0);
   // The links of the period and revoking them are the beheerder's too (0.802.0).
   await expect(p.getByRole('heading', { name: 'Persoonlijke links' })).toHaveCount(0);
   const linksLijst = await p.request.get(`${getBaseUrl()}/api/aios/periode/${ids.period}/toegangslinks`);
@@ -521,7 +523,7 @@ test('the dialogs of the AIOS period fit a phone: inside the screen, scrolling i
   try {
     await loginAsBeheerder(page);
     await page.goto(`${getBaseUrl()}/planner/period/${ids.period}`);
-    await openAiosSectie(page, 'Exporteren & communicatie');
+    await openAiosSectie(page, 'Versturen');
 
     const binnenScherm = async (kaart: ReturnType<Page['locator']>) => {
       const box = (await kaart.boundingBox())!;
@@ -545,6 +547,7 @@ test('the dialogs of the AIOS period fit a phone: inside the screen, scrolling i
     await sluiten.click();
     await expect(exporteren).toHaveCount(0);
 
+    await openAiosSectie(page, 'Downloads');
     await page.getByRole('button', { name: /Voorkeuren importeren/ }).click();
     const importeren = page.getByRole('dialog', { name: 'Voorkeuren van de AIOS importeren' });
     await expect(importeren).toBeVisible();
@@ -601,7 +604,7 @@ test('Persoonlijke links: the beheerder sees the links of the period, revokes on
 test('the AIOS dialogs keep focus: Tab and Shift+Tab stay inside, Escape gives focus back to the button', async ({ page }) => {
   await loginAsBeheerder(page);
   await page.goto(`${getBaseUrl()}/planner/period/${ids.period}`);
-  await openAiosSectie(page, 'Exporteren & communicatie');
+  await openAiosSectie(page, 'Versturen');
   const opener = page.getByRole('button', { name: /Uitnodigingen en herinneringen/ });
   await opener.click();
   const dialoog = page.getByRole('dialog', { name: 'Exporteren' });

@@ -155,8 +155,8 @@ test('an AIOS marks a block, finds no geblokkeerd on a feestdag, asks and hands 
   await expect(rij).toContainText('Ingediend');
   await expect(rij).toContainText('1 geblokkeerd');
   await expect(rij).toContainText('4 nachten');
-  // Exporteren & communicatie, as the achterwacht's page has it. Without the mail the sending is off and says why (0.87.0).
-  await openAiosSectie(page, 'Exporteren & communicatie');
+  // Versturen, as the achterwacht's page has it (2.16.0). Without the mail the sending is off and says why (0.87.0).
+  await openAiosSectie(page, 'Versturen');
   await expect(page.getByRole('button', { name: /Deadlineherinnering versturen/ })).toBeDisabled();
   await expect(page.getByTestId('aios-mail-nog-niet')).toContainText('kan pas als de mail voor de AIOS is ingesteld');
   await page.getByRole('button', { name: /Uitnodigingen en herinneringen/ }).click();
@@ -171,7 +171,8 @@ test('an AIOS marks a block, finds no geblokkeerd on a feestdag, asks and hands 
   // The AIOS's own automatic reminders, off while their mail is not set up.
   await expect(page.getByTestId('aios-auto-herinneringen')).toContainText('de mail voor de AIOS is nog niet ingesteld');
 
-  // The requests as a workbook, with this AIOS's 4 nachten in it.
+  // The requests as a workbook, with this AIOS's 4 nachten in it (Downloads, 2.16.0).
+  await openAiosSectie(page, 'Downloads');
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: /Statusrapport downloaden/ }).click()]);
   expect(download.suggestedFilename()).toMatch(/^verzoeken-aios_.*\.xlsx$/);
   const [kop, ...rijen] = readFirstSheet(fs.readFileSync((await download.path())!));

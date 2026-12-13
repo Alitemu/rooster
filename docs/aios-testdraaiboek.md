@@ -16,7 +16,7 @@ Reken op ongeveer een uur. Het rooster maken duurt zelf een paar minuten.
      draait. Zonder die container kan het rooster niet gemaakt worden.
 2. **Mail staat uit op test** (`MAIL_UITGESCHAKELD=true`, zie de README). Er
    gaat dus geen enkele mail. Links voor de AIOS haal je in stap 9 bij
-   *Exporteren & communicatie*, met *Uitnodigingen en herinneringen* en dan
+   *Versturen*, met *Uitnodigingen en herinneringen* en dan
    *Uitnodigingen downloaden*.
 3. Houd twee browsers bij de hand of een gewoon en een privévenster. Een AIOS
    en de planner kunnen niet tegelijk in hetzelfde venster ingelogd zijn, en
@@ -50,8 +50,9 @@ Reken op ongeveer een uur. Het rooster maken duurt zelf een paar minuten.
    voorkeur Q1 2027, daar vallen Pasen en Tweede Paasdag in) en klik op
    *Aanmaken en instellen*.
    - Je ziet: links de lijst met onderdelen van het kwartaal, onder de blauwe
-     balk. Bovenaan staat *Periode*, daaronder de groepjes *Voorbereiden*,
-     *Deelnemers*, *Communicatie* en *Rooster*. In de blauwe balk staan de naam
+     balk. Bovenaan staan *Periode*, *Dienstrooster* en *Punten in dit
+     kwartaal* (zodra er een rooster is ook *Dienstpercentage en saldo*),
+     daaronder de groepjes *Deelnemers*, *Instellen* en (vanaf *Open*) *Delen*. In de blauwe balk staan de naam
      van het kwartaal en de status. Een onderdeel kies je met een klik in de
      lijst. Rechts staat dan alleen dat onderdeel. Op een telefoon zit de lijst
      achter de knop met drie streepjes links in de blauwe balk. Zo werkt het in
@@ -68,7 +69,7 @@ Reken op ongeveer een uur. Het rooster maken duurt zelf een paar minuten.
      staat op die dinsdagnacht *Fellow*. De zondag- en maandagnacht staan
      nog in hun blok.
 9. **Openen.** Laat de deadline staan en klik bij *Voorkeuren van de AIOS* op
-   *Periode openen*. Kies daarna het onderdeel *Exporteren & communicatie*, klik
+   *Periode openen*. Kies daarna het onderdeel *Versturen*, klik
    op *Uitnodigingen en herinneringen* en kies *Uitnodigingen downloaden*.
    - Je ziet: een bestand met per AIOS een persoonlijke link.
    - *Uitnodigingen versturen* en *Herinneringen versturen* staan uit, omdat de
@@ -97,7 +98,7 @@ Reken op ongeveer een uur. Het rooster maken duurt zelf een paar minuten.
 13. Klik per AIOS op *Bevestigen en indienen*.
     - Je ziet bij de planner onder *Status voorkeuren*: wie heeft ingediend en
       wie meer dan de helft heeft geblokkeerd.
-    - Probeer bij *Exporteren & communicatie* het *Voorkeurenoverzicht
+    - Probeer bij *Downloads* het *Voorkeurenoverzicht
       downloaden (Excel)* en het *Statusrapport downloaden*.
     - Open *Personeel beheren*: bij aios01 staat nu 80% (een parttimedag per
       week) en bij de andere drie *Voltijd*. Voor wie nog niet heeft

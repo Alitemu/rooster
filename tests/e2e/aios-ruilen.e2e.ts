@@ -3,7 +3,7 @@ import { db } from '@/db/client';
 import { v4 as uuid } from 'uuid';
 import { aiosShiftTypes, persistAiosSlots } from '@/lib/aiosSlots';
 import { aiosPersoonlijkeLink } from '@/lib/aiosUitnodigen';
-import { getBaseUrl, openSecties } from './setup';
+import { getBaseUrl, kiesAiosTab, openSecties } from './setup';
 
 /**
  * Step 4f (docs/aios-rooster.md, "Ruilen"): on a definitief AIOS roster one
@@ -98,7 +98,7 @@ test('one AIOS asks, the other approves, and both rosters show the swap', async 
   await a.goto(ids.linkA);
   await openSecties(a);
   const ruilenA = a.getByTestId('aios-ruilen');
-  await expect(a.getByTestId('aios-sectie-ruilen').getByRole('heading', { name: 'Ruilverzoeken bekijken', exact: true })).toBeVisible();
+  await expect(a.getByTestId('aios-tab-ruilen')).toContainText('Ruilverzoeken bekijken');
   // 2.11.0: the request starts at "Dienst ruilen" behind the dienst in Jouw rooster, in a dialog.
   await expect(ruilenA.getByRole('button', { name: /^Ruilen: / })).toHaveCount(0);
   await a.getByTestId('aios-mijn-rooster').getByRole('button', { name: /^Dienst ruilen: Dagdienst, za 4 sep/ }).click();
@@ -120,11 +120,14 @@ test('one AIOS asks, the other approves, and both rosters show the swap', async 
     const [datum, knop] = [await rij.locator('span.font-medium').first().boundingBox(), await rij.getByRole('button', { name: /^Dienst ruilen/ }).boundingBox()];
     expect(datum!.y < knop!.y + knop!.height && knop!.y < datum!.y + datum!.height, JSON.stringify([datum, knop])).toBe(true);
   }
-  // Nothing waits for A's own answer: no words in the header.
-  await expect(a.getByTestId('aios-sectie-ruilen')).not.toContainText('wacht op je antwoord');
-  // On paper not even the header of Ruilverzoeken bekijken, an empty card there (2.12.0).
+  // Nothing waits for A's own answer: no words on the tab.
+  await expect(a.getByTestId('aios-tab-ruilen')).not.toContainText('wacht op je antwoord');
+  // On paper neither the tabs nor Ruilverzoeken bekijken (2.12.0), whichever tab is chosen (2.16.0).
+  await kiesAiosTab(a, 'ruilen');
   await a.emulateMedia({ media: 'print' });
   await expect(a.getByTestId('aios-sectie-ruilen')).toBeHidden();
+  await expect(a.getByRole('tablist')).toBeHidden();
+  await expect(a.getByTestId('aios-sectie-rooster')).toBeVisible();
   await expect(rijA.getByTestId('aios-ruil-bevestiging')).toBeHidden();
   await a.emulateMedia({ media: 'screen' });
   // Their requests: "Jouw ruilverzoeken" with a filter and the number behind every status.
@@ -155,10 +158,11 @@ test('one AIOS asks, the other approves, and both rosters show the swap', async 
   const b = await ctxB.newPage();
   await b.goto(ids.linkB);
   await openSecties(b);
-  // 2.12.0: the header of Ruilverzoeken bekijken says a request waits, and the row of the dienst asked of B says so.
-  await expect(b.getByTestId('aios-sectie-ruilen')).toContainText('1 verzoek wacht op je antwoord');
+  // 2.12.0: the tab Ruilverzoeken bekijken says a request waits, and the row of the dienst asked of B says so.
+  await expect(b.getByTestId('aios-tab-ruilen')).toContainText('1 verzoek wacht op je antwoord');
   const rijB = b.getByTestId('aios-mijn-rooster').locator('li', { hasText: 'za 11 sep' });
   await expect(rijB.getByTestId('aios-ruil-lopend')).toHaveText('⇄ Ruilverzoek ontvangen, wacht op je antwoord');
+  await kiesAiosTab(b, 'ruilen');
   const ontvangen = b.getByTestId('aios-ruilen-ontvangen');
   await expect(ontvangen.getByRole('heading', { name: 'Ontvangen ruilverzoeken' })).toBeVisible();
   await expect(ontvangen.getByLabel('Filter op status: Ontvangen ruilverzoeken').locator('option').first()).toHaveText('Alle statussen (1)');
@@ -167,9 +171,10 @@ test('one AIOS asks, the other approves, and both rosters show the swap', async 
   await expect(verzoek).toContainText('Toelichting: familieweekend');
   await verzoek.getByRole('button', { name: 'Goedkeuren' }).click();
   await expect(b.getByText('Goedgekeurd. Je rooster is aangepast.', { exact: false })).toBeVisible();
+  await kiesAiosTab(b, 'rooster');
   await expect(b.getByTestId('aios-mijn-rooster').getByText(/za 4 sep/)).toBeVisible();
-  // Answered: the header and the rows say nothing any more.
-  await expect(b.getByTestId('aios-sectie-ruilen')).not.toContainText('wacht op je antwoord');
+  // Answered: the tab and the rows say nothing any more.
+  await expect(b.getByTestId('aios-tab-ruilen')).not.toContainText('wacht op je antwoord');
   await expect(b.getByTestId('aios-ruil-lopend')).toHaveCount(0);
 
   expect(wieHeeft(ids.ddA)).toBe(ids.b);
@@ -178,6 +183,7 @@ test('one AIOS asks, the other approves, and both rosters show the swap', async 
   await openSecties(a);
   await expect(a.getByTestId('aios-mijn-rooster').getByText(/za 11 sep/)).toBeVisible();
   // The default filter shows what waits; "Alle statussen" shows it as approved.
+  await kiesAiosTab(a, 'ruilen');
   await a.getByTestId('aios-ruilen').getByLabel('Filter op status: Jouw ruilverzoeken').selectOption('');
   await expect(a.getByTestId('aios-ruil-verzonden')).toContainText('Goedgekeurd');
   await ctxA.close();
@@ -191,6 +197,7 @@ test('on a voorlopig roster the page says why nothing can be swapped, and asks f
     const page = await ctx.newPage();
     await page.goto(ids.linkA);
     await openSecties(page);
+    await kiesAiosTab(page, 'ruilen');
     const voorlopig = page.getByTestId('aios-ruilen-voorlopig');
     await expect(voorlopig).toContainText('Ruilen kan pas als het rooster definitief is. Klopt er iets niet in je voorlopige rooster? Meld dat bij de planner');
     await expect(page.getByRole('button', { name: /^Dienst ruilen/ })).toHaveCount(0);

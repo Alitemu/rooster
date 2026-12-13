@@ -12,9 +12,9 @@
  */
 
 import { AIOS_ADRES } from '@/lib/aiosIndeling';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { withBasePath } from '@/lib/basePath';
-import { AiosIndelingContext, AiosSectie } from '@/components/AiosSectie';
+import { AiosSectie } from '@/components/AiosSectie';
 import { AiosInPlek } from '@/components/AiosInPlek';
 import { AiosFeestdagBlokken, type FeestdagStaat } from '@/components/AiosFeestdagBlokken';
 import { AiosPubliceren } from '@/components/AiosPubliceren';
@@ -167,8 +167,6 @@ export function AiosRoosterMaken({
   const [zeker, setZeker] = useState<'opnieuw' | 'verwijderen' | null>(null);
   const [feestdag, setFeestdag] = useState<FeestdagStaat>({ open: 0, gewijzigd: false });
   const actief = useRef(true);
-  // The new layout of the page (1.13.0): the feestdag blocks go to their own place (see below).
-  const indeling = useContext(AiosIndelingContext);
 
   const laad = useCallback(() => {
     fetch(withBasePath(`/api/aios/periode/${periodId}/rooster`))
@@ -376,14 +374,9 @@ export function AiosRoosterMaken({
       </div>
 
       {/* Kept loaded while closed: the choices about the feestdag blocks are not lost, and the button above waits for them.
-          In the new layout (1.13.0) this card is inside the section "Periode", and the blocks are a section of their
-          own: they go to their own place on the page, not inside a section that is hidden while another is chosen. */}
-      {kanMaken &&
-        (indeling ? (
-          <AiosInPlek plek="aios-feestdagblokken">{feestdagSectie}</AiosInPlek>
-        ) : (
-          feestdagSectie
-        ))}
+          This card is inside the section "Periode" (1.13.0), and the blocks are a section of their own: they go to
+          their own place on the page, not inside a section that is hidden while another is chosen. */}
+      {kanMaken && <AiosInPlek plek="aios-feestdagblokken">{feestdagSectie}</AiosInPlek>}
 
     </>
   );

@@ -15,13 +15,13 @@
  * achterwacht's page has it: the list of sections all the way left, one
  * section at a time, the header and the card that makes the roster as the
  * section "Periode", the period's name and status in the blue bar. The
- * new layout is the layout since 2.0.0; the accordion stays in the code, out
- * of sight (lib/aiosIndeling.ts aiosNieuweIndeling).
+ * new layout is the layout since 2.0.0; since 2.16.0 the accordion is gone,
+ * and the list is grouped as the achterwacht's (lib/aiosIndeling.ts AIOS_BOVEN).
  */
 
 'use client';
 
-import { Suspense, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { Suspense, useCallback, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { withBasePath } from '@/lib/basePath';
@@ -33,20 +33,18 @@ import { AiosRoosterbureauWijzigingen } from '@/components/AiosRoosterbureauWijz
 import { AiosDienstrooster } from '@/components/AiosDienstrooster';
 import { AiosVoortgangstoets } from '@/components/AiosVoortgangstoets';
 import { AiosPeriodeStatus } from '@/components/AiosPeriodeStatus';
-import { AiosHarmonica, AiosIndelingContext, AiosSectie, type AiosMelding } from '@/components/AiosSectie';
+import { AiosIndelingContext, AiosSectie, type AiosMelding } from '@/components/AiosSectie';
 import { AiosInPlek } from '@/components/AiosInPlek';
 import {
   AIOS_ADRES,
-  AIOS_BOVENAAN,
+  AIOS_BOVEN,
   AIOS_GROEPEN,
   aiosActiefOnderdeel,
-  aiosNieuweIndeling,
   aiosOnderdeelUitAdres,
   aiosStartOnderdeel,
   aiosStatusTekst,
   type AiosOnderdeel,
 } from '@/lib/aiosIndeling';
-import { leesIndeling, volgIndeling } from '@/lib/aiosIndelingOnthouden';
 import { deadlineTekst } from '@/lib/aiosVerzendlijst';
 import { periodStatusLabel } from '@/lib/aiosTeksten';
 import { benodigdeFte, SOORT_LABELS } from '@/lib/aiosDiensten';
@@ -320,14 +318,11 @@ function StatusLijst({ deelnemers, ingediend, laad }: { deelnemers: Deelnemer[];
   );
 }
 
-// Every part folds, as on the achterwacht's period page (components/AiosSectie.tsx), or, in the new
-// layout, is one item of the list. Suspense: the page reads the address (?indeling, ?onderdeel).
+// Every part is one item of the list (components/AiosSectie.tsx). Suspense: the page reads the address (?onderdeel).
 export function AiosPeriodOverview({ period }: { period: Period }) {
   return (
     <Suspense fallback={<div className="container-main py-8 text-sm text-neutral-600">Laden...</div>}>
-      <AiosHarmonica>
-        <Kader period={period} />
-      </AiosHarmonica>
+      <Kader period={period} />
     </Suspense>
   );
 }
@@ -346,15 +341,12 @@ function toonOnderdeel(sleutel: AiosOnderdeel) {
 }
 
 /**
- * The layout around the page: the accordion as it was, or the new layout with the list of sections. Each
+ * The layout around the page, with the list of sections. Each
  * section tells the list itself that it is there (AiosSectie, `meld`), so the list holds exactly what the
  * page has for this status and this account.
  */
 function Kader({ period }: { period: Period }) {
   const searchParams = useSearchParams();
-  // The new layout since 2.0.0; the accordion only for ?indeling=oud or the hidden flag (lib/aiosIndelingOnthouden.ts).
-  const oudeIndeling = useSyncExternalStore(volgIndeling, leesIndeling, () => null);
-  const zijbalk = aiosNieuweIndeling(searchParams.get('indeling'), oudeIndeling);
 
   // What the sections said about themselves, and the status the page last read (for the first section).
   const [meldingen, setMeldingen] = useState<ReadonlyMap<AiosOnderdeel, AiosMelding>>(() => new Map());
@@ -411,12 +403,11 @@ function Kader({ period }: { period: Period }) {
 
   // The blue bar sticks to the top below 1100 px while this layout is on the page (app/globals.css).
   useEffect(() => {
-    if (!zijbalk) return;
     document.documentElement.dataset.kopPlakt = 'ja';
     return () => {
       delete document.documentElement.dataset.kopPlakt;
     };
-  }, [zijbalk]);
+  }, []);
 
   // The menu below 1100 px: its button in the blue bar, the list from the left under the bar.
   const [menuOpen, setMenuOpen] = useState(false);
@@ -436,9 +427,7 @@ function Kader({ period }: { period: Period }) {
     return () => document.removeEventListener('keydown', toets);
   }, [menuOpen]);
 
-  if (!zijbalk) return <Pagina period={period} zijbalk={false} onStatus={setStatus} />;
-
-  /** "Periode" on top under no heading; the sections of a group moved in under its heading, with a line. */
+  /** The period and the roster on top under no heading; the sections of a group moved in under its heading, with a line. */
   const lijst = (naKeuze?: () => void) => {
     const item = (k: AiosOnderdeel) => {
       const melding = meldingen.get(k);
@@ -464,7 +453,7 @@ function Kader({ period }: { period: Period }) {
     };
     return (
       <>
-        {item(AIOS_BOVENAAN)}
+        {AIOS_BOVEN.map((k) => item(k))}
         {AIOS_GROEPEN.map((groep) => {
           const items = groep.onderdelen.filter((k) => meldingen.has(k));
           if (items.length === 0) return null;
@@ -523,7 +512,7 @@ function Kader({ period }: { period: Period }) {
           </nav>
         </aside>
         <div className="min-[1100px]:flex-1 min-[1100px]:min-w-0">
-          <Pagina period={period} zijbalk onStatus={setStatus} />
+          <Pagina period={period} onStatus={setStatus} />
         </div>
       </div>
     </AiosIndelingContext.Provider>
@@ -549,11 +538,9 @@ function PeriodeInKop({ naam, status }: { naam: string; status: string }) {
 
 function Pagina({
   period: begin,
-  zijbalk,
   onStatus,
 }: {
   period: Period;
-  zijbalk: boolean;
   onStatus: (status: string) => void;
 }) {
   const [overzicht, setOverzicht] = useState<AiosDienstenOverzicht | null>(null);
@@ -593,9 +580,8 @@ function Pagina({
       .catch((err) => setError(foutTekst(err, 'Laden van de diensten mislukt')));
   }, [period.id, toetsVersie]);
 
-  // The header of the period: the card on top in the accordion, inside the section "Periode" in the new
-  // layout, where the blue bar has the name (one heading on the page).
-  const kop = (metNaam: boolean) => (
+  // The header of the period, inside the section "Periode", where the blue bar has the name (one heading on the page).
+  const kop = (
     <>
       {/* Stacked on a phone, side by side from sm up, as the achterwacht's header. */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -603,7 +589,6 @@ function Pagina({
           <Link href="/planner" className="text-sm text-blue-600 hover:text-blue-700">
             ← Periodes
           </Link>
-          {metNaam && <h1 className="text-3xl font-bold text-neutral-900 break-words">{period.naam}</h1>}
           <p className="text-neutral-600">
             AIOS · {datumLang(period.start_datum)} t/m {datumLang(period.eind_datum)}
             {overzicht && overzicht.dagen.length > 0 && ` · ${Math.ceil(overzicht.dagen.length / 7)} weken`}
@@ -631,24 +616,15 @@ function Pagina({
 
   return (
     <div className="container-main py-8 space-y-6">
-      {zijbalk ? (
-        <>
-          <PeriodeInKop naam={period.naam} status={aiosStatusTekst(period.status, stand?.definitief === true)} />
-          {/* The header and the card that makes the roster are the section "Periode" (1.13.0). Kept loaded: a
-              generation that runs is followed there. */}
-          <AiosSectie sleutel="periode" titel="Periode" hint={aiosStatusTekst(period.status, stand?.definitief === true).toLowerCase()} blijfGeladen>
-            {kop(false)}
-            {rooster}
-          </AiosSectie>
-          {/* Where the section "Blokken rond de feestdagen" of the card above goes (components/AiosRoosterMaken.tsx). */}
-          <div id="aios-feestdagblokken" className="empty:hidden" />
-        </>
-      ) : (
-        <>
-          <div className="card p-6">{kop(true)}</div>
-          {rooster}
-        </>
-      )}
+      <PeriodeInKop naam={period.naam} status={aiosStatusTekst(period.status, stand?.definitief === true)} />
+      {/* The header and the card that makes the roster are the section "Periode" (1.13.0). Kept loaded: a
+          generation that runs is followed there. */}
+      <AiosSectie sleutel="periode" titel="Periode" hint={aiosStatusTekst(period.status, stand?.definitief === true).toLowerCase()} blijfGeladen>
+        {kop}
+        {rooster}
+      </AiosSectie>
+      {/* Where the section "Blokken rond de feestdagen" of the card above goes (components/AiosRoosterMaken.tsx). */}
+      <div id="aios-feestdagblokken" className="empty:hidden" />
 
       {/* What the roosterbureau does not have yet of the definitieve roster (2.12.0): a notice, and a pop-up after a change by hand. */}
       <div className="space-y-3 empty:hidden">

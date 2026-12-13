@@ -74,7 +74,11 @@ test('the new layout, without a switch: the list left, Periode on top, the name 
   await expect(sectie(page)).toHaveAttribute('data-onderdeel', 'periode');
   await expect(sectie(page)).toContainText('Deadline voorkeuren');
   await expect(sectie(page)).toContainText('Status: Concept');
-  for (const groep of ['Voorbereiden', 'Deelnemers', 'Rooster']) await expect(lijst(page).getByText(groep, { exact: true })).toBeVisible();
+  // The groups of the achterwacht (2.16.0); a concept has nothing to send or download yet, so no Delen.
+  for (const groep of ['Deelnemers', 'Instellen']) await expect(lijst(page).getByText(groep, { exact: true })).toBeVisible();
+  for (const groep of ['Voorbereiden', 'Communicatie', 'Rooster', 'Delen']) await expect(lijst(page).getByText(groep, { exact: true })).toHaveCount(0);
+  // The top under no heading: Periode, then the roster (not made yet in a concept).
+  await expect(lijst(page).getByRole('link').nth(1)).toHaveText(/^Dienstrooster \(nog niet gegenereerd\)/);
 
   // Each item shows its own section, and only that one, at its own address, with the focus on its title.
   for (const [titel, deel] of [
@@ -91,19 +95,20 @@ test('the new layout, without a switch: the list left, Periode on top, the name 
   await page.goBack();
   await expect(sectie(page).getByRole('heading', { level: 2 })).toHaveText('Geschiedenis van vóór de app');
 
-  // No way back in the list; the accordion only for ?indeling=oud, as it was, for that page.
+  // No way back: neither in the list nor with ?indeling=oud or a flag in the browser (2.16.0).
   await expect(lijst(page).getByRole('button', { name: 'Terug naar de oude indeling' })).toHaveCount(0);
+  await page.evaluate(() => window.localStorage.setItem('dienstrooster.oudeIndeling', 'ja'));
   await page.goto(`${adres}?indeling=oud`);
-  await expect(page.getByRole('heading', { name: 'Geschiedenis van vóór de app' }).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByTestId('kop-periode')).toHaveCount(0);
-  await page.goto(adres);
   await expect(page.getByTestId('indeling-nieuw')).toBeVisible();
+  await expect(page.getByTestId('kop-periode')).toBeVisible();
+  await expect(page.getByRole('button', { expanded: false, name: 'Geschiedenis van vóór de app' })).toHaveCount(0);
+  await page.evaluate(() => window.localStorage.removeItem('dienstrooster.oudeIndeling'));
 });
 
 test('on a phone the button of the list is in the blue bar, which sticks, and the list comes from the left', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await loginAsBeheerder(page);
-  await page.goto(`${adres}?indeling=nieuw`);
+  await page.goto(adres);
   await expect(sectie(page)).toHaveAttribute('data-onderdeel', 'voorkeuren');
   await expect(lijst(page)).toHaveCount(0);
   const knop = page.locator('header').getByRole('button', { name: 'Onderdelen van de periode' });
