@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { v4 as uuid } from 'uuid';
 import { db } from '@/db/client';
-import { createTestPeriod, cleanupTestData, loginAsBeheerder, loginAsPlanner, getBaseUrl, demoDatum, isoJaarWeek, openOnderdeel } from './setup';
+import { createTestPeriod, cleanupTestData, loginAsBeheerder, loginAsPlanner, getBaseUrl, demoDatum, isoJaarWeek, openOnderdeel, openGebruikersmenu } from './setup';
 
 /**
  * Four things on the planner's period page:
@@ -91,6 +91,7 @@ test.describe('Periodepagina', () => {
     await expect(versturen.getByRole('button', { name: /Uitnodigingen en herinneringen/ })).toBeVisible();
     await expect(versturen.getByRole('button', { name: /Mailinstellingen/ })).toHaveCount(0);
     await page.goto(`${getBaseUrl()}/planner`);
+    await openGebruikersmenu(page);
     await page.getByRole('button', { name: 'Mailinstellingen' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Mailinstellingen' });
@@ -105,6 +106,7 @@ test.describe('Periodepagina', () => {
   test('Mailinstellingen: the Gmail account for both, and per dienst the flow, the contact address and what waits', async ({ page }) => {
     await loginAsBeheerder(page);
     await page.goto(`${getBaseUrl()}/planner`);
+    await openGebruikersmenu(page);
     await page.getByRole('button', { name: 'Mailinstellingen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Mailinstellingen' });
     await expect(dialog.getByRole('heading', { name: 'Gmail-account voor de achterwacht en de AIOS samen' })).toBeVisible();
@@ -129,6 +131,7 @@ test.describe('Periodepagina', () => {
     await dialog.getByRole('button', { name: 'Opslaan', exact: true }).click();
     await expect(dialog.getByText('Opgeslagen.', { exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: 'Sluiten' }).click();
+    await openGebruikersmenu(page);
     await page.getByRole('button', { name: 'Mailinstellingen' }).click();
     await expect(page.getByRole('dialog', { name: 'Mailinstellingen' }).getByLabel('Contactadres van de planner van de AIOS')).toHaveValue(adres);
   });
@@ -136,12 +139,18 @@ test.describe('Periodepagina', () => {
   test('the beheerder reaches Mailinstellingen from the overview too, a planner does not', async ({ page }) => {
     await loginAsBeheerder(page);
     await page.goto(`${getBaseUrl()}/planner`);
+    await openGebruikersmenu(page);
     await page.getByRole('button', { name: 'Mailinstellingen' }).click();
     const dialog = page.getByRole('dialog', { name: 'Mailinstellingen' });
     await expect(dialog.getByText('De app werkt alleen met Gmail.')).toBeVisible();
 
     await loginAsPlanner(page);
     await page.goto(`${getBaseUrl()}/planner`);
+    // Behind the button the planner finds the account alone (2.13.0).
+    await expect(page.getByTestId('gebruikersmenu')).toHaveText(/Account/);
+    await expect(page.getByTestId('gebruikersmenu')).not.toHaveText(/beheer/);
+    await openGebruikersmenu(page);
+    await expect(page.getByRole('button', { name: 'Wachtwoord wijzigen' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Accounts beheren' }).or(page.getByRole('link', { name: 'Accounts beheren' }))).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Mailinstellingen' })).toHaveCount(0);
   });

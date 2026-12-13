@@ -539,3 +539,25 @@ which is how this release's renames are listed. Dates, numbers and test codename
 so the check does not depend on the seed's day. `INDELING_FOTOS=<folder>` saves a full-page screenshot of
 every page it read, for a before and after; `INDELING_SCHRIJF=<file>` writes a new baseline.
 
+## The start page per dienst (2.13.0, step 3)
+
+app/planner/page.tsx shows the periods per pool (`perDienst`): a block per dienst with its name, its
+member count and Personeel beheren (the card Personeel above all periods is gone), then its periods. A
+period whose pool is not in the list (switched off) stands under "Overige periodes", so none goes missing.
+
+Each period has a column Volgende stap in a few words, the planner's choice out of three: short, for both
+diensten, no counts per period, so the list stays one query. lib/periodeKortStap.ts for the achterwacht,
+lib/aiosKortStap.ts as the AIOS's copy in its own words (Periode openen, Rooster maken). They read the
+status, the deadline and whether the invitations went out: /api/periods gives `uitgenodigd_op`, for an AIOS
+period from dienstrooster_aios_periode (its own column), never from schedule_period
+(app/api/periods/lijstVolgendeStap.test.ts). The full sentence with its counts stays on the period page
+(lib/volgendeStap.ts).
+
+The account and the beheerder's settings are behind one button (components/GebruikersMenu.tsx): Account
+for a planner (Wachtwoord wijzigen, Uitloggen), Account en beheer for the beheerder (also Accounts beheren,
+Mailinstellingen, Back-up). A disclosure with ordinary buttons, not an ARIA menu; Escape and a click next to
+it close it, and choosing an item puts the focus on the button first, so a dialog gives it back there. Near
+the left edge (a phone, where the row wraps) it opens to the right of the button. Tests: tests/e2e/
+startpagina.e2e.ts; the other e2e tests open it with `openGebruikersmenu` (tests/e2e/setup.ts), and
+indeling-behoud reads it open as the page `start-menu`.
+

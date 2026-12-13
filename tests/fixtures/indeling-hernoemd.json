@@ -1,11 +1,12 @@
 {
-  "_uitleg": "2.13.0: the groups of the achterwacht's period list renamed (Voorbereiden is Instellen, Communicatie is Delen), the group Rooster gone because the roster stands on top, Exporteren & communicatie split in Versturen and Downloads; Mailinstellingen left the period for the start page.",
+  "_uitleg": "2.13.0: the groups of the achterwacht's period list renamed (Voorbereiden is Instellen, Communicatie is Delen), the group Rooster gone because the roster stands on top, Exporteren & communicatie split in Versturen and Downloads; Mailinstellingen left the period for the start page. 2.13.0 step 3: the card Personeel above the periods is gone, its link Personeel beheren is in each dienst's block.",
   "hernoemd": {
     "planner": {
       "VOORBEREIDEN": "INSTELLEN",
       "COMMUNICATIE": "DELEN",
       "Exporteren & communicatie": "Versturen",
-      "ROOSTER": "Dienstrooster (automatisch ingevuld)"
+      "ROOSTER": "Dienstrooster (automatisch ingevuld)",
+      "Personeel": "Personeel beheren"
     },
     "planner-concept": {
       "VOORBEREIDEN": "INSTELLEN",

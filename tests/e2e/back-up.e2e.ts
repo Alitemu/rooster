@@ -6,7 +6,7 @@ import path from 'path';
 import Database from 'better-sqlite3';
 import { db } from '@/db/client';
 import { maakBackupBestand } from '../../lib/dbBackupBestand';
-import { getBaseUrl, loginAsBeheerder, loginAsPlanner } from './setup';
+import { getBaseUrl, loginAsBeheerder, loginAsPlanner, openGebruikersmenu } from './setup';
 
 /**
  * "Back-up" on the period list, the whole way through the browser: the
@@ -48,6 +48,7 @@ function backupVanNu(opvullen: boolean): Buffer {
 
 async function openBackup(page: import('@playwright/test').Page) {
   await page.goto(`${getBaseUrl()}/planner`);
+  await openGebruikersmenu(page);
   await page.getByRole('button', { name: 'Back-up', exact: true }).click();
   return page.getByRole('dialog', { name: 'Back-up' });
 }
@@ -56,6 +57,7 @@ test('a planner has no Back-up button', async ({ page }) => {
   await loginAsPlanner(page);
   await page.goto(`${getBaseUrl()}/planner`);
   await expect(page.getByRole('heading', { name: 'Periodes' })).toBeVisible();
+  await openGebruikersmenu(page);
   await expect(page.getByRole('button', { name: 'Back-up', exact: true })).toHaveCount(0);
   await expect(page.getByTestId('backup-waarschuwing')).toHaveCount(0);
 });

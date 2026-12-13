@@ -229,6 +229,16 @@ async function loginAsStaff(page: Page, codenaam: string): Promise<void> {
  * that is then on screen. A title is matched at the start of the item, so "Dienstrooster" finds
  * "Dienstrooster (automatisch ingevuld)".
  */
+/**
+ * The account and the beheerder's settings on the start page are behind one button since 2.13.0
+ * (components/GebruikersMenu.tsx): opens it, unless it is open already.
+ */
+export async function openGebruikersmenu(page: Page): Promise<void> {
+  const knop = page.getByTestId('gebruikersmenu');
+  if ((await knop.getAttribute('aria-expanded')) !== 'true') await knop.click();
+  await expect(knop).toHaveAttribute('aria-expanded', 'true');
+}
+
 export async function openOnderdeel(page: Page, titel: string | RegExp): Promise<Locator> {
   const patroon = typeof titel === 'string' ? new RegExp(`^${titel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) : titel;
   const lijst = page.locator('nav[aria-label="Onderdelen van de periode"]:visible');

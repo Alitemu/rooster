@@ -37,8 +37,10 @@ test('Mailinstellingen: focus in the dialog through Tab and Shift+Tab, and back 
   await loginAsBeheerder(page);
   // On the start page since 2.13.0.
   await page.goto(`${getBaseUrl()}/planner`);
-  const opener = page.getByRole('button', { name: 'Mailinstellingen' });
+  // Behind the account button since 2.13.0: the item is gone once chosen, the focus comes back on the button.
+  const opener = page.getByTestId('gebruikersmenu');
   await opener.click();
+  await page.getByRole('button', { name: 'Mailinstellingen' }).click();
   await houdtFocusVast(page, page.getByRole('dialog', { name: 'Mailinstellingen' }), opener);
 });
 

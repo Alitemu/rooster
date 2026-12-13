@@ -277,7 +277,8 @@ voor deze manier van versturen.
 
 ## Stap 2. Het account instellen in Dienstrooster
 
-Log in als beheerder en klik op de startpagina op **Mailinstellingen**. Vul in:
+Log in als beheerder, klik op de startpagina op **Account en beheer** en kies
+**Mailinstellingen**. Vul in:
 
 - **Gmail-adres**: het account uit stap 1. De app werkt alleen met Gmail.
 - **App-wachtwoord**: de 16 letters uit stap 1, met of zonder spaties.

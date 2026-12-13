@@ -22,6 +22,8 @@ interface PeriodSummary {
   deadline: string;
   status: string;
   pool_id: string;
+  /** Whether the invitations went out, for the next step on the start page (2.13.0); the AIOS's from its own table. */
+  uitgenodigd_op: string | null;
 }
 
 /**
@@ -54,11 +56,13 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         sp.status,
         sp.pool_id,
         sp.definitief_op,
+        CASE WHEN pl.type = 'AIOS' THEN ap.uitgenodigd_op ELSE sp.uitgenodigd_op END AS uitgenodigd_op,
         -- The list links an AIOS period to its own page (lib/aiosPeriod.ts),
         -- also when its pool is switched off and so missing from the pools.
         pl.type AS pool_type
       FROM dienstrooster_schedule_period sp
       JOIN dienstrooster_pool pl ON pl.id = sp.pool_id
+      LEFT JOIN dienstrooster_aios_periode ap ON ap.period_id = sp.id
       WHERE sp.verwijderd_op IS NULL AND (? IS NULL OR pl.type = ?)
       ORDER BY sp.start_datum DESC
       LIMIT 100
@@ -73,6 +77,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       status: string;
       pool_id: string;
       definitief_op: string | null;
+      uitgenodigd_op: string | null;
       pool_type: string;
     }>;
 

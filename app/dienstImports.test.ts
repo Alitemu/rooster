@@ -74,8 +74,9 @@ const GUARDS = 'lib/aiosPeriod.ts';
 
 /** Where the achterwacht's code knows the AIOS's, and why. */
 const ACHTERWACHT_USES_AIOS: Record<string, string[]> = {
-  // The new-period form and its route make an AIOS quarter too (step 1).
-  'app/planner/page.tsx': ['lib/aiosQuarter.ts'],
+  // The new-period form and its route make an AIOS quarter too (step 1); the list of periods says the
+  // next step of an AIOS period in the AIOS's own words (2.13.0).
+  'app/planner/page.tsx': ['lib/aiosQuarter.ts', 'lib/aiosKortStap.ts'],
   'app/api/planner/periods/route.ts': ['lib/aiosQuarter.ts', 'lib/aiosSlots.ts'],
   // The diensten of an AIOS period for its page (step 1, under the planner's path).
   'app/api/planner/period/[id]/aios-diensten/route.ts': ['lib/aiosSlots.ts'],

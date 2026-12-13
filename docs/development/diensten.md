@@ -163,6 +163,10 @@ replaced while the content loaded) is pulled back. The rule is
 focusSprong, tested in lib/dialogFocus.test.ts for both copies; the DOM side in
 tests/e2e/dialog-focus.e2e.ts and tests/e2e/aios-audit.e2e.ts.)
 
+(2.13.0: the next step of a period on the start page is a copy too: lib/aiosKortStap.ts next to the
+achterwacht's lib/periodeKortStap.ts, with the AIOS's own words and its own uitgenodigd_op. The start page
+itself is both diensten', as before; it may import that copy, app/dienstImports.test.ts.)
+
 (1.13.0: the new layout of the period page is a copy for the AIOS too:
 lib/aiosIndeling.ts (groups, addresses, first section), lib/aiosIndelingOnthouden.ts
 (the remembered choice, with the same key as the achterwacht's: one choice for

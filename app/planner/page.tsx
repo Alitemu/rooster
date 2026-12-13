@@ -2,6 +2,11 @@
  * Planner Landing Page
  *
  * Lists existing periods and lets a planner create a new one.
+ *
+ * 2.13.0 (step 3 of the planner's six points): the periods per dienst, each with its staff and per
+ * period its next step in a few words (lib/periodeKortStap.ts, the AIOS's lib/aiosKortStap.ts); the
+ * account and the beheerder's settings behind one button (GebruikersMenu), so the row on top holds
+ * only what is about the periods.
  */
 
 'use client';
@@ -27,6 +32,9 @@ import {
 import { foutTekst } from '@/lib/foutTekst';
 import { localIsoDate, localIsoMinute } from '@/lib/localDate';
 import { DatumTijdVeld, DatumVeld, DatumTekst } from '@/components/DatumVeld';
+import { GebruikersMenu } from '@/components/GebruikersMenu';
+import { periodeKortStap } from '@/lib/periodeKortStap';
+import { aiosKortStap } from '@/lib/aiosKortStap';
 
 interface Period {
   id: string;
@@ -38,6 +46,8 @@ interface Period {
   pool_id: string;
   pool_type?: string;
   definitief_op?: string | null;
+  /** Whether the invitations went out (the AIOS's from its own table): for the next step. */
+  uitgenodigd_op?: string | null;
   // The period whose invitations went out last (lib/activePeriod.ts).
   actief?: boolean;
 }
@@ -72,6 +82,23 @@ const statusLabels: Record<string, string> = {
 function statusLabel(p: { status: string; definitief_op?: string | null }): string {
   if (p.status === 'GEPUBLICEERD' && !p.definitief_op) return '📝 Voorlopig gepubliceerd';
   return statusLabels[p.status] || p.status;
+}
+
+/** The next step in a few words, each dienst in its own words (2.13.0). */
+function kortStap(p: Period): string | null {
+  const invoer = { status: p.status, deadline: p.deadline, uitgenodigd_op: p.uitgenodigd_op ?? null, definitief_op: p.definitief_op ?? null };
+  return p.pool_type === 'AIOS' ? aiosKortStap(invoer) : periodeKortStap(invoer);
+}
+
+/**
+ * The periods per dienst (2.13.0): each pool with its own, in the order of the pools; a period whose pool
+ * is not in the list (switched off) under "Overige periodes", so none goes missing.
+ */
+function perDienst(pools: Pool[], periods: Period[]): Array<{ pool: Pool | null; periodes: Period[] }> {
+  const groepen: Array<{ pool: Pool | null; periodes: Period[] }> = pools.map((pool) => ({ pool, periodes: periods.filter((p) => p.pool_id === pool.id) }));
+  const rest = periods.filter((p) => !pools.some((pool) => pool.id === p.pool_id));
+  if (rest.length > 0) groepen.push({ pool: null, periodes: rest });
+  return groepen;
 }
 
 const datumLang = (datum: string) =>
@@ -385,9 +412,7 @@ export default function PlannerHomePage() {
 
   return (
     <div className="container-main py-8 space-y-6">
-      {/* Wraps: the four buttons below need 475px side by side, so on a
-          375px phone this row used to push the whole page 241px wide and
-          every screen behind it scrolled sideways with it. */}
+      {/* Wraps on a phone: the row never pushes the page wider than the screen. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold text-neutral-900">Periodes</h1>
         <div className="flex flex-wrap gap-3">
@@ -403,29 +428,14 @@ export default function PlannerHomePage() {
           <button onClick={() => setShowCreate(!showCreate)} className="btn-primary">
             {showCreate ? 'Annuleren' : '+ Nieuwe periode'}
           </button>
-          <button onClick={() => setShowChangePassword(true)} className="btn-secondary">
-            Wachtwoord wijzigen
-          </button>
-          {isAdmin && (
-            <Link href="/planner/accounts" className="btn-secondary">
-              Accounts beheren
-            </Link>
-          )}
-          {/* The Gmail account is the app's, not a period's: the beheerder reaches it here too (the planner's choice, 0.87.0 kept it on the period pages only). */}
-          {isAdmin && (
-            <button onClick={() => setShowMailSettings(true)} className="btn-secondary">
-              Mailinstellingen
-            </button>
-          )}
-          {/* The backup by mail and its restore (lib/dbBackupMail.ts, lib/dbBackupTerugzetten.ts): the whole database, both diensten. */}
-          {isAdmin && (
-            <button onClick={() => setShowBackup(true)} className="btn-secondary">
-              Back-up
-            </button>
-          )}
-          <button onClick={handleLogout} className="btn-secondary">
-            Uitloggen
-          </button>
+          {/* The account and, for the beheerder, the app's settings (2.13.0: one button instead of five). */}
+          <GebruikersMenu
+            beheerder={isAdmin}
+            onWachtwoord={() => setShowChangePassword(true)}
+            onMailinstellingen={() => setShowMailSettings(true)}
+            onBackup={() => setShowBackup(true)}
+            onUitloggen={handleLogout}
+          />
         </div>
       </div>
 
@@ -438,33 +448,6 @@ export default function PlannerHomePage() {
           <button type="button" onClick={() => setShowBackup(true)} className="btn-secondary">
             Back-up openen
           </button>
-        </div>
-      )}
-
-      {/* Staff/pool membership is its own thing, independent of any period
-          (add/remove someone, change their dates or deelnamefactor) - this
-          lets a planner reach it straight from the landing page instead of
-          only via a period's own wizard, so managing staff never has to
-          wait on a period existing or being opened first. */}
-      {!loading && pools.length > 0 && (
-        <div className="card p-4 space-y-2">
-          <h2 className="text-sm font-semibold text-neutral-700">Personeel</h2>
-          <div className="divide-y">
-            {pools.map((pool) => (
-              <div key={pool.id} className="py-2 flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-sm font-medium">{pool.naam}</p>
-                  <p className="text-xs text-neutral-600">{pool.member_count} leden</p>
-                </div>
-                <Link
-                  href={`/planner/pool/${pool.id}/staff`}
-                  className="text-sm text-blue-600 hover:text-blue-700 font-medium shrink-0"
-                >
-                  👥 Personeel beheren →
-                </Link>
-              </div>
-            ))}
-          </div>
         </div>
       )}
 
@@ -590,115 +573,139 @@ export default function PlannerHomePage() {
 
       {loading ? (
         <div className="card p-8 text-center text-neutral-600">Periodes laden...</div>
-      ) : periods.length === 0 ? (
+      ) : pools.length === 0 && periods.length === 0 ? (
         !loadError && (
           <div className="card p-8 text-center text-neutral-600">
             Nog geen periodes. Maak er een aan om te beginnen.
           </div>
         )
       ) : (
-        <div className="card overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-neutral-100">
-              <tr>
-                <th className="px-4 py-2 text-left text-sm font-medium">Naam</th>
-                <th className="px-4 py-2 text-left text-sm font-medium">Data</th>
-                <th className="px-4 py-2 text-left text-sm font-medium">Status</th>
-                <th className="relative px-4 py-2 text-left text-sm font-medium"><span className="sr-only">Acties</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {periods.map((p) => (
-                <tr key={p.id} className="hover:bg-neutral-50">
-                  <td className="px-4 py-2 text-sm font-medium">
-                    {renamingId === p.id ? (
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          handleRename();
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape' && !renameBusy) setRenamingId(null);
-                        }}
-                        className="space-y-1"
-                      >
-                        <input
-                          type="text"
-                          ref={renameInput}
-                          aria-label="Nieuwe naam periode"
-                          className="input w-full min-w-[10rem]"
-                          value={renameValue}
-                          maxLength={PERIODE_NAAM_MAX_LENGTH}
-                          autoFocus
-                          onChange={(e) => setRenameValue(e.target.value)}
-                        />
-                        <div className="flex gap-3">
-                          <button type="submit" disabled={renameBusy} className="text-blue-600 hover:text-blue-700 font-medium disabled:opacity-50">
-                            {renameBusy ? 'Bezig...' : 'Opslaan'}
+        // Per dienst (2.13.0): its staff on top, under it its periods with their next step. The staff
+        // stood in a card of its own above all periods until then.
+        perDienst(pools, periods).map((groep) => (
+          <section key={groep.pool?.id ?? 'overig'} className="card overflow-hidden" data-testid="periodes-per-dienst">
+            <div className="px-4 py-3 bg-neutral-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <div>
+                <h2 className="text-lg font-semibold text-neutral-900">{groep.pool?.naam ?? 'Overige periodes'}</h2>
+                {groep.pool && <p className="text-xs text-neutral-600">{groep.pool.member_count} leden</p>}
+              </div>
+              {/* Staff is its own thing, independent of any period: reached here without opening one. */}
+              {groep.pool && (
+                <Link href={`/planner/pool/${groep.pool.id}/staff`} className="text-sm text-blue-700 hover:text-blue-800 font-medium shrink-0">
+                  👥 Personeel beheren →
+                </Link>
+              )}
+            </div>
+            {groep.periodes.length === 0 ? (
+              <p className="px-4 py-4 text-sm text-neutral-600">Nog geen periodes. Maak er een aan om te beginnen.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="border-b border-neutral-200">
+                    <tr>
+                      <th className="px-4 py-2 text-left text-sm font-medium">Naam</th>
+                      <th className="px-4 py-2 text-left text-sm font-medium">Data</th>
+                      <th className="px-4 py-2 text-left text-sm font-medium">Status</th>
+                      <th className="px-4 py-2 text-left text-sm font-medium">Volgende stap</th>
+                      <th className="relative px-4 py-2 text-left text-sm font-medium"><span className="sr-only">Acties</span></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                  {groep.periodes.map((p) => (
+                    <tr key={p.id} className="hover:bg-neutral-50">
+                      <td className="px-4 py-2 text-sm font-medium">
+                        {renamingId === p.id ? (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              handleRename();
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape' && !renameBusy) setRenamingId(null);
+                            }}
+                            className="space-y-1"
+                          >
+                            <input
+                              type="text"
+                              ref={renameInput}
+                              aria-label="Nieuwe naam periode"
+                              className="input w-full min-w-[10rem]"
+                              value={renameValue}
+                              maxLength={PERIODE_NAAM_MAX_LENGTH}
+                              autoFocus
+                              onChange={(e) => setRenameValue(e.target.value)}
+                            />
+                            <div className="flex gap-3">
+                              <button type="submit" disabled={renameBusy} className="text-blue-600 hover:text-blue-700 font-medium disabled:opacity-50">
+                                {renameBusy ? 'Bezig...' : 'Opslaan'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={renameBusy}
+                                onClick={() => setRenamingId(null)}
+                                className="text-neutral-600 hover:text-neutral-800 font-medium disabled:opacity-50"
+                              >
+                                Annuleren
+                              </button>
+                            </div>
+                            {renameError && <p className="text-xs font-normal text-red-600">{renameError}</p>}
+                          </form>
+                        ) : (
+                          p.naam
+                        )}
+                      </td>
+                      <td className="px-4 py-2 text-sm text-neutral-600 whitespace-nowrap">
+                        <DatumTekst iso={p.start_datum} /> t/m <DatumTekst iso={p.eind_datum} />
+                      </td>
+                      <td className="px-4 py-2 text-sm">
+                        {statusLabel(p)}
+                        {p.actief && (
+                          <span
+                            className="ml-2 inline-block rounded border border-green-700 bg-green-50 px-1.5 py-0.5 text-xs font-semibold text-green-800"
+                            title="De uitnodigingen voor deze periode zijn verstuurd. Een link aanvragen op de startpagina geeft de link naar deze periode."
+                          >
+                            Actief
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2 text-sm text-neutral-800" data-testid="volgende-stap">{kortStap(p)}</td>
+                      <td className="px-4 py-2 text-sm">
+                        <div className="flex items-center gap-4 whitespace-nowrap">
+                          {p.pool_type === 'AIOS' ? (
+                            // No setup wizard for the AIOS yet (lib/aiosPeriod.ts).
+                            <Link href={`/planner/period/${p.id}`} className="text-blue-600 hover:text-blue-700 font-medium">
+                              Bekijken →
+                            </Link>
+                          ) : (
+                            <Link
+                              href={p.status === 'CONCEPT' ? `/planner/setup/${p.id}` : `/planner/period/${p.id}`}
+                              className="text-blue-600 hover:text-blue-700 font-medium"
+                            >
+                              {p.status === 'CONCEPT' ? 'Instellen vervolgen' : 'Openen'} →
+                            </Link>
+                          )}
+                          <button
+                            onClick={() => startRename(p)}
+                            className="text-neutral-700 hover:text-neutral-900 font-medium"
+                          >
+                            Naam wijzigen
                           </button>
                           <button
-                            type="button"
-                            disabled={renameBusy}
-                            onClick={() => setRenamingId(null)}
-                            className="text-neutral-600 hover:text-neutral-800 font-medium disabled:opacity-50"
+                            onClick={() => handleDeleteClick(p)}
+                            className="text-red-600 hover:text-red-700 font-medium"
                           >
-                            Annuleren
+                            Verwijderen
                           </button>
                         </div>
-                        {renameError && <p className="text-xs font-normal text-red-600">{renameError}</p>}
-                      </form>
-                    ) : (
-                      p.naam
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-sm text-neutral-600">
-                    <DatumTekst iso={p.start_datum} /> t/m <DatumTekst iso={p.eind_datum} />
-                  </td>
-                  <td className="px-4 py-2 text-sm">
-                    {statusLabel(p)}
-                    {p.actief && (
-                      <span
-                        className="ml-2 inline-block rounded border border-green-700 bg-green-50 px-1.5 py-0.5 text-xs font-semibold text-green-800"
-                        title="De uitnodigingen voor deze periode zijn verstuurd. Een link aanvragen op de startpagina geeft de link naar deze periode."
-                      >
-                        Actief
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-sm">
-                    <div className="flex items-center gap-4">
-                      {p.pool_type === 'AIOS' ? (
-                        // No setup wizard for the AIOS yet (lib/aiosPeriod.ts).
-                        <Link href={`/planner/period/${p.id}`} className="text-blue-600 hover:text-blue-700 font-medium">
-                          Bekijken →
-                        </Link>
-                      ) : (
-                        <Link
-                          href={p.status === 'CONCEPT' ? `/planner/setup/${p.id}` : `/planner/period/${p.id}`}
-                          className="text-blue-600 hover:text-blue-700 font-medium"
-                        >
-                          {p.status === 'CONCEPT' ? 'Instellen vervolgen' : 'Openen'} →
-                        </Link>
-                      )}
-                      <button
-                        onClick={() => startRename(p)}
-                        className="text-neutral-700 hover:text-neutral-900 font-medium"
-                      >
-                        Naam wijzigen
-                      </button>
-                      <button
-                        onClick={() => handleDeleteClick(p)}
-                        className="text-red-600 hover:text-red-700 font-medium"
-                      >
-                        Verwijderen
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        ))
       )}
 
       {showTrash && (

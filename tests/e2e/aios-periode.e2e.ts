@@ -84,7 +84,8 @@ test('the beheerder makes an AIOS quarter and sees its diensten, blocks and poin
 test("the achterwacht's planner does not see the AIOS pool", async ({ page }) => {
   await loginAsPlanner(page);
   await page.goto(`${getBaseUrl()}/planner`);
-  await expect(page.getByRole('heading', { name: 'Personeel' })).toBeVisible();
+  // Its own dienst's periods and staff only (per dienst since 2.13.0).
+  await expect(page.getByTestId('periodes-per-dienst').first()).toBeVisible();
   await expect(page.getByText('AIOS', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '+ Nieuwe periode' }).click();
   await expect(page.locator('select').first().locator('option', { hasText: 'AIOS' })).toHaveCount(0);

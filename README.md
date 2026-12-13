@@ -655,6 +655,8 @@ te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
 
+**Vanaf versie 2.14.0** staan de periodes op de startpagina per dienst. Elk blok begint met de naam van de dienst, het aantal leden en *Personeel beheren*. De losse kaart *Personeel* is daarmee weg. Elke periode heeft een kolom *Volgende stap*, bijvoorbeeld *Uitnodigingen versturen*, *Voorkeuren verzamelen tot 23-04-2027*, *Periode sluiten* of *Definitief maken*. Die volgt uit de status, de deadline en of de uitnodigingen al weg zijn. De volledige zin met de aantallen staat zoals altijd op de pagina van de periode. *Wachtwoord wijzigen* en *Uitloggen* staan achter de knop *Account*. Voor de beheerder heet die knop *Account en beheer*, en daar staan ook *Accounts beheren*, *Mailinstellingen* en *Back-up*. Naast die knop staan alleen nog *Prullenbak* en *+ Nieuwe periode*.
+
 **Vanaf versie 2.13.0** is het menu links op de pagina van een achterwachtperiode anders ingedeeld. Bovenaan staan *Periode*, *Dienstrooster* en, als die er zijn, de *Voorstellen voor herverdeling*. Daaronder drie groepen: *Deelnemers* (status voorkeuren, personeel beheren, persoonlijke links), *Instellen* (import en correcties, eerdere toewijzingen, vooraf invullen) en *Delen*. *Exporteren & communicatie* is gesplitst. Bij *Versturen* staan de uitnodigingen en herinneringen, de knop naar het roosterbureau en de automatische herinneringen. Bij *Downloads* staan het statusrapport, het voorkeurenoverzicht, het rooster, de wijzigingsgeschiedenis en *Voorkeuren importeren*. *Mailinstellingen* staat niet meer in de periode maar op de startpagina, bij de beheerder. Wordt er geen mail verstuurd, dan opent de melding bij *Periode* de mailinstellingen nog steeds. Er is geen knop of tekst verdwenen: een test vergelijkt elke pagina met die van versie 2.12.1. De AIOS houdt voorlopig de oude indeling.
 
 **Vanaf versie 2.12.0** staat elke codenaam in de mails naar de stroom als `{[staf07]}`. De stroom vervangt dat geheel door de naam. Zo kan hij nooit een gewoon woord vervangen, zoals `ma` in `maandag`, ook niet in het onderwerp. **Pas de stroom aan vóór of tegelijk met deze versie**, anders lezen de ontvangers `Beste {[staf07]},`. Zie *Had je de stroom al gebouwd?* in `docs/verzendlijst-power-automate.md`. Verandert een planner een definitief rooster met de hand, dan vraagt een venster of alleen die wijziging naar het roosterbureau moet, voor de achterwacht en voor de AIOS. Kies je *Later*, dan blijft een melding staan tot de wijziging verstuurd is. Een dienst die al geweest is of een AIOS-blok dat al begonnen is krijgt op de eigen pagina een grijze knop: ruilen kan dan niet meer. De planner kan zo'n dienst nog wel veranderen, bijvoorbeeld na een overname op het laatste moment. Na een ruilverzoek staat de bevestiging in de regel van die dienst, met *Ruilverzoek loopt*. Bij de collega staat in de regel van de gevraagde dienst dat het verzoek op antwoord wacht. Ook bij de AIOS zegt de kop *Ruilverzoeken bekijken* nu dat er een verzoek wacht. Op papier staat *Ruilverzoeken bekijken* niet meer als lege kaart.
@@ -1308,8 +1310,8 @@ image, zodat een installatie niets van GitHub nodig heeft behalve de image.
    ook een versleutelde kopie per mail naar een adres dat de beheerder
    kiest, als er iets veranderd is (en minstens één keer per week). Een
    stroom in Power Automate zet die in OneDrive en bewaart de laatste 90.
-   Instellen doet de beheerder in de app bij *Back-up* op de lijst met
-   periodes: het adres en een **back-upwachtwoord**. Zonder dat wachtwoord
+   Instellen doet de beheerder in de app bij *Back-up*, achter de knop
+   *Account en beheer* op de lijst met periodes: het adres en een **back-upwachtwoord**. Zonder dat wachtwoord
    kan niemand de back-ups openen, ook de beheerder niet: bewaar het apart,
    bijvoorbeeld in de kluis van de afdeling. Het bestand (`.drbackup`) is
    versleuteld met AES-256; Gmail, Outlook en OneDrive kunnen het niet
@@ -1374,7 +1376,8 @@ de stroom al gebouwd?".
   uitgelogd en de wijziging staat in de wijzigingsgeschiedenis.
   Is er een beheerder, dan kan die dit ook in de app doen (zie hieronder).
 - **Beheerder:** een beheerder kan alles wat een planner kan en beheert
-  daarnaast de accounts, bij *Accounts beheren* op de lijst met periodes:
+  daarnaast de accounts, bij *Accounts beheren* achter de knop *Account en
+  beheer* op de lijst met periodes:
   een planner of beheerder toevoegen, iemand een tijdelijk wachtwoord geven,
   een account uitschakelen of de rol wijzigen. Bij een nieuw account kies je ook de dienst: Achterwacht of
   AIOS.
@@ -1392,7 +1395,7 @@ de stroom al gebouwd?".
   AIOS. De mailinstellingen gelden voor beide diensten samen. Alleen de
   beheerder kan ze wijzigen, een planner ziet ze alleen. Een tijdelijk wachtwoord moet bij de eerste keer inloggen worden
   vervangen, en de sessies van dat account worden beëindigd. Je eigen
-  account beheer je met *Wachtwoord wijzigen*.
+  account beheer je met *Wachtwoord wijzigen*, achter de knop *Account*.
   Een nieuwe installatie begint met één account: de beheerder `admin`, met
   het startwachtwoord. Log meteen na de eerste start in en kies een eigen
   wachtwoord: tot dan kan iedereen die de inlogpagina bereikt het account

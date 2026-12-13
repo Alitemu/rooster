@@ -165,6 +165,8 @@ rec('Planner reaches the period list', loginStatus === 200 && page.url().endsWit
 rec('Period list shows periods', (await page.locator(`text=/${SEED_JAAR}|Periodes/`).count()) > 0);
 
 // the new password dialog
+// Behind the account button since 2.13.0.
+await page.click('[data-testid="gebruikersmenu"]');
 await page.click('button:has-text("Wachtwoord wijzigen")');
 await page.waitForSelector('[role="dialog"][aria-label="Wachtwoord wijzigen"]', { timeout: 5000 });
 rec('"Wachtwoord wijzigen" opens its dialog', true);

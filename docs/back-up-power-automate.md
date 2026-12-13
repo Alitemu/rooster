@@ -30,7 +30,8 @@ de afdeling.
 
 1. Stel eerst het Gmail-account in bij *Mailinstellingen*, als dat nog niet is
    gebeurd.
-2. Open als beheerder op de lijst met periodes *Back-up*.
+2. Open als beheerder op de lijst met periodes de knop *Account en beheer* en
+   kies *Back-up*.
 3. Vul bij *Back-up sturen naar* je **eigen** adres in, niet het gedeelde
    postvak: iedereen met toegang tot een gedeeld postvak zou de back-ups kunnen
    verplaatsen of weggooien.

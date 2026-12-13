@@ -207,6 +207,12 @@ test('every button and text of before is still somewhere', async ({ browser }) =
   await planner.getByRole('button', { name: /Prullenbak/ }).click();
   await planner.getByRole('button', { name: '+ Nieuwe periode' }).or(planner.getByRole('button', { name: /Nieuwe periode/ })).first().click();
   await lees(planner, 'planner', 'start-open');
+  // 2.13.0: the account and the beheerder's settings behind one button; a menu that is not there yet is skipped.
+  const menu = planner.getByTestId('gebruikersmenu');
+  if ((await menu.count()) > 0) {
+    await menu.click();
+    await lees(planner, 'planner', 'start-menu');
+  }
   await planner.goto(`${getBaseUrl()}/planner/accounts`);
   await lees(planner, 'planner', 'accounts');
   const pool = (db.prepare(`SELECT id FROM dienstrooster_pool WHERE type = 'ACHTERWACHT' ORDER BY rowid LIMIT 1`).get() as { id: string }).id;
