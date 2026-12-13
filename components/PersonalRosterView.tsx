@@ -12,12 +12,13 @@
  * below only shows the requests ("Ruilverzoeken bekijken").
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { parseISO } from '@/lib/holidays';
 import { withBasePath } from '@/lib/basePath';
 import { SwapRequestDialog } from './SwapRequestDialog';
 import { DeelnemerTab, DeelnemerTabs } from '@/components/DeelnemerTabs';
 import { SwapManagementPanel } from './SwapManagementPanel';
+import { PreferencesCalendar } from './PreferencesCalendar';
 import { telwoord } from '@/lib/telwoord';
 import { bereikInWoorden } from '@/lib/bereikInWoorden';
 import { aantalWachtend, lopendeRuilen, LOPEND_TEKST, wachtHint, type RuilVerzoekLopend } from '@/lib/ruilWachtend';
@@ -80,6 +81,8 @@ export function PersonalRosterView({
   onRosterChanged,
   definitief = true,
 }: Props) {
+  // The preferences tab only reads (2.17.0): nothing to report back.
+  const geenWijziging = useCallback(() => {}, []);
   // The planner's contact address, set by the beheerder: where to report a mistake in a voorlopig roster,
   // and where to go with a question about any roster (audit per role R-05, 1.7.0: it was read only for a
   // voorlopig one, while "Vragen over je rooster?" named no address at all).
@@ -191,13 +194,15 @@ export function PersonalRosterView({
   );
 
   return (
-    // Two tabs (2.15.0; foldable sections from 0.110.0 until then): the roster and the swapping. The roster chosen
-    // from the start (2.1.0, R2-02): the page and the mail say "kijk je diensten goed na".
+    // Three tabs (2.15.0; foldable sections from 0.110.0 until then): the roster, the swapping and, since 2.17.0,
+    // the preferences to read, as the AIOS's page has them (the planner's wish). The roster chosen from the start
+    // (2.1.0, R2-02): the page and the mail say "kijk je diensten goed na".
     <DeelnemerTabs
       begin="rooster"
       tabs={[
         { sleutel: 'rooster', titel: 'Jouw rooster' },
         { sleutel: 'ruilen', titel: 'Ruilverzoeken bekijken', hint: wachtHint(wachtend) },
+        { sleutel: 'voorkeuren', titel: 'Voorkeuren' },
       ]}
     >
     <DeelnemerTab sleutel="rooster" testId="deelnemer-sectie-rooster" printOpen>
@@ -444,6 +449,23 @@ export function PersonalRosterView({
           />
         </>
       )}
+    </div>
+    </DeelnemerTab>
+
+    <DeelnemerTab sleutel="voorkeuren" testId="deelnemer-sectie-voorkeuren">
+    {/* What was entered, to read only (2.17.0): the roster is published, so the routes refuse a change anyway
+        (lib/periodInputGate.ts); the calendar shows no buttons that would only fail. */}
+    <div className="space-y-3" data-testid="voorkeuren-alleen-lezen">
+      <p className="text-sm text-neutral-700">
+        Dit heb je voor deze periode ingevuld. Wijzigen kan niet meer, want het rooster is gepubliceerd.
+      </p>
+      <PreferencesCalendar
+        personId={personId}
+        periodId={periodId}
+        readOnly
+        onPreferencesChange={geenWijziging}
+        onCoverageUpdate={geenWijziging}
+      />
     </div>
     </DeelnemerTab>
 

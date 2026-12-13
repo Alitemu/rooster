@@ -252,6 +252,11 @@ in lib/aiosToegang.ts. The AIOS's:
   tests/e2e/deelnemer-tabs.e2e.ts). The pin "Vastzetten" went with the
   folding: a tab stays chosen by itself (tests/fixtures/indeling-hernoemd.json
   `verwijderd`, which scripts/indelingBehoud.mjs takes for that part only).
+  Since 2.17.0 the achterwacht's page has a third tab, "Voorkeuren", as the
+  AIOS's: PreferencesCalendar with `readOnly` (the routes refuse a change after
+  publication anyway, lib/periodInputGate.ts), not on paper unless chosen
+  (components/voorkeurenAlleenLezen.test.ts, tests/e2e/deelnemer-tabs.e2e.ts).
+  Until then the achterwacht hid what was entered once the roster was out.
   Since 2.11.0 "Ruilen" is "Ruilverzoeken bekijken" on both pages, the
   requests only: a new one starts at "Dienst ruilen" behind a dienst in
   "Jouw rooster". The achterwacht's opens SwapRequestDialog with that

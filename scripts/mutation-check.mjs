@@ -8607,6 +8607,13 @@ const MUTATIONS = [
     tests: ["lib/aiosIndeling"],
   },
   {
+    name: "2.17.0: the achterwacht's tab Voorkeuren lets the calendar be changed",
+    file: "components/PersonalRosterView.tsx",
+    find: "        readOnly\n        onPreferencesChange={geenWijziging}",
+    replace: "        onPreferencesChange={geenWijziging}",
+    tests: ["components/voorkeurenAlleenLezen"],
+  },
+  {
     name: "2.16.0: the AIOS's roster no longer stands on top of the list",
     file: "lib/aiosIndeling.ts",
     find: "export const AIOS_BOVEN: readonly AiosOnderdeel[] = [AIOS_BOVENAAN, 'dienstrooster', 'dienstpercentage', 'punten'];",

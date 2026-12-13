@@ -249,11 +249,12 @@ test('every button and text of before is still somewhere', async ({ browser }) =
   await lees(def, 'deelnemer-definitief', 'achterwacht-definitief');
   await openSecties(def);
   await lees(def, 'deelnemer-definitief', 'achterwacht-definitief-open');
-  // 2.15.0: tabs, one panel at a time: the other tab read too.
-  const ruilTab = def.getByTestId('deelnemer-tab-ruilen');
-  if ((await ruilTab.count()) > 0) {
-    await ruilTab.click();
-    await lees(def, 'deelnemer-definitief', 'achterwacht-definitief-ruilen');
+  // 2.15.0: tabs, one panel at a time: the other tabs read too (Voorkeuren since 2.17.0).
+  for (const sleutel of ['ruilen', 'voorkeuren']) {
+    const tab = def.getByTestId(`deelnemer-tab-${sleutel}`);
+    if ((await tab.count()) === 0) continue;
+    await tab.click();
+    await lees(def, 'deelnemer-definitief', `achterwacht-definitief-${sleutel}`);
   }
 
   // The AIOS.

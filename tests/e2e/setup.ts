@@ -360,8 +360,8 @@ export async function toonRuilverzoeken(page: Page): Promise<void> {
   await expect(page.getByTestId('swap-verzonden')).toBeVisible();
 }
 
-/** A tab of the achterwacht participant's published page (2.15.0): 'rooster' or 'ruilen'. */
-export async function kiesDeelnemerTab(page: Page, sleutel: 'rooster' | 'ruilen'): Promise<void> {
+/** A tab of the achterwacht participant's published page (2.15.0; Voorkeuren since 2.17.0). */
+export async function kiesDeelnemerTab(page: Page, sleutel: 'rooster' | 'ruilen' | 'voorkeuren'): Promise<void> {
   await page.waitForLoadState('networkidle');
   const tab = page.getByTestId(`deelnemer-tab-${sleutel}`);
   if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
