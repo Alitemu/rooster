@@ -243,7 +243,12 @@ describe('the browser checks (2.0.1)', () => {
     expect(lees('playwright.config.ts')).not.toContain('oudeIndeling');
     expect(lees('scripts/ui-check.mjs')).not.toContain('oudeIndeling');
     const e2e = fs.readdirSync(path.resolve(__dirname, '..', 'tests/e2e')).filter((f) => f.endsWith('.ts'));
-    for (const f of e2e) expect(lees(`tests/e2e/${f}`), f).not.toContain("'dienstrooster.oudeIndeling'");
+    // Except the one that sets the flag to prove it does nothing any more (2.16.0: the AIOS's accordion is gone too).
+    for (const f of e2e.filter((f) => f !== 'aios-indeling.e2e.ts')) expect(lees(`tests/e2e/${f}`), f).not.toContain("'dienstrooster.oudeIndeling'");
+    const bronnen = ['components', 'lib', 'app'].flatMap((d) =>
+      fs.readdirSync(path.resolve(__dirname, '..', d), { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f)).map((f) => `${d}/${f}`)
+    );
+    for (const f of bronnen) expect(lees(f), f).not.toContain('dienstrooster.oudeIndeling');
     // They open a section through the list.
     expect(lees('tests/e2e/setup.ts')).toContain('export async function openOnderdeel(');
     expect(lees('scripts/ui-check.mjs')).toContain('async function kies(p, titel)');
