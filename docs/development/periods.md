@@ -81,9 +81,13 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   before. The period page says what will happen before the planner
   confirms (components/VoorafGevolgen.tsx, lib/voorafTekst.ts), and the
   dashboard says it under "Rooster maken" when generating again changes
-  hand work. The AIOS has no vooraf invullen yet: its "Rooster verwijderen
-  en terug naar open" (lib/aiosStatus.ts, one transaction) empties every
-  dienst and says so.
+  hand work. A swap between participants after publication is a hand
+  change after generation too (bron MANUAL): withdrawn and generated
+  again, it goes like the rest (the user's choice, December 2026:
+  everything goes but what was filled in by hand before generation). The
+  AIOS has its own copy since 2.22.0 (lib/aiosVooraf.ts), the same rule;
+  a dienst that leaves the quarter takes its afspraak with it (2.23.1,
+  verwijderSlot).
 - **Order of periods** (lib/periodVolgorde.ts): a period is generated and
   published only after the latest period of its pool before it is
   published (409 VORIGE_PERIODE_NIET_GEPUBLICEERD, with the name and the
