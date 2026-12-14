@@ -12,7 +12,7 @@ import { localIsoDate } from './localDate';
  *   diensten that may still change. On a CONCEPT/GESLOTEN/GEGENEREERD period the
  *   planner is still working on the roster, and an approved swap writes
  *   `bron = 'MANUAL'` on both assignments - which a regenerate then
- *   deliberately preserves (see lib/rosterGaps.ts's clearSolverAssignments).
+ *   preserves (before generation: as a vooraf-afspraak, lib/voorafAfspraken.ts).
  *   Two participants could therefore pin their own changes into a draft
  *   the planner hasn't published yet, and slot ids are known to anyone who
  *   fetched their own preferences.

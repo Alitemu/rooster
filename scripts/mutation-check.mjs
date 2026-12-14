@@ -8643,6 +8643,13 @@ const MUTATIONS = [
     tests: ["lib/aiosEinddatums"],
   },
   {
+    name: "2.23.1: aios a dienst out of the quarter leaves its vooraf-afspraak behind",
+    file: "lib/aiosFeestdagBlokken.ts",
+    find: "  db.prepare('DELETE FROM dienstrooster_vooraf WHERE slot_id = ?').run(slotId);\n",
+    replace: "",
+    tests: ["app/api/aios/aiosGenereren"],
+  },
+  {
     name: "2.22.0: aios solver gives a dienst on the day or the compensation day of a vaste one",
     file: "aios-solver/model.py",
     find: "    regel_7_9_kwartaalgrens,\n    regel_vast,\n]",

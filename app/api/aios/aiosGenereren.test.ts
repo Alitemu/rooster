@@ -9,7 +9,7 @@ import { aiosQuarter } from '@/lib/aiosQuarter';
 import { syncAiosPeriode } from '@/lib/aiosSync';
 import { blokkadeTellers, loadAiosPeriode, loadAiosVoorkeurDagen, saveAiosWens, setAiosVoorkeur } from '@/lib/aiosPreferences';
 import { aiosGeneratieJob } from '@/lib/aiosGenereren';
-import { aiosFeestdagVragen, bewaarAiosFeestdagKeuzes } from '@/lib/aiosFeestdagBlokken';
+import { aiosFeestdagVragen, bewaarAiosFeestdagKeuzes, verwijderSlot } from '@/lib/aiosFeestdagBlokken';
 import { POST as genereren } from './periode/[id]/genereren/route';
 import { GET as status } from './periode/[id]/genereren/status/route';
 import { GET as rooster } from './periode/[id]/rooster/route';
@@ -704,5 +704,27 @@ describe('vooraf invullen (2.22.0)', () => {
     expect(toewijzingen()).toEqual([]);
     expect(opgevangen[0].aios.every((a: any) => a.vaste_diensten.length === 0)).toBe(true);
     expect((await weg()).status).toBe(200);
+  });
+
+  /**
+   * A dienst filled in vooraf can leave the quarter after the roster was made: the night before a voortgangstoets
+   * (lib/aiosVoortgangstoets.ts) or the second night of oudjaar. Its afspraak goes with it, or bringing the afspraken
+   * back would write a row for a dienst that is not there, and "Rooster verwijderen", back to open and making it
+   * again would all fail until the planner removed the afspraken too.
+   */
+  it('a dienst filled in vooraf that leaves the quarter takes its afspraak with it', async () => {
+    expect(periodeStatus().status).toBe('GESLOTEN');
+    const [nacht, ander] = kies().nachten;
+    hand(nacht, w.y);
+    hand(ander, w.y);
+    antwoordVan = gewoon;
+    await klaar(await maak());
+    expect(vooraf().map((v) => v.slot_id).sort()).toEqual([nacht, ander].sort());
+    verwijderSlot(nacht);
+    expect(vooraf().map((v) => v.slot_id)).toEqual([ander]);
+    await klaar(await maak());
+    expect(periodeStatus().status).toBe('GEGENEREERD');
+    expect((await weg()).status).toBe(200);
+    expect(toewijzingen().map((r) => [r.slot_id, r.person_id])).toEqual([[ander, w.y]]);
   });
 });
