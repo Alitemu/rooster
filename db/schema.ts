@@ -217,6 +217,10 @@ export const schedulePeriod = sqliteTable(
     // definitief together). A withdrawal mails them, not whoever takes part now: someone added later never
     // had the roster, someone gone since did (lib/publication.ts). Null before 2.9.1 and after a withdrawal.
     rooster_ontvangers_json: text('rooster_ontvangers_json'),
+    // 2.19.0: when the vooraf-afspraken were laid down (dienstrooster_vooraf), at the first generation from
+    // GESLOTEN. Null: none laid down (a period generated before 2.19.0, or not generated yet), and a removed
+    // or regenerated roster keeps every dienst filled in by hand, as before (lib/voorafAfspraken.ts).
+    vooraf_vastgelegd_op: text('vooraf_vastgelegd_op'),
     aangemaakt_op: text('aangemaakt_op').notNull().$defaultFn(() => new Date().toISOString()),
     verwijderd_op: text('verwijderd_op'), // Soft-delete marker; null = not in trash. Purged 30 days after this.
   }
@@ -1080,6 +1084,27 @@ export const mailQueue = sqliteTable('dienstrooster_mail_queue', {
  * No rows for a period: the app does not know which version the roosterbureau has. The slot has no foreign key:
  * a slot that is gone is simply never asked for.
  */
+/**
+ * The vooraf-afspraken of a period (2.19.0): the diensten a planner filled in by hand before the roster was
+ * generated, as they stood when it first was (lib/voorafAfspraken.ts). Removing the roster, going back to
+ * open and generating again start from these: a dienst filled in after generation goes, a vooraf dienst
+ * changed after generation comes back as it was agreed. The slot has no foreign key, as in
+ * roosterbureau_stand: a slot that is gone is never asked for.
+ */
+export const vooraf = sqliteTable(
+  'dienstrooster_vooraf',
+  {
+    period_id: text('period_id').notNull().references(() => schedulePeriod.id),
+    slot_id: text('slot_id').notNull(),
+    person_id: text('person_id').notNull().references(() => person.id),
+    bron: text('bron', { enum: ['MANUAL', 'OVERRIDE'] }).notNull(),
+    vastgelegd_op: text('vastgelegd_op').notNull(),
+  },
+  (table) => ({
+    uniq: uniqueIndex('vooraf_uniq').on(table.period_id, table.slot_id),
+  })
+);
+
 export const roosterbureauStand = sqliteTable(
   'dienstrooster_roosterbureau_stand',
   {

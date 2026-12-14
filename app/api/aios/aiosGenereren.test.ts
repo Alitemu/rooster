@@ -15,7 +15,6 @@ import { GET as status } from './periode/[id]/genereren/status/route';
 import { GET as rooster } from './periode/[id]/rooster/route';
 import { POST as verwijderen } from './periode/[id]/rooster-verwijderen/route';
 import { POST as heropenen } from './periode/[id]/heropenen/route';
-import { EERST_VERWIJDEREN } from '@/lib/aiosTeksten';
 import { buildWorld, deleteRowsAfter, insert, now, rowidSnapshot, staff, staffCookie, tag, type World } from '../../../tests/fixtures/dienstWorlds';
 
 /**
@@ -287,12 +286,7 @@ describe('making the AIOS roster', () => {
     expect((await lees()).nog_leeg).toHaveLength(vooraf);
   });
 
-  it('back to open is refused from a made roster, and says to remove the roster first', async () => {
-    const res = await heropenen(req(`${w.period}/heropenen`, staffCookie(w.planner), 'POST', {}), ctx(w.period));
-    expect(res.status).toBe(409);
-    expect((await res.json()).error.message).toBe(EERST_VERWIJDEREN.GEGENEREERD);
-    expect(periodeStatus().status).toBe('GEGENEREERD');
-  });
+  // Back to open from a made roster removes it in the same step since 2.19.0: lib/aiosHeropenen.test.ts.
 
   it('back to open is refused while a roster is being made, whatever the status', async () => {
     const opslag = globalThis as unknown as { __aiosGeneratieJobs?: Map<string, unknown> };

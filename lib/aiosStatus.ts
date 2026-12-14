@@ -11,7 +11,7 @@ import { parseISO } from '@/lib/holidays';
 import { writeAuditLog } from '@/lib/auditLog';
 import { EERST_VERWIJDEREN, periodStatusLabel } from '@/lib/aiosTeksten';
 import { haalTweedeNachtWeg } from '@/lib/aiosFeestdagBlokken';
-import { AIOS_GENERATIE_LOOPT, aiosGeneratieLoopt } from '@/lib/aiosGenereren';
+import { AIOS_GENERATIE_LOOPT, aiosGeneratieLoopt, verwijderAiosRooster } from '@/lib/aiosGenereren';
 import type { AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { isDeadlineTekst } from '@/lib/aiosInvoer';
 
@@ -83,7 +83,9 @@ export function heropenAiosPeriode(period: AiosUitnodigPeriode, actorId: string)
   // While a roster is being made the solver works from the period as it is: opening it again, and with it
   // taking the second night of oudjaar away, would pull that from under it.
   if (aiosGeneratieLoopt(period.id)) return nee(409, 'GENERATION_RUNNING', AIOS_GENERATIE_LOOPT);
-  if (period.status !== 'GESLOTEN') {
+  // From a roster made but not published: the roster goes with it, in one step (2.19.0, the planner's rule:
+  // back to open only with the roster removed; until then "Rooster verwijderen" came first).
+  if (period.status !== 'GESLOTEN' && period.status !== 'GEGENEREERD') {
     return nee(
       409,
       'INVALID_STATUS',
@@ -91,6 +93,17 @@ export function heropenAiosPeriode(period: AiosUitnodigPeriode, actorId: string)
     );
   }
   db.transaction(() => {
+    if (period.status === 'GEGENEREERD') {
+      const verwijderd = verwijderAiosRooster(period.id);
+      writeAuditLog({
+        actorId,
+        entiteit: 'period',
+        entiteitId: period.id,
+        actie: 'DELETE',
+        oud: { status: 'GEGENEREERD', diensten: verwijderd },
+        nieuw: { wijziging: 'rooster AIOS verwijderd', status: 'GESLOTEN' },
+      });
+    }
     wissel(period, 'GESLOTEN', 'OPEN', 'terug naar open', actorId);
     // The AIOS mark the block again; a generation makes the second night anew.
     haalTweedeNachtWeg(period);

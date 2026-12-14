@@ -12,6 +12,7 @@ import { PlannerDashboard } from '@/components/PlannerDashboard';
 import { AiosPeriodOverview } from '@/components/AiosPeriodOverview';
 import { PeriodeVerwijderd } from '@/components/PeriodeVerwijderd';
 import { withBasePath } from '@/lib/basePath';
+import { VoorafGevolgen } from '@/components/VoorafGevolgen';
 import { deadlineTekst } from '@/lib/verzendlijst';
 import { vensterTekst } from '@/lib/windowWeeks';
 import { streefbereikInWoorden, streefbereikUitRuleset } from '@/components/wizardControles';
@@ -188,7 +189,7 @@ export default function PlannerPeriodPage() {
   };
 
   // Back to OPEN from GESLOTEN or GEGENEREERD (POST .../reopen). From
-  // GEGENEREERD the solver's roster goes; what was filled in by hand stays.
+  // GEGENEREERD the roster goes back to the vooraf-afspraken (2.19.0).
   const handleReopen = async () => {
     if (!reopenConfirmArmed) {
       setReopenConfirmArmed(true);
@@ -493,7 +494,13 @@ export default function PlannerPeriodPage() {
                     disabled={reopening}
                     className="px-4 py-2 rounded font-medium bg-neutral-200 text-neutral-900 hover:bg-neutral-300 disabled:bg-neutral-100 transition-colors"
                   >
-                    {reopening ? 'Bezig...' : reopenConfirmArmed ? 'Zeker weten? Nogmaals klikken' : '↩️ Terug naar open'}
+                    {reopening
+                      ? 'Bezig...'
+                      : reopenConfirmArmed
+                        ? 'Zeker weten? Nogmaals klikken'
+                        : period.status === 'GEGENEREERD'
+                          ? '↩️ Rooster verwijderen en terug naar open'
+                          : '↩️ Terug naar open'}
                   </button>
                   {reopenConfirmArmed && (
                     <button
@@ -505,11 +512,15 @@ export default function PlannerPeriodPage() {
                   )}
                 </div>
                 {reopenConfirmArmed && (
-                  <p className="text-sm text-neutral-700" data-testid="terug-naar-open-uitleg">
-                    {period.status === 'GEGENEREERD'
-                      ? 'Het gegenereerde rooster wordt verwijderd. Wat je zelf hebt ingevuld of aangepast, blijft staan. Deelnemers kunnen hun voorkeuren weer wijzigen tot de deadline. Verschuif die zo nodig.'
-                      : 'Deelnemers kunnen hun voorkeuren weer wijzigen tot de deadline. Verschuif die zo nodig.'}
-                  </p>
+                  <div className="space-y-1 text-sm text-neutral-700" data-testid="terug-naar-open-uitleg">
+                    {period.status === 'GEGENEREERD' && (
+                      <>
+                        <p>Het gegenereerde rooster wordt verwijderd.</p>
+                        <VoorafGevolgen periodId={periodId} testId="terug-naar-open-vooraf" />
+                      </>
+                    )}
+                    <p>Deelnemers kunnen hun voorkeuren weer wijzigen tot de deadline. Verschuif die zo nodig.</p>
+                  </div>
                 )}
                 {reopenError && <p className="text-sm text-red-600">{reopenError}</p>}
               </div>
@@ -534,6 +545,7 @@ export default function PlannerPeriodPage() {
                       De diensten die de solver heeft ingedeeld worden verwijderd. De periode gaat terug naar
                       gesloten, zodat je opnieuw kunt genereren. De voorkeuren blijven dicht.
                     </p>
+                    {!resetOokHandmatig && <VoorafGevolgen periodId={periodId} testId="rooster-verwijderen-vooraf" />}
                     <label className="flex items-start gap-2 text-sm text-neutral-800">
                       <input
                         type="checkbox"
@@ -541,7 +553,7 @@ export default function PlannerPeriodPage() {
                         onChange={(e) => setResetOokHandmatig(e.target.checked)}
                         className="mt-1"
                       />
-                      <span>Ook de diensten die je zelf hebt ingevuld of aangepast verwijderen</span>
+                      <span>Ook de diensten die je vooraf hebt ingevuld verwijderen</span>
                     </label>
                     <div className="flex flex-wrap gap-3">
                       <button

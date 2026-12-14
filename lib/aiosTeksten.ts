@@ -19,9 +19,8 @@ const PERIOD_STATUS_LABELS: Record<string, string> = {
  * (components/AiosPeriodeStatus.tsx).
  */
 export const EERST_VERWIJDEREN: Record<string, string> = {
-  GEGENEREERD: 'Het rooster is al gemaakt. Verwijder eerst het rooster, bij Rooster met Rooster verwijderen. Daarna kan de periode terug naar open.',
   GEPUBLICEERD:
-    'Het rooster is gepubliceerd. Trek eerst de publicatie in, bij Publiceren. Verwijder daarna het rooster, bij Rooster met Rooster verwijderen. Daarna kan de periode terug naar open.',
+    'Het rooster is gepubliceerd. Trek eerst de publicatie in, bij Publiceren. Daarna kan de periode terug naar open. Het rooster wordt dan verwijderd.',
 };
 
 /**

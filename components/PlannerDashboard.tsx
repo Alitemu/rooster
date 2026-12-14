@@ -52,6 +52,7 @@ import { ADRES, actiefOnderdeel, onderdeelVanStap, onderdelenInLijst, periodeOnd
 import { OnderdelenMenu, PeriodeInKop, toonOnderdeel, type OnderdelenWaarde } from './PeriodeOnderdelen';
 import { RoosterbureauWijzigingen } from './RoosterbureauWijzigingen';
 import { InPlek } from './InPlek';
+import { VoorafGevolgen } from './VoorafGevolgen';
 import { DatumTekst } from './DatumVeld';
 
 interface PersonProgress {
@@ -966,6 +967,18 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
           <div className="space-y-4">
             {periodeKop?.(kanGenereren || dashboard.status === 'GEPUBLICEERD' ? <div className="flex flex-wrap gap-2">{statusKnoppen}</div> : undefined)}
             {roosterMailUitkomst}
+            {/* 2.19.0: generating again starts from the vooraf-afspraken; said before the click, when it changes hand work. */}
+            {dashboard.status === 'GEGENEREERD' && (
+              <div className="mt-2">
+                <VoorafGevolgen
+                  periodId={periodId}
+                  refreshKey={dashboard}
+                  alleenBijVerschil
+                  kop="Bij opnieuw genereren:"
+                  testId="opnieuw-genereren-vooraf"
+                />
+              </div>
+            )}
             {voorlopigUitleg}
             {mailMelding}
             {groteVerschillen}

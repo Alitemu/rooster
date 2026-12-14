@@ -3,10 +3,12 @@
  *
  * From GEGENEREERD back to GESLOTEN: the solver's shifts go and the period
  * is ready to be generated afresh, with the preferences still closed ("Terug
- * naar open" is the way to reopen those). With `ook_handmatig: true` the
- * shifts a planner put in by hand go as well (MANUAL and OVERRIDE rows:
- * "Rooster vooraf invullen" and every correction), for a clean start;
- * without it they stay, as a regeneration keeps them. The pending undo goes
+ * naar open" is the way to reopen those). Since 2.19.0 the roster goes back
+ * to the vooraf-afspraken (lib/voorafAfspraken.ts): what was filled in by
+ * hand before generation stays as it was agreed, what was filled in or
+ * changed after it goes. A period generated before 2.19.0 keeps every
+ * hand row. With `ook_handmatig: true` everything goes, the afspraken too,
+ * for a clean start. The pending undo goes
  * either way, as it may point at a row that is gone.
  *
  * Not from GEPUBLICEERD: participants have seen that roster, so it is
@@ -23,7 +25,7 @@ import { aiosNotYetDenial } from '@/lib/aiosPeriod';
 import { trashedPeriodDenial } from '@/lib/periodTrash';
 import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
 import { badRequest } from '@/lib/requestFields';
-import { clearSolverAssignments } from '@/lib/rosterGaps';
+import { herstelNaarVooraf, vergeetVooraf } from '@/lib/voorafAfspraken';
 import { clearPendingUndo } from '@/lib/pendingUndo';
 import { hasRunningJobForPeriod } from '@/lib/rosterGenerationJobs';
 import { writeAuditLog } from '@/lib/auditLog';
@@ -75,10 +77,18 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     }
 
     const result = db.transaction(() => {
-      const solver = clearSolverAssignments(id);
-      const handmatig = ookHandmatig
-        ? db.prepare('DELETE FROM dienstrooster_assignment WHERE schedule_version_id = ?').run(id).changes
-        : 0;
+      const { n: solver } = db
+        .prepare(`SELECT COUNT(*) AS n FROM dienstrooster_assignment WHERE schedule_version_id = ? AND bron = 'SOLVER'`)
+        .get(id) as { n: number };
+      let handmatig = 0;
+      if (ookHandmatig) {
+        // A clean start: the vooraf-afspraken go as well.
+        handmatig = db.prepare('DELETE FROM dienstrooster_assignment WHERE schedule_version_id = ?').run(id).changes - solver;
+        vergeetVooraf(id);
+      } else {
+        // Back to the vooraf-afspraken: what was filled in or changed after generation goes (2.19.0).
+        handmatig = herstelNaarVooraf(id).weg - solver;
+      }
       clearPendingUndo(id);
       // The factors held with the roster go with it (lib/deelnamefactor.ts).
       wisBevrorenFactoren(id);

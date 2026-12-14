@@ -113,7 +113,7 @@ export function AiosPeriodeStatus({
               disabled={bezig}
               className={knop}
               onClick={() => {
-                if (period.status !== 'GESLOTEN') {
+                if (period.status === 'GEPUBLICEERD') {
                   // Nothing to confirm: it is not possible yet, and says what comes first.
                   setFout(null);
                   setZeker(false);
@@ -124,7 +124,13 @@ export function AiosPeriodeStatus({
                 else setZeker(true);
               }}
             >
-              {bezig ? 'Bezig...' : zeker ? 'Zeker weten? Nogmaals klikken' : '↩️ Terug naar open'}
+              {bezig
+                ? 'Bezig...'
+                : zeker
+                  ? 'Zeker weten? Nogmaals klikken'
+                  : period.status === 'GEGENEREERD'
+                    ? '↩️ Rooster verwijderen en terug naar open'
+                    : '↩️ Terug naar open'}
             </button>
             {zeker && (
               <button type="button" onClick={() => setZeker(false)} className="px-4 py-2 rounded font-medium text-neutral-600 hover:text-neutral-800 transition-colors">
@@ -133,7 +139,11 @@ export function AiosPeriodeStatus({
             )}
           </div>
           {zeker && (
-            <p className="text-sm text-neutral-700">De AIOS kunnen hun voorkeuren weer wijzigen tot de deadline. Verschuif die zo nodig daarna.</p>
+            <div className="space-y-1 text-sm text-neutral-700" data-testid="aios-terug-naar-open-uitleg">
+              {/* Until vooraf invullen exists for the AIOS, every dienst of a made roster goes (2.19.0). */}
+              {period.status === 'GEGENEREERD' && <p>Het rooster wordt verwijderd. Alle diensten worden weer leeg, ook wat je met de hand hebt aangepast.</p>}
+              <p>De AIOS kunnen hun voorkeuren weer wijzigen tot de deadline. Verschuif die zo nodig daarna.</p>
+            </div>
           )}
           {uitleg && (
             <p role="status" className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950" data-testid="aios-eerst-verwijderen">

@@ -4,9 +4,10 @@
  * Preferences can be changed again (until the deadline, which the planner
  * can move once the period is OPEN). From GEGENEREERD the solver's roster
  * goes: it was built on preferences that are about to change, and the next
- * generation replaces it anyway. What a planner put in by hand (MANUAL and
- * OVERRIDE rows: "Rooster vooraf invullen" and every correction to the
- * generated roster) stays, exactly as a regeneration keeps it. The pending
+ * generation replaces it anyway. Since 2.19.0 it goes back to the
+ * vooraf-afspraken (lib/voorafAfspraken.ts), exactly as "Rooster
+ * verwijderen" and a regeneration: what was filled in by hand before
+ * generation stays as agreed, what was filled in or changed after it goes. The pending
  * undo goes too, as it may point at a solver row that is gone.
  *
  * Back in OPEN the blocks of part-time patterns and absences are brought
@@ -27,7 +28,7 @@ import { aiosNotYetDenial } from '@/lib/aiosPeriod';
 import { trashedPeriodDenial } from '@/lib/periodTrash';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { periodStatusLabel } from '@/lib/statusLabels';
-import { clearSolverAssignments } from '@/lib/rosterGaps';
+import { herstelNaarVooraf } from '@/lib/voorafAfspraken';
 import { clearPendingUndo } from '@/lib/pendingUndo';
 import { wisBevrorenFactoren } from '@/lib/deelnamefactor';
 import { localIsoDate } from '@/lib/localDate';
@@ -89,7 +90,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     let verwijderd = 0;
     db.transaction(() => {
       if (period.status === 'GEGENEREERD') {
-        verwijderd = clearSolverAssignments(id);
+        // The roster goes back to the vooraf-afspraken (2.19.0): from GEGENEREERD, going back to open is
+        // removing the roster as well.
+        verwijderd = herstelNaarVooraf(id).weg;
         clearPendingUndo(id);
       }
       wisBevrorenFactoren(id);
@@ -107,7 +110,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
         auth!.userId,
         id,
         JSON.stringify({ status: period.status }),
-        JSON.stringify({ status: 'OPEN', wijziging: 'terug naar open', solver_diensten_verwijderd: verwijderd }),
+        JSON.stringify({ status: 'OPEN', wijziging: 'terug naar open', diensten_verwijderd: verwijderd }),
         new Date().toISOString()
       );
     })();

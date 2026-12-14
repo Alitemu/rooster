@@ -25,7 +25,8 @@ import {
 import { solverVerbindingsFout } from '@/lib/solverFout';
 import { legFactorenVast, neemFactorenOp, zetFactorenTerug, type FactorenOpname } from '@/lib/deelnamefactor';
 import { getFellowIds } from '@/lib/fellows';
-import { clearSolverAssignments, getManuallyFilledSlotIds } from '@/lib/rosterGaps';
+import { clearSolverAssignments } from '@/lib/rosterGaps';
+import { afsprakenVoorGeneratie, herstelNaarVooraf, legVoorafVast, type VoorafRij } from '@/lib/voorafAfspraken';
 import { postJson } from '@/lib/solverClient';
 import {
   createRosterGenerationJob,
@@ -225,7 +226,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     // Exclude those slots from the solver's problem entirely rather than
     // just filtering the insert afterward, so the solver doesn't waste a
     // candidate trying to double-fill an already-covered shift.
-    const manuallyFilledSlotIds = getManuallyFilledSlotIds(periodId);
+    // Since 2.19.0 a roster generated again starts from the vooraf-afspraken, not from whatever was
+    // filled in by hand since (lib/voorafAfspraken.ts): what was changed after generation goes.
+    const afspraken = afsprakenVoorGeneratie(periodId, period.status);
+    const manuallyFilledSlotIds = new Set(afspraken.map((a) => a.slot_id));
     const slots = allSlots.filter((s) => !manuallyFilledSlotIds.has(s.id));
 
     // Pool members whose membership overlaps this period, one per person:
@@ -320,7 +324,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     }
 
     const jobId = createRosterGenerationJob(periodId);
-    runGeneration({ jobId, periodId, actorId, now, timeLimitSeconds, period, slots, allSlots, poolMembers, people, factorenVoor }).catch(
+    runGeneration({ jobId, periodId, actorId, now, timeLimitSeconds, period, slots, allSlots, afspraken, poolMembers, people, factorenVoor }).catch(
       (error) => {
         // runGeneration reports its own failures via failRosterGenerationJob;
         // this only catches a genuinely unexpected throw that slipped past
@@ -347,12 +351,14 @@ async function runGeneration(args: {
   period: PeriodeRij;
   slots: DienstRij[];
   allSlots: DienstRij[];
+  /** What the solver keeps as filled in by hand (lib/voorafAfspraken.ts afsprakenVoorGeneratie). */
+  afspraken: VoorafRij[];
   poolMembers: PeriodMember[];
   people: string[];
   /** The factors held before this run replaced them: put back when it ends without a roster. */
   factorenVoor: FactorenOpname;
 }): Promise<void> {
-  const { jobId, periodId, actorId, now, timeLimitSeconds, period, slots, allSlots, poolMembers, people, factorenVoor } = args;
+  const { jobId, periodId, actorId, now, timeLimitSeconds, period, slots, allSlots, afspraken, poolMembers, people, factorenVoor } = args;
   try {
     // Only consulted by the solver when distribution_mode is NAAR_RATO -
     // see lib/rosterBands's resolveRulesetConfig / the RuleSet comment.
@@ -512,15 +518,12 @@ async function runGeneration(args: {
     // already fixed" - see solver/main.py's SolverInput for how both feed
     // the same window/holiday-spread logic, and constraints.py's
     // add_band_constraints for how this one alone also tightens the band.
-    const manualAssignmentRows = db
-      .prepare(
-        `SELECT a.person_id, s.datum, st.teller
-         FROM dienstrooster_assignment a
-         JOIN dienstrooster_shift_slot s ON s.id = a.slot_id
-         JOIN dienstrooster_shift_type st ON st.id = s.shift_type_id
-         WHERE a.schedule_version_id = ? AND a.bron IN ('MANUAL', 'OVERRIDE')`
-      )
-      .all(periodId) as Array<{ person_id: string; datum: string; teller: string }>;
+    // The afspraken above, with their date and teller (a slot that is gone is left out).
+    const slotVanId = new Map(allSlots.map((s) => [s.id, s]));
+    const manualAssignmentRows = afspraken.flatMap((a) => {
+      const s = slotVanId.get(a.slot_id);
+      return s ? [{ person_id: a.person_id, datum: s.datum, teller: s.teller }] : [];
+    });
 
     // Which roster-generation approach this period's ruleset asks for -
     // falls back to 'weighted' (not any of the other three) when a
@@ -728,7 +731,15 @@ async function runGeneration(args: {
       // it) - but never touch MANUAL/OVERRIDE rows, and the slots they cover
       // were already excluded from the solver's input above, so there's no
       // conflict when inserting the fresh results below.
-      clearSolverAssignments(periodId);
+      // From GESLOTEN (the first generation, or the first since the roster was removed) the hand rows of now
+      // are the vooraf-afspraken and are laid down; a roster generated again goes back to them first, which
+      // takes what was changed by hand after generation away (2.19.0, lib/voorafAfspraken.ts).
+      if (period.status === 'GESLOTEN') {
+        clearSolverAssignments(periodId);
+        legVoorafVast(periodId);
+      } else {
+        herstelNaarVooraf(periodId);
+      }
       // The last "ongedaan maken" belongs to the roster this one replaces,
       // as with "Rooster verwijderen" and "Terug naar open" (audit 10).
       clearPendingUndo(periodId);

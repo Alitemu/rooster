@@ -157,6 +157,7 @@ function cascadeDeletePeriod(periodId: string): void {
   db.prepare('DELETE FROM dienstrooster_aios_mail_queue WHERE period_id = ?').run(periodId);
   // What the roosterbureau got (2.12.0), for both diensten: a foreign key on the period without a cascade too.
   db.prepare('DELETE FROM dienstrooster_roosterbureau_stand WHERE period_id = ?').run(periodId);
+  db.prepare('DELETE FROM dienstrooster_vooraf WHERE period_id = ?').run(periodId);
   db.prepare('DELETE FROM dienstrooster_period_excluded_day WHERE period_id = ?').run(periodId);
   db.prepare('DELETE FROM dienstrooster_prior_assignment WHERE period_id = ?').run(periodId);
   db.prepare('DELETE FROM dienstrooster_shift_slot WHERE period_id = ?').run(periodId);

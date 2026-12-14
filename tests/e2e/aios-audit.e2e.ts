@@ -400,31 +400,22 @@ test('status, the roster, empty diensten that stay, and back to open', async ({ 
     expect(Number(naVerversen)).toBe(nu);
   });
 
-  await test.step('back to open with a made roster: refused, and it says to remove the roster first', async () => {
+  await test.step('back to open with a made roster: in one step, after it says every dienst goes (2.19.0)', async () => {
     await openAiosSectie(page, 'Periode');
-    await status.getByRole('button', { name: /Terug naar open/ }).click();
-    await expect(page.getByTestId('aios-eerst-verwijderen')).toContainText(/verwijder/i);
+    const knop = status.getByRole('button', { name: /Rooster verwijderen en terug naar open/ });
+    await knop.click();
+    await expect(page.getByTestId('aios-terug-naar-open-uitleg')).toContainText('Alle diensten worden weer leeg');
     await expect(status).toContainText('Status: Gegenereerd');
-    expect((db.prepare('SELECT status FROM dienstrooster_schedule_period WHERE id = ?').get(ids.period) as { status: string }).status).toBe('GEGENEREERD');
-    // The same through the API: refused.
-    const res = await page.request.post(`${getBaseUrl()}/api/aios/periode/${ids.period}/heropenen`, { data: {} });
-    expect(res.status()).toBeGreaterThanOrEqual(400);
-  });
-
-  await test.step('follow what it says: remove the roster, the message about empty diensten goes with it, then open again', async () => {
-    const paneel = page.getByTestId('aios-rooster-maken');
-    await paneel.getByRole('button', { name: 'Rooster verwijderen' }).click();
-    await paneel.getByRole('button', { name: 'Ja, rooster verwijderen' }).click();
-    await expect(paneel.getByRole('button', { name: 'Rooster maken' })).toBeVisible();
-    await expect(page.getByTestId('aios-lege-diensten')).toHaveCount(0);
-    await expect(status).toContainText('Status: Gesloten');
-    // The message about what comes first was for the roster that is gone: it does not stay beside a button that works now.
-    await expect(page.getByTestId('aios-eerst-verwijderen')).toHaveCount(0);
-    await page.reload();
-    await expect(page.getByTestId('aios-lege-diensten')).toHaveCount(0);
-    expect((db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_aios_generatie WHERE period_id = ?').get(ids.period) as { n: number }).n).toBe(0);
-    await open();
+    await status.getByRole('button', { name: /Zeker weten/ }).click();
     await expect(status).toContainText('Status: Open');
+    await expect(page.getByTestId('aios-eerst-verwijderen')).toHaveCount(0);
+    await expect(page.getByTestId('aios-lege-diensten')).toHaveCount(0);
+    expect((db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_assignment WHERE schedule_version_id = ?').get(ids.period) as { n: number }).n).toBe(0);
+    expect((db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_aios_generatie WHERE period_id = ?').get(ids.period) as { n: number }).n).toBe(0);
+    await page.reload();
+    await openAiosSectie(page, 'Periode');
+    await expect(status).toContainText('Status: Open');
+    await expect(page.getByTestId('aios-lege-diensten')).toHaveCount(0);
   });
 });
 

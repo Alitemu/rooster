@@ -189,7 +189,8 @@ async function createTables() {
       definitief_deadline TEXT,
       voorlopig_gemaild_op TEXT,
       deadline_herinnering_op TEXT,
-      rooster_ontvangers_json TEXT
+      rooster_ontvangers_json TEXT,
+      vooraf_vastgelegd_op TEXT
     );
 
     CREATE TABLE IF NOT EXISTS dienstrooster_period_excluded_day (
@@ -399,6 +400,16 @@ async function createTables() {
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS roosterbureau_stand_uniq ON dienstrooster_roosterbureau_stand(period_id, slot_id);
+
+    CREATE TABLE IF NOT EXISTS dienstrooster_vooraf (
+      period_id TEXT NOT NULL REFERENCES dienstrooster_schedule_period(id),
+      slot_id TEXT NOT NULL,
+      person_id TEXT NOT NULL REFERENCES dienstrooster_person(id),
+      bron TEXT NOT NULL,
+      vastgelegd_op TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS vooraf_uniq ON dienstrooster_vooraf(period_id, slot_id);
 
     CREATE TABLE IF NOT EXISTS dienstrooster_aios_mail_queue (
       id TEXT PRIMARY KEY NOT NULL,
@@ -707,6 +718,7 @@ const SEEDED_TABLES = [
   'dienstrooster_mail_queue',
   'dienstrooster_aios_mail_queue',
   'dienstrooster_roosterbureau_stand',
+  'dienstrooster_vooraf',
   // References a person (gewijzigd_door), so a reset clears it as well.
   'dienstrooster_app_setting',
   'dienstrooster_notification_template',
@@ -778,6 +790,7 @@ const LATER_COLUMNS: Record<string, Record<string, string>> = {
     voorlopig_gemaild_op: 'TEXT',
     deadline_herinnering_op: 'TEXT',
     rooster_ontvangers_json: 'TEXT',
+    vooraf_vastgelegd_op: 'TEXT',
   },
   dienstrooster_person_access_link: {
     soort: "TEXT NOT NULL DEFAULT 'ROOSTER'",

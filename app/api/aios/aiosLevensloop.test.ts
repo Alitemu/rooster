@@ -148,7 +148,8 @@ const nr = (naam: string) => STAPPEN.findIndex((s) => s.naam === naam);
 const MAG: Record<string, Record<string, string>> = {
   openen: { CONCEPT: 'OPEN' },
   sluiten: { OPEN: 'GESLOTEN' },
-  heropenen: { GESLOTEN: 'OPEN' },
+  // From a made roster in one step, the roster going with it (2.19.0).
+  heropenen: { GESLOTEN: 'OPEN', GEGENEREERD: 'OPEN' },
   deadline: { OPEN: 'OPEN' },
   genereren: { GESLOTEN: 'GEGENEREERD', GEGENEREERD: 'GEGENEREERD' },
   'rooster-verwijderen': { GEGENEREERD: 'GESLOTEN' },

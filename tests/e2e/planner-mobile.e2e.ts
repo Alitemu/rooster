@@ -45,7 +45,7 @@ test.describe('at 375px', () => {
     await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);
     // The period's header and its buttons are in the section "Periode" (1.12.0).
     await openOnderdeel(page, 'Periode');
-    await page.getByRole('button', { name: /Rooster verwijderen/ }).click();
+    await page.getByRole('button', { name: '🗑️ Rooster verwijderen' }).click();
     await expect(page.getByTestId('rooster-verwijderen')).toBeVisible();
     expect(await overflow(page)).toBeLessThanOrEqual(1);
   });

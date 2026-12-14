@@ -11,19 +11,17 @@ import { EERST_VERWIJDEREN, aiosDienstroosterStatus, aiosPeriodeInOnderwerp, eer
  */
 describe('eerstVerwijderenUitleg', () => {
   it('says what comes first for the status the period has, only after it was asked', () => {
-    expect(eerstVerwijderenUitleg(true, 'GEGENEREERD')).toBe(EERST_VERWIJDEREN.GEGENEREERD);
     expect(eerstVerwijderenUitleg(true, 'GEPUBLICEERD')).toBe(EERST_VERWIJDEREN.GEPUBLICEERD);
-    expect(eerstVerwijderenUitleg(false, 'GEGENEREERD')).toBeNull();
+    expect(eerstVerwijderenUitleg(false, 'GEPUBLICEERD')).toBeNull();
   });
 
-  it('says nothing in a status where back to open works or does not apply', () => {
-    for (const status of ['GESLOTEN', 'OPEN', 'CONCEPT']) expect(eerstVerwijderenUitleg(true, status)).toBeNull();
+  it('says nothing in a status where back to open works or does not apply (a made roster goes along since 2.19.0)', () => {
+    for (const status of ['GEGENEREERD', 'GESLOTEN', 'OPEN', 'CONCEPT']) expect(eerstVerwijderenUitleg(true, status)).toBeNull();
   });
 
-  it('names the place of each step: Publiceren for taking back, Rooster for removing', () => {
+  it('names the place of the step first: Publiceren for taking back, and that the roster goes', () => {
     expect(EERST_VERWIJDEREN.GEPUBLICEERD).toContain('bij Publiceren');
-    expect(EERST_VERWIJDEREN.GEPUBLICEERD).toContain('Rooster verwijderen');
-    expect(EERST_VERWIJDEREN.GEGENEREERD).toContain('Rooster verwijderen');
+    expect(EERST_VERWIJDEREN.GEPUBLICEERD).toContain('Het rooster wordt dan verwijderd.');
   });
 });
 

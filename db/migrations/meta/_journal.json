@@ -302,6 +302,13 @@
       "when": 1790184600000,
       "tag": "0042_roosterbureau_stand",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "5",
+      "when": 1790270900000,
+      "tag": "0043_vooraf",
+      "breakpoints": true
     }
   ]
 }

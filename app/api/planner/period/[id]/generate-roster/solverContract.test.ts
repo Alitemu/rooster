@@ -360,3 +360,27 @@ describe('the solver is told the windows the app checks against', () => {
     expect(solverWindows(input.rules)).toEqual(resolveWindowWeeks(rules));
   });
 });
+
+/**
+ * 2.19.0, the planner's rule (lib/voorafAfspraken.ts): the first generation lays the hand rows down as the
+ * vooraf-afspraken; generating again sends the solver only those, and what was filled in by hand after the
+ * first generation is gone afterwards: its dienst goes back to the solver.
+ */
+describe('generating again starts from the vooraf-afspraken', () => {
+  beforeAll(() => buildPeriod('GELIJK'));
+
+  it('a hand dienst of after the first generation is not sent as fixed, and is gone after', async () => {
+    const eerste = await generate();
+    expect(eerste.manual_assignments).toEqual([expect.objectContaining({ person_id: ids.ledger })]);
+    const status = () => (db.prepare('SELECT status, vooraf_vastgelegd_op FROM dienstrooster_schedule_period WHERE id = ?').get(ids.period) as { status: string; vooraf_vastgelegd_op: string | null });
+    expect(status().status).toBe('GEGENEREERD');
+    expect(status().vooraf_vastgelegd_op).not.toBeNull();
+    const tweedeDag = (db.prepare(`SELECT id FROM dienstrooster_shift_slot WHERE period_id = ? AND datum = '2031-01-07'`).get(ids.period) as { id: string }).id;
+    insert('dienstrooster_assignment', { schedule_version_id: ids.period, person_id: ids.fellow, slot_id: tweedeDag, bron: 'MANUAL', row_version: 1, aangemaakt_op: new Date().toISOString() });
+
+    const tweede = await generate();
+    expect(tweede.manual_assignments).toEqual([expect.objectContaining({ person_id: ids.ledger })]);
+    expect(tweede.slots.map((s: { id: string }) => s.id)).toContain(tweedeDag);
+    expect(db.prepare('SELECT person_id FROM dienstrooster_assignment WHERE schedule_version_id = ?').all(ids.period)).toEqual([{ person_id: ids.ledger }]);
+  });
+});

@@ -6,6 +6,8 @@ import { createSessionToken, SESSION_COOKIE_NAME, STAFF_SESSION_MAX_AGE_SECONDS,
 import { getSessionVersion } from '@/lib/sessionVersion';
 import { getPendingUndo, setPendingUndo } from '@/lib/pendingUndo';
 import { POST as resetRoster } from './route';
+import { POST as reopen } from '../reopen/route';
+import { legVoorafVast, voorafVastgelegd } from '@/lib/voorafAfspraken';
 
 /**
  * The rule: a generated roster can be removed, taking the period back to
@@ -127,6 +129,45 @@ describe('POST /api/periods/[id]/reset-roster', () => {
     const res = await call(id, { ook_handmatig: true });
     expect((await res.json()).data).toEqual({ status: 'GESLOTEN', verwijderd: 3, handmatig_verwijderd: 1 });
     expect(assignments(id)).toEqual([]);
+  });
+
+  /**
+   * 2.19.0, the planner's rule: what was filled in by hand before generation stays, what was filled in or
+   * changed after it goes (lib/voorafAfspraken.ts). The period's hand dienst was there before generation.
+   */
+  const naGenereren = () => {
+    const id = period('GEGENEREERD');
+    legVoorafVast(id);
+    // After generation a solver dienst was taken over by hand.
+    db.prepare(`UPDATE dienstrooster_assignment SET bron = 'MANUAL' WHERE rowid = (SELECT MIN(rowid) FROM dienstrooster_assignment WHERE schedule_version_id = ? AND bron = 'SOLVER')`).run(id);
+    return id;
+  };
+
+  it('with vooraf-afspraken: a dienst changed by hand after generation goes, the vooraf one stays', async () => {
+    const id = naGenereren();
+    const res = await call(id);
+    expect((await res.json()).data).toEqual({ status: 'GESLOTEN', verwijderd: 2, handmatig_verwijderd: 1 });
+    expect(assignments(id)).toEqual(['MANUAL']);
+    expect(voorafVastgelegd(id)).toBe(true);
+  });
+
+  it('with vooraf-afspraken and the hand rows too: everything goes, the afspraken as well', async () => {
+    const id = naGenereren();
+    await call(id, { ook_handmatig: true });
+    expect(assignments(id)).toEqual([]);
+    expect(voorafVastgelegd(id)).toBe(false);
+  });
+
+  it('back to open from a generated roster: the same, in one step', async () => {
+    const id = naGenereren();
+    const res = await reopen(
+      new NextRequest(`http://localhost/api/periods/${id}/reopen`, { method: 'POST', headers: { Cookie: ids.plannerCookie } }),
+      { params: Promise.resolve({ id }) }
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toEqual({ status: 'OPEN', verwijderd: 2 });
+    expect(assignments(id)).toEqual(['MANUAL']);
+    expect(periodRow(id).status).toBe('OPEN');
   });
 
   it('refuses a published roster: participants have seen it, withdraw it first', async () => {

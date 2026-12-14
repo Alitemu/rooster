@@ -50,19 +50,40 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   `DEADLINE_CONFLICT`; the UPDATE itself checks the deadline it read, so a change in between is caught too
   (lib/aiosStatus.ts, app/api/aios/aiosApart.test.ts).
 - **Back to OPEN** (`POST /api/periods/[id]/reopen`, "Terug naar open" in
-  the period header, two clicks): from GESLOTEN or GEGENEREERD. From
-  GEGENEREERD the SOLVER rows and the pending undo go; MANUAL/OVERRIDE rows
-  (filled in beforehand, corrections) stay, as a regeneration keeps them.
-  Not from GEPUBLICEERD (409): unpublish first, which tells participants.
-  The deadline can then be moved like any OPEN period's.
+  the period header, two clicks; from GEGENEREERD the button reads
+  "Rooster verwijderen en terug naar open"): from GESLOTEN or GEGENEREERD.
+  From GEGENEREERD the roster goes back to the vooraf-afspraken (below) and
+  the pending undo goes. Not from GEPUBLICEERD (409): unpublish first,
+  which tells participants. The deadline can then be moved like any OPEN
+  period's.
 - **Remove the generated roster** (`POST /api/periods/[id]/reset-roster`,
   "Rooster verwijderen" in the period header, a confirmation with a
   checkbox): GEGENEREERD back to GESLOTEN, ready to generate afresh with
-  the preferences still closed. The SOLVER rows and the pending undo go;
-  with `ook_handmatig: true` the MANUAL/OVERRIDE rows too, for a clean
-  start. Not from GEPUBLICEERD (409, unpublish first), nor without a
-  generated roster or while a generation runs (409). Audit-logged. Swap
-  requests play no part: they only exist on a published roster.
+  the preferences still closed. The roster goes back to the
+  vooraf-afspraken and the pending undo goes; with `ook_handmatig: true`
+  ("Ook de diensten die je vooraf hebt ingevuld verwijderen") every row
+  goes and the afspraken are forgotten, a clean start. Not from
+  GEPUBLICEERD (409, unpublish first), nor without a generated roster or
+  while a generation runs (409). Audit-logged. Swap requests play no part:
+  they only exist on a published roster.
+- **Vooraf-afspraken** (2.19.0, lib/voorafAfspraken.ts, table
+  dienstrooster_vooraf, column schedule_period.vooraf_vastgelegd_op): the
+  planner's rule is that what was filled in by hand before the roster was
+  generated stays, and what was filled in or changed by hand after it goes
+  ("terug naar A": a vooraf dienst given to someone else after generation
+  comes back to the person it was agreed with). A row in
+  dienstrooster_assignment cannot tell the two apart (both MANUAL), so the
+  hand rows are laid down as afspraken when the roster is generated from
+  GESLOTEN. Generating again from GEGENEREERD starts from the afspraken,
+  as do removing the roster and going back to open. Back to open, closed
+  and generated again lays them down anew from the hand rows of then. A
+  period without them (generated before 2.19.0) keeps every hand row, as
+  before. The period page says what will happen before the planner
+  confirms (components/VoorafGevolgen.tsx, lib/voorafTekst.ts), and the
+  dashboard says it under "Rooster maken" when generating again changes
+  hand work. The AIOS has no vooraf invullen yet: its "Rooster verwijderen
+  en terug naar open" (lib/aiosStatus.ts, one transaction) empties every
+  dienst and says so.
 - **Order of periods** (lib/periodVolgorde.ts): a period is generated and
   published only after the latest period of its pool before it is
   published (409 VORIGE_PERIODE_NIET_GEPUBLICEERD, with the name and the

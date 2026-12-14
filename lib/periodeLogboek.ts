@@ -44,6 +44,7 @@ const VELD: Record<string, string> = {
   overrides_confirmed: 'bevestigde afwijkingen',
   solver_diensten_verwijderd: 'diensten van de solver verwijderd',
   handmatige_diensten_verwijderd: 'diensten met de hand verwijderd',
+  diensten_verwijderd: 'diensten verwijderd',
   auto_herinneren: 'automatische herinneringen',
   overloop_bevestigd_op: 'bevestigd op',
   al_aanwezig: 'al aanwezig',
