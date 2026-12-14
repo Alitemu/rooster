@@ -19,7 +19,7 @@ import {
  * bar, a menu in the blue bar below 1100 px. Since 2.0.0 it is the layout; since 2.16.0 the accordion is gone and
  * the list is grouped as the achterwacht's. tests/e2e/aios-indeling.e2e.ts holds it in the browser.
  */
-const ALLE: AiosOnderdeel[] = ['periode', 'geschiedenis', 'feestdagblokken', 'toets', 'voorkeuren', 'status', 'links', 'versturen', 'downloads', 'dienstrooster', 'dienstpercentage', 'punten'];
+const ALLE: AiosOnderdeel[] = ['periode', 'geschiedenis', 'feestdagblokken', 'toets', 'voorkeuren', 'status', 'links', 'versturen', 'downloads', 'dienstrooster', 'herverdeling', 'dienstpercentage', 'punten'];
 const lees = (f: string) => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');
 
 describe('the groups and the addresses', () => {
@@ -29,7 +29,7 @@ describe('the groups and the addresses', () => {
     expect(new Set(alle).size).toBe(alle.length);
     expect([...alle].sort()).toEqual([...ALLE].sort());
     expect(AIOS_BOVEN[0]).toBe(AIOS_BOVENAAN);
-    expect(AIOS_BOVEN).toEqual(['periode', 'dienstrooster', 'dienstpercentage', 'punten']);
+    expect(AIOS_BOVEN).toEqual(['periode', 'dienstrooster', 'herverdeling', 'dienstpercentage', 'punten']);
   });
 
   it('the groups of the achterwacht (2.13.0): Deelnemers, Instellen, Delen with Versturen and Downloads', () => {

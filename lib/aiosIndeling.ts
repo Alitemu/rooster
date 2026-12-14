@@ -23,6 +23,7 @@ export type AiosOnderdeel =
   | 'versturen'
   | 'downloads'
   | 'dienstrooster'
+  | 'herverdeling'
   | 'dienstpercentage'
   | 'punten';
 
@@ -33,7 +34,7 @@ export const AIOS_BOVENAAN: AiosOnderdeel = 'periode';
  * On top of the list, under no heading (2.16.0, as the achterwacht's BOVEN): the period, the roster and what
  * the roster adds up to.
  */
-export const AIOS_BOVEN: readonly AiosOnderdeel[] = [AIOS_BOVENAAN, 'dienstrooster', 'dienstpercentage', 'punten'];
+export const AIOS_BOVEN: readonly AiosOnderdeel[] = [AIOS_BOVENAAN, 'dienstrooster', 'herverdeling', 'dienstpercentage', 'punten'];
 
 /** The groups under it, in the order of the achterwacht's (lib/periodeIndeling.ts GROEPEN). */
 export const AIOS_GROEPEN: ReadonlyArray<{ naam: string; onderdelen: readonly AiosOnderdeel[] }> = [
@@ -54,6 +55,7 @@ export const AIOS_ADRES: Record<AiosOnderdeel, string> = {
   versturen: 'versturen',
   downloads: 'downloads',
   dienstrooster: 'dienstrooster',
+  herverdeling: 'herverdeling',
   dienstpercentage: 'dienstpercentage',
   punten: 'punten',
 };

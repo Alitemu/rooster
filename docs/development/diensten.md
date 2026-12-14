@@ -391,7 +391,7 @@ at each dienst, and where the two still differ on purpose.
 | Make a dienst empty | Niemand toewijzen | Niemand toewijzen | Was "Leeg laten" at the AIOS until 2.20.0. |
 | Undo the last change | Ongedaan maken | Ongedaan maken | |
 | Fill in before generating | Rooster vooraf invullen / Lege diensten aanvullen | (none yet) | The AIOS gets it in 2.22.0. |
-| Suggestions to even out | Voorstellen voor herverdeling | (none yet) | The AIOS gets it in 2.21.0. |
+| Suggestions to even out | Voorstellen voor herverdeling | Voorstellen voor herverdeling | The AIOS's since 2.21.0 (lib/aiosHerverdeling.ts): per soort against the fair range (lib/aiosEerlijk.ts), a block moves whole; never a hard rule or mark, above 25%, the taker above or the giver below what is fair; a liever-niet day with a warning. Applying is the change by hand. |
 | What the roster adds up to | (in Dienstrooster and Status voorkeuren) | Dienstpercentage, Punten | The AIOS counts points, the achterwacht diensten per teller. |
 | Preferences of the participants | Status voorkeuren | Voorkeuren van de AIOS, Status voorkeuren | |
 | People | Personeel beheren (in the period and on the start page) | Personeel beheren (on the start page) | |

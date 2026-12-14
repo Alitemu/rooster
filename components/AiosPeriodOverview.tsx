@@ -31,6 +31,7 @@ import { AiosDienstpercentage, AiosRoosterMaken } from '@/components/AiosRooster
 import { AiosGeschiedenis } from '@/components/AiosGeschiedenis';
 import { AiosRoosterbureauWijzigingen } from '@/components/AiosRoosterbureauWijzigingen';
 import { AiosDienstrooster } from '@/components/AiosDienstrooster';
+import { AiosHerverdeling } from '@/components/AiosHerverdeling';
 import { AiosVoortgangstoets } from '@/components/AiosVoortgangstoets';
 import { AiosPeriodeStatus } from '@/components/AiosPeriodeStatus';
 import { AiosIndelingContext, AiosSectie, type AiosMelding } from '@/components/AiosSectie';
@@ -687,6 +688,16 @@ function Pagina({
             overzicht={overzicht}
             versie={roosterVersie + toetsVersie}
             onHandmatig={() => {
+              setHandmatigVersie((v) => v + 1);
+              herlaad();
+            }}
+          />
+          {/* Voorstellen voor herverdeling (2.21.0): in the list only while there is one. */}
+          <AiosHerverdeling
+            periodId={period.id}
+            status={period.status}
+            versie={roosterVersie + handmatigVersie + toetsVersie}
+            onToegepast={() => {
               setHandmatigVersie((v) => v + 1);
               herlaad();
             }}
