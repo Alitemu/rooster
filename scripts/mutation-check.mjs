@@ -9687,7 +9687,9 @@ if (sinds) {
     console.error(`git diff ${sinds} failed: ${diff.stderr}`);
     process.exit(2);
   }
-  changed = diff.stdout.split('\n').filter(Boolean);
+  // A new file not committed yet is changed too: git diff leaves it out (2.23.0).
+  const nieuw = spawnSync('git', ['ls-files', '--others', '--exclude-standard'], { cwd: repoRoot, encoding: 'utf8' });
+  changed = [...diff.stdout.split('\n'), ...nieuw.stdout.split('\n')].filter(Boolean);
 }
 // A vitest filter is a path prefix; a pytest one names a file in the solver's folder.
 const testPaths = (m) =>
