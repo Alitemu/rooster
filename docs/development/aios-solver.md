@@ -236,6 +236,13 @@ Field names are the AIOS's own and Dutch, like the rest of its code. Input:
   the solver's. lib/aiosRegels.ts needs no change: the app reads a vooraf
   dienst as a row of the roster like any other. per_aios counts them in
   (punten, the soorten, blokken). test_vast.py.
+  The saldo of an AIOS who stops soon is not spread over the quarters left
+  (option b, discussed in December 2026, not built in 2.23.0): every quarter
+  already asks the whole saldo, so spreading it asks less of who leaves, and
+  for an end date years away it would divide the saldo by twenty. What was
+  built instead is the check of the end dates with a tick
+  (lib/aiosEinddatums.ts), with the saldo in words, so a saldo that cannot
+  be worked off in time is seen.
   The answer's per_aios holds doel_nachten, doel_dagen and doel_weekendavonden:
   the fair number of each this quarter, the saldo of the years before
   included (a debt stays a debt). Since 0.903.0 also doel_weekavonden and

@@ -398,6 +398,7 @@ at each dienst, and where the two still differ on purpose.
 | Personal links | Persoonlijke links (beheerder) | Persoonlijke links (beheerder) | |
 | Saldo, corrections, imports | Import en correcties, Eerdere toewijzingen | Geschiedenis | Different rules: diensten per teller against points over the quarters. |
 | Holidays | (in the ruleset) | Feestdagblokken | |
+| End dates checked before opening and making | (none) | Controleer eerst de einddatums, with a tick | The AIOS's since 2.23.0 (lib/aiosEinddatums.ts): who stops before the end of the next quarter, with the saldo; no end date is a warning only. |
 | Exams | (none) | Voortgangstoets | AIOS only. |
 | Invitations, reminders, roosterbureau | Versturen | Versturen | |
 | Files | Downloads | Downloads | |

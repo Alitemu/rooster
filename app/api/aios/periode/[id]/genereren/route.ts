@@ -19,6 +19,7 @@ import { writeAuditLog } from '@/lib/auditLog';
 import { periodStatusLabel } from '@/lib/aiosTeksten';
 import { aiosFout, laadAiosPeriode } from '@/lib/aiosRoute';
 import { aiosFeestdagVragen, zorgVoorOudjaar } from '@/lib/aiosFeestdagBlokken';
+import { EINDDATUMS_CONTROLEREN, einddatumsNietGecontroleerd } from '@/lib/aiosEinddatums';
 import { AIOS_GENERATIE_LOOPT, AIOS_MAX_MINUTEN, AIOS_STANDAARD_TIJDSLIMIET, aiosGeneratieLoopt, isAiosTijdslimiet, startAiosGeneratie } from '@/lib/aiosGenereren';
 
 export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     const period = laadAiosPeriode(id);
     if (period instanceof NextResponse) return period;
 
-    const body = await parseJsonBody<{ tijdslimiet_seconden: unknown }>(req);
+    const body = await parseJsonBody<{ tijdslimiet_seconden: unknown; einddatums_gecontroleerd: unknown }>(req);
     const tijdslimiet = body.tijdslimiet_seconden ?? AIOS_STANDAARD_TIJDSLIMIET;
     if (!isAiosTijdslimiet(tijdslimiet)) {
       return aiosFout(400, 'VALIDATION_ERROR', `Kies een tijd van 1 tot ${AIOS_MAX_MINUTEN} minuten, in hele minuten.`);
@@ -54,6 +55,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
         `Kies eerst wat er met de blokken rond de feestdagen gebeurt: nog ${open} ${open === 1 ? 'blok' : 'blokken'} zonder keuze.`
       );
     }
+    // Who stops soon according to the app: the planner ticked that the end dates are right (2.23.0).
+    if (einddatumsNietGecontroleerd(period, body.einddatums_gecontroleerd)) return aiosFout(409, 'EINDDATUMS_CONTROLEREN', EINDDATUMS_CONTROLEREN);
     zorgVoorOudjaar(period);
 
     const { row_version } = db.prepare('SELECT row_version FROM dienstrooster_schedule_period WHERE id = ?').get(period.id) as {

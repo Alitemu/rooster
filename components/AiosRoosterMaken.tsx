@@ -18,6 +18,7 @@ import { AiosSectie } from '@/components/AiosSectie';
 import { AiosInPlek } from '@/components/AiosInPlek';
 import { AiosFeestdagBlokken, type FeestdagStaat } from '@/components/AiosFeestdagBlokken';
 import { AiosPubliceren } from '@/components/AiosPubliceren';
+import { AiosEinddatums } from '@/components/AiosEinddatums';
 import { KWARTALEN_WOORD, PERCENTAGE_GRENS } from '@/lib/aiosFte';
 import type { AiosRooster } from '@/lib/aiosRooster';
 import type { AiosLaatsteGeneratie } from '@/lib/aiosGenereren';
@@ -165,6 +166,9 @@ export function AiosRoosterMaken({
     (AiosRooster & { loopt: boolean; generatie: AiosLaatsteGeneratie | null; nachtblok_waarschuwing?: string | null; vooraf?: AiosVoorafOverzicht }) | null
   >(null);
   const [ookVooraf, setOokVooraf] = useState(false);
+  // The end dates checked before the roster is made (2.23.0): the button waits for the tick while someone stops soon.
+  const [einde, setEinde] = useState({ nodig: false, gecontroleerd: false });
+  const opEinde = useCallback((s: { nodig: boolean; gecontroleerd: boolean }) => setEinde(s), []);
   const [tijdKeuze, setTijdKeuze] = useState<string>(String(STANDAARD_TIJD));
   const [eigenMinuten, setEigenMinuten] = useState('');
   const [bezig, setBezig] = useState(false);
@@ -203,7 +207,7 @@ export function AiosRoosterMaken({
         await fetch(withBasePath(`/api/aios/periode/${periodId}/genereren`), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tijdslimiet_seconden: tijd }),
+          body: JSON.stringify({ tijdslimiet_seconden: tijd, einddatums_gecontroleerd: einde.gecontroleerd }),
         }),
         'Het rooster maken kon niet starten'
       );
@@ -331,6 +335,7 @@ export function AiosRoosterMaken({
                 </button>
               </p>
             )}
+            <AiosEinddatums periodId={periodId} versie={status} onStaat={opEinde} />
             <div className="flex flex-wrap items-end gap-3">
               <label className="text-sm text-neutral-800">
                 <span className="block text-xs font-medium text-neutral-600 mb-1">Hoe lang zoeken</span>
@@ -360,11 +365,16 @@ export function AiosRoosterMaken({
                 </label>
               )}
               {gemaakt && zeker !== 'opnieuw' ? (
-                <button type="button" className={knop} disabled={bezig || rooster?.loopt || nietKlaar} onClick={() => setZeker('opnieuw')}>
+                <button
+                  type="button"
+                  className={knop}
+                  disabled={bezig || rooster?.loopt || nietKlaar || (einde.nodig && !einde.gecontroleerd)}
+                  onClick={() => setZeker('opnieuw')}
+                >
                   Opnieuw maken
                 </button>
               ) : (
-                <button type="button" className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed" disabled={bezig || rooster?.loopt || nietKlaar || tijd === null} onClick={maken}>
+                <button type="button" className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed" disabled={bezig || rooster?.loopt || nietKlaar || tijd === null || (einde.nodig && !einde.gecontroleerd)} onClick={maken}>
                   {bezig ? 'Bezig met maken...' : gemaakt ? 'Ja, opnieuw maken' : 'Rooster maken'}
                 </button>
               )}

@@ -34,6 +34,7 @@ import { AiosDienstrooster } from '@/components/AiosDienstrooster';
 import { AiosHerverdeling } from '@/components/AiosHerverdeling';
 import { AiosVoortgangstoets } from '@/components/AiosVoortgangstoets';
 import { AiosPeriodeStatus } from '@/components/AiosPeriodeStatus';
+import { AiosEinddatums } from '@/components/AiosEinddatums';
 import { AiosIndelingContext, AiosSectie, type AiosMelding } from '@/components/AiosSectie';
 import { AiosInPlek } from '@/components/AiosInPlek';
 import {
@@ -95,6 +96,9 @@ function Stappen({ period, stand, onChanged }: { period: Period; stand: AiosStan
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
   const [melding, setMelding] = useState<string | null>(null);
+  // The end dates checked before the period opens (2.23.0): the button waits for the tick while someone stops soon.
+  const [einde, setEinde] = useState({ nodig: false, gecontroleerd: false });
+  const opEinde = useCallback((s: { nodig: boolean; gecontroleerd: boolean }) => setEinde(s), []);
 
   useEffect(() => {
     setDeadline(alsInvoer(period.deadline));
@@ -141,10 +145,18 @@ function Stappen({ period, stand, onChanged }: { period: Period; stand: AiosStan
             />
             <p className="text-xs text-neutral-500 mt-1">Standaard 8 weken voor de start van het kwartaal, om 17:00.</p>
           </div>
+          <AiosEinddatums periodId={period.id} onStaat={opEinde} />
           <button
             type="button"
-            onClick={() => doe(withBasePath(`/api/aios/periode/${period.id}/openen`), 'POST', { deadline }, 'Openen van de periode is mislukt')}
-            disabled={bezig || !deadline}
+            onClick={() =>
+              doe(
+                withBasePath(`/api/aios/periode/${period.id}/openen`),
+                'POST',
+                { deadline, einddatums_gecontroleerd: einde.gecontroleerd },
+                'Openen van de periode is mislukt'
+              )
+            }
+            disabled={bezig || !deadline || (einde.nodig && !einde.gecontroleerd)}
             className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {bezig ? 'Bezig...' : 'Periode openen'}
