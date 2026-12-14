@@ -244,12 +244,12 @@ test('the planner makes the AIOS roster, sees it per block and per AIOS, changes
   await paneel.getByRole('button', { name: 'Rooster verwijderen' }).click();
   await paneel.getByRole('button', { name: 'Ja, rooster verwijderen' }).click();
   await expect(paneel.getByRole('button', { name: 'Rooster maken' })).toBeVisible();
-  // Not made: the list says so, without the percentages, and the calendar shows the diensten themselves.
+  // Not made: the list says so, without the percentages, and the calendar shows the diensten to fill in vooraf (2.22.0).
   const naVerwijderen = await onderdelenInLijst(page);
   expect(naVerwijderen).not.toContain('Dienstpercentage en saldo');
   expect(naVerwijderen).toContain('Dienstrooster (nog niet gegenereerd)');
   await openDienstrooster(page);
-  await expect(page.getByTestId('aios-dienstrooster-nog-niet')).toBeVisible();
+  await expect(page.getByTestId('aios-dienstrooster-vooraf')).toBeVisible();
   expect((db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_assignment WHERE schedule_version_id = ?').get(ids.period) as { n: number }).n).toBe(0);
 });
 

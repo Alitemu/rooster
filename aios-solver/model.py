@@ -159,6 +159,11 @@ class Aios:
     # What the AIOS did in the last days of the quarter before (0.111.0): their rest and compensation days run on.
     eerder: list[Slot] = field(default_factory=list)
     eerdere_opties: list['Optie'] = field(default_factory=list)
+    # What the planner filled in for them before the roster was made (2.22.0, vooraf invullen): not the
+    # solver's to give, but what they have. The rules run on from it as from `eerder`, and it counts toward
+    # their share.
+    vast: list[Slot] = field(default_factory=list)
+    vaste_opties: list['Optie'] = field(default_factory=list)
 
 
 def _groep(soort: str, vorm: str, slots: list[Slot]) -> Optional[str]:
@@ -317,6 +322,27 @@ def regel_7_9_kwartaalgrens(a: Aios, o: Optie) -> Optional[str]:
     return None
 
 
+def _zaterdag(d: date) -> date:
+    return d if d.weekday() == ZA else d - timedelta(days=1)
+
+
+def regel_vast(a: Aios, o: Optie) -> Optional[str]:
+    """
+    What the planner filled in vooraf (2.22.0): no second dienst on its day (rule 3), its rest and compensation
+    days (rules 7, 8 and 9) and no second loose dienst in its weekend, as for what the AIOS did before.
+    """
+    if not a.vaste_opties:
+        return None
+    if any(o.data & p.data or botsen(p, o) for p in a.vaste_opties):
+        return 'VAST'
+    if o.los_in_weekend:
+        weekenden = {_zaterdag(s.datum) for s in o.slots if s.datum.weekday() in (ZA, ZO)}
+        for p in a.vaste_opties:
+            if p.los_in_weekend and weekenden & {_zaterdag(s.datum) for s in p.slots if s.datum.weekday() in (ZA, ZO)}:
+                return 'VAST'
+    return None
+
+
 REGELS_PER_OPTIE = [
     regel_wens,
     regel_1_beschikbaar,
@@ -326,6 +352,7 @@ REGELS_PER_OPTIE = [
     regel_5_fulltime,
     regel_6_inwerken,
     regel_7_9_kwartaalgrens,
+    regel_vast,
 ]
 
 
@@ -500,6 +527,7 @@ def oplossen(
             for s in o.slots:
                 if s.code == 'ND':
                     nacht_dagen.setdefault(s.datum, []).append(x[a.id, o.id])
+        # A night filled in vooraf (2.22.0) needs nothing here: its compensation day (regel_vast) ends the row.
         d = van
         while d + timedelta(days=kalender.MAX_NACHTEN_ACHTEREEN) <= tot:
             venster = [v for k in range(kalender.MAX_NACHTEN_ACHTEREEN + 1) for v in nacht_dagen.get(d + timedelta(days=k), [])]
@@ -528,11 +556,14 @@ def oplossen(
     # ---- shares ----
     wd = {a.id: werkdagen(a, van, tot, feestdagen) for a in aios}
     capaciteit = {a.id: a.fte * wd[a.id] for a in aios}
-    totaal_tienden = sum(s.tienden for s in slots)
+    # The quarter's shares are of every dienst in it, those filled in vooraf included (2.22.0).
+    vaste = [s for a in aios for s in a.vast]
+    alle_slots = slots + vaste
+    totaal_tienden = sum(s.tienden for s in alle_slots)
     doel = {k: v + next(a.saldo_tienden for a in aios if a.id == k) for k, v in aandeel(totaal_tienden, capaciteit).items()}
     doel_soort: dict[str, dict[str, float]] = {a.id: {} for a in aios}
     for soort in W_SOORT:
-        n = sum(1 for s in slots if s.eerlijk_soort == soort)
+        n = sum(1 for s in alle_slots if s.eerlijk_soort == soort)
         if soort in NA_INWERKEN:
             # Who inwerkt has evenings and nights only after it (pro rata).
             gew = {a.id: a.fte * werkdagen(a, van, tot, feestdagen, na=a.inwerken[1] if a.inwerken else None) for a in aios}
@@ -547,7 +578,7 @@ def oplossen(
             for a in aios:
                 saldo = {'NACHT': a.saldo_nachten, 'DAG': a.saldo_dagen, 'AVOND_WEEKEND': a.saldo_weekendavonden}[soort]
                 doel_soort[a.id][soort] = doel_soort[a.id][soort] + saldo
-    n_feest = sum(1 for s in slots if s.feestdag)
+    n_feest = sum(1 for s in alle_slots if s.feestdag)
     doel_feest = {
         k: v + next(a.feestdag_achterstand for a in aios if a.id == k) for k, v in aandeel(n_feest, capaciteit).items()
     }
@@ -563,7 +594,7 @@ def oplossen(
     for a in aios:
         eigen = toegestaan[a.id]
         xs = [(o, x[a.id, o.id]) for o in eigen]
-        punten = sum(o.tienden * v for o, v in xs)
+        punten = sum(o.tienden * v for o, v in xs) + sum(s.tienden for s in a.vast)
         d = round(doel[a.id])
         af = m.NewIntVar(0, max(1, abs(d) + totaal_tienden * 2), f'af_{a.id}')
         m.Add(af >= punten - d)
@@ -572,14 +603,14 @@ def oplossen(
         termen.append(W_PUNT * af)
         for soort, w in W_SOORT.items():
             # In hundredths of a dienst: a share of 0,48 is not none, or who had too many and who is level look alike.
-            aantal = 100 * sum(sum(1 for t in o.slots if t.eerlijk_soort == soort) * v for o, v in xs)
-            afs = m.NewIntVar(0, 100 * len(slots) + abs(round(100 * doel_soort[a.id][soort])), f'afs_{a.id}_{soort}')
+            aantal = 100 * (sum(sum(1 for t in o.slots if t.eerlijk_soort == soort) * v for o, v in xs) + sum(1 for t in a.vast if t.eerlijk_soort == soort))
+            afs = m.NewIntVar(0, 100 * len(alle_slots) + abs(round(100 * doel_soort[a.id][soort])), f'afs_{a.id}_{soort}')
             ds = round(100 * doel_soort[a.id][soort])
             m.Add(afs >= aantal - ds)
             m.Add(afs >= ds - aantal)
             termen.append((w // 100) * afs)
-        feest = sum(sum(1 for t in o.slots if t.feestdag) * v for o, v in xs)
-        aff = m.NewIntVar(0, 100 * len(slots) + abs(round(100 * doel_feest[a.id])), f'aff_{a.id}')
+        feest = sum(sum(1 for t in o.slots if t.feestdag) * v for o, v in xs) + sum(1 for t in a.vast if t.feestdag)
+        aff = m.NewIntVar(0, 100 * len(alle_slots) + abs(round(100 * doel_feest[a.id])), f'aff_{a.id}')
         df = round(100 * doel_feest[a.id])
         m.Add(aff >= 100 * feest - df)
         m.Add(aff >= df - 100 * feest)
@@ -601,9 +632,10 @@ def oplossen(
             while start <= tot:
                 eind = start + timedelta(days=spanne)
                 binnen = [v for o, v in blokken if start <= o.eerste < eind]
-                if len(binnen) > 1:
-                    teveel = m.NewIntVar(0, len(binnen), f'spr{spanne}_{a.id}_{start}')
-                    m.Add(teveel >= sum(binnen) - 1)
+                al = sum(1 for o in a.vaste_opties if o.is_blok and start <= o.eerste < eind)
+                if binnen and len(binnen) + al > 1:
+                    teveel = m.NewIntVar(0, len(binnen) + al, f'spr{spanne}_{a.id}_{start}')
+                    m.Add(teveel >= sum(binnen) + al - 1)
                     termen.append(W_SPREIDING * teveel)
                 start += timedelta(days=7)
     termen.append(W_PUNT_MAX * max_af)

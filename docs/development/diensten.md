@@ -384,13 +384,13 @@ at each dienst, and where the two still differ on purpose.
 |---|---|---|---|
 | The period: status, open, close, back to open | Periode | Periode | From a made roster the button reads "Rooster verwijderen en terug naar open" at both (2.19.0). |
 | Make the roster | Rooster maken (in Periode) | Rooster maken (in Periode) | |
-| Remove the roster, back to gesloten | 🗑️ Rooster verwijderen | Rooster verwijderen | The achterwacht keeps its vooraf-afspraken (2.19.0); the AIOS has no vooraf invullen yet (2.22.0). |
+| Remove the roster, back to gesloten | 🗑️ Rooster verwijderen | Rooster verwijderen | Both keep what was filled in vooraf (achterwacht 2.19.0, AIOS 2.22.0); a box removes it too. |
 | The roster itself | Dienstrooster (nog niet / handmatig deels / automatisch ingevuld) | Dienstrooster | |
 | Give a dienst to someone else | Wijzigen | Wijzigen | Was "Wisselen" at the achterwacht until 2.20.0. |
 | Fill an empty dienst | Iemand toewijzen | Wijzigen | The AIOS opens one dialog for both. |
 | Make a dienst empty | Niemand toewijzen | Niemand toewijzen | Was "Leeg laten" at the AIOS until 2.20.0. |
 | Undo the last change | Ongedaan maken | Ongedaan maken | |
-| Fill in before generating | Rooster vooraf invullen / Lege diensten aanvullen | (none yet) | The AIOS gets it in 2.22.0. |
+| Fill in before generating | Rooster vooraf invullen / Lege diensten aanvullen | Wijzigen in Dienstrooster (open or gesloten) | The AIOS's since 2.22.0 (lib/aiosVooraf.ts, a copy of lib/voorafAfspraken.ts on the same table): the solver gets it as `vaste_diensten` and builds around it. A roster made before 2.22.0 has no afspraken and is still replaced whole. |
 | Suggestions to even out | Voorstellen voor herverdeling | Voorstellen voor herverdeling | The AIOS's since 2.21.0 (lib/aiosHerverdeling.ts): per soort against the fair range (lib/aiosEerlijk.ts), a block moves whole; never a hard rule or mark, above 25%, the taker above or the giver below what is fair; a liever-niet day with a warning. Applying is the change by hand. |
 | What the roster adds up to | (in Dienstrooster and Status voorkeuren) | Dienstpercentage, Punten | The AIOS counts points, the achterwacht diensten per teller. |
 | Preferences of the participants | Status voorkeuren | Voorkeuren van de AIOS, Status voorkeuren | |

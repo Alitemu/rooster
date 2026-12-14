@@ -10,8 +10,9 @@
  * (docs/development/diensten.md, "Copied, not changed"): its own job store
  * (on globalThis, one per process, as there) and its own writing.
  *
- * A new generation replaces the whole roster, a change by hand included
- * (the dialog says so first), and the solver's fair share per AIOS with it
+ * A new generation replaces the roster, a change by hand after it included
+ * (the dialog says so first), but keeps what was filled in vooraf (2.22.0,
+ * lib/aiosVooraf.ts), and the solver's fair share per AIOS with it
  * (aios_doel), which the next quarter's saldo is measured against
  * (lib/aiosSaldo.ts). While one runs, the roster's own routes
  * answer 409: the answer, written when it comes, was made without them.
@@ -24,6 +25,7 @@ import { errorReference, internalErrorMessage } from '@/lib/api-errors';
 import { aiosSolverInvoer } from '@/lib/aiosSolverInvoer';
 import { legAiosFteVast, wisAiosFteVast } from '@/lib/aiosFteVast';
 import type { AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
+import { aiosAfsprakenVoorGeneratie, aiosRoosterNaarVooraf, legAiosVoorafVast, zetAiosRoosterTerug } from '@/lib/aiosVooraf';
 
 /**
  * How long the solver may look, in seconds (0.902.0). With 30 AIOS, measured in October 2026 on one quarter:
@@ -55,6 +57,7 @@ export const REDEN_WOORDEN: Record<string, string> = {
   FULLTIME_NACHTBLOK: 'fte 0,9 of meer, dus geen nachtblok zo t/m di',
   INWERKEN: 'inwerken',
   KWARTAALGRENS: 'rust of compensatiedagen van het vorige kwartaal',
+  VAST: 'een vooraf ingevulde dienst op die dag of vlak ervoor',
   BEZET: 'al een dienst of compensatiedag in de buurt',
 };
 
@@ -185,7 +188,9 @@ export function startAiosGeneratie(period: AiosUitnodigPeriode & { row_version: 
 
 async function voerUit(job: Job, period: AiosUitnodigPeriode & { row_version: number }, tijdslimiet: number): Promise<void> {
   try {
-    const invoer = aiosSolverInvoer(period, tijdslimiet, { vers: true });
+    // What was filled in vooraf stays, and the solver makes the rest around it (2.22.0).
+    const afspraken = aiosAfsprakenVoorGeneratie(period.id, period.status);
+    const invoer = aiosSolverInvoer(period, tijdslimiet, { vers: true, afspraken });
     // Nobody takes part: the solver would refuse the request with a 422 the planner cannot read.
     if (invoer.aios.length === 0) {
       job.status = 'FOUT';
@@ -225,12 +230,14 @@ async function voerUit(job: Job, period: AiosUitnodigPeriode & { row_version: nu
         | undefined;
       // Also gone to the prullenbak meanwhile (which bumps no row_version): nothing is written into it.
       if (!nu || nu.verwijderd_op !== null || nu.status !== period.status || nu.row_version !== period.row_version) return false;
-      db.prepare('DELETE FROM dienstrooster_assignment WHERE schedule_version_id = ?').run(period.id);
+      const op = new Date().toISOString();
+      // Made from GESLOTEN, what was filled in now is laid down as the afspraken; made again, they come back as agreed.
+      if (period.status === 'GESLOTEN') legAiosVoorafVast(period.id, afspraken, op);
+      zetAiosRoosterTerug(period.id, afspraken, op);
       const insert = db.prepare(
         `INSERT INTO dienstrooster_assignment (id, schedule_version_id, person_id, slot_id, bron, row_version, aangemaakt_op)
          VALUES (?, ?, ?, ?, 'SOLVER', 1, ?)`
       );
-      const op = new Date().toISOString();
       for (const t of uit.toewijzingen) insert.run(randomUUID(), period.id, t.aios_id, t.dienst_id, op);
       // The fte this roster was made with stays with it (lib/aiosFteVast.ts).
       legAiosFteVast(period.id, invoer.aios);
@@ -266,10 +273,13 @@ async function voerUit(job: Job, period: AiosUitnodigPeriode & { row_version: nu
   }
 }
 
-/** "Rooster verwijderen": back to gesloten, every dienst empty again. */
-export function verwijderAiosRooster(periodId: string): number {
+/**
+ * "Rooster verwijderen": back to gesloten, with what was filled in vooraf as agreed (2.22.0) and every other
+ * dienst empty again. With `ookVooraf` every dienst empty and the afspraken forgotten: a clean start.
+ */
+export function verwijderAiosRooster(periodId: string, ookVooraf = false): number {
   return db.transaction(() => {
-    const n = db.prepare('DELETE FROM dienstrooster_assignment WHERE schedule_version_id = ?').run(periodId).changes;
+    const n = aiosRoosterNaarVooraf(periodId, ookVooraf);
     db.prepare('DELETE FROM dienstrooster_aios_doel WHERE period_id = ?').run(periodId);
     db.prepare('DELETE FROM dienstrooster_aios_generatie WHERE period_id = ?').run(periodId);
     wisAiosFteVast(periodId);

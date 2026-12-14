@@ -217,6 +217,25 @@ Field names are the AIOS's own and Dutch, like the rest of its code. Input:
   counts, not in the prullenbak, and only with a roster (GEGENEREERD or
   GEPUBLICEERD). A streak of nights wholly in the next quarter is that
   roster's to judge.
+  `vaste_diensten` (2.22.0, vooraf invullen; optional, max 500 per AIOS) is
+  the same shape plus `punten`: the diensten of this quarter the planner gave
+  the AIOS before the roster was made (lib/aiosVooraf.ts). They are not among
+  `diensten` (422 when one is, falls outside the period or comes twice). The
+  solver does not give them again but: they count toward the AIOS's share
+  (the points, every soort, the feestdagen, the spreading of blocks, and the
+  quarter's totals the shares are of), and the rules run on from them as
+  from eerdere_diensten (model.py `regel_vast`, the reason VAST): no second
+  dienst on their day, their rest and compensation days, one loose dienst
+  per weekend. A block filled in whole by one AIOS keeps its soort and vorm;
+  of a block filled in only in part, both the part filled in and the rest go
+  as loose diensten (blok_id null), since half a block is no block. A mark on
+  a dienst filled in is not sent. Seven nights in a row needs nothing extra:
+  a loose night's compensation day ends any row. controle.py takes them
+  along and, as for the quarter before, judges only pairs with at least one
+  dienst of the solver's; a row of nights only when one of its last eight is
+  the solver's. lib/aiosRegels.ts needs no change: the app reads a vooraf
+  dienst as a row of the roster like any other. per_aios counts them in
+  (punten, the soorten, blokken). test_vast.py.
   The answer's per_aios holds doel_nachten, doel_dagen and doel_weekendavonden:
   the fair number of each this quarter, the saldo of the years before
   included (a debt stays a debt). Since 0.903.0 also doel_weekavonden and

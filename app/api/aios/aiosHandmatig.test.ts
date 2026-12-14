@@ -316,11 +316,15 @@ describe('the change', () => {
 });
 
 describe('when', () => {
-  it('only a made roster, and not while one is being made', async () => {
+  it('open, closed or made (vooraf invullen, 2.22.0), not a concept, and not while one is being made', async () => {
     const dd = slot('DD', '2094-07-10').id;
-    db.prepare(`UPDATE dienstrooster_schedule_period SET status = 'GESLOTEN' WHERE id = ?`).run(w.period);
+    db.prepare(`UPDATE dienstrooster_schedule_period SET status = 'CONCEPT' WHERE id = ?`).run(w.period);
     expect((await zet([{ dienst_id: dd, aios_id: w.x, was: w.y }])).status).toBe(409);
     expect((await vraag(dd, false)).status).toBe(409);
+    for (const status of ['OPEN', 'GESLOTEN']) {
+      db.prepare(`UPDATE dienstrooster_schedule_period SET status = ? WHERE id = ?`).run(status, w.period);
+      expect((await vraag(dd, false)).status).toBe(200);
+    }
     db.prepare(`UPDATE dienstrooster_schedule_period SET status = 'GEGENEREERD' WHERE id = ?`).run(w.period);
 
     const opslag = globalThis as unknown as { __aiosGeneratieJobs?: Map<string, unknown> };

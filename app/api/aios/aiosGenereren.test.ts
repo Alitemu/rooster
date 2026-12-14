@@ -595,3 +595,114 @@ describe('making the AIOS roster', () => {
     expect(opgevangen).toHaveLength(0);
   });
 });
+
+describe('vooraf invullen (2.22.0)', () => {
+  const vooraf = () => db.prepare('SELECT slot_id, person_id FROM dienstrooster_vooraf WHERE period_id = ? ORDER BY slot_id').all(w.period) as Array<{ slot_id: string; person_id: string }>;
+  const hand = (slot: string, person: string) =>
+    insert('dienstrooster_assignment', { schedule_version_id: w.period, person_id: person, slot_id: slot, bron: 'MANUAL', row_version: 1, aangemaakt_op: now });
+  const roosterData = async () => (await (await rooster(req(`${w.period}/rooster`, staffCookie(w.planner)), ctx(w.period))).json()).data;
+  const weg = async (body?: unknown) => verwijderen(req(`${w.period}/rooster-verwijderen`, staffCookie(w.planner), 'POST', body), ctx(w.period));
+
+  // A night block zo-di filled in whole for y, an uitloopdienst and one evening of a block wo-vr for x.
+  const kies = () => {
+    const slots = slotsVan(w.period);
+    const blokken = db.prepare('SELECT id, soort, vorm FROM dienstrooster_shift_block WHERE period_id = ? ORDER BY start_datum').all(w.period) as Array<{
+      id: string;
+      soort: string;
+      vorm: string;
+    }>;
+    const nacht = blokken.find((b) => b.soort === 'NACHT' && b.vorm === 'ZO_DI')!.id;
+    const avond = blokken.find((b) => b.soort === 'AVOND' && b.vorm === 'WO_VR' && slotsVan(w.period).filter((s) => s.blok === b.id).length === 3)!.id;
+    return {
+      nacht,
+      avond,
+      nachten: slots.filter((s) => s.blok === nacht).map((s) => s.id),
+      avondDeel: slots.filter((s) => s.blok === avond)[1].id,
+      ud: slots.filter((s) => s.code === 'UD' && s.datum > '2096-05-20')[0].id,
+    };
+  };
+
+  it('sends what was filled in as vaste diensten, not among the diensten, keeps it and lays it down', async () => {
+    expect(periodeStatus().status).toBe('GESLOTEN');
+    const k = kies();
+    for (const n of k.nachten) hand(n, w.y);
+    hand(k.ud, w.x);
+    hand(k.avondDeel, w.x);
+    const vasteIds = [...k.nachten, k.ud, k.avondDeel];
+    expect((await roosterData()).vooraf).toEqual({ aantal: 5, handWeg: 0, terug: [] });
+
+    await klaar(await maak());
+    const invoer = opgevangen[0];
+    expect(invoer.diensten.map((d: any) => d.id)).not.toEqual(expect.arrayContaining([k.ud]));
+    expect(invoer.diensten.filter((d: any) => vasteIds.includes(d.id))).toEqual([]);
+    const y = invoer.aios.find((a: any) => a.id === w.y);
+    expect(y.vaste_diensten.map((d: any) => [d.id, d.blok_id, d.blok_vorm])).toEqual(k.nachten.map((n) => [n, k.nacht, 'ZO_DI']));
+    expect(y.vaste_diensten.every((d: any) => d.punten === 1)).toBe(true);
+    const x = invoer.aios.find((a: any) => a.id === w.x);
+    expect(x.vaste_diensten.map((d: any) => d.id).sort()).toEqual([k.ud, k.avondDeel].sort());
+    // Half a block is no block: the evening filled in and the two left of its block go loose.
+    expect(x.vaste_diensten.every((d: any) => d.blok_id === null && d.blok_vorm === null)).toBe(true);
+    expect(invoer.diensten.filter((d: any) => slotsVan(w.period).some((s) => s.id === d.id && s.blok === k.avond)).map((d: any) => d.blok_id)).toEqual([null, null]);
+    // A mark on a dienst filled in is not sent: the solver would refuse it as a mark on no dienst of its own.
+    expect(x.markeringen.some((m: any) => vasteIds.includes(m.dienst_id))).toBe(false);
+
+    expect(periodeStatus().status).toBe('GEGENEREERD');
+    const rijen = toewijzingen();
+    for (const id of vasteIds) expect(rijen.find((r) => r.slot_id === id)).toMatchObject({ bron: 'MANUAL', person_id: id === k.ud || id === k.avondDeel ? w.x : w.y });
+    expect(vooraf().map((v) => v.slot_id).sort()).toEqual([...vasteIds].sort());
+  });
+
+  it('made again or removed, the afspraken come back as agreed and what was done by hand after goes', async () => {
+    const k = kies();
+    // After the roster was made: the uitloopdienst to y, and a dienst more by hand.
+    db.prepare('UPDATE dienstrooster_assignment SET person_id = ? WHERE schedule_version_id = ? AND slot_id = ?').run(w.y, w.period, k.ud);
+    const extra = slotsVan(w.period).find((s) => s.code === 'UD' && !toewijzingen().some((r) => r.slot_id === s.id))!.id;
+    hand(extra, w.x);
+    const stand = (await roosterData()).vooraf;
+    expect(stand.aantal).toBe(5);
+    expect(stand.handWeg).toBe(2);
+    expect(stand.terug).toHaveLength(1);
+
+    antwoordVan = (i) => ({ ...gewoon(i), body: { ...(gewoon(i).body as any), toewijzingen: [] } });
+    await klaar(await maak());
+    expect(toewijzingen().map((r) => [r.slot_id, r.person_id]).sort()).toEqual(vooraf().map((v) => [v.slot_id, v.person_id]).sort());
+    expect(opgevangen[0].aios.find((a: any) => a.id === w.x).vaste_diensten.map((d: any) => d.id)).toContain(k.ud);
+
+    hand(extra, w.x);
+    expect((await weg()).status).toBe(200);
+    expect(periodeStatus().status).toBe('GESLOTEN');
+    expect(toewijzingen().map((r) => [r.slot_id, r.person_id]).sort()).toEqual(vooraf().map((v) => [v.slot_id, v.person_id]).sort());
+  });
+
+  it('back to open from a made roster keeps the afspraken too', async () => {
+    antwoordVan = gewoon;
+    await klaar(await maak());
+    const res = await heropenen(req(`${w.period}/heropenen`, staffCookie(w.planner), 'POST', {}), ctx(w.period));
+    expect(res.status).toBe(200);
+    expect(periodeStatus().status).toBe('OPEN');
+    expect(toewijzingen()).toHaveLength(5);
+    db.prepare(`UPDATE dienstrooster_schedule_period SET status = 'GESLOTEN' WHERE id = ?`).run(w.period);
+  });
+
+  it('"Rooster verwijderen" with ook_vooraf: every dienst empty and the afspraken forgotten', async () => {
+    await klaar(await maak());
+    const fout = await weg({ ook_vooraf: 'ja' });
+    expect(fout.status).toBe(400);
+    expect(toewijzingen().length).toBeGreaterThan(5);
+    expect((await weg({ ook_vooraf: true })).status).toBe(200);
+    expect(toewijzingen()).toEqual([]);
+    expect(vooraf()).toEqual([]);
+    expect((db.prepare('SELECT vooraf_vastgelegd_op AS v FROM dienstrooster_schedule_period WHERE id = ?').get(w.period) as { v: string | null }).v).toBeNull();
+  });
+
+  it('a roster made before 2.22.0 has no afspraken: made again, nothing is kept, as before', async () => {
+    await klaar(await maak());
+    db.prepare('UPDATE dienstrooster_schedule_period SET vooraf_vastgelegd_op = NULL WHERE id = ?').run(w.period);
+    hand(kies().ud, w.x);
+    antwoordVan = (i) => ({ ...gewoon(i), body: { ...(gewoon(i).body as any), toewijzingen: [] } });
+    await klaar(await maak());
+    expect(toewijzingen()).toEqual([]);
+    expect(opgevangen[0].aios.every((a: any) => a.vaste_diensten.length === 0)).toBe(true);
+    expect((await weg()).status).toBe(200);
+  });
+});

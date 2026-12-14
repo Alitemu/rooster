@@ -400,11 +400,11 @@ test('status, the roster, empty diensten that stay, and back to open', async ({ 
     expect(Number(naVerversen)).toBe(nu);
   });
 
-  await test.step('back to open with a made roster: in one step, after it says every dienst goes (2.19.0)', async () => {
+  await test.step('back to open with a made roster: in one step, after it says what goes (2.19.0, vooraf stays since 2.22.0)', async () => {
     await openAiosSectie(page, 'Periode');
     const knop = status.getByRole('button', { name: /Rooster verwijderen en terug naar open/ });
     await knop.click();
-    await expect(page.getByTestId('aios-terug-naar-open-uitleg')).toContainText('Alle diensten worden weer leeg');
+    await expect(page.getByTestId('aios-terug-naar-open-uitleg')).toContainText('Wat vooraf was ingevuld, blijft staan zoals afgesproken. Alle andere diensten worden weer leeg');
     await expect(status).toContainText('Status: Gegenereerd');
     await status.getByRole('button', { name: /Zeker weten/ }).click();
     await expect(status).toContainText('Status: Open');

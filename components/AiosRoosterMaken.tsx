@@ -21,6 +21,7 @@ import { AiosPubliceren } from '@/components/AiosPubliceren';
 import { KWARTALEN_WOORD, PERCENTAGE_GRENS } from '@/lib/aiosFte';
 import type { AiosRooster } from '@/lib/aiosRooster';
 import type { AiosLaatsteGeneratie } from '@/lib/aiosGenereren';
+import type { AiosVoorafOverzicht } from '@/lib/aiosVooraf';
 import { foutTekst } from '@/lib/aiosFoutTekst';
 import { telwoord } from '@/lib/aiosTelwoord';
 
@@ -34,6 +35,7 @@ const REDEN: Record<string, string> = {
   FULLTIME_NACHTBLOK: 'fte 0,9 of meer, dus geen nachtblok zo t/m di',
   INWERKEN: 'inwerken',
   KWARTAALGRENS: 'rust of compensatiedagen van het vorige kwartaal',
+  VAST: 'een vooraf ingevulde dienst op die dag of vlak ervoor',
   BEZET: 'al een dienst of compensatiedag in de buurt',
 };
 
@@ -159,7 +161,10 @@ export function AiosRoosterMaken({
   onChanged: () => void;
 }) {
   // `generatie`: what the last generation told, kept by the server (a refresh or another login shows it again).
-  const [rooster, setRooster] = useState<(AiosRooster & { loopt: boolean; generatie: AiosLaatsteGeneratie | null; nachtblok_waarschuwing?: string | null }) | null>(null);
+  const [rooster, setRooster] = useState<
+    (AiosRooster & { loopt: boolean; generatie: AiosLaatsteGeneratie | null; nachtblok_waarschuwing?: string | null; vooraf?: AiosVoorafOverzicht }) | null
+  >(null);
+  const [ookVooraf, setOokVooraf] = useState(false);
   const [tijdKeuze, setTijdKeuze] = useState<string>(String(STANDAARD_TIJD));
   const [eigenMinuten, setEigenMinuten] = useState('');
   const [bezig, setBezig] = useState(false);
@@ -227,7 +232,15 @@ export function AiosRoosterMaken({
     setFout(null);
     setZeker(null);
     try {
-      await antwoord(await fetch(withBasePath(`/api/aios/periode/${periodId}/rooster-verwijderen`), { method: 'POST' }), 'Verwijderen is mislukt');
+      await antwoord(
+        await fetch(withBasePath(`/api/aios/periode/${periodId}/rooster-verwijderen`), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ook_vooraf: ookVooraf }),
+        }),
+        'Verwijderen is mislukt'
+      );
+      setOokVooraf(false);
       onChanged();
       laad();
     } catch (err) {
@@ -238,6 +251,7 @@ export function AiosRoosterMaken({
   };
 
   const gemaakt = status === 'GEGENEREERD';
+  const voorafAantal = rooster?.vooraf?.aantal ?? 0;
   // Published (step 4d): the roster stays in view and changes by hand with a reason, not made again.
   const gepubliceerd = status === 'GEPUBLICEERD';
   const zichtbaar = gemaakt || gepubliceerd;
@@ -272,9 +286,26 @@ export function AiosRoosterMaken({
           <>
             <p className="text-sm text-neutral-700">
               {gemaakt
-                ? 'Het rooster is gemaakt. Je kunt het opnieuw laten maken. Dan wordt het hele rooster opnieuw gemaakt, ook wat je met de hand hebt veranderd.'
+                ? voorafAantal > 0
+                  ? 'Het rooster is gemaakt. Je kunt het opnieuw laten maken. Wat vooraf was ingevuld, blijft staan zoals afgesproken. De rest wordt opnieuw gemaakt, ook wat je na het maken met de hand hebt veranderd.'
+                  : 'Het rooster is gemaakt. Je kunt het opnieuw laten maken. Dan wordt het hele rooster opnieuw gemaakt, ook wat je met de hand hebt veranderd.'
                 : 'De solver van de AIOS maakt het rooster: per blok één AIOS, binnen de harde regels en zo eerlijk mogelijk naar fte.'}
             </p>
+            {/* Vooraf invullen (2.22.0): what the planner filled in before stays, and the solver builds around it. */}
+            {voorafAantal > 0 && (
+              <div className="text-sm text-neutral-700 space-y-1" data-testid="aios-vooraf">
+                <p>
+                  {voorafAantal === 1 ? '1 dienst is' : `${voorafAantal} diensten zijn`} vooraf ingevuld. Die blijven staan en tellen mee in het
+                  eerlijke deel van die AIOS. De solver deelt de rest eromheen in.
+                </p>
+                {(rooster?.vooraf?.terug.length ?? 0) > 0 && (
+                  <p>
+                    {rooster!.vooraf!.terug.length === 1 ? '1 vooraf ingevulde dienst staat' : `${rooster!.vooraf!.terug.length} vooraf ingevulde diensten staan`} nu
+                    anders en {rooster!.vooraf!.terug.length === 1 ? 'komt' : 'komen'} bij opnieuw maken terug zoals afgesproken.
+                  </p>
+                )}
+              </div>
+            )}
             {/* Too few part-timers known for the night blocks zo-di (1.6.0, lib/aiosNachtblok.ts): a warning, the roster can still be made. */}
             {rooster?.nachtblok_waarschuwing && (
               <p role="status" data-testid="aios-nachtblok-waarschuwing" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
@@ -354,7 +385,19 @@ export function AiosRoosterMaken({
               {tijdKeuze === EIGEN && !eigenGeldig ? ` Vul een heel aantal minuten in, van 1 tot ${MAX_MINUTEN}.` : ''}
             </p>
             {zeker === 'verwijderen' && (
-              <p className="text-sm text-neutral-700">Alle diensten worden weer leeg en de periode gaat terug naar gesloten.</p>
+              <div className="text-sm text-neutral-700 space-y-1" data-testid="aios-verwijderen-uitleg">
+                <p>
+                  {voorafAantal > 0 && !ookVooraf
+                    ? 'Wat vooraf was ingevuld, blijft staan zoals afgesproken. Alle andere diensten worden weer leeg en de periode gaat terug naar gesloten.'
+                    : 'Alle diensten worden weer leeg en de periode gaat terug naar gesloten.'}
+                </p>
+                {voorafAantal > 0 && (
+                  <label className="flex items-start gap-2">
+                    <input type="checkbox" className="mt-1" checked={ookVooraf} onChange={(e) => setOokVooraf(e.target.checked)} data-testid="aios-verwijderen-vooraf" />
+                    <span>Ook de vooraf ingevulde diensten weghalen</span>
+                  </label>
+                )}
+              </div>
             )}
             {bezig && (
               <p className="text-sm text-neutral-700">

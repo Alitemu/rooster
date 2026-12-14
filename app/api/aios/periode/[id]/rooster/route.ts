@@ -13,6 +13,7 @@ import { laadAiosRooster } from '@/lib/aiosRooster';
 import { aiosGeneratieLoopt, laatsteAiosGeneratie } from '@/lib/aiosGenereren';
 import { aiosSolverInvoer } from '@/lib/aiosSolverInvoer';
 import { nachtblokStand, nachtblokWaarschuwing } from '@/lib/aiosNachtblok';
+import { aiosVoorafOverzicht } from '@/lib/aiosVooraf';
 
 export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
   const { id } = await props.params;
@@ -28,7 +29,14 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
     const nachtblok_waarschuwing = nachtblokWaarschuwing(nachtblokStand(aiosSolverInvoer(period, 60, { vers: true })));
     return NextResponse.json({
       success: true,
-      data: { ...laadAiosRooster(period), loopt: aiosGeneratieLoopt(period.id), generatie: laatsteAiosGeneratie(period.id) ?? null, nachtblok_waarschuwing },
+      data: {
+        ...laadAiosRooster(period),
+        loopt: aiosGeneratieLoopt(period.id),
+        generatie: laatsteAiosGeneratie(period.id) ?? null,
+        nachtblok_waarschuwing,
+        // What was filled in vooraf and what making or removing the roster does to it (2.22.0).
+        vooraf: aiosVoorafOverzicht(period.id, period.status),
+      },
     });
   } catch (error) {
     return internalErrorResponse('aios-rooster', error);

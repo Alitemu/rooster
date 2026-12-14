@@ -9,8 +9,9 @@ import { deleteRowsAfter, insert, now, rowidSnapshot, staff, tag } from '@/tests
 
 /**
  * Back to open for the AIOS (2.19.0, the planner's rule for both diensten): from a roster made but not
- * published the roster goes in the same step, every dienst empty again (the AIOS has no vooraf invullen
- * yet). From a published roster it is refused: the publication is taken back first.
+ * published the roster goes in the same step. Without afspraken (a roster made before 2.22.0, as here) every
+ * dienst is empty again; with them, they stay (app/api/aios/aiosGenereren.test.ts, vooraf invullen). From a
+ * published roster it is refused: the publication is taken back first.
  */
 
 const START = '2093-07-01';

@@ -147,7 +147,8 @@ def controleer(slots, blok_vorm, aios, feestdagen: set[date], toewijzingen: dict
     eerder_ids: set[str] = set()
     for a in aios:
         if a.id in per_aios:
-            for s in getattr(a, 'eerder', []):
+            # What the planner filled in vooraf (2.22.0) is judged the same way: only against the solver's.
+            for s in [*getattr(a, 'eerder', []), *getattr(a, 'vast', [])]:
                 per_aios[a.id].append(s)
                 eerder_ids.add(s.id)
     nieuw_vanaf = min((s.datum for s in slots), default=None)
@@ -232,11 +233,14 @@ def controleer(slots, blok_vorm, aios, feestdagen: set[date], toewijzingen: dict
                 nodig = timedelta(hours=46 if s.id in laatste_nacht else 14)
                 if t.begin - s.eind < nodig:
                     fout.append(('9_RUST', aios_id, [s.id, t.id]))
+        # A row of nights is judged when one of its last eight is the solver's: not one only of what was done
+        # before or filled in vooraf.
+        nieuwe_nacht = {s.datum for s in lijst if s.code == 'ND' and s.id not in eerder_ids}
         nachtdagen = sorted({s.datum for s in lijst if s.code == 'ND'})
         reeks = 1
-        for vorige, d in zip(nachtdagen, nachtdagen[1:]):
+        for i, (vorige, d) in enumerate(zip(nachtdagen, nachtdagen[1:]), start=1):
             reeks = reeks + 1 if d - vorige == timedelta(days=1) else 1
-            if reeks > 7 and nieuw_vanaf is not None and d >= nieuw_vanaf:
+            if reeks > 7 and nieuw_vanaf is not None and any(n in nieuwe_nacht for n in nachtdagen[i - 7 : i + 1]):
                 fout.append(('9_MEER_DAN_7_NACHTEN', aios_id, [str(d)]))
 
         # One loose weekend dienst per weekend.

@@ -194,11 +194,12 @@ export function kiesDiensten(period: AiosUitnodigPeriode, dienstId: unknown, hee
 
 /** Whether the roster can change by hand now: made or published, and not being made again. */
 export function magAiosRoosterWijzigen(period: AiosUitnodigPeriode): { status: number; code: string; message: string } | null {
-  if (period.status !== 'GEGENEREERD' && period.status !== 'GEPUBLICEERD') {
+  // Also before the roster is made (2.22.0, vooraf invullen): what is filled in then stays when it is made.
+  if (!['OPEN', 'GESLOTEN', 'GEGENEREERD', 'GEPUBLICEERD'].includes(period.status)) {
     return {
       status: 409,
       code: 'INVALID_STATUS',
-      message: `Met de hand aanpassen kan als het rooster gemaakt is, niet in status "${periodStatusLabel(period.status)}".`,
+      message: `Met de hand aanpassen kan niet in status "${periodStatusLabel(period.status)}".`,
     };
   }
   if (aiosGeneratieLoopt(period.id)) return { status: 409, code: 'GENERATION_RUNNING', message: AIOS_GENERATIE_LOOPT };

@@ -27,6 +27,7 @@ import { blokkadeTellers, loadAiosVoorkeurDagenVoor, loadAiosWens, type TellerGr
 import { aiosDeelnemers, type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { opgeknipteBlokken } from '@/lib/aiosFeestdagBlokken';
 import { aiosSaldi } from '@/lib/aiosSaldo';
+import type { AiosVoorafRij } from '@/lib/aiosVooraf';
 
 export interface AiosSolverDienst {
   id: string;
@@ -63,6 +64,16 @@ export interface AiosSolverAios {
    * check only (lib/aiosRegels.ts): the solver is never sent it, because it makes the roster of one quarter at a time.
    */
   latere_diensten?: AiosGrensDienst[];
+  /**
+   * What the planner filled in for them vooraf (2.22.0), for the generation only: not among the diensten, so the
+   * solver does not give it again, but it counts toward their share and the rules run on from it.
+   */
+  vaste_diensten?: AiosVasteDienst[];
+}
+
+/** A dienst filled in vooraf: its block's soort and vorm only when the whole block was, by this AIOS. */
+export interface AiosVasteDienst extends AiosGrensDienst {
+  punten: number;
 }
 
 /** A dienst of the neighbouring quarter, as far as the rules over the boundary need it. */
@@ -92,9 +103,13 @@ const periodeVan = (van: string | null, tot: string | null) => (van && tot ? { v
  * `vers`: the generation itself, which makes a new roster and so takes the fte of the part-time days as
  * they are. Every other reading of a made roster takes the fte it was made with (lib/aiosFteVast.ts).
  */
-export function aiosSolverInvoer(period: AiosUitnodigPeriode, tijdslimiet: number, opties: { vers?: boolean } = {}): AiosSolverInvoer {
+export function aiosSolverInvoer(
+  period: AiosUitnodigPeriode,
+  tijdslimiet: number,
+  opties: { vers?: boolean; afspraken?: AiosVoorafRij[] } = {}
+): AiosSolverInvoer {
   const { start_datum: van, eind_datum: tot } = period;
-  const diensten = db
+  const alleDiensten = db
     .prepare(
       `SELECT sl.id, sl.datum, st.code, st.start_tijd, st.eind_tijd, st.punten, sl.shift_block_id AS blok_id
        FROM dienstrooster_shift_slot sl JOIN dienstrooster_shift_type st ON st.id = sl.shift_type_id
@@ -108,6 +123,38 @@ export function aiosSolverInvoer(period: AiosUitnodigPeriode, tijdslimiet: numbe
       .prepare('SELECT id, soort, vorm FROM dienstrooster_shift_block WHERE period_id = ? ORDER BY start_datum, soort')
       .all(period.id) as AiosSolverInvoer['blokken']
   ).map((b) => (opgeknipt.has(b.id) ? { ...b, vorm: 'LOS' as const } : b));
+
+  // Vooraf invullen (2.22.0): the diensten filled in vooraf go to their AIOS as vaste diensten. A block filled in
+  // whole by one AIOS keeps its soort and vorm; the rest of a block filled in only in part goes as loose diensten,
+  // since the solver cannot give half a block.
+  const afspraak = new Map((opties.afspraken ?? []).map((r) => [r.slot_id, r.person_id]));
+  const perBlok = new Map<string, AiosSolverDienst[]>();
+  for (const d of alleDiensten) if (d.blok_id) perBlok.set(d.blok_id, [...(perBlok.get(d.blok_id) ?? []), d]);
+  const blokMetVast = new Set([...perBlok].filter(([, ds]) => ds.some((d) => afspraak.has(d.id))).map(([id]) => id));
+  const heelVast = new Set(
+    [...perBlok].filter(([, ds]) => ds.every((d) => afspraak.has(d.id)) && new Set(ds.map((d) => afspraak.get(d.id))).size === 1).map(([id]) => id)
+  );
+  const blokVan = new Map(blokken.map((b) => [b.id, b]));
+  const diensten = alleDiensten
+    .filter((d) => !afspraak.has(d.id))
+    .map((d) => (d.blok_id && blokMetVast.has(d.blok_id) ? { ...d, blok_id: null } : d));
+  const vasteVan = (personId: string): AiosVasteDienst[] =>
+    alleDiensten
+      .filter((d) => afspraak.get(d.id) === personId)
+      .map((d) => {
+        const blok = d.blok_id && heelVast.has(d.blok_id) ? blokVan.get(d.blok_id) : undefined;
+        return {
+          id: d.id,
+          datum: d.datum,
+          code: d.code,
+          start_tijd: d.start_tijd,
+          eind_tijd: d.eind_tijd,
+          punten: d.punten,
+          blok_id: blok ? blok.id : null,
+          blok_soort: blok ? blok.soort : null,
+          blok_vorm: blok ? blok.vorm : null,
+        };
+      });
 
   const lidmaatschap = db.prepare(
     `SELECT geldig_vanaf, geldig_tot FROM dienstrooster_pool_membership
@@ -190,7 +237,8 @@ export function aiosSolverInvoer(period: AiosUitnodigPeriode, tijdslimiet: numbe
       vier_avonden: wens.vier_avonden,
       vier_nachten: wens.vier_nachten,
       twee_dagdiensten: wens.twee_dagdiensten,
-      markeringen: markeringen.all(p.id, period.id) as AiosSolverAios['markeringen'],
+      // A mark on a dienst filled in vooraf is not the solver's to weigh: that dienst is not among its diensten.
+      markeringen: (markeringen.all(p.id, period.id) as AiosSolverAios['markeringen']).filter((m) => !afspraak.has(m.dienst_id)),
       erboven,
       saldo_punten: saldi.get(p.id)!.saldo_punten,
       saldo_nachten: saldi.get(p.id)!.saldo_nachten,
@@ -211,6 +259,7 @@ export function aiosSolverInvoer(period: AiosUitnodigPeriode, tijdslimiet: numbe
             })),
           }
         : {}),
+      ...(opties.afspraken ? { vaste_diensten: vasteVan(p.id) } : {}),
     };
   });
 

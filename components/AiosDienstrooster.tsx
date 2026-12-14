@@ -630,6 +630,9 @@ export function AiosDienstrooster({
   onHandmatig: () => void;
 }) {
   const gemaakt = status === 'GEGENEREERD' || status === 'GEPUBLICEERD';
+  // Before the roster is made too (2.22.0): what the planner fills in then is vooraf and stays when it is made.
+  const vooraf = status === 'OPEN' || status === 'GESLOTEN';
+  const metRooster = gemaakt || vooraf;
   const gepubliceerd = status === 'GEPUBLICEERD';
   const [rooster, setRooster] = useState<RoosterData | null>(null);
   const [fout, setFout] = useState<string | null>(null);
@@ -651,7 +654,7 @@ export function AiosDienstrooster({
   const lezing = useRef(0);
   const laad = useCallback(() => {
     const nr = ++lezing.current;
-    if (!gemaakt) {
+    if (!metRooster) {
       setRooster(null);
       return;
     }
@@ -663,7 +666,7 @@ export function AiosDienstrooster({
         setFout(null);
       })
       .catch((err) => nr === lezing.current && setFout(foutTekst(err, 'Laden van het rooster is mislukt')));
-  }, [periodId, gemaakt]);
+  }, [periodId, metRooster]);
   useEffect(() => {
     setGekozen(null);
     setLaatste(null);
@@ -804,6 +807,12 @@ export function AiosDienstrooster({
       </div>
 
       <div id="aios-dienstrooster-paneel" role="tabpanel" aria-labelledby={`aios-dienstrooster-tab-${tab}`} className="space-y-3">
+        {rooster && vooraf && (tab === 'lijst' || tab === 'kalender') && (
+          <p className="text-sm text-neutral-800" data-testid="aios-dienstrooster-vooraf">
+            Het rooster is nog niet gemaakt. Wat je hier nu invult, is vooraf ingevuld: het blijft staan als het rooster gemaakt wordt en telt
+            mee in het eerlijke deel van die AIOS. De solver deelt de rest eromheen in.
+          </p>
+        )}
         {rooster && tab !== 'dienstdoende' && tab !== 'ruilverzoeken' && (
           <p className="text-sm text-neutral-600">
             Tik op een blok of dienst om te kiezen wie die doet. Een blok met een dikke rand doet één AIOS. Een opgeknipt blok rond feestdagen staat per dag. ~ is
@@ -813,7 +822,7 @@ export function AiosDienstrooster({
         )}
         {!rooster && (tab === 'lijst' || tab === 'kalender') && (
           <p className="text-sm text-neutral-600" data-testid="aios-dienstrooster-nog-niet">
-            {gemaakt ? 'Het rooster wordt geladen...' : 'Het rooster is nog niet gegenereerd. Hier staan de diensten van het kwartaal. Na het maken staat erbij wie ze doet.'}
+            {metRooster ? 'Het rooster wordt geladen...' : 'Het rooster is nog niet gegenereerd. Hier staan de diensten van het kwartaal. Na het maken staat erbij wie ze doet.'}
           </p>
         )}
 

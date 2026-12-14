@@ -140,8 +140,13 @@ export function AiosPeriodeStatus({
           </div>
           {zeker && (
             <div className="space-y-1 text-sm text-neutral-700" data-testid="aios-terug-naar-open-uitleg">
-              {/* Until vooraf invullen exists for the AIOS, every dienst of a made roster goes (2.19.0). */}
-              {period.status === 'GEGENEREERD' && <p>Het rooster wordt verwijderd. Alle diensten worden weer leeg, ook wat je met de hand hebt aangepast.</p>}
+              {/* What was filled in vooraf stays (2.22.0): back to open is back to the afspraken. */}
+              {period.status === 'GEGENEREERD' && (
+                <p>
+                  Het rooster wordt verwijderd. Wat vooraf was ingevuld, blijft staan zoals afgesproken. Alle andere diensten worden weer leeg, ook
+                  wat je na het maken met de hand hebt aangepast.
+                </p>
+              )}
               <p>De AIOS kunnen hun voorkeuren weer wijzigen tot de deadline. Verschuif die zo nodig daarna.</p>
             </div>
           )}

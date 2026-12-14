@@ -114,6 +114,16 @@ class EerdereDienst(BaseModel):
         return self
 
 
+class VasteDienst(EerdereDienst):
+    """
+    A dienst of this quarter the planner gave the AIOS before the roster was made (2.22.0, vooraf invullen). It is
+    not in `diensten`: the solver does not give it, but the rules run on from it and it counts toward the AIOS's
+    share, as the points it is worth.
+    """
+
+    punten: float = Field(ge=0, le=10, allow_inf_nan=False)
+
+
 class Markering(BaseModel):
     dienst_id: str
     niveau: Literal['ABSOLUUT', 'LIEVER_NIET', 'VOORKEUR']
@@ -148,6 +158,8 @@ class Aios(BaseModel):
     saldo_weekendavonden: float = Field(default=0, ge=-200, le=200)
     # What the AIOS did in the last days of the quarter before (0.111.0), for the rest and compensation days.
     eerdere_diensten: list[EerdereDienst] = Field(default_factory=list, max_length=60)
+    # What the planner filled in for them in this quarter before the roster was made (2.22.0).
+    vaste_diensten: list[VasteDienst] = Field(default_factory=list, max_length=500)
 
     _check = field_validator('parttime_dagen')(classmethod(lambda cls, v: [_iso(d) for d in v]))
 
@@ -199,6 +211,14 @@ class SolveInput(BaseModel):
                 raise ValueError(f'{a.id} heeft een eerdere dienst met een dubbel id')
             if any(e.datum >= self.periode.van for e in a.eerdere_diensten):
                 raise ValueError(f'een eerdere dienst van {a.id} valt niet voor de periode')
+        vast = [v for a in self.aios for v in a.vaste_diensten]
+        if len({v.id for v in vast}) != len(vast):
+            raise ValueError('een vaste dienst komt twee keer voor')
+        for v in vast:
+            if v.id in diensten:
+                raise ValueError(f'vaste dienst {v.id} staat ook bij de diensten')
+            if not (self.periode.van <= v.datum <= self.periode.tot):
+                raise ValueError(f'vaste dienst {v.id} valt buiten de periode')
         return self
 
 
@@ -289,6 +309,22 @@ def naar_model(inp: SolveInput):
                 blok_vorm[blok] = (d.blok_soort, d.blok_vorm)
             lijst.append(model.Slot(id=f'eerder:{d.id}', datum=dag, code=d.code, begin=begin, eind=eind, tienden=0, blok_id=blok, feestdag=dag in feestdagen))
         eerder[a.id] = lijst
+    # What the planner filled in vooraf (2.22.0): its own ids too, and its blocks apart from the solver's.
+    vast: dict[str, list[model.Slot]] = {}
+    for a in inp.aios:
+        lijst = []
+        for d in a.vaste_diensten:
+            dag = kalender.datum(d.datum)
+            begin, eind = kalender.begin_en_eind(dag, d.start_tijd, d.eind_tijd)
+            blok = f'vast:{d.blok_id}' if d.blok_id else None
+            if blok:
+                blok_vorm[blok] = (d.blok_soort, d.blok_vorm)
+            lijst.append(
+                model.Slot(
+                    id=f'vast:{d.id}', datum=dag, code=d.code, begin=begin, eind=eind, tienden=round(d.punten * 10), blok_id=blok, feestdag=dag in feestdagen
+                )
+            )
+        vast[a.id] = lijst
     periode = lambda p: (kalender.datum(p.van), kalender.datum(p.tot)) if p else None  # noqa: E731
     aios = [
         model.Aios(
@@ -309,11 +345,13 @@ def naar_model(inp: SolveInput):
             saldo_dagen=a.saldo_dagen,
             saldo_weekendavonden=a.saldo_weekendavonden,
             eerder=eerder[a.id],
+            vast=vast[a.id],
         )
         for a in inp.aios
     ]
     for a in aios:
         a.eerdere_opties = model.eerdere_opties(a.eerder, blok_vorm, feestdagen)
+        a.vaste_opties = model.eerdere_opties(a.vast, blok_vorm, feestdagen)
     return slots, blok_vorm, aios, feestdagen
 
 
@@ -333,7 +371,8 @@ def los_op(inp: SolveInput, stop: Optional[model.Stop] = None) -> SolveOutput:
     per_id = {s.id: s for s in slots}
     per_aios = []
     for a in aios:
-        mijn = [per_id[d] for d, wie in u.toewijzingen.items() if wie == a.id]
+        # What was filled in vooraf counts as theirs (2.22.0).
+        mijn = [per_id[d] for d, wie in u.toewijzingen.items() if wie == a.id] + a.vast
         tienden = sum(s.tienden for s in mijn)
         gekregen = u.opties[a.id]
         niveau = lambda o, n: any(a.markeringen.get(s.id, ('', ''))[0] == n for s in o.slots)  # noqa: E731
@@ -356,7 +395,7 @@ def los_op(inp: SolveInput, stop: Optional[model.Stop] = None) -> SolveOutput:
                 doel_weekendavonden=round(u.doel_soort[a.id]['AVOND_WEEKEND'], 2),
                 doel_weekavonden=round(u.doel_soort[a.id]['AVOND'], 2),
                 doel_uitloopdiensten=round(u.doel_soort[a.id]['UITLOOP'], 2),
-                blokken=sum(1 for o in gekregen if o.is_blok),
+                blokken=sum(1 for o in gekregen if o.is_blok) + sum(1 for o in a.vaste_opties if o.is_blok),
                 liever_niet=sum(1 for o in gekregen if niveau(o, 'LIEVER_NIET')),
                 voorkeur=sum(1 for o in gekregen if niveau(o, 'VOORKEUR')),
                 boven_de_helft=u.boven_helft[a.id],

@@ -22,6 +22,7 @@
  *       # since the previous 0.x.0 (CLAUDE.md, "Testing"; the user's choice)
  */
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
@@ -4089,9 +4090,9 @@ const MUTATIONS = [
   },
   {
     name: "aios roster: made again on top of the old one",
-    file: "lib/aiosGenereren.ts",
-    find: "      db.prepare('DELETE FROM dienstrooster_assignment WHERE schedule_version_id = ?').run(period.id);\n      const insert",
-    replace: "      const insert",
+    file: "lib/aiosVooraf.ts",
+    find: "  const weg = db.prepare('DELETE FROM dienstrooster_assignment WHERE schedule_version_id = ?').run(periodId).changes;\n  const zet",
+    replace: "  const weg = 0;\n  const zet",
     tests: ["app/api/aios/aiosGenereren"],
   },
   {
@@ -4432,13 +4433,6 @@ const MUTATIONS = [
     file: "lib/aiosHandmatig.ts",
     find: "    if (reden) return nee(400, 'VALIDATION_ERROR', reden);\n",
     replace: "",
-    tests: ["app/api/aios/aiosHandmatig"],
-  },
-  {
-    name: "aios hand: changed before the roster is made",
-    file: "lib/aiosHandmatig.ts",
-    find: "  if (period.status !== 'GEGENEREERD' && period.status !== 'GEPUBLICEERD') {",
-    replace: "  if (false) {",
     tests: ["app/api/aios/aiosHandmatig"],
   },
   {
@@ -8607,6 +8601,146 @@ const MUTATIONS = [
     tests: ["lib/aiosIndeling"],
   },
   {
+    name: "2.22.0: aios solver gives a dienst on the day or the compensation day of a vaste one",
+    file: "aios-solver/model.py",
+    find: "    regel_7_9_kwartaalgrens,\n    regel_vast,\n]",
+    replace: "    regel_7_9_kwartaalgrens,\n]",
+    runner: 'pytest',
+    cwd: 'aios-solver',
+    tests: ["test_vast.py"],
+  },
+  {
+    name: "2.22.0: aios solver forgets the second loose weekend dienst beside a vaste one",
+    file: "aios-solver/model.py",
+    find: "            if p.los_in_weekend and weekenden & {_zaterdag(s.datum) for s in p.slots if s.datum.weekday() in (ZA, ZO)}:",
+    replace: "            if False:",
+    runner: 'pytest',
+    cwd: 'aios-solver',
+    tests: ["test_vast.py", "-k", "weekend"],
+  },
+  {
+    name: "2.22.0: aios solver does not count the vaste points toward the share",
+    file: "aios-solver/model.py",
+    find: "        punten = sum(o.tienden * v for o, v in xs) + sum(s.tienden for s in a.vast)",
+    replace: "        punten = sum(o.tienden * v for o, v in xs)",
+    runner: 'pytest',
+    cwd: 'aios-solver',
+    tests: ["test_vast.py", "-k", "share"],
+  },
+  {
+    name: "2.22.0: aios solver makes no options of the vaste diensten",
+    file: "aios-solver/main.py",
+    find: "        a.vaste_opties = model.eerdere_opties(a.vast, blok_vorm, feestdagen)\n",
+    replace: "",
+    runner: 'pytest',
+    cwd: 'aios-solver',
+    tests: ["test_vast.py"],
+  },
+  {
+    name: "2.22.0: aios contract takes a vaste dienst that is also a dienst",
+    file: "aios-solver/main.py",
+    find: "            if v.id in diensten:",
+    replace: "            if False:",
+    runner: 'pytest',
+    cwd: 'aios-solver',
+    tests: ["test_vast.py", "-k", "contract"],
+  },
+  {
+    name: "2.22.0: aios check judges vaste diensten among themselves",
+    file: "aios-solver/controle.py",
+    find: "            for s in [*getattr(a, 'eerder', []), *getattr(a, 'vast', [])]:",
+    replace: "            for s in getattr(a, 'eerder', []):",
+    runner: 'pytest',
+    cwd: 'aios-solver',
+    tests: ["test_vast.py", "-k", "check"],
+  },
+  {
+    name: "2.22.0: aios check counts a row of vaste nights as the solver's",
+    file: "aios-solver/controle.py",
+    find: "any(n in nieuwe_nacht for n in nachtdagen[i - 7 : i + 1])",
+    replace: "d >= nieuw_vanaf",
+    runner: 'pytest',
+    cwd: 'aios-solver',
+    tests: ["test_vast.py", "-k", "check"],
+  },
+  {
+    name: "2.22.0: aios solver input sends a dienst filled in vooraf among the diensten",
+    file: "lib/aiosSolverInvoer.ts",
+    find: "    .filter((d) => !afspraak.has(d.id))\n",
+    replace: "",
+    tests: ["app/api/aios/aiosGenereren"],
+  },
+  {
+    name: "2.22.0: aios solver input keeps half a block filled in as a block",
+    file: "lib/aiosSolverInvoer.ts",
+    find: "    .map((d) => (d.blok_id && blokMetVast.has(d.blok_id) ? { ...d, blok_id: null } : d));",
+    replace: "    .map((d) => d);",
+    tests: ["app/api/aios/aiosGenereren"],
+  },
+  {
+    name: "2.22.0: aios solver input sends a mark on a dienst filled in vooraf",
+    file: "lib/aiosSolverInvoer.ts",
+    find: ".filter((m) => !afspraak.has(m.dienst_id))",
+    replace: "",
+    tests: ["app/api/aios/aiosGenereren"],
+  },
+  {
+    name: "2.22.0: aios generation drops what was filled in vooraf",
+    file: "lib/aiosGenereren.ts",
+    find: "      zetAiosRoosterTerug(period.id, afspraken, op);",
+    replace: "      zetAiosRoosterTerug(period.id, [], op);",
+    tests: ["app/api/aios/aiosGenereren"],
+  },
+  {
+    name: "2.22.0: aios generation does not lay the afspraken down",
+    file: "lib/aiosGenereren.ts",
+    find: "      if (period.status === 'GESLOTEN') legAiosVoorafVast(period.id, afspraken, op);\n",
+    replace: "",
+    tests: ["app/api/aios/aiosGenereren"],
+  },
+  {
+    name: "2.22.0: aios Rooster verwijderen drops the afspraken too",
+    file: "lib/aiosVooraf.ts",
+    find: "  if (ookVooraf || !aiosVoorafVastgelegd(periodId)) {",
+    replace: "  if (true) {",
+    tests: ["app/api/aios/aiosGenereren", "lib/aiosHeropenen"],
+  },
+  {
+    name: "2.22.0: aios Rooster verwijderen keeps the afspraken when asked to remove them",
+    file: "lib/aiosVooraf.ts",
+    find: "  if (ookVooraf || !aiosVoorafVastgelegd(periodId)) {",
+    replace: "  if (!aiosVoorafVastgelegd(periodId)) {",
+    tests: ["app/api/aios/aiosGenereren"],
+  },
+  {
+    name: "2.22.0: aios Rooster verwijderen takes any ook_vooraf",
+    file: "app/api/aios/periode/[id]/rooster-verwijderen/route.ts",
+    find: "    if (typeof ookVooraf !== 'boolean') return",
+    replace: "    if (false) return",
+    tests: ["app/api/aios/aiosGenereren"],
+  },
+  {
+    name: "2.22.0: aios roster made before 2.22.0 keeps its hand rows when made again",
+    file: "lib/aiosVooraf.ts",
+    find: "  return aiosVoorafVastgelegd(periodId) ? aiosVoorafRijen(periodId) : [];",
+    replace: "  return aiosVoorafVastgelegd(periodId) ? aiosVoorafRijen(periodId) : handRijen(periodId);",
+    tests: ["app/api/aios/aiosGenereren"],
+  },
+  {
+    name: "2.22.0: aios hand changes refused before the roster is made",
+    file: "lib/aiosHandmatig.ts",
+    find: "  if (!['OPEN', 'GESLOTEN', 'GEGENEREERD', 'GEPUBLICEERD'].includes(period.status)) {",
+    replace: "  if (!['GEGENEREERD', 'GEPUBLICEERD'].includes(period.status)) {",
+    tests: ["app/api/aios/aiosHandmatig"],
+  },
+  {
+    name: "2.22.0: aios hand changes allowed in a concept",
+    file: "lib/aiosHandmatig.ts",
+    find: "  if (!['OPEN', 'GESLOTEN', 'GEGENEREERD', 'GEPUBLICEERD'].includes(period.status)) {",
+    replace: "  if (false) {",
+    tests: ["app/api/aios/aiosHandmatig"],
+  },
+  {
     name: "2.21.0: herverdeling proposes a dienst the taker blocked",
     file: "lib/aiosHerverdeling.ts",
     find: "          .filter((k) => k.kan && !k.nu && k.waarschuwingen.every((w) => ZACHT.has(w.code)))",
@@ -9613,6 +9747,10 @@ for (const m of chosen) {
           cwd: path.join(repoRoot, m.cwd ?? 'solver'),
           encoding: 'utf8',
           timeout: 15 * 60 * 1000,
+          // Never the bytecode of the source as it was: a change of the same length within the same second
+          // (0.9 to 1.0) leaves a .pyc Python takes as up to date, and the mutation then "survives" untested
+          // (2.22.0). -B writes none, and a fresh cache folder reads none.
+          env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONPYCACHEPREFIX: fs.mkdtempSync(path.join(os.tmpdir(), 'mutatie-pyc-')) },
         })
       : spawnSync('npx', ['vitest', 'run', ...m.tests], { cwd: repoRoot, encoding: 'utf8', timeout: 15 * 60 * 1000 });
     const output = `${run.stdout ?? ''}${run.stderr ?? ''}`;
