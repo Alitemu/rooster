@@ -71,6 +71,8 @@ test('on a phone the tabs fit next to each other', async ({ page }) => {
 });
 
 test('Voorkeuren: the calendar of what was entered, to read only (2.17.0)', async ({ page }) => {
+  // On a phone: the deeltijd and afwezigheid next to the calendar must fit too (2.18.0).
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(getPersonalLinkUrl(testData.users[0].token));
   await page.getByRole('tab', { name: /^Voorkeuren/ }).click();
   const paneel = page.getByTestId('deelnemer-sectie-voorkeuren');
