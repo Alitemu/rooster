@@ -1959,11 +1959,11 @@ const MUTATIONS = [
     tests: ['app/api/aios/aiosGenereren'],
   },
   {
-    name: 'aios status: back to open from a made roster does not say what comes first',
+    name: 'aios status: back to open from a published roster does not say what comes first',
     file: 'lib/aiosStatus.ts',
     find: '      EERST_VERWIJDEREN[period.status] ??',
     replace: '      undefined ??',
-    tests: ['app/api/aios/aiosGenereren'],
+    tests: ['lib/aiosHeropenen'],
   },
   {
     name: 'aios reden: a toelichting left behind is shown',
