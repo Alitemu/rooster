@@ -8607,6 +8607,27 @@ const MUTATIONS = [
     tests: ["lib/aiosIndeling"],
   },
   {
+    name: "2.20.0: the achterwacht says Wisselen again",
+    file: "components/AssignmentGrid.tsx",
+    find: "                          Wijzigen\n",
+    replace: "                          Wisselen\n",
+    tests: ["components/gelijkeNamen"],
+  },
+  {
+    name: "2.20.0: the AIOS says Leeg laten again",
+    file: "components/AiosRoosterWijzigen.tsx",
+    find: "          Niemand toewijzen\n",
+    replace: "          Leeg laten\n",
+    tests: ["components/gelijkeNamen"],
+  },
+  {
+    name: "2.20.0: the imported list says Wisselen again",
+    file: "app/planner/period/[id]/prior-assignments/page.tsx",
+    find: "                        Wijzigen\n",
+    replace: "                        Wisselen\n",
+    tests: ["components/gelijkeNamen"],
+  },
+  {
     name: "2.19.0: generating again starts from the hand rows of now, not from the afspraken",
     file: "lib/voorafAfspraken.ts",
     find: "return status === 'GEGENEREERD' && voorafVastgelegd(periodId) ? voorafRijen(periodId) : handRijen(periodId);",

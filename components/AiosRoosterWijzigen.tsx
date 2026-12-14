@@ -194,7 +194,7 @@ export function AiosRoosterWijzigen({
               disabled={bezig || zonderReden}
               onClick={() => (zeker === 'leeg' ? zet(null, '') : zet(zeker.person_id, zeker.codenaam))}
             >
-              {zeker === 'leeg' ? 'Ja, leeg laten' : zeker.waarschuwingen.some((w) => w.code === '3_TWEE_OP_EEN_DAG') ? 'Ja, dit is echt de bedoeling' : 'Ja, toch indelen'}
+              {zeker === 'leeg' ? 'Ja, niemand toewijzen' : zeker.waarschuwingen.some((w) => w.code === '3_TWEE_OP_EEN_DAG') ? 'Ja, dit is echt de bedoeling' : 'Ja, toch indelen'}
             </button>
             <button type="button" className={knop} disabled={bezig} onClick={() => setZeker(null)}>
               Annuleren
@@ -248,7 +248,7 @@ export function AiosRoosterWijzigen({
       )}
       {antwoord && !zeker && !leeg && (
         <button type="button" className={knop} disabled={bezig || zonderReden} onClick={() => setZeker('leeg')}>
-          Leeg laten
+          Niemand toewijzen
         </button>
       )}
     </div>

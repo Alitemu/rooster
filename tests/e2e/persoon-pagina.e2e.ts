@@ -22,7 +22,7 @@ test.afterEach(() => {
 const periodePagina = () => `${getBaseUrl()}/planner/period/${testData.period.id}`;
 const lijst = (page: Page) => page.locator('nav[aria-label="Onderdelen van de periode"]:visible');
 
-test('from Dienstdoende to one person, and Wisselen there moves their dienst to a colleague', async ({ page }) => {
+test('from Dienstdoende to one person, and Wijzigen there moves their dienst to a colleague', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginAsPlanner(page);
   await page.goto(periodePagina());
@@ -49,7 +49,7 @@ test('from Dienstdoende to one person, and Wisselen there moves their dienst to 
   await expect(rijen).toHaveCount(2);
   for (const tekst of await rijen.allInnerTexts()) expect(tekst).toContain(persoon.codenaam);
 
-  // Wisselen: the dienst goes to someone else, so it leaves this list. The warning about the range is shown
+  // Wijzigen: the dienst goes to someone else, so it leaves this list. The warning about the range is shown
   // with it (here made sure of: what the route says depends on the bands of the seeded pool).
   await page.route('**/assignments/*/reassign', async (route) => {
     const antwoord = await route.fetch();
@@ -57,7 +57,7 @@ test('from Dienstdoende to one person, and Wisselen there moves their dienst to 
     json.data.bereik_waarschuwing = 'Let op: proef heeft nu 1 avonddienst meer dan het eigen bereik (2).';
     await route.fulfill({ response: antwoord, json });
   });
-  await rijen.first().getByRole('button', { name: 'Wisselen' }).click();
+  await rijen.first().getByRole('button', { name: 'Wijzigen' }).click();
   const kies = diensten.getByLabel('Kies iemand voor deze dienst');
   await expect(kies.locator('option').nth(1)).toBeAttached();
   await kies.selectOption({ index: 1 });

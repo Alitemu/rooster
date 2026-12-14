@@ -101,7 +101,7 @@ interface Props {
   /** Raised after a change made elsewhere (Ongedaan maken): load again in place, keeping what is on screen (2.0.2). */
   vernieuwen?: number;
   /**
-   * The page of one person (2.7.0): only that person's diensten, with the same Wisselen and Niemand
+   * The page of one person (2.7.0): only that person's diensten, with the same Wijzigen and Niemand
    * toewijzen as the tab Lijst. No codenaam filter and no empty diensten there.
    */
   alleenPersoonId?: string;
@@ -274,7 +274,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
         }
       );
       const data = await res.json();
-      if (!res.ok) throw new Error((typeof data.error === 'string' ? data.error : data.error?.message) || 'Wisselen van toewijzing mislukt');
+      if (!res.ok) throw new Error((typeof data.error === 'string' ? data.error : data.error?.message) || 'Wijzigen van toewijzing mislukt');
       // A block or the window, and (2.7.0) whether someone is now outside their own range: said, never refused.
       const waarschuwingen = [data.data?.warning?.message, data.data?.bereik_waarschuwing].filter(Boolean);
       if (waarschuwingen.length > 0) setWarning(waarschuwingen.join(' '));
@@ -287,7 +287,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
       onChanged?.();
       meldRoosterGewijzigd(periodId);
     } catch (err) {
-      setError(foutTekst(err, 'Wisselen van toewijzing mislukt'));
+      setError(foutTekst(err, 'Wijzigen van toewijzing mislukt'));
     } finally {
       setReassigning(null);
     }
@@ -551,7 +551,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
                           onClick={() => openReassign(a)}
                           className="text-xs text-blue-600 hover:text-blue-800 font-medium"
                         >
-                          Wisselen
+                          Wijzigen
                         </button>
                         <button
                           onClick={() => {

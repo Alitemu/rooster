@@ -3,7 +3,7 @@
  *
  * 2.7.0 (the planner's wish): reached from Dienstdoende and Status voorkeuren, with the list of the
  * period's sections on the left (components/PeriodeOmlijsting.tsx). On top this person's diensten with
- * the same Wisselen and Niemand toewijzen as the tab Lijst (components/AssignmentGrid.tsx, alleenPersoonId),
+ * the same Wijzigen and Niemand toewijzen as the tab Lijst (components/AssignmentGrid.tsx, alleenPersoonId),
  * also before the roster is published; a swap that puts someone outside their own range is said, never
  * refused (lib/wisselBereik.ts).
  *

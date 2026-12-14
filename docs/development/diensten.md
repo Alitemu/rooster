@@ -372,3 +372,35 @@ leaves an open AIOS period alone (its opening refuses it, its automatic
 reminders and "Link kwijt?" never pick it up, its absence route does not
 write into it, its prullenbak takes the AIOS's rows). The sweeps treat
 app/api/aios/deelnemer/ like person/ (participant routes).
+
+## The same function, the same name (2.20.0)
+
+The planner works both rosters, so one action has one name at both diensten
+(components/gelijkeNamen.test.ts holds the two that differed). The table lists
+every function of the period page and the roster, what it is called on screen
+at each dienst, and where the two still differ on purpose.
+
+| Function | Achterwacht | AIOS | Note |
+|---|---|---|---|
+| The period: status, open, close, back to open | Periode | Periode | From a made roster the button reads "Rooster verwijderen en terug naar open" at both (2.19.0). |
+| Make the roster | Rooster maken (in Periode) | Rooster maken (in Periode) | |
+| Remove the roster, back to gesloten | 🗑️ Rooster verwijderen | Rooster verwijderen | The achterwacht keeps its vooraf-afspraken (2.19.0); the AIOS has no vooraf invullen yet (2.22.0). |
+| The roster itself | Dienstrooster (nog niet / handmatig deels / automatisch ingevuld) | Dienstrooster | |
+| Give a dienst to someone else | Wijzigen | Wijzigen | Was "Wisselen" at the achterwacht until 2.20.0. |
+| Fill an empty dienst | Iemand toewijzen | Wijzigen | The AIOS opens one dialog for both. |
+| Make a dienst empty | Niemand toewijzen | Niemand toewijzen | Was "Leeg laten" at the AIOS until 2.20.0. |
+| Undo the last change | Ongedaan maken | Ongedaan maken | |
+| Fill in before generating | Rooster vooraf invullen / Lege diensten aanvullen | (none yet) | The AIOS gets it in 2.22.0. |
+| Suggestions to even out | Voorstellen voor herverdeling | (none yet) | The AIOS gets it in 2.21.0. |
+| What the roster adds up to | (in Dienstrooster and Status voorkeuren) | Dienstpercentage, Punten | The AIOS counts points, the achterwacht diensten per teller. |
+| Preferences of the participants | Status voorkeuren | Voorkeuren van de AIOS, Status voorkeuren | |
+| People | Personeel beheren (in the period and on the start page) | Personeel beheren (on the start page) | |
+| Personal links | Persoonlijke links (beheerder) | Persoonlijke links (beheerder) | |
+| Saldo, corrections, imports | Import en correcties, Eerdere toewijzingen | Geschiedenis | Different rules: diensten per teller against points over the quarters. |
+| Holidays | (in the ruleset) | Feestdagblokken | |
+| Exams | (none) | Voortgangstoets | AIOS only. |
+| Invitations, reminders, roosterbureau | Versturen | Versturen | |
+| Files | Downloads | Downloads | |
+| Publish, withdraw | Publiceren (in Periode) | Publiceren | |
+| Swap requests of participants | Ruilen, Ruilverzoeken bekijken | Ruilen, Ruilverzoeken bekijken | |
+| Notifications of participants | 🔔 Meldingen | 🔔 Meldingen | The AIOS since 2.18.0. |

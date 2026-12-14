@@ -4,7 +4,7 @@ import { createTestPeriod, getPersonalLinkUrl, cleanupTestData, loginAsPlanner, 
 /**
  * Every pick-from-a-menu control closes once the pick is done.
  *
- * Several of them used to stay open after choosing - the Wisselen dropdown
+ * Several of them used to stay open after choosing - the Wijzigen dropdown
  * in the roster list only staged a pick and waited for a separate
  * "Bevestigen", the imported-prior-assignments editor did the same. This
  * file goes through each menu that performs an action, including the
@@ -57,12 +57,12 @@ test.describe('Keuzemenu’s sluiten na een keuze', () => {
       await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);
       await page.waitForLoadState('networkidle');
       await openOnderdeel(page, 'Dienstrooster');
-      await expect(page.getByRole('button', { name: /Wisselen/ }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /Wijzigen/ }).first()).toBeVisible();
     };
 
-    test('lijst: Wisselen sluit na kiezen + reden + Bevestigen', async ({ page }) => {
+    test('lijst: Wijzigen sluit na kiezen + reden + Bevestigen', async ({ page }) => {
       await openRoster(page);
-      await page.getByRole('button', { name: 'Wisselen' }).first().click();
+      await page.getByRole('button', { name: 'Wijzigen' }).first().click();
       const select = page.locator('table select');
       await page.waitForFunction(() => document.querySelectorAll('table select option').length > 1);
       await select.selectOption((await select.locator('option').nth(1).getAttribute('value'))!);

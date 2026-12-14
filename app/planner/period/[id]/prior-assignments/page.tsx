@@ -93,7 +93,7 @@ export default function PriorAssignmentsPage() {
   const [csvParseWarnings, setCsvParseWarnings] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<string | null>(null);
-  // Which row's "Toegewezen aan" is being edited via "Wisselen" - same
+  // Which row's "Toegewezen aan" is being edited via "Wijzigen" - same
   // reveal-an-inline-editor pattern as AssignmentGrid.tsx's own Acties
   // column, so a swap that already happened in real life (but isn't in
   // whatever auto-derive or a CSV produced) reads and works the same way
@@ -404,7 +404,7 @@ export default function PriorAssignmentsPage() {
                     {BRON_LABELS[a.bron] || a.bron}
                   </td>
                   <td className="px-3 py-2">
-                    {/* Same "Wisselen" reveal-an-inline-editor pattern as
+                    {/* Same "Wijzigen" reveal-an-inline-editor pattern as
                         AssignmentGrid.tsx's Acties column, so processing a
                         swap that already happened in real life (but isn't
                         in whatever auto-derive or a CSV produced) reads
@@ -412,7 +412,7 @@ export default function PriorAssignmentsPage() {
                     {editingKey === key ? (
                       <div className="flex items-center gap-2">
                         {/* Picking someone applies it straight away and closes
-                            the editor, same as the Wisselen menu on the live roster. */}
+                            the editor, same as the Wijzigen menu on the live roster. */}
                         <select
                           value={editCodenaam}
                           disabled={savingKey === key}
@@ -446,7 +446,7 @@ export default function PriorAssignmentsPage() {
                         }}
                         className="text-xs text-blue-600 hover:text-blue-800 font-medium"
                       >
-                        Wisselen
+                        Wijzigen
                       </button>
                     )}
                   </td>

@@ -1,5 +1,5 @@
 {
-  "_uitleg": "2.13.0: the groups of the achterwacht's period list renamed (Voorbereiden is Instellen, Communicatie is Delen), the group Rooster gone because the roster stands on top, Exporteren & communicatie split in Versturen and Downloads; Mailinstellingen left the period for the start page. 2.13.0 step 3: the card Personeel above the periods is gone, its link Personeel beheren is in each dienst's block. 2.15.0: the participant's published page has tabs, so the pin Vastzetten of its sections is gone. 2.16.0: the AIOS the same, as a copy: its groups renamed (Voorbereiden is Instellen, Communicatie is Delen), Exporteren & communicatie split in Versturen and Downloads, the group Rooster gone because the roster stands on top; its participant's page has tabs, so the pin Vastzetten is gone there too. 2.19.0: from a made roster the button Terug naar open reads Rooster verwijderen en terug naar open, at the achterwacht and the AIOS, because the roster goes with it.",
+  "_uitleg": "2.13.0: the groups of the achterwacht's period list renamed (Voorbereiden is Instellen, Communicatie is Delen), the group Rooster gone because the roster stands on top, Exporteren & communicatie split in Versturen and Downloads; Mailinstellingen left the period for the start page. 2.13.0 step 3: the card Personeel above the periods is gone, its link Personeel beheren is in each dienst's block. 2.15.0: the participant's published page has tabs, so the pin Vastzetten of its sections is gone. 2.16.0: the AIOS the same, as a copy: its groups renamed (Voorbereiden is Instellen, Communicatie is Delen), Exporteren & communicatie split in Versturen and Downloads, the group Rooster gone because the roster stands on top; its participant's page has tabs, so the pin Vastzetten is gone there too. 2.19.0: from a made roster the button Terug naar open reads Rooster verwijderen en terug naar open, at the achterwacht and the AIOS, because the roster goes with it. 2.20.0: the same names for the same thing at both diensten: the achterwacht's Wisselen is Wijzigen, as at the AIOS; the AIOS's Leeg laten is Niemand toewijzen, as at the achterwacht.",
   "hernoemd": {
     "planner": {
       "VOORBEREIDEN": "INSTELLEN",
@@ -17,32 +17,37 @@
       "VOORBEREIDEN": "INSTELLEN",
       "COMMUNICATIE": "DELEN",
       "Exporteren & communicatie": "Versturen",
-      "ROOSTER": "Dienstrooster (handmatig deels ingevuld)"
+      "ROOSTER": "Dienstrooster (handmatig deels ingevuld)",
+      "Wisselen": "Wijzigen"
     },
     "planner-gesloten": {
       "VOORBEREIDEN": "INSTELLEN",
       "COMMUNICATIE": "DELEN",
       "Exporteren & communicatie": "Versturen",
-      "ROOSTER": "Dienstrooster (handmatig deels ingevuld)"
+      "ROOSTER": "Dienstrooster (handmatig deels ingevuld)",
+      "Wisselen": "Wijzigen"
     },
     "planner-gegenereerd": {
       "VOORBEREIDEN": "INSTELLEN",
       "COMMUNICATIE": "DELEN",
       "Exporteren & communicatie": "Versturen",
       "ROOSTER": "Dienstrooster (automatisch ingevuld)",
-      "Terug naar open": "Rooster verwijderen en terug naar open"
+      "Terug naar open": "Rooster verwijderen en terug naar open",
+      "Wisselen": "Wijzigen"
     },
     "planner-voorlopig": {
       "VOORBEREIDEN": "INSTELLEN",
       "COMMUNICATIE": "DELEN",
       "Exporteren & communicatie": "Versturen",
-      "ROOSTER": "Dienstrooster (automatisch ingevuld)"
+      "ROOSTER": "Dienstrooster (automatisch ingevuld)",
+      "Wisselen": "Wijzigen"
     },
     "planner-definitief": {
       "VOORBEREIDEN": "INSTELLEN",
       "COMMUNICATIE": "DELEN",
       "Exporteren & communicatie": "Versturen",
-      "ROOSTER": "Dienstrooster (automatisch ingevuld)"
+      "ROOSTER": "Dienstrooster (automatisch ingevuld)",
+      "Wisselen": "Wijzigen"
     },
     "planner-aios": {
       "VOORBEREIDEN": "INSTELLEN",

@@ -249,7 +249,7 @@ rec('The undo banner disappears once used', !(await undoBanner.isVisible().catch
 // "Eerdere toewijzingen": CSV upload is the fallback for when auto-derive
 // can't reach the previous period's own live data - rows outside the
 // carry-over window must be silently ignored ("automatisch de juiste week
-// selecteren"), and the imported list must offer the same "Wisselen"
+// selecteren"), and the imported list must offer the same "Wijzigen"
 // inline-editor pattern as the live roster (AssignmentGrid.tsx), so a
 // swap that happened in real life after a CSV was made can still be
 // corrected by hand.
@@ -326,10 +326,10 @@ rec(
   `before=${priorCountBefore} after=${priorCountAfter}`
 );
 
-await page.click('button:has-text("Wisselen") >> nth=0');
+await page.click('button:has-text("Wijzigen") >> nth=0');
 await page.waitForTimeout(200);
 // Picking someone applies it straight away - no separate confirm step,
-// same as the Wisselen menu on the live roster.
+// same as the Wijzigen menu on the live roster.
 await page.selectOption('table select', { label: 'Persoon-02' });
 await page.waitForTimeout(600);
 const editorClosed = (await page.locator('table select').count()) === 0;
@@ -341,7 +341,7 @@ const swappedRow = db
   )
   .get(period.id, rangeStart);
 rec(
-  '"Wisselen" on an imported row saves the new person, matching AssignmentGrid\'s own pattern',
+  '"Wijzigen" on an imported row saves the new person, matching AssignmentGrid\'s own pattern',
   swappedRow?.codenaam === 'Persoon-02',
   swappedRow?.codenaam
 );
@@ -543,7 +543,7 @@ rec('Uitloggen leaves the token page', !/\/person\//.test(ppage.url()), ppage.ur
 // closes the menu, and the page stays where it was. Both views used to swap
 // themselves for a one-line "laden..." placeholder while refetching after
 // every change, so the page shrank and the browser dropped the planner back
-// at the top; and the list's Wisselen dropdown only picked someone, it
+// at the top; and the list's Wijzigen dropdown only picked someone, it
 // never applied the swap or closed. Every change here is undone again
 // through the app's own undo-last endpoint.
 const rosterPeriod = db
@@ -564,26 +564,26 @@ if (rosterPeriod) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${BASE}/planner/period/${rosterPeriod.id}`, { waitUntil: 'networkidle' });
   await kies(page, 'Dienstrooster');
-  await page.waitForSelector('button:has-text("Wisselen")');
+  await page.waitForSelector('button:has-text("Wijzigen")');
 
   // The 16th row that has someone on it: which diensten stay empty depends on what the solver found that
-  // run, and an empty one has "Iemand toewijzen" instead of "Wisselen" (the sub-folder run failed on that
-  // twice, 1.12.0 and 1.13.0). Held by its place in the table: once "Wisselen" is clicked the row has no such
+  // run, and an empty one has "Iemand toewijzen" instead of "Wijzigen" (the sub-folder run failed on that
+  // twice, 1.12.0 and 1.13.0). Held by its place in the table: once "Wijzigen" is clicked the row has no such
   // button any more, and a locator that asks for one moves on to the next row (2.0.1).
   const plaats = await page.locator('table tbody tr').evaluateAll(
-    (rijen) => rijen.map((r, i) => (r.querySelector('button')?.textContent?.includes('Wisselen') ? i : -1)).filter((i) => i >= 0)[15]
+    (rijen) => rijen.map((r, i) => (r.querySelector('button')?.textContent?.includes('Wijzigen') ? i : -1)).filter((i) => i >= 0)[15]
   );
   const row = page.locator('table tbody tr').nth(plaats);
-  await row.locator('button:has-text("Wisselen")').scrollIntoViewIfNeeded();
+  await row.locator('button:has-text("Wijzigen")').scrollIntoViewIfNeeded();
   await page.mouse.wheel(0, 200);
   await page.waitForTimeout(300);
   const rowYBefore = (await row.boundingBox()).y;
-  await row.locator('button:has-text("Wisselen")').click();
+  await row.locator('button:has-text("Wijzigen")').click();
   await page.waitForFunction(() => document.querySelectorAll('table select option').length > 1);
   const pick = await page.locator('table select option').nth(1).getAttribute('value');
   await page.locator('table select').selectOption(pick);
   await page.waitForTimeout(1500);
-  rec('Dienstrooster (lijst): kiezen bij Wisselen past de wissel toe en sluit het menu',
+  rec('Dienstrooster (lijst): kiezen bij Wijzigen past de wissel toe en sluit het menu',
       (await page.locator('table select').count()) === 0);
   const rowYAfter = (await row.boundingBox()).y;
   rec('Dienstrooster (lijst): de gewijzigde rij blijft op dezelfde plek in beeld',

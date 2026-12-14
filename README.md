@@ -540,7 +540,7 @@ kosten: een harde regel die erbij komt (zoals een compensatiedag of te weinig
 rust), wat die AIOS markeerde, of het blok niet meer heel is en het
 dienstpercentage daarna. Kies een AIOS. Met een waarschuwing vraagt de app
 eerst *Ja, toch indelen*. Een blok geef je heel of alleen één dag ervan.
-*Leeg laten* maakt de dienst leeg. *Ongedaan maken* zet je laatste wijziging
+*Niemand toewijzen* maakt de dienst leeg. *Ongedaan maken* zet je laatste wijziging
 terug. Onder het rooster staat welke harde regels het nog breekt. *Opnieuw
 maken* maakt het hele rooster opnieuw, ook wat je met de hand veranderde.
 
@@ -654,6 +654,8 @@ achterwacht. Alle onderdelen staan eerst dicht. Klik op een titel om het
 te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
+
+**Vanaf versie 2.20.0** heet dezelfde handeling bij beide diensten hetzelfde. Een dienst aan iemand anders geven heet nu ook bij de achterwacht *Wijzigen* (dat was *Wisselen*). Een dienst leegmaken heet nu ook bij de AIOS *Niemand toewijzen* (dat was *Leeg laten*).
 
 **Vanaf versie 2.19.0** onthoudt de app welke diensten je vooraf met de hand hebt ingevuld. Dat gebeurt op het moment dat je het rooster voor het eerst genereert. Verwijder je daarna het rooster, zet je de periode terug naar open of genereer je opnieuw? Dan blijft staan wat je vooraf hebt ingevuld. Wat je na het genereren met de hand hebt ingevuld of aangepast, gaat weg. Heb je een vooraf ingevulde dienst na het genereren aan iemand anders gegeven? Dan gaat die terug naar wie hem vooraf had. Voordat je bevestigt, zegt de app precies welke diensten weggaan en welke terugkomen. Bij *Rooster verwijderen* kun je met het vinkje *Ook de diensten die je vooraf hebt ingevuld verwijderen* helemaal opnieuw beginnen. Vanuit een gegenereerd rooster heet de knop nu *Rooster verwijderen en terug naar open*. Dat geldt ook voor de AIOS: daar gaat het in één stap, en alle diensten worden weer leeg, omdat de AIOS nog geen vooraf invullen kent.
 
@@ -1490,7 +1492,7 @@ rondsturen. Pas het huidige rooster met de hand aan:
 1. Pas het lidmaatschap aan zoals hierboven.
 2. Kijk bij *Dienstrooster*, tabblad *Dienstdoende*. Bij de collega staat in
    rood hoeveel diensten te veel. Daar zie je ook wie nog ruimte heeft.
-3. Verplaats de diensten die te veel zijn met *Wisselen* in het tabblad *Lijst*,
+3. Verplaats de diensten die te veel zijn met *Wijzigen* in het tabblad *Lijst*,
    eerst die op dagen dat de collega niet in dienst is. De app vraagt om een
    reden, bijvoorbeeld "niet de hele periode in dienst".
 4. Stuur niets rond. Wie de eigen link opent, ziet het aangepaste rooster.

@@ -367,7 +367,7 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
         </span>
       </div>
       <p className="text-xs text-neutral-500">
-        Klik op een dienst om deze handmatig toe te wijzen, te wisselen of te verwijderen. Op een
+        Klik op een dienst om deze handmatig toe te wijzen, te wijzigen of niemand toe te wijzen. Op een
         telefoon tik je erop.
       </p>
 

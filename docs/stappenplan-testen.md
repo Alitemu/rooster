@@ -190,7 +190,7 @@ dus er gaat niets echt weg.
   2 diensten minder uit het saldo*.
 - [ ] **C9d.** Klik in *Dienstdoende* op een codenaam. Je ziet: de pagina van die
   persoon, met links nog steeds de lijst met onderdelen en in de blauwe balk de
-  periode. Bovenaan staan alleen de diensten van die persoon, met *Wisselen*.
+  periode. Bovenaan staan alleen de diensten van die persoon, met *Wijzigen*.
   Wissel een dienst naar iemand die al op het maximum zit: de dienst verdwijnt uit
   de lijst en de app zegt wie nu meer of minder heeft dan het eigen bereik. In
   *Dienstdoende* staat dat daarna in rood. Daaronder staan de voorkeuren.

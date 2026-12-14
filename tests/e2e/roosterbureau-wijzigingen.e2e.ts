@@ -47,7 +47,7 @@ test('a change by hand: the pop-up names it, Later keeps the notice, the rooster
   const diensten = page.getByTestId('persoon-diensten');
   const rijen = diensten.locator('tbody tr');
   await expect(rijen).toHaveCount(2);
-  await rijen.first().getByRole('button', { name: 'Wisselen' }).click();
+  await rijen.first().getByRole('button', { name: 'Wijzigen' }).click();
   const kies = diensten.getByLabel('Kies iemand voor deze dienst');
   await expect(kies.locator('option').nth(1)).toBeAttached();
   const nieuw = (await kies.locator('option').nth(1).innerText()).trim();
@@ -105,7 +105,7 @@ test('a voorlopig roster: no notice, no pop-up after a change', async ({ page })
   db.prepare('UPDATE dienstrooster_schedule_period SET definitief_op = NULL WHERE id = ?').run(testData.period.id);
   await naarPersoon(page);
   const diensten = page.getByTestId('persoon-diensten');
-  await diensten.locator('tbody tr').first().getByRole('button', { name: 'Wisselen' }).click();
+  await diensten.locator('tbody tr').first().getByRole('button', { name: 'Wijzigen' }).click();
   const kies = diensten.getByLabel('Kies iemand voor deze dienst');
   await expect(kies.locator('option').nth(1)).toBeAttached();
   await kies.selectOption({ index: 1 });
