@@ -501,7 +501,15 @@ async function main() {
     const regen = await generateRoster(period.id, planner);
     rec('Regenerate allowed from GEGENEREERD', regen.ok, regen.ok ? '' : regen.detail);
     const survived = db.prepare(`SELECT bron FROM dienstrooster_assignment WHERE schedule_version_id=? AND slot_id=?`).get(period.id, gap.slot_id);
-    rec('Manual assignment survives regenerate untouched', survived?.bron === 'MANUAL', `bron=${survived?.bron}`);
+    // 2.19.0, the planner's rule: a dienst filled in by hand after generation goes when the roster is
+    // generated again; what was filled in vooraf (the afspraken laid down at the first generation) stays.
+    rec('A hand fill after generation goes at regenerate', survived?.bron !== 'MANUAL', `bron=${survived?.bron}`);
+    const afsprakenWeg = db.prepare(
+      `SELECT COUNT(*) c FROM dienstrooster_vooraf v
+       WHERE v.period_id = ? AND NOT EXISTS (SELECT 1 FROM dienstrooster_assignment a
+         WHERE a.schedule_version_id = v.period_id AND a.slot_id = v.slot_id AND a.person_id = v.person_id)`
+    ).get(period.id);
+    rec('Every vooraf-afspraak stands after regenerate', afsprakenWeg.c === 0, `${afsprakenWeg.c} missing`);
   }
 
   const pc = await req('GET', `/api/planner/period/${period.id}/publication-check`, { jar: planner });
