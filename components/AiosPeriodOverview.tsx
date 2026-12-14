@@ -697,7 +697,7 @@ function Pagina({
             periodId={period.id}
             status={period.status}
             versie={roosterVersie + handmatigVersie + toetsVersie}
-            onToegepast={() => {
+            onHandmatig={() => {
               setHandmatigVersie((v) => v + 1);
               herlaad();
             }}

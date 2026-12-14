@@ -33,12 +33,12 @@ export function AiosHerverdeling({
   periodId,
   status,
   versie,
-  onToegepast,
+  onHandmatig,
 }: {
   periodId: string;
   status: string;
   versie: number;
-  onToegepast: () => void;
+  onHandmatig: () => void;
 }) {
   const [voorstellen, setVoorstellen] = useState<AiosVoorstel[] | null>(null);
   const [fout, setFout] = useState<string | null>(null);
@@ -81,7 +81,7 @@ export function AiosHerverdeling({
       if (!res.ok || !data?.success) throw new Error(data?.error?.message || 'Toepassen is mislukt');
       setKlaar(`${wanneer(v)}: nu ${v.naar.codenaam}.`);
       setReden('');
-      onToegepast();
+      onHandmatig();
       await laad();
     } catch (err) {
       setFout(foutTekst(err, 'Toepassen is mislukt'));
