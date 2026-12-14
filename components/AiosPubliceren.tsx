@@ -9,7 +9,6 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { AiosRoosterbureauVersturen } from '@/components/AiosRoosterbureauVersturen';
 import { meldAiosRoosterbureauVerstuurd } from '@/lib/aiosRoosterGewijzigd';
 import { withBasePath } from '@/lib/basePath';
 import type { AiosPublicatieControle, AiosPublicatieStand } from '@/lib/aiosPublicatie';
@@ -248,8 +247,7 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
                 Rooster per dag
               </a>
             </div>
-            {/* 2.10.0: "Definitief maken" mails it already; this sends it again, to the roosterbureau alone. */}
-            <AiosRoosterbureauVersturen periodId={periodId} controleZin={aiosMailControleZin(verzendlijstAan)} />
+            {/* Sending it to the roosterbureau again is under Versturen since 2.18.0 (components/AiosExporteren.tsx). */}
           </>
         ) : (
           <p className="text-sm text-neutral-700" data-testid="aios-excel-pas-definitief">

@@ -149,6 +149,8 @@ describe('every change a planner makes reaches the audit log', () => {
 const OP_NAAM_VRIJGESTELD: Record<string, string> = {
   'person/[id]/notifications/[notif-id]/read': 'marks a notice read, no roster data',
   'person/[id]/notifications/[notif-id]/dismiss': 'hides a notice, no roster data',
+  'aios/deelnemer/[id]/meldingen/[meldingId]/gelezen': 'marks a melding read, no roster data',
+  'aios/deelnemer/[id]/meldingen/[meldingId]/verbergen': 'hides a melding, no roster data',
   'person/[id]/preferences/slot/[slotId]': 'logs on behalf in a helper of its own branch (onBehalfAudit.test.ts)',
   'person/[id]/preferences/submission': 'logs on behalf (onBehalfAudit.test.ts)',
   'person/[id]/parttime-check': 'logs on behalf (onBehalfAudit.test.ts)',

@@ -254,6 +254,7 @@ export function fill(path: string, w: World): { url: string; params: Record<stri
       case 'patternId':
         return w.pattern;
       case 'notif-id':
+      case 'meldingId':
         return w.notice;
       default:
         throw new Error(`No fixture id for [${name}] in ${path}`);

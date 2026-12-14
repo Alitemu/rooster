@@ -27,6 +27,7 @@ import { AiosMijnRooster } from '@/components/AiosMijnRooster';
 import { AiosRuilen, type AiosRuilOverzicht } from '@/components/AiosRuilen';
 import { aiosAantalWachtend, aiosWachtHint } from '@/lib/aiosRuilLopend';
 import { AiosDeelnemerTab, AiosDeelnemerTabs } from '@/components/AiosDeelnemerTabs';
+import { AiosMeldingen } from '@/components/AiosMeldingen';
 import { PeriodeVerwijderd } from '@/components/PeriodeVerwijderd';
 import { isoNaarInvoer } from '@/lib/datumInvoer';
 
@@ -95,6 +96,7 @@ function AiosLinkPagina() {
   const [geruild, setGeruild] = useState(0);
   // A swap request made in Jouw rooster (2.11.0): Ruilverzoeken bekijken reads its list again.
   const [verzocht, setVerzocht] = useState(0);
+  const [meldingenOpen, setMeldingenOpen] = useState(false);
   // The swap overview, read once by Ruilverzoeken bekijken (2.12.0): Jouw rooster takes its buttons and the open
   // requests from it, and the header of Ruilverzoeken bekijken says what waits for an answer.
   const [ruilOverzicht, setRuilOverzicht] = useState<AiosRuilOverzicht | null>(null);
@@ -299,14 +301,34 @@ function AiosLinkPagina() {
             </p>
             <p className="text-sm text-neutral-600">Deadline: {deadlineTekst(periode.deadline)}</p>
           </div>
-          <button
-            onClick={uitloggen}
-            className="shrink-0 self-start px-4 py-2 rounded font-medium bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-100 transition-colors text-sm print:hidden"
-          >
-            Uitloggen
-          </button>
+          <div className="flex shrink-0 gap-2 self-start print:hidden">
+            {/* In every status, as on the achterwacht's page (2.18.0). */}
+            <button
+              type="button"
+              onClick={() => setMeldingenOpen((o) => !o)}
+              aria-expanded={meldingenOpen}
+              className="px-4 py-2 rounded font-medium bg-blue-700 text-white hover:bg-blue-800 transition-colors text-sm"
+            >
+              🔔 Meldingen
+            </button>
+            <button
+              onClick={uitloggen}
+              className="px-4 py-2 rounded font-medium bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-100 transition-colors text-sm"
+            >
+              Uitloggen
+            </button>
+          </div>
         </div>
       </div>
+
+      {meldingenOpen && personId && (
+        <div className="card p-4 bg-blue-50 border border-blue-200 print:hidden">
+          <button type="button" onClick={() => setMeldingenOpen(false)} className="text-sm text-blue-800 hover:text-blue-900 font-medium mb-3">
+            Meldingen sluiten
+          </button>
+          <AiosMeldingen personId={personId} verversen={geruild + verzocht} />
+        </div>
+      )}
 
       {periode.status === 'GEPUBLICEERD' ? (
         // Once the roster is published: three tabs, Jouw rooster chosen (2.16.0; folding sections since 0.110.0).

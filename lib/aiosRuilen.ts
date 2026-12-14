@@ -42,6 +42,7 @@ import { aiosNaamInMail, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
 import { aiosPeriodeInOnderwerp, formatSwapDate } from '@/lib/aiosTeksten';
 import { aiosContactAdres, aiosMailIngesteld } from '@/lib/aiosMail';
 import { mailAiosRuil } from '@/lib/aiosRuilMail';
+import { meldAios } from '@/lib/aiosMeldingen';
 import { type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { aiosSolverInvoer, type AiosSolverInvoer } from '@/lib/aiosSolverInvoer';
 import { nieuweOvertredingen, regelZin, type Regel } from '@/lib/aiosRegels';
@@ -464,6 +465,8 @@ function stuur(
   opties: { anderen?: string[]; cc?: string[] } = {}
 ): boolean {
   void mailAiosRuil({ periodId: period.id, ruilId, soort, aan, onderwerp, tekst, ...opties });
+  // What reaches an AIOS by mail is in their Meldingen too (2.18.0); the Roosterbureau has no page.
+  if ('personId' in aan) meldAios(period.id, aan.personId, soort, onderwerp, tekst);
   return aiosMailIngesteld();
 }
 

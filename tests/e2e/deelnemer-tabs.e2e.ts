@@ -82,6 +82,11 @@ test('Voorkeuren: the calendar of what was entered, to read only (2.17.0)', asyn
   await expect(dagen.first()).toBeVisible();
   expect(await dagen.count()).toBeGreaterThan(0);
   expect(await paneel.locator('button[aria-label*=", "]:enabled').count()).toBe(0);
+  // Deeltijd and afwezigheid next to it, also to read only (2.18.0): no form, no button to add or change.
+  await expect(paneel.getByTestId('deeltijd-alleen-lezen')).toContainText('Deeltijdpatronen kun je nu alleen nog bekijken.');
+  await expect(paneel.getByTestId('afwezigheid-alleen-lezen')).toContainText('Afwezigheid kun je nu alleen nog bekijken.');
+  await expect(paneel.getByRole('button', { name: /Toevoegen|Bewerken|Verwijderen|Opslaan/ })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   // Not on paper unless chosen: the roster is what a printout is for.
   await page.getByRole('tab', { name: /^Jouw rooster/ }).click();
   await page.emulateMedia({ media: 'print' });

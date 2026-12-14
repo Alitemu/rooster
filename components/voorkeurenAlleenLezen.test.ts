@@ -24,4 +24,12 @@ describe('het tabblad Voorkeuren van de achterwacht', () => {
   it('komt niet op papier als het niet gekozen is', () => {
     expect(tab).not.toContain('printOpen');
   });
+
+  it('toont deeltijd en afwezigheid ernaast, ook alleen om te lezen (2.18.0)', () => {
+    for (const naam of ['ParttimePatternEditor', 'AbsenceManager']) {
+      const blok = tab.slice(tab.indexOf(`<${naam}`), tab.indexOf('/>', tab.indexOf(`<${naam}`)));
+      expect(blok.length, naam).toBeGreaterThan(0);
+      expect(blok, naam).toMatch(/ readOnly /);
+    }
+  });
 });

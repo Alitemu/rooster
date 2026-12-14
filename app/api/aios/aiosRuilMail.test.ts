@@ -11,7 +11,10 @@ import { POST as roosterMail } from './periode/[id]/rooster-mail/route';
 import { vraagAiosRuilAan, wijsAiosRuilAf, trekAiosRuilIn } from '@/lib/aiosRuilen';
 import { aiosMailWachtrij, aiosMailWachtrijAantal, flushAiosMailWachtrij, AIOS_MAIL_WACHTRIJ_MAX_MS, AIOS_GEEN_LINK_TEKST } from '@/lib/aiosRuilMail';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, type SmtpSink } from '@/tests/smtpSink';
-import { buildWorld, deleteRowsAfter, insert, now, rowidSnapshot, staff, staffCookie, tag } from '../../../tests/fixtures/dienstWorlds';
+import { buildWorld, deleteRowsAfter, insert, now, personCookie, rowidSnapshot, staff, staffCookie, tag } from '../../../tests/fixtures/dienstWorlds';
+import { GET as meldingenVan } from './deelnemer/[id]/meldingen/route';
+import { POST as verberg } from './deelnemer/[id]/meldingen/[meldingId]/verbergen/route';
+import { POST as leesMelding } from './deelnemer/[id]/meldingen/[meldingId]/gelezen/route';
 
 /**
  * The AIOS's swap mails wait in a queue of their own when they can't go out
@@ -314,4 +317,62 @@ describe('the link in a swap mail', () => {
       }
     });
   }
+});
+
+/**
+ * Meldingen (2.18.0): every swap mail to an AIOS is in their Meldingen
+ * too, without the greeting and with the names plain. Only their own: a
+ * colleague's link reads, marks or hides none of them.
+ */
+describe('Meldingen', () => {
+  type M = { id: string; type: string; onderwerp: string; inhoud: string; gelezen: boolean };
+  const lijst = async (wie: string, als = wie) => {
+    const res = await meldingenVan(new NextRequest('http://localhost/x', { headers: { cookie: personCookie(als) } }), { params: Promise.resolve({ id: wie }) });
+    return { status: res.status, body: await res.json() };
+  };
+  const meldingen = async (wie: string) => (await lijst(wie)).body.data.meldingen as M[];
+  beforeEach(() => {
+    db.prepare('DELETE FROM dienstrooster_notification WHERE person_id IN (?, ?)').run(w.x, w.y);
+  });
+
+  it('a request: the colleague has a Ruilverzoek, the requester the confirmation, both readable as text', async () => {
+    vraag(0);
+    const y = await meldingen(w.y);
+    expect(y.map((m) => [m.type, m.onderwerp])).toEqual([['RUILVERZOEK', 'Nieuw ruilverzoek AIOS']]);
+    expect(y[0].inhoud).not.toMatch(/Beste|\{\[/);
+    expect(y[0].inhoud).toContain('Toelichting: ik heb een cursus');
+    expect((await meldingen(w.x)).map((m) => m.onderwerp)).toEqual(['Je ruilverzoek is verstuurd']);
+  });
+
+  it('an answer and a withdrawal are meldingen of the kind Ruil gaat niet door', async () => {
+    const a = vraag(1);
+    expect(wijsAiosRuilAf(periode(), w.y, a.id, 'liever niet').ok).toBe(true);
+    const x = await meldingen(w.x);
+    expect(x.find((m) => m.onderwerp === 'Je ruilverzoek is afgewezen')?.type).toBe('RUIL_AFGEWEZEN');
+    const b = vraag(2);
+    expect(trekAiosRuilIn(periode(), w.x, b.id).ok).toBe(true);
+    expect((await meldingen(w.y)).find((m) => m.onderwerp === 'Ruilverzoek ingetrokken')?.type).toBe('RUIL_AFGEWEZEN');
+  });
+
+  it("only their own: a colleague's link reads, marks or hides none of them", async () => {
+    vraag(0);
+    const [m] = await meldingen(w.y);
+    expect((await lijst(w.y, w.x)).status).toBe(403);
+    const params = { params: Promise.resolve({ id: w.x, meldingId: m.id }) };
+    const req = () => new NextRequest('http://localhost/x', { method: 'POST', headers: { cookie: personCookie(w.x) } });
+    expect((await leesMelding(req(), params)).status).toBe(404);
+    expect((await verberg(req(), params)).status).toBe(404);
+    expect((await meldingen(w.y))[0].gelezen).toBe(false);
+  });
+
+  it('read and hidden: the unread count drops, a hidden one is gone from the list', async () => {
+    vraag(0);
+    const [m] = await meldingen(w.y);
+    const params = { params: Promise.resolve({ id: w.y, meldingId: m.id }) };
+    const req = () => new NextRequest('http://localhost/x', { method: 'POST', headers: { cookie: personCookie(w.y) } });
+    expect((await leesMelding(req(), params)).status).toBe(200);
+    expect((await lijst(w.y)).body.data.ongelezen).toBe(0);
+    expect((await verberg(req(), params)).status).toBe(200);
+    expect(await meldingen(w.y)).toEqual([]);
+  });
 });

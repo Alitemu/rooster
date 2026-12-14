@@ -257,6 +257,15 @@ in lib/aiosToegang.ts. The AIOS's:
   publication anyway, lib/periodInputGate.ts), not on paper unless chosen
   (components/voorkeurenAlleenLezen.test.ts, tests/e2e/deelnemer-tabs.e2e.ts).
   Until then the achterwacht hid what was entered once the roster was out.
+  Since 2.18.0 that tab also shows the deeltijd and the afwezigheid, read
+  only (ParttimePatternEditor and AbsenceManager with `readOnly`, loaded by
+  PersonalRosterView itself: the page loads them only before publication).
+  The AIOS's page has "🔔 Meldingen" since 2.18.0, as the achterwacht's: every
+  swap mail to an AIOS (lib/aiosRuilen.ts `stuur`) is also a row in
+  dienstrooster_notification (lib/aiosMeldingen.ts: without the greeting,
+  names plain, its type one of the three the table's CHECK allows), read on
+  app/api/aios/deelnemer/[id]/meldingen and shown by AiosMeldingen, a copy of
+  NotificationCenter (app/api/aios/aiosRuilMail.test.ts "Meldingen").
   Since 2.11.0 "Ruilen" is "Ruilverzoeken bekijken" on both pages, the
   requests only: a new one starts at "Dienst ruilen" behind a dienst in
   "Jouw rooster". The achterwacht's opens SwapRequestDialog with that

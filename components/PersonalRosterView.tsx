@@ -19,6 +19,8 @@ import { SwapRequestDialog } from './SwapRequestDialog';
 import { DeelnemerTab, DeelnemerTabs } from '@/components/DeelnemerTabs';
 import { SwapManagementPanel } from './SwapManagementPanel';
 import { PreferencesCalendar } from './PreferencesCalendar';
+import { ParttimePatternEditor, type ParttimePattern } from './ParttimePatternEditor';
+import { AbsenceManager, type Absence } from './AbsenceManager';
 import { telwoord } from '@/lib/telwoord';
 import { bereikInWoorden } from '@/lib/bereikInWoorden';
 import { aantalWachtend, lopendeRuilen, LOPEND_TEKST, wachtHint, type RuilVerzoekLopend } from '@/lib/ruilWachtend';
@@ -83,6 +85,19 @@ export function PersonalRosterView({
 }: Props) {
   // The preferences tab only reads (2.17.0): nothing to report back.
   const geenWijziging = useCallback(() => {}, []);
+  // Deeltijd and afwezigheid, read only in the same tab (2.18.0): what blocked days, next to the calendar.
+  const [deeltijd, setDeeltijd] = useState<ParttimePattern[] | null>(null);
+  const [afwezig, setAfwezig] = useState<Absence[] | null>(null);
+  useEffect(() => {
+    fetch(withBasePath(`/api/person/${personId}/parttime-patterns`))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setDeeltijd(data?.data ?? null))
+      .catch(() => setDeeltijd(null));
+    fetch(withBasePath(`/api/person/${personId}/absences?period_id=${periodId}`))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setAfwezig(data?.data ?? null))
+      .catch(() => setAfwezig(null));
+  }, [personId, periodId]);
   // The planner's contact address, set by the beheerder: where to report a mistake in a voorlopig roster,
   // and where to go with a question about any roster (audit per role R-05, 1.7.0: it was read only for a
   // voorlopig one, while "Vragen over je rooster?" named no address at all).
@@ -466,6 +481,16 @@ export function PersonalRosterView({
         onPreferencesChange={geenWijziging}
         onCoverageUpdate={geenWijziging}
       />
+      {deeltijd && (
+        <div data-testid="deeltijd-alleen-lezen">
+          <ParttimePatternEditor personId={personId} patterns={deeltijd} defaultVanaf="" defaultTot="" readOnly onPatternsChange={geenWijziging} />
+        </div>
+      )}
+      {afwezig && (
+        <div data-testid="afwezigheid-alleen-lezen">
+          <AbsenceManager personId={personId} periodId={periodId} absences={afwezig} readOnly onAbsencesChange={geenWijziging} />
+        </div>
+      )}
     </div>
     </DeelnemerTab>
 

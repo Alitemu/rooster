@@ -575,9 +575,13 @@ The AIOS's period page and participant page follow the achterwacht's of 2.13.0 a
 - **Exporteren & communicatie is split** in components/AiosExporteren.tsx, which draws two sections:
   Versturen (Uitnodigingen en herinneringen, Deadlineherinnering, the mail and its settings, the automatic
   reminders) and Downloads (statusrapport, voorkeurenoverzicht, Voorkeuren importeren, rooster,
-  wijzigingsgeschiedenis). Unlike the achterwacht's, Mailinstellingen stays at Versturen: the AIOS's mail is
-  its own, the start page's Mailinstellingen are the achterwacht's. `?onderdeel=exporteren` opens the start
-  section, as on the achterwacht's page.
+  wijzigingsgeschiedenis). `?onderdeel=exporteren` opens the start section, as on the achterwacht's page.
+  Until 2.18.0 the beheerder also had a button Mailinstellingen at Versturen, for the address of the
+  AIOS's flow: the same field as in the part AIOS of the Mailinstellingen in their menu
+  (components/MailSettingsDialog.tsx). Since 2.18.0 that menu is the only place, as for the achterwacht:
+  Versturen shows a planner how the mail stands (components/AiosMailPaneel.tsx, read only) and the
+  beheerder nothing, and "Naar het roosterbureau sturen" moved from Publiceren to Versturen, where the
+  achterwacht has it (tests/e2e/aios-publiceren.e2e.ts, aios-voorkeuren.e2e.ts, aios-audit.e2e.ts).
 - **The accordion is gone.** `?indeling=oud`, the flag `dienstrooster.oudeIndeling`, aiosNieuweIndeling,
   lib/aiosIndelingOnthouden.ts and AiosHarmonica: AiosSectie only draws a section of the list now
   (lib/aiosIndeling.test.ts, tests/e2e/aios-indeling.e2e.ts sets the flag and the address and still sees the

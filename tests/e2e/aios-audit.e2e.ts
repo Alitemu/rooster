@@ -474,6 +474,9 @@ test('the planner of the AIOS: Versturen and Downloads without the beheerder\'s 
   await openAiosSectie(p, 'Versturen');
   await expect(p.getByTestId('aios-versturen').getByRole('button', { name: /Uitnodigingen en herinneringen/ })).toBeVisible();
   await expect(p.getByRole('button', { name: /Mailinstellingen/ })).toHaveCount(0);
+  // A planner reads how the mail stands, and that only the beheerder changes it (2.18.0).
+  await expect(p.getByTestId('aios-versturen').getByText('Mail naar de AIOS', { exact: true })).toBeVisible();
+  await expect(p.getByTestId('aios-versturen')).toContainText('bij Mailinstellingen in het menu Account en beheer');
   // The links of the period and revoking them are the beheerder's too (0.802.0).
   await expect(p.getByRole('heading', { name: 'Persoonlijke links' })).toHaveCount(0);
   const linksLijst = await p.request.get(`${getBaseUrl()}/api/aios/periode/${ids.period}/toegangslinks`);

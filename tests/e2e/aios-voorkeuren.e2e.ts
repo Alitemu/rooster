@@ -166,8 +166,10 @@ test('an AIOS marks a block, finds no geblokkeerd on a feestdag, asks and hands 
   await expect(page.getByRole('button', { name: /Uitnodigingen downloaden/ })).toBeEnabled();
   // Exact: the status at the top has its own "Periode sluiten".
   await page.getByRole('button', { name: 'Sluiten', exact: true }).click();
-  await page.getByRole('button', { name: /Mailinstellingen/ }).click();
-  await expect(page.getByText('Mail naar de AIOS', { exact: true })).toBeVisible();
+  // 2.18.0: the beheerder sets the AIOS's mail up in Mailinstellingen in their menu, as for the achterwacht; not here.
+  await expect(page.getByTestId('aios-versturen').getByRole('button', { name: /Mailinstellingen/ })).toHaveCount(0);
+  await expect(page.getByTestId('aios-versturen').getByLabel('Verzendlijst van de AIOS sturen naar')).toHaveCount(0);
+  await expect(page.getByText('Mail naar de AIOS', { exact: true })).toHaveCount(0);
   // The AIOS's own automatic reminders, off while their mail is not set up.
   await expect(page.getByTestId('aios-auto-herinneringen')).toContainText('de mail voor de AIOS is nog niet ingesteld');
 

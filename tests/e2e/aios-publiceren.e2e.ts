@@ -171,8 +171,10 @@ test('the planner reads in the history, publishes, the AIOS sees their diensten,
   const excel = await page.request.get(`${getBaseUrl()}/api/aios/periode/${ids.period}/download-rooster`);
   expect(excel.status()).toBe(200);
   expect(excel.headers()['content-type']).toContain('spreadsheetml');
-  // 2.10.0: and to the roosterbureau again, after a yes, the AIOS getting nothing.
-  const naarBureau = paneel.getByTestId('aios-roosterbureau-versturen');
+  // 2.10.0: and to the roosterbureau again, after a yes, the AIOS getting nothing. Under Versturen since 2.18.0, as for the achterwacht.
+  await expect(paneel.getByTestId('aios-roosterbureau-versturen')).toHaveCount(0);
+  await openAiosSectie(page, 'Versturen');
+  const naarBureau = page.getByTestId('aios-versturen').getByTestId('aios-roosterbureau-versturen');
   await naarBureau.getByRole('button', { name: '📨 Naar het roosterbureau sturen' }).click();
   await expect(naarBureau.getByText('De AIOS krijgen niets.', { exact: false })).toBeVisible();
   await naarBureau.getByRole('button', { name: 'Ja, versturen' }).click();

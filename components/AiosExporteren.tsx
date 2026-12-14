@@ -3,11 +3,12 @@
  * section, "Exporteren & communicatie"): the same buttons as the achterwacht's
  * two sections of those names (components/PlannerDashboard.tsx, 2.13.0), on
  * the AIOS's own routes. A copy, not shared with it
- * (docs/development/diensten.md, "Copied, not changed"). Unlike the
- * achterwacht's, the mail settings stay at Versturen: the AIOS has its own.
- *
- * The beheerder alone sets the mail up and imports; everyone who plans sees
- * how the mail stands.
+ * (docs/development/diensten.md, "Copied, not changed"). As there, the
+ * mail is set up in Mailinstellingen in the beheerder's menu, its AIOS part
+ * included (2.18.0; until then also with a button here), and a planner
+ * sees under Versturen how the mail stands. "Naar het roosterbureau
+ * sturen" is here too since 2.18.0, as on the achterwacht's page (it was
+ * under Publiceren).
  */
 
 'use client';
@@ -18,11 +19,13 @@ import { AiosSectie } from '@/components/AiosSectie';
 import { AiosAutoHerinneringen } from '@/components/AiosAutoHerinneringen';
 import { AiosExportDialog, type AiosExportType } from '@/components/AiosExportDialog';
 import { AiosMailPaneel } from '@/components/AiosMailPaneel';
+import { AiosRoosterbureauVersturen } from '@/components/AiosRoosterbureauVersturen';
+import { aiosMailControleZin } from '@/components/AiosPubliceren';
 import { AiosVoorkeurenImportButton } from '@/components/AiosVoorkeurenImport';
 
 interface Props {
   period: { id: string; naam: string; deadline: string; status: string };
-  stand: { uitgenodigd_op: string | null; mail_ingesteld: boolean; aantal_deelnemers: number } | null;
+  stand: { uitgenodigd_op: string | null; mail_ingesteld: boolean; aantal_deelnemers: number; definitief?: boolean } | null;
   onChanged: () => void;
 }
 
@@ -32,7 +35,8 @@ const KNOP = 'px-4 py-2 rounded font-medium bg-neutral-200 text-neutral-900 hove
 export function AiosExporteren({ period, stand, onChanged }: Props) {
   const [beheerder, setBeheerder] = useState(false);
   const [dialoog, setDialoog] = useState<{ open: boolean; type: AiosExportType }>({ open: false, type: null });
-  const [mailOpen, setMailOpen] = useState(false);
+  // Named in the line after sending to the roosterbureau: where the flow's list went.
+  const [verzendlijstAan, setVerzendlijstAan] = useState<string | null>(null);
   // Counted from the mail panel's changes and a closing dialog: the buttons below follow them.
   const [sleutel, setSleutel] = useState(0);
 
@@ -42,6 +46,14 @@ export function AiosExporteren({ period, stand, onChanged }: Props) {
       .then((data) => setBeheerder(data?.data?.role === 'ADMIN'))
       .catch(() => setBeheerder(false));
   }, []);
+  const definitief = period.status === 'GEPUBLICEERD' && stand?.definitief === true;
+  useEffect(() => {
+    if (!definitief) return;
+    fetch(withBasePath('/api/aios/mail-instellingen'))
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setVerzendlijstAan(data?.data?.verzendlijst_aan ?? null))
+      .catch(() => setVerzendlijstAan(null));
+  }, [definitief, sleutel]);
 
   const mailIngesteld = stand?.mail_ingesteld;
   const heeftRooster = period.status === 'GEGENEREERD' || period.status === 'GEPUBLICEERD';
@@ -54,7 +66,7 @@ export function AiosExporteren({ period, stand, onChanged }: Props) {
       <AiosSectie
         sleutel="versturen"
         titel="Versturen"
-        hint={`uitnodigingen en herinneringen, ${beheerder ? 'mailinstellingen' : 'mail'}`}
+        hint={`uitnodigingen en herinneringen${definitief ? ', roosterbureau' : ''}${beheerder ? '' : ', mail'}`}
         testId="aios-versturen"
       >
         <div className="flex gap-3 flex-wrap">
@@ -77,11 +89,8 @@ export function AiosExporteren({ period, stand, onChanged }: Props) {
               📧 Deadlineherinnering versturen
             </button>
           )}
-          {beheerder && (
-            <button type="button" onClick={() => setMailOpen((o) => !o)} aria-expanded={mailOpen} className={KNOP}>
-              ⚙️ Mailinstellingen
-            </button>
-          )}
+          {/* 2.10.0: "Definitief maken" mails it already; this sends it again, to the roosterbureau alone. */}
+          {definitief && <AiosRoosterbureauVersturen periodId={period.id} controleZin={aiosMailControleZin(verzendlijstAan)} />}
         </div>
         {stand && !stand.mail_ingesteld && (
           <p className="text-sm text-amber-900" data-testid="aios-mail-nog-niet">
@@ -89,8 +98,8 @@ export function AiosExporteren({ period, stand, onChanged }: Props) {
             kun je met Uitnodigingen downloaden de persoonlijke links zelf rondsturen.
           </p>
         )}
-        {/* The beheerder opens the settings; a planner sees how the mail stands. */}
-        {(mailOpen || !beheerder) && <AiosMailPaneel beheerder={beheerder} onChanged={onChanged} />}
+        {/* A planner sees how the mail stands; the beheerder sets it up in Mailinstellingen, as for the achterwacht. */}
+        {!beheerder && <AiosMailPaneel />}
         <AiosAutoHerinneringen
           periodId={period.id}
           refreshKey={`${period.deadline}|${period.status}|${stand?.uitgenodigd_op}|${stand?.mail_ingesteld}|${sleutel}`}
