@@ -81,8 +81,14 @@ opens a "choose a new password" session (see Authentication):
   counts days, window 2 for these 15 people needs more than 120 seconds
   (audit 14). "Willekeurig" leaving a dienst is a warning, not a failure,
   and so is "Herhaalplanner" at window 2 (3 attempts here, up to 100 in
-  the dialog). Lexicographic at window 2 fills everything after trying
-  longer once or twice. Once the fellow is ticked, the scenario asks the
+  the dialog). **Known and accepted (December 2026, the user's choice):**
+  at window 2, weighted and lexicographic each leave 1 dienst empty after
+  trying longer twice, so the full run ends at 87/89. Measured on 2.23.0
+  and on v2.18.0 alike (116 and 108 minutes): not a regression, and not
+  from the vooraf-afspraken. The dienst stays empty because the search
+  time runs out, not as a trade for fairness; the planner fills it by
+  hand. A full run that fails on anything else, or leaves more than 1
+  empty with these two methods, is a real failure. Once the fellow is ticked, the scenario asks the
   band check and takes the weekend band the dialog offers when the
   wizard's leaves the 14 others no room, as a planner would (2.6.2, the
   user's choice): from 2.5.0 the configured band is literal for whoever
