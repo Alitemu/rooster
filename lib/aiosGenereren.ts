@@ -58,6 +58,9 @@ export const REDEN_WOORDEN: Record<string, string> = {
   INWERKEN: 'inwerken',
   KWARTAALGRENS: 'rust of compensatiedagen van het vorige kwartaal',
   VAST: 'een vooraf ingevulde dienst op die dag of vlak ervoor',
+  // The solver's limits (2.24.0): who could have done it but is at 25% or at the top of their fair nights.
+  PLAFOND: 'al op het plafond van 25%',
+  NACHTEN_EERLIJK: 'al het eerlijke aantal nachten',
   BEZET: 'al een dienst of compensatiedag in de buurt',
 };
 

@@ -15,18 +15,21 @@ import { getBaseUrl, loginAsBeheerder, openAiosSectie, openDienstrooster, onderd
  * Step 4c: then a block to another AIOS by hand, with its warnings
  * confirmed, and "Ongedaan maken" back to the roster as it was.
  *
- * Step 4b: two weeks over kerst and oudjaar. No roster before the planner
- * says what happens with the blocks around kerst; a cut block and the
- * second night of New Year's Eve go to the real solver, which fills them.
- * These eight AIOS are fulltime, so a whole nachtblok zo t/m di stays
- * empty (hard rule 5); cut up, its nights are single diensten they may do.
+ * Step 4b: a quarter ending over kerst and oudjaar. No roster before the
+ * planner says what happens with the blocks around kerst; a cut block and
+ * the second night of New Year's Eve go to the real solver, which fills them.
+ * These AIOS are fulltime, so a whole nachtblok zo t/m di stays empty (hard
+ * rule 5); cut up, its nights are single diensten they may do. A whole
+ * quarter and sixteen AIOS since 2.24.0: the solver gives nobody more than
+ * 25% or more nights than fair, and in two weeks with eight AIOS that is two
+ * points and two nights each, no block of three.
  */
 
 const START = '2094-07-07'; // a Wednesday
 const EIND = '2094-07-20'; // the Tuesday two weeks on
 const stamp = Date.now();
-// Kerst on Saturday and Sunday: the zo t/m di blocks ask; oudjaar on a Friday.
-const KERST_START = '2094-12-22';
+// Kerst on Saturday and Sunday: the zo t/m di blocks ask; oudjaar on a Friday. A quarter of 13 weeks from a Wednesday.
+const KERST_START = '2094-10-06';
 const KERST_EIND = '2095-01-04';
 const ids = {} as { period: string; kerst: string; mensen: string[] };
 let snapshot: Map<string, number>;
@@ -52,7 +55,7 @@ test.beforeAll(() => {
   db.prepare(
     `INSERT INTO dienstrooster_schedule_period (id, naam, pool_id, start_datum, eind_datum, deadline, status, auto_herinneren, aangemaakt_op)
      VALUES (?, ?, ?, ?, ?, ?, 'GESLOTEN', 0, datetime('now'))`
-  ).run(ids.kerst, `AIOS kerst e2e ${stamp}`, pool, KERST_START, KERST_EIND, '2094-11-01T17:00');
+  ).run(ids.kerst, `AIOS kerst e2e ${stamp}`, pool, KERST_START, KERST_EIND, '2094-09-01T17:00');
   db.transaction(() => persistAiosSlots(ids.kerst, aiosShiftTypes(pool)!, KERST_START, KERST_EIND))();
   ids.mensen = [];
   for (let i = 0; i < 8; i++) {
@@ -66,6 +69,18 @@ test.beforeAll(() => {
        VALUES (?, ?, ?, 1, '2094-01-01', '2095-12-31')`
     ).run(uuid(), id, pool);
     ids.mensen.push(id);
+  }
+  // Eight more for the kerst quarter only (2.24.0), so its 25% and fair nights leave room for blocks.
+  for (let i = 8; i < 16; i++) {
+    const id = uuid();
+    db.prepare(`INSERT INTO dienstrooster_person (id, codenaam, rol, actief, aangemaakt_op) VALUES (?, ?, 'DEELNEMER', 1, datetime('now'))`).run(
+      id,
+      `ar${String(i).padStart(2, '0')}-${stamp % 100000}`
+    );
+    db.prepare(
+      `INSERT INTO dienstrooster_pool_membership (id, person_id, pool_id, deelnamefactor, geldig_vanaf, geldig_tot)
+       VALUES (?, ?, ?, 1, '2094-10-01', '2095-12-31')`
+    ).run(uuid(), id, pool);
   }
 });
 

@@ -92,15 +92,22 @@ def markeer(a: dict, ids: list[str], niveau: str, bron: str = 'MANUAL') -> None:
     a.setdefault('markeringen', []).extend({'dienst_id': i, 'niveau': niveau, 'bron': bron} for i in ids)
 
 
-def los_op(inp: dict, *, controleren: bool = True) -> tuple[main.SolveOutput, dict[str, str]]:
-    """Solves and checks: no hard rule broken (controle.py). Returns the output and dienst -> aios."""
+def los_op(inp: dict, *, controleren: bool = True, grenzen: bool = False) -> tuple[main.SolveOutput, dict[str, str]]:
+    """
+    Solves and checks: no hard rule broken (controle.py). Returns the output and dienst -> aios.
+
+    The solver's limits (2.24.0: 25% and the nights' fair range) are off unless `grenzen`: these worlds of a few
+    weeks and a few AIOS are no quarter, and 25% of one week is one point. With `grenzen` they are checked too.
+    """
     request = main.SolveInput(**inp)
-    uit = main.los_op(request)
+    uit = main.los_op(request, grenzen=grenzen)
     toegewezen = {t.dienst_id: t.aios_id for t in uit.toewijzingen}
     if controleren:
         slots, blok_vorm, mensen, feestdagen = main.naar_model(request)
         fouten = controle.controleer(slots, blok_vorm, mensen, feestdagen, toegewezen)
         assert fouten == [], fouten
+        if grenzen:
+            assert controle.controleer_grenzen(slots, mensen, feestdagen, toegewezen) == []
     return uit, toegewezen
 
 

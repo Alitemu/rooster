@@ -290,11 +290,18 @@ solver.
    (F7; tot 0.88.1 gold dit alleen voor 1,0 fte, de keuze van de planner in
    oktober 2026). De codenaam van de regel blijft `5_FULLTIME_NACHTBLOK`.
    Wie geen parttimedagen heeft opgegeven, telt als 1,0 fte. Zijn er te weinig
-   AIOS met minder dan 0,9 fte bekend, dan blijven deze nachten leeg. De
-   pagina waarschuwt daarom vóór het maken (1.6.0, `lib/aiosNachtblok.ts`):
-   bij meer dan drie van deze blokken per AIOS die ze mag doen (de keuze van
-   de planner in november 2026), met de opdracht te controleren of alle AIOS
-   hun parttimedagen juist hebben opgegeven. Een opgeknipt blok telt niet mee.
+   AIOS met minder dan 0,9 fte bekend, dan blijven deze nachten leeg. Wie
+   ze wel mag doen, krijgt sinds 2.24.0 niet meer nachten dan eerlijk (de
+   bovenkant van het eerlijke bereik, zoals Dienstdoende het toont; de keuze
+   van de planner in december 2026, na een kwartaal waarin de enige parttimer
+   33 nachten kreeg). Bij weinig parttimers blijven dus veel van deze nachten
+   leeg; dat accepteert de planner. De pagina waarschuwt vóór het maken
+   (1.6.0, `lib/aiosNachtblok.ts`): ze telt per parttimer de eerlijke nachten
+   in hele blokken van drie en zegt hoeveel blokken ongeveer leeg blijven, met
+   de opdracht te controleren of alle AIOS hun parttimedagen juist hebben
+   opgegeven. Tot 2.24.0 waarschuwde ze pas bij meer dan drie blokken per AIOS
+   die ze mag doen (de keuze van november 2026), maar de solver hield zich daar
+   niet aan. Een opgeknipt blok telt niet mee.
    Wie tijdens een blok wordt ingewerkt of de opleiding onderbreekt, telt voor
    dat blok niet mee. Het is een waarschuwing: het rooster maken kan. De
    regel zelf is niet veranderd.
@@ -363,6 +370,11 @@ met de compensatiedagen; de app kent de uren overdag niet (F9).
   de totale opleiding, met een maximum van 25% per opleidingsjaar". De app telt
   alleen wat in dit ziekenhuis gedaan is (G11, O3). Boven 25% is een
   waarschuwing, geen weigering (G6). Ook een ruil mag erboven (L4).
+  De solver zelf gaat er sinds 2.24.0 nooit boven (de keuze van de planner in
+  december 2026, na een rondgang waarin de enige parttimer 64,5% kreeg): wie
+  op 25% van dit kwartaal zit, krijgt van de solver niets meer. Wat vooraf is
+  ingevuld, blijft staan, ook als het erboven komt. Met de hand en bij een
+  ruil blijft het een waarschuwing.
 - De app weet niet wanneer iemands opleidingsjaar begint. Daarom geldt de
   waarschuwing boven 25% over het kwartaal en ook over dit kwartaal en de
   drie ervoor samen (de keuze van de planner in oktober 2026): alle punten

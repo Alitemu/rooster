@@ -37,6 +37,9 @@ const REDEN: Record<string, string> = {
   INWERKEN: 'inwerken',
   KWARTAALGRENS: 'rust of compensatiedagen van het vorige kwartaal',
   VAST: 'een vooraf ingevulde dienst op die dag of vlak ervoor',
+  // The solver's limits (2.24.0): who could have done it but is at 25% or at the top of their fair nights.
+  PLAFOND: 'al op het plafond van 25%',
+  NACHTEN_EERLIJK: 'al het eerlijke aantal nachten',
   BEZET: 'al een dienst of compensatiedag in de buurt',
 };
 
@@ -299,8 +302,10 @@ export function AiosRoosterMaken({
             {voorafAantal > 0 && (
               <div className="text-sm text-neutral-700 space-y-1" data-testid="aios-vooraf">
                 <p>
-                  {voorafAantal === 1 ? '1 dienst is' : `${voorafAantal} diensten zijn`} vooraf ingevuld. Die blijven staan en tellen mee in het
-                  eerlijke deel van die AIOS. De solver deelt de rest eromheen in.
+                  {voorafAantal === 1
+                    ? '1 dienst is vooraf ingevuld. Die blijft staan en telt mee in het eerlijke deel van die AIOS.'
+                    : `${voorafAantal} diensten zijn vooraf ingevuld. Die blijven staan en tellen mee in het eerlijke deel van die AIOS.`}{' '}
+                  De solver deelt de rest eromheen in.
                 </p>
                 {(rooster?.vooraf?.terug.length ?? 0) > 0 && (
                   <p>

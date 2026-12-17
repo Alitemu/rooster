@@ -11,6 +11,7 @@ Returns the violations as (regel, aios id, [dienst ids]).
 
 from __future__ import annotations
 
+import math
 from datetime import date, timedelta
 
 MAANDAG, VRIJDAG, ZATERDAG, ZONDAG = 0, 4, 5, 6
@@ -254,4 +255,55 @@ def controleer(slots, blok_vorm, aios, feestdagen: set[date], toewijzingen: dict
         for za, n in per_weekend.items():
             if n > 1:
                 fout.append(('WEEKEND_TWEE_LOSSE_DIENSTEN', aios_id, [str(za)]))
+    return fout
+
+
+# ---------------------------------------------------------------------------
+# The solver's two limits (2.24.0), counted again in its own way: not hard rules of the roster (by hand and in a
+# ruil 25% stays a warning, lib/aiosRegels.ts has neither), but what the solver may give. Tests run its output
+# through this.
+# ---------------------------------------------------------------------------
+
+PLAFOND_PROCENT = 25
+
+
+def _werkdagen(a, van: date, tot: date, feestdagen: set[date], na: date | None = None) -> int:
+    tel = 0
+    for i in range((tot - van).days + 1):
+        d = _dag(van, i)
+        if d.weekday() > VRIJDAG or d in feestdagen or (na is not None and d <= na):
+            continue
+        if not any(v <= d <= t for v, t in a.beschikbaar):
+            continue
+        if a.onderbreking and a.onderbreking[0] <= d <= a.onderbreking[1]:
+            continue
+        tel += 1
+    return tel
+
+
+def controleer_grenzen(slots, aios, feestdagen: set[date], toewijzingen: dict[str, str]) -> list[tuple[str, str, list[str]]]:
+    """PLAFOND (more than 25% of werkdagen x fte) and NACHTEN_EERLIJK (more nights than the fair share, rounded up)."""
+    if not slots:
+        return []
+    van = min(s.datum for s in slots)
+    tot = max(s.datum for s in slots)
+    per_id = {s.id: s for s in slots}
+    vast = {a.id: list(getattr(a, 'vast', [])) for a in aios}
+    alle_nachten = sum(1 for s in slots if s.code == 'ND') + sum(1 for a in aios for s in vast[a.id] if s.code == 'ND')
+    gewicht = {a.id: a.fte * _werkdagen(a, van, tot, feestdagen, a.inwerken[1] if a.inwerken else None) for a in aios}
+    som = sum(gewicht.values())
+    fout: list[tuple[str, str, list[str]]] = []
+    for a in aios:
+        eigen = [per_id[i] for i, w in toewijzingen.items() if w == a.id]
+        alles = eigen + vast[a.id]
+        punten = sum(s.tienden for s in alles) / 10
+        grens = PLAFOND_PROCENT / 100 * a.fte * _werkdagen(a, van, tot, feestdagen)
+        vast_punten = sum(s.tienden for s in vast[a.id]) / 10
+        if punten > max(grens, vast_punten) + 1e-6:
+            fout.append(('PLAFOND', a.id, [s.id for s in eigen]))
+        nachten = sum(1 for s in alles if s.code == 'ND')
+        deel = (alle_nachten * gewicht[a.id] / som if som else 0.0) + a.saldo_nachten
+        hoogstens = max(0, math.ceil(round(deel, 2) - 1e-9), sum(1 for s in vast[a.id] if s.code == 'ND'))
+        if nachten > hoogstens:
+            fout.append(('NACHTEN_EERLIJK', a.id, [s.id for s in eigen if s.code == 'ND']))
     return fout

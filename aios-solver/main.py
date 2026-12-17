@@ -355,7 +355,7 @@ def naar_model(inp: SolveInput):
     return slots, blok_vorm, aios, feestdagen
 
 
-def los_op(inp: SolveInput, stop: Optional[model.Stop] = None) -> SolveOutput:
+def los_op(inp: SolveInput, stop: Optional[model.Stop] = None, *, grenzen: bool = True) -> SolveOutput:
     slots, blok_vorm, aios, feestdagen = naar_model(inp)
     u = model.oplossen(
         slots,
@@ -367,6 +367,7 @@ def los_op(inp: SolveInput, stop: Optional[model.Stop] = None) -> SolveOutput:
         tijdslimiet=inp.tijdslimiet_seconden,
         seed=inp.seed,
         stop=stop,
+        grenzen=grenzen,  # the app's request always has them (2.24.0); only tests of other rules leave them out
     )
     per_id = {s.id: s for s in slots}
     per_aios = []

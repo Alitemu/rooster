@@ -1,80 +1,96 @@
 import { describe, expect, it } from 'vitest';
-import { NACHTBLOKKEN_PER_AIOS, nachtblokStand, nachtblokWaarschuwing, type NachtblokInvoer } from './aiosNachtblok';
+import { nachtblokStand, nachtblokWaarschuwing, type NachtblokInvoer } from './aiosNachtblok';
 
 /**
- * 1.6.0: the page warns before the AIOS roster is made when too few
- * part-timers are known for the night blocks of Sunday to Tuesday
- * (lib/aiosNachtblok.ts; the planner's limit: three blocks per AIOS).
+ * The page warns before the AIOS roster is made when too few part-timers are known for the night blocks of Sunday
+ * to Tuesday (1.6.0). Since 2.24.0 nobody gets more nights than fair (aios-solver/model.py max_nachten), so the
+ * page counts how many of those blocks the part-timers' fair nights hold, and says about how many stay empty.
  */
 const KWARTAAL = { van: '2027-01-06', tot: '2027-04-06' };
-const dag = (i: number) => new Date(Date.parse('2027-01-10T00:00:00Z') + i * 86400000).toISOString().slice(0, 10);
+const dag = (i: number) => new Date(Date.parse(`${KWARTAAL.van}T00:00:00Z`) + i * 86400000).toISOString().slice(0, 10);
 
-/** `n` night blocks zo-di, one a week from Sunday 10 January 2027, three nights each. */
-function blokken(n: number, vorm = 'ZO_DI'): Pick<NachtblokInvoer, 'blokken' | 'diensten'> {
-  const lijst = Array.from({ length: n }, (_, i) => ({ id: `b${i}`, soort: 'NACHT', vorm }));
-  return { blokken: lijst, diensten: lijst.flatMap((b, i) => [0, 1, 2].map((d) => ({ datum: dag(i * 7 + d), blok_id: b.id }))) };
+/** 13 weeks from Wednesday 6 January 2027: a night every day, and the night blocks zo-di of Sunday to Tuesday. */
+function kwartaal(vorm = 'ZO_DI'): Pick<NachtblokInvoer, 'blokken' | 'diensten'> {
+  const blokken = Array.from({ length: 13 }, (_, k) => ({ id: `b${k}`, soort: 'NACHT', vorm }));
+  const diensten = Array.from({ length: 91 }, (_, i) => {
+    const k = Math.floor(i / 7);
+    const inBlok = i % 7 >= 4; // Sunday, Monday and Tuesday of week k
+    return { datum: dag(i), code: 'ND', blok_id: inBlok ? `b${k}` : null };
+  });
+  return { blokken, diensten };
 }
 const aios = (fte: number, extra: Partial<NachtblokInvoer['aios'][number]> = {}) => ({ fte, beschikbaar: [KWARTAAL], onderbreking: null, inwerken: null, ...extra });
+const voltijd = (n: number) => Array.from({ length: n }, () => aios(1));
 
 describe('nachtblokStand', () => {
-  it('counts the blocks and who may do them: only below 0,9 fte', () => {
-    const stand = nachtblokStand({ ...blokken(13), aios: [aios(1), aios(0.9), aios(0.8), aios(0.8), aios(0.6)] });
-    expect(stand).toEqual({ blokken: 13, mogen: 3, tekort: true });
+  it('the only part-timer among twenty: one block of their fair nights, the other twelve stay empty', () => {
+    // 91 nights, 0,8 of 19,8 fte: 3,68 nights, so at most 4 and one block of three.
+    expect(nachtblokStand({ ...kwartaal(), aios: [aios(0.8), ...voltijd(19)] })).toEqual({ blokken: 13, mogen: 1, leeg: 12, tekort: true });
   });
 
-  it('is short from one block more than three per AIOS', () => {
-    const vijf = [aios(0.8), aios(0.8), aios(0.8), aios(0.8), aios(0.8)];
-    expect(NACHTBLOKKEN_PER_AIOS).toBe(3);
-    expect(nachtblokStand({ ...blokken(15), aios: vijf }).tekort).toBe(false);
-    expect(nachtblokStand({ ...blokken(16), aios: vijf }).tekort).toBe(true);
-    expect(nachtblokStand({ ...blokken(13), aios: vijf }).tekort).toBe(false);
+  it('rounds the fair nights up, as the range the planner sees: 5,78 nights is 6, two blocks', () => {
+    // Two at 0,8 beside eleven at 1,0: 91 x 0,8 / 12,6 is 5,78 nights each.
+    expect(nachtblokStand({ ...kwartaal(), aios: [aios(0.8), aios(0.8), ...voltijd(11)] }).leeg).toBe(9);
   });
 
-  it('is short when nobody entered a part-time day: everyone counts as full-time', () => {
-    expect(nachtblokStand({ ...blokken(13), aios: Array.from({ length: 12 }, () => aios(1)) })).toEqual({ blokken: 13, mogen: 0, tekort: true });
+  it('enough part-timers: no warning', () => {
+    // Ten at 0,8 beside two at 1,0: 7,28 nights each, so 8 and two blocks each, 20 blocks for 13.
+    expect(nachtblokStand({ ...kwartaal(), aios: [...Array.from({ length: 10 }, () => aios(0.8)), ...voltijd(2)] })).toEqual({
+      blokken: 13,
+      mogen: 10,
+      leeg: 0,
+      tekort: false,
+    });
+  });
+
+  it('only who is below 0,9 fte may: 0,9 is full-time for these blocks', () => {
+    const stand = nachtblokStand({ ...kwartaal(), aios: [aios(1), aios(0.9), aios(0.8), aios(0.8), aios(0.6)] });
+    expect(stand.mogen).toBe(3);
+  });
+
+  it('a saldo of nights moves the fair range, as the solver counts it', () => {
+    // 3,68 + 6 is 9,68: at most 10 nights, three blocks.
+    expect(nachtblokStand({ ...kwartaal(), aios: [aios(0.8, { saldo_nachten: 6 }), ...voltijd(19)] }).leeg).toBe(10);
+  });
+
+  it('every block stays empty when nobody entered a part-time day', () => {
+    expect(nachtblokStand({ ...kwartaal(), aios: voltijd(12) })).toEqual({ blokken: 13, mogen: 0, leeg: 13, tekort: true });
   });
 
   it('leaves out a block cut up around feestdagen, an evening block and a block of other days', () => {
-    const los = blokken(2, 'LOS');
-    const avond = { blokken: [{ id: 'a', soort: 'AVOND', vorm: 'ZO_DI' }], diensten: [{ datum: dag(0), blok_id: 'a' }] };
-    const woVr = { blokken: [{ id: 'w', soort: 'NACHT', vorm: 'WO_VR' }], diensten: [{ datum: dag(3), blok_id: 'w' }] };
-    for (const geval of [los, avond, woVr]) expect(nachtblokStand({ ...geval, aios: [] })).toEqual({ blokken: 0, mogen: 0, tekort: false });
+    for (const geval of [kwartaal('LOS'), kwartaal('WO_VR')]) expect(nachtblokStand({ ...geval, aios: [] })).toEqual({ blokken: 0, mogen: 0, leeg: 0, tekort: false });
+    const avond = { blokken: [{ id: 'a', soort: 'AVOND', vorm: 'ZO_DI' }], diensten: [{ datum: dag(4), code: 'AD', blok_id: 'a' }] };
+    expect(nachtblokStand({ ...avond, aios: [] }).blokken).toBe(0);
   });
 
   it('leaves out who is worked in or has interrupted the training for every block', () => {
-    const stand = nachtblokStand({
-      ...blokken(4),
-      aios: [aios(0.8, { inwerken: KWARTAAL }), aios(0.8, { onderbreking: KWARTAAL }), aios(0.8)],
-    });
-    expect(stand).toEqual({ blokken: 4, mogen: 1, tekort: true });
-  });
-
-  it('counts who is worked in for a part of the quarter: a later block is theirs to do', () => {
-    const stand = nachtblokStand({ ...blokken(4), aios: [aios(0.8, { inwerken: { van: KWARTAAL.van, tot: dag(8) } }), aios(0.8)] });
-    expect(stand).toEqual({ blokken: 4, mogen: 2, tekort: false });
+    const stand = nachtblokStand({ ...kwartaal(), aios: [aios(0.8, { inwerken: KWARTAAL }), aios(0.8, { onderbreking: KWARTAAL }), ...voltijd(10)] });
+    expect(stand.mogen).toBe(0);
   });
 
   it('leaves out who is not in the pool on the days of any block', () => {
-    const stand = nachtblokStand({ ...blokken(2), aios: [aios(0.8, { beschikbaar: [{ van: '2027-03-01', tot: KWARTAAL.tot }] })] });
+    const stand = nachtblokStand({ ...kwartaal(), aios: [aios(0.8, { beschikbaar: [{ van: dag(0), tot: dag(2) }] }), ...voltijd(5)] });
     expect(stand.mogen).toBe(0);
   });
 });
 
 describe('nachtblokWaarschuwing', () => {
   it('says nothing when there are enough part-timers', () => {
-    expect(nachtblokWaarschuwing({ blokken: 13, mogen: 5, tekort: false })).toBeNull();
+    expect(nachtblokWaarschuwing({ blokken: 13, mogen: 5, leeg: 0, tekort: false })).toBeNull();
   });
 
-  it('names the blocks, who may do them, the limit and what the planner checks', () => {
-    const tekst = nachtblokWaarschuwing({ blokken: 13, mogen: 2, tekort: true })!;
+  it('names the blocks, who may do them, about how many stay empty and what the planner checks', () => {
+    const tekst = nachtblokWaarschuwing({ blokken: 13, mogen: 2, leeg: 11, tekort: true })!;
     expect(tekst).toContain('Te weinig AIOS in deeltijd voor de nachtblokken van zondag tot en met dinsdag. Dit kwartaal heeft er 13.');
     expect(tekst).toContain('Maar 2 AIOS mogen die doen: alleen wie een deeltijdfactor lager dan 0,9 heeft, bijvoorbeeld 0,8.');
-    expect(tekst).toContain('Dat is meer dan 3 blokken per AIOS');
+    expect(tekst).toContain('Niemand krijgt meer nachten dan eerlijk, dus ongeveer 11 van deze blokken blijven leeg.');
     expect(tekst).toContain('Controleer of alle AIOS hun parttimedagen juist hebben opgegeven. Wie niets heeft opgegeven, telt als voltijd.');
   });
 
-  it('is in words for nobody and for one', () => {
-    expect(nachtblokWaarschuwing({ blokken: 13, mogen: 0, tekort: true })).toContain('Geen enkele AIOS mag die doen');
-    expect(nachtblokWaarschuwing({ blokken: 4, mogen: 1, tekort: true })).toContain('Maar 1 AIOS mag die doen');
+  it('is in words for nobody, for one and for all', () => {
+    expect(nachtblokWaarschuwing({ blokken: 13, mogen: 0, leeg: 13, tekort: true })).toContain('Geen enkele AIOS mag die doen');
+    expect(nachtblokWaarschuwing({ blokken: 13, mogen: 0, leeg: 13, tekort: true })).toContain('dus deze blokken blijven allemaal leeg.');
+    expect(nachtblokWaarschuwing({ blokken: 4, mogen: 1, leeg: 1, tekort: true })).toContain('Maar 1 AIOS mag die doen');
+    expect(nachtblokWaarschuwing({ blokken: 4, mogen: 1, leeg: 1, tekort: true })).toContain('dus ongeveer 1 van deze blokken blijft leeg.');
   });
 });

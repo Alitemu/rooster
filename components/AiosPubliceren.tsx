@@ -147,7 +147,14 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
         </p>
       )}
       {!stand.mail_ingesteld && (
-        <p className="text-sm text-neutral-800">De mail voor de AIOS is nog niet ingesteld. Publiceren kan, maar dan gaat er geen mail.</p>
+        // What is still to come, not what was done (2.24.0: it said "Publiceren kan" on a published roster).
+        <p className="text-sm text-neutral-800">
+          {!gepubliceerd
+            ? 'De mail voor de AIOS is nog niet ingesteld. Publiceren kan, maar dan gaat er geen mail.'
+            : !stand.definitief_op
+              ? 'De mail voor de AIOS is nog niet ingesteld. Definitief maken kan, maar dan gaat er geen mail.'
+              : 'De mail voor de AIOS is nog niet ingesteld, dus er gaat geen mail.'}
+        </p>
       )}
       {c.problemen.length > 0 && (
         <div className="rounded border-2 border-neutral-900 p-3 text-sm" role="alert">
@@ -161,7 +168,14 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
       )}
       {harde.length > 0 && (
         <div className="rounded border-2 border-red-700 p-3 text-sm text-red-900" data-testid="aios-publicatie-harde-regels">
-          <p className="font-bold">⛔ {hardeZin} Je kunt het toch publiceren, maar alleen als je dat bewust doet:</p>
+          <p className="font-bold">
+            ⛔ {hardeZin}
+            {!gepubliceerd
+              ? ' Je kunt het toch publiceren, maar alleen als je dat bewust doet:'
+              : !stand.definitief_op
+                ? ' Je kunt het toch definitief maken, maar alleen als je dat bewust doet:'
+                : ' Het gaat om:'}
+          </p>
           <ul className="list-disc pl-5">
             {harde.map((w) => (
               <li key={w}>{w}</li>
@@ -182,9 +196,18 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
       {zeker && (
         <div className="rounded border border-neutral-400 p-3 text-sm space-y-2" role="status">
           <p>
-            {zeker === 'publiceren' && 'Alle AIOS krijgen nu tegelijk een mail met hun voorlopige diensten.'}
-            {zeker === 'definitief' && 'Alle AIOS krijgen nu tegelijk een mail met hun definitieve diensten. Het roosterbureau krijgt direct het hele rooster per e-mail, met elke dienst op een eigen regel.'}
-            {zeker === 'opnieuw' && 'Alle AIOS krijgen de mail met hun diensten nog een keer, ook wie hem al had.'}
+            {zeker === 'publiceren' &&
+              (stand.mail_ingesteld
+                ? 'Alle AIOS krijgen nu tegelijk een mail met hun voorlopige diensten.'
+                : 'De AIOS zien hun voorlopige diensten in de app. Er gaat geen mail, want de mail voor de AIOS is nog niet ingesteld.')}
+            {zeker === 'definitief' &&
+              (stand.mail_ingesteld
+                ? 'Alle AIOS krijgen nu tegelijk een mail met hun definitieve diensten. Het roosterbureau krijgt direct het hele rooster per e-mail, met elke dienst op een eigen regel.'
+                : 'Het rooster wordt definitief. Er gaat geen mail naar de AIOS en het roosterbureau, want de mail voor de AIOS is nog niet ingesteld.')}
+            {zeker === 'opnieuw' &&
+              (stand.mail_ingesteld
+                ? 'Alle AIOS krijgen de mail met hun diensten nog een keer, ook wie hem al had.'
+                : 'Er gaat geen mail, want de mail voor de AIOS is nog niet ingesteld.')}
             {zeker === 'intrekken' && 'Het rooster gaat terug naar gemaakt. De AIOS zien het niet meer, maar er gaat geen mail. Alle diensten blijven staan.'}
             {(zeker === 'publiceren' || zeker === 'definitief') && harde.length > 0 && ` ${hardeZin} Weet je zeker dat je dat bewust zo wilt?`}
             {(zeker === 'publiceren' || zeker === 'definitief') && harde.length === 0 && metWaarschuwing && ' Het rooster heeft waarschuwingen.'}

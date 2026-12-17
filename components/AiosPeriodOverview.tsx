@@ -169,7 +169,7 @@ function Stappen({ period, stand, onChanged }: { period: Period; stand: AiosStan
           <p className="text-sm text-neutral-700">
             De periode staat open. De AIOS kunnen hun voorkeuren opgeven tot {deadlineTekst(period.deadline)}.
             {stand?.uitgenodigd_op && ` De uitnodigingen zijn verstuurd op ${deadlineTekst(stand.uitgenodigd_op)}.`} Uitnodigingen en
-            herinneringen verstuur je bij Exporteren &amp; communicatie.
+            herinneringen verstuur je bij Versturen.
           </p>
           <div className="flex flex-wrap items-end gap-2">
             <div>

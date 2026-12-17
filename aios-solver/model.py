@@ -25,6 +25,15 @@ a test and a mutation can hold each one:
 Besides: one loose weekend dienst per AIOS per weekend (the two dagdiensten
 for who asks for them), and the 4-block only for who asks for it.
 
+Two limits per AIOS on what the solver gives (2.24.0, the planner's choice
+after one part-timer got 33 nights and 64,5%): at most 25% of the werkdagen
+times fte in points (plafond_tienden), and no more nights than the top of
+the fair range (max_nachten, the whole number above the share, as
+lib/aiosEerlijk.ts shows it). What was filled in vooraf counts, but is never
+taken away: a limit is at least what the planner filled in. A dienst left
+empty by them is told as PLAFOND or NACHTEN_EERLIJK. They hold for the
+solver only: by hand and in a ruil 25% stays a warning (G6, L4).
+
 Soft, in this order of weight (the planner's choice, October 2026: as the
 achterwacht's, fairness before liever niet): an empty dienst, a blocked day
 above half, the points per AIOS to its share, the nights, evenings and
@@ -72,6 +81,8 @@ W_VOORKEUR = 150
 # with four weeks alone, three blocks in three weeks came out as cheap as
 # one every other week.
 SPREIDING_DAGEN = (14, 28)
+# The grens of the opleidingsplan (G1), as a hard limit for the solver (2.24.0): punten / (werkdagen x fte).
+PLAFOND = 0.25
 SOORT_VAN_CODE = {'UD': 'UITLOOP', 'DD': 'DAG', 'AD': 'AVOND', 'ADW': 'AVOND', 'ND': 'NACHT'}
 
 
@@ -426,6 +437,16 @@ def aandeel(totaal: float, gewicht: dict[str, float]) -> dict[str, float]:
     return {k: (totaal * g / som if som else 0.0) for k, g in gewicht.items()}
 
 
+def plafond_tienden(fte: float, werkdagen_: int, vast_tienden: int = 0) -> int:
+    """The most points (in tenths) the solver may give: 25% of werkdagen x fte, or what was filled in vooraf."""
+    return max(math.floor(PLAFOND * 10 * fte * werkdagen_ + 1e-9), vast_tienden)
+
+
+def max_nachten(doel_nachten: float, vast_nachten: int = 0) -> int:
+    """The top of the fair range of nights (lib/aiosEerlijk.ts: the share to hundredths, rounded up), or the vooraf ones."""
+    return max(0, math.ceil(round(doel_nachten, 2) - 1e-9), vast_nachten)
+
+
 # ---------------------------------------------------------------------------
 # The model
 # ---------------------------------------------------------------------------
@@ -444,6 +465,9 @@ class Uitkomst:
     boven_helft: dict[str, int]
     redenen_leeg: dict[str, dict[str, int]]
     tijd_s: float
+    # The two limits per AIOS (2.24.0): points in tenths, and nights.
+    plafond_tienden: dict[str, int]
+    max_nachten: dict[str, int]
     objectief: float
 
 
@@ -475,6 +499,7 @@ def oplossen(
     seed: int = 0,
     workers: int = 0,
     stop: Optional[Stop] = None,
+    grenzen: bool = True,
 ) -> Uitkomst:
     begin = time.monotonic()
     opties = opties_maken(slots, blok_vorm, feestdagen)
@@ -583,6 +608,14 @@ def oplossen(
         k: v + next(a.feestdag_achterstand for a in aios if a.id == k) for k, v in aandeel(n_feest, capaciteit).items()
     }
 
+    plafond = {a.id: plafond_tienden(a.fte, wd[a.id], sum(s.tienden for s in a.vast)) for a in aios}
+    nachten_max = {a.id: max_nachten(doel_soort[a.id]['NACHT'], sum(1 for s in a.vast if s.eerlijk_soort == 'NACHT')) for a in aios}
+    if not grenzen:
+        # Only for the tests of the other rules: a week with two AIOS is no quarter, and 25% of it is one point.
+        geen = totaal_tienden + sum(s.tienden for s in slots) + 1
+        plafond = {k: geen for k in plafond}
+        nachten_max = {k: len(alle_slots) + 1 for k in nachten_max}
+
     # ---- objective ----
     termen: list = []
     for s in slots:
@@ -595,6 +628,11 @@ def oplossen(
         eigen = toegestaan[a.id]
         xs = [(o, x[a.id, o.id]) for o in eigen]
         punten = sum(o.tienden * v for o, v in xs) + sum(s.tienden for s in a.vast)
+        if grenzen:
+            # The two limits (2.24.0): hard, but never below what was filled in vooraf.
+            m.Add(punten <= plafond[a.id])
+            nachten = sum(sum(1 for t in o.slots if t.eerlijk_soort == 'NACHT') * v for o, v in xs) + sum(1 for t in a.vast if t.eerlijk_soort == 'NACHT')
+            m.Add(nachten <= nachten_max[a.id])
         d = round(doel[a.id])
         af = m.NewIntVar(0, max(1, abs(d) + totaal_tienden * 2), f'af_{a.id}')
         m.Add(af >= punten - d)
@@ -682,12 +720,26 @@ def oplossen(
 
     # Why an empty dienst stayed empty: per AIOS the first rule that rules it
     # out, or BEZET when they could have but have another dienst near it.
+    # Who could have but is at a limit (2.24.0) is told so: PLAFOND before NACHTEN_EERLIJK.
+    heeft_tienden = {a.id: sum(o.tienden for o in gekregen[a.id]) + sum(t.tienden for t in a.vast) for a in aios}
+    heeft_nachten = {
+        a.id: sum(1 for o in gekregen[a.id] for t in o.slots if t.eerlijk_soort == 'NACHT') + sum(1 for t in a.vast if t.eerlijk_soort == 'NACHT')
+        for a in aios
+    }
+
+    def grens(a: Aios, o: Optie) -> Optional[str]:
+        if heeft_tienden[a.id] + o.tienden > plafond[a.id]:
+            return 'PLAFOND'
+        if heeft_nachten[a.id] + sum(1 for t in o.slots if t.eerlijk_soort == 'NACHT') > nachten_max[a.id]:
+            return 'NACHTEN_EERLIJK'
+        return None
+
     redenen: dict[str, dict[str, int]] = {}
     for s in leeg:
         tel: dict[str, int] = {}
         enkel = next(o for o in opties if s in o.slots and o.vorm not in ('VIER', 'TWEE_DD'))
         for a in aios:
-            reden = waarom_niet(a, enkel) or 'BEZET'
+            reden = waarom_niet(a, enkel) or grens(a, enkel) or 'BEZET'
             tel[reden] = tel.get(reden, 0) + 1
         redenen[s.id] = tel
 
@@ -703,5 +755,7 @@ def oplossen(
         boven_helft=boven,
         redenen_leeg=redenen,
         tijd_s=solver.WallTime(),
+        plafond_tienden=plafond,
+        max_nachten=nachten_max,
         objectief=solver.ObjectiveValue() if status in (cp_model.OPTIMAL, cp_model.FEASIBLE) else math.nan,
     )

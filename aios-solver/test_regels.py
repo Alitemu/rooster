@@ -29,7 +29,7 @@ def _alleen(inp: dict, a: dict, ids: list[str]) -> None:
 
 def _model(inp: dict) -> model.Uitkomst:
     slots, blok_vorm, mensen, feestdagen = main.naar_model(main.SolveInput(**inp))
-    return model.oplossen(slots, blok_vorm, mensen, START, date.fromisoformat(inp['periode']['tot']), feestdagen, tijdslimiet=20)
+    return model.oplossen(slots, blok_vorm, mensen, START, date.fromisoformat(inp['periode']['tot']), feestdagen, tijdslimiet=20, grenzen=False)
 
 
 # ---- rule 1 -----------------------------------------------------------------

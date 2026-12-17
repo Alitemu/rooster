@@ -5,7 +5,7 @@ import { ensureAiosShiftTypes } from '@/lib/aiosPool';
 import { aiosShiftTypes, persistAiosSlots } from '@/lib/aiosSlots';
 import { setAiosVoorkeur } from '@/lib/aiosPreferences';
 import { aiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
-import { aiosHerverdelingVoorstellen } from '@/lib/aiosHerverdeling';
+import { aiosHerverdelingVoorstellen, eenheidNaam } from '@/lib/aiosHerverdeling';
 import { GET as herverdeling } from '@/app/api/aios/periode/[id]/herverdeling/route';
 import { deleteRowsAfter, insert, now, rowidSnapshot, staff, staffCookie, tag } from '@/tests/fixtures/dienstWorlds';
 
@@ -111,6 +111,28 @@ describe('aiosHerverdelingVoorstellen', () => {
     expect(v.map((x) => x.diensten)).toEqual([[slot('DD', ZA2)]]);
   });
 
+  it('a whole avondblok goes by its block name (2.24.0)', () => {
+    db.prepare('DELETE FROM dienstrooster_aios_doel WHERE period_id = ?').run(w.period);
+    const blok = [slot('ADW', '2095-07-10'), slot('AD', '2095-07-11'), slot('AD', '2095-07-12')];
+    for (const id of blok) geef(id, w.x);
+    const met = (personId: string, weekend: number, week: number) =>
+      insert('dienstrooster_aios_doel', {
+        period_id: w.period,
+        person_id: personId,
+        doel_punten: 5,
+        doel_feestdagen: 0,
+        doel_nachten: 0,
+        doel_dagen: 3,
+        doel_weekendavonden: weekend,
+        doel_weekavonden: week,
+        doel_uitloopdiensten: 0,
+      });
+    met(w.x, 0, 0);
+    met(w.y, 1, 2);
+    const v = aiosHerverdelingVoorstellen(periode()).find((x) => x.diensten.length === 3);
+    expect(v?.naam).toBe('Avondblok zo t/m di');
+  });
+
   it('a liever-niet day may be proposed, with the warning', () => {
     for (const d of [ZA1, ZA2, ZA3]) expect(setAiosVoorkeur(w.y, w.period, slot('DD', d), 'LIEVER_NIET')).toEqual({ ok: true });
     const v = aiosHerverdelingVoorstellen(periode());
@@ -160,5 +182,18 @@ describe('GET /api/aios/periode/[id]/herverdeling', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).data).toHaveLength(1);
     expect((await vraag(staffCookie(w.achterwacht))).status).toBeGreaterThanOrEqual(403);
+  });
+});
+
+describe('eenheidNaam (2.24.0)', () => {
+  it('names a block of more days by its block, not by its first dienst', () => {
+    expect(eenheidNaam({ naam: 'Avonddienst weekend', blok: { id: 'b', soort: 'AVOND', vorm: 'ZO_DI' } })).toBe('Avondblok zo t/m di');
+    expect(eenheidNaam({ naam: 'Nachtdienst', blok: { id: 'b', soort: 'NACHT', vorm: 'WO_VR' } })).toBe('Nachtblok wo t/m vr');
+  });
+
+  it('keeps the dienst for a Saturday, a cut-up block and a loose dienst', () => {
+    expect(eenheidNaam({ naam: 'Nachtdienst', blok: { id: 'b', soort: 'NACHT', vorm: 'ZA' } })).toBe('Nachtdienst');
+    expect(eenheidNaam({ naam: 'Avonddienst', blok: { id: 'b', soort: 'AVOND', vorm: 'LOS' } })).toBe('Avonddienst');
+    expect(eenheidNaam({ naam: 'Uitloopdienst', blok: null })).toBe('Uitloopdienst');
   });
 });

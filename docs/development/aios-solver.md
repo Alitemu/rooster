@@ -370,6 +370,50 @@ for who inwerkt the evenings and nights only after the inwerkperiode. The
 feestdagen: their number this quarter to the same capacity, plus the
 achterstand.
 
+## The two limits (2.24.0)
+
+The planner's choice after the role audit, where the only AIOS who had
+entered a part-time day got all eleven night blocks zo t/m di it could do: 33
+nights and 64,5%. Fairness was soft, an empty dienst cost 1 000 000, so the
+solver filled the nights rule 5 left to one person. Now two hard limits per
+AIOS, in model.py beside the hard rules:
+
+- `plafond_tienden`: points at most 25% (PLAFOND) of werkdagen x fte, the
+  dienstpercentage of lib/aiosFte.ts, rounded down to a tenth;
+- `max_nachten`: nights at most the top of the fair range, the share of
+  nights (saldo included) to hundredths, rounded up: the range Dienstdoende
+  shows (lib/aiosEerlijk.ts eerlijkBereik).
+
+What was filled in vooraf is never taken away: each limit is at least what
+the planner filled in. Nights nobody may then do stay empty, the planner
+accepts that ("bij weinig parttime AIOS blijven veel nachten leeg"). An empty
+dienst names who was at a limit: PLAFOND before NACHTEN_EERLIJK, after
+`waarom_niet` and before BEZET (lib/aiosGenereren.ts REDEN_WOORDEN and its copy
+in components/AiosRoosterMaken.tsx; lib/aiosRedenWoorden.test.ts reads the
+codes from model.py). The page's warning before making the roster
+(lib/aiosNachtblok.ts) counts the same: per part-timer their fair nights in
+whole blocks of three, and says about how many blocks zo t/m di stay empty.
+
+They are the solver's, not the roster's: by hand and in a ruil 25% stays a
+warning (G6, L4), so lib/aiosRegels.ts and controle.controleer do not have
+them and tests/fixtures/aios-regels.json is unchanged. controle.py counts
+them again in a function of its own, `controleer_grenzen`, which
+test_hulp.los_op runs when a test asks for them.
+
+The tests of the other rules solve worlds of a week or a few with two or
+three AIOS; 25% of one week is one point, so there the limits would decide
+everything. `oplossen(..., grenzen=False)` and `main.los_op(..., grenzen=False)`
+leave them out, and test_hulp.los_op does so unless a test passes
+`grenzen=True`; regelgevallen.py too, so its rosters do not change. The
+endpoint calls `los_op` with the request alone: the app's request always has
+them (test_grenzen.py, with a mutation on the default).
+
+test_grenzen.py: 20 AIOS of whom one at 0,8 fte (the audit's case) gets at
+most four nights and the zo t/m di nights stay empty with their reasons;
+two AIOS in four weeks stay at 5 points each with PLAFOND on the rest;
+nights vooraf above both limits stay and get nothing added; and the check
+itself, the saldo of nights included.
+
 ## What it does with a real quarter
 
 Measured on a 13-week quarter with random preferences (20% of the diensten
@@ -392,3 +436,5 @@ the model's options, with its own wording of the compensation table. Every
 solve in the tests goes through it (test_hulp.los_op), random quarters too
 (test_willekeurig.py), and test_controle.py makes rosters wrong on purpose so
 a check that misses a rule fails as well (with mutations of its own).
+`controleer_grenzen` (2.24.0) checks the solver's two limits apart from the
+hard rules: see "The two limits".

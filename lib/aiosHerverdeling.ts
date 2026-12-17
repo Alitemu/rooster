@@ -15,6 +15,7 @@
 import { aiosKandidaten } from '@/lib/aiosHandmatig';
 import { laadAiosRooster, type AiosRoosterDienst } from '@/lib/aiosRooster';
 import { EERLIJK_SOORTEN, type Bereik, type EerlijkSoort } from '@/lib/aiosEerlijk';
+import { BLOK_VORM_LABELS } from '@/lib/aiosDiensten';
 import type { AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 
 export interface AiosVoorstelKant {
@@ -63,6 +64,15 @@ function soortenVan(dienst: AiosRoosterDienst, feestdag: boolean): EerlijkSoort[
   return [...(s ? [s] : []), ...(feestdag ? (['feestdagdiensten'] as const) : [])];
 }
 
+/**
+ * What a unit is called: a block of more days by its block ("Avondblok zo t/m di", 2.24.0; it read "Avonddienst
+ * weekend zo 17 jan tot en met di 19 jan" after its first day), anything else by its dienst.
+ */
+export function eenheidNaam(d: Pick<AiosRoosterDienst, 'naam' | 'blok'>): string {
+  if (!d.blok || (d.blok.vorm !== 'ZO_DI' && d.blok.vorm !== 'WO_VR')) return d.naam;
+  return `${d.blok.soort === 'NACHT' ? 'Nachtblok' : 'Avondblok'} ${BLOK_VORM_LABELS[d.blok.vorm]}`;
+}
+
 /** The roster as units that move together, per AIOS who has them. */
 function eenheden(rooster: ReturnType<typeof laadAiosRooster>): Eenheid[] {
   const perSleutel = new Map<string, Eenheid>();
@@ -72,7 +82,7 @@ function eenheden(rooster: ReturnType<typeof laadAiosRooster>): Eenheid[] {
       const sleutel = d.blok && d.blok.vorm !== 'LOS' ? `blok|${d.blok.id}` : `dienst|${d.slot_id}`;
       let e = perSleutel.get(sleutel);
       if (!e) {
-        e = { diensten: [], naam: d.naam, datums: [], aios: d.aios.id, per_soort: new Map() };
+        e = { diensten: [], naam: eenheidNaam(d), datums: [], aios: d.aios.id, per_soort: new Map() };
         perSleutel.set(sleutel, e);
       }
       // A block that is no longer one AIOS's is not moved as a whole.

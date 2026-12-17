@@ -170,7 +170,7 @@ def main_() -> None:
         if n < 3:
             # The solver's own: nothing broken.
             inp['tijdslimiet_seconden'] = 5
-            uit = main.los_op(main.SolveInput(**inp))
+            uit = main.los_op(main.SolveInput(**inp), grenzen=False)
             roosters.append([[t.dienst_id, t.aios_id] for t in uit.toewijzingen])
         volledig = main.SolveInput(**inp).model_dump(mode='json')
         invoer = {k: volledig[k] for k in ('periode', 'feestdagen', 'diensten', 'blokken', 'aios')}
