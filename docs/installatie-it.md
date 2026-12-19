@@ -82,8 +82,25 @@ Er horen vier containers te staan, `caddy`, `web`, `solver` en `aios-solver`,
 allemaal op `Up ... (healthy)`. De eerste start kan een minuut duren. Open dan
 `https://rooster.voorbeeld.nl`. Er mag geen certificaatwaarschuwing komen.
 
-De eerste beheerder heet `admin`. Bij de eerste keer inloggen kiest die zelf
-een wachtwoord. Wie de applicatie gaat beheren, doet dat meteen.
+De eerste beheerder heet `admin` en begint met het startwachtwoord
+`Password123!`. Dat wachtwoord is openbaar, want het staat in de broncode. Bij
+de eerste keer inloggen vraagt de app meteen om een eigen wachtwoord. Tot dat
+gebeurd is, kan iedereen die de inlogpagina bereikt het account overnemen. Wie
+de applicatie gaat beheren, logt daarom direct na de eerste start in en kiest
+een eigen wachtwoord.
+
+Lukt inloggen met het startwachtwoord niet bij een nieuwe installatie? Dan
+heeft iemand anders het account al overgenomen. De database is dan nog leeg,
+dus er is niets verloren. Begin opnieuw: voer `docker compose down` uit, maak
+de map `data/` leeg en start weer met `docker compose up -d`.
+
+Wil je het startwachtwoord overslaan? Zet dan vóór de eerste start een eigen
+wachtwoord in `.env`, met de regel `SEED_PLANNER_PASSWORD=` gevolgd door het
+wachtwoord. Het moet minstens 8 tekens hebben, met een kleine letter, een
+hoofdletter, een cijfer en een speciaal teken. Een zwakker wachtwoord wordt
+genegeerd en dan geldt toch het startwachtwoord. Het werkt alleen bij een lege
+map `data/`. Haal de regel na de eerste start weer uit `.env`, zodat het
+wachtwoord niet in een bestand blijft staan.
 
 ## Wat bewaard moet worden
 
