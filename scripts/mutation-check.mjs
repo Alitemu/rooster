@@ -9836,6 +9836,14 @@ const MUTATIONS = [
     replace: "key: 'link-aanvraag:dag', max: 500,",
     tests: ["app/api/linkAanvraagDaglimiet.test.ts"],
   },
+  // 2.25.0, the audit: "Rooster opnieuw mailen" says it went only when it did.
+  {
+    name: "AIOS publiceren: Rooster opnieuw mailen says the mail went when it did not",
+    file: "components/AiosPubliceren.tsx",
+    find: "      tekst: mail.verstuurd ? `De mail aan ${mail.aantal} AIOS is opnieuw verstuurd.",
+    replace: "      tekst: true ? `De mail aan ${mail.aantal} AIOS is opnieuw verstuurd.",
+    tests: ["components/aiosActieMelding.test.ts"],
+  },
 ];
 
 const args = process.argv.slice(2);

@@ -16,7 +16,7 @@ import { foutTekst } from '@/lib/aiosFoutTekst';
 
 const moment = (iso: string) => new Date(iso).toLocaleString('nl-NL', { dateStyle: 'long', timeStyle: 'short' });
 
-type Actie = 'publiceren' | 'definitief' | 'intrekken' | 'opnieuw';
+export type Actie = 'publiceren' | 'definitief' | 'intrekken' | 'opnieuw';
 const ROUTE: Record<Actie, string> = { publiceren: 'publiceren', definitief: 'definitief-maken', intrekken: 'publicatie-intrekken', opnieuw: 'rooster-mail' };
 
 /**
@@ -28,6 +28,36 @@ const ROUTE: Record<Actie, string> = { publiceren: 'publiceren', definitief: 'de
 export function aiosMailControleZin(adres: string | null | undefined): string {
   const mailbox = adres?.trim() ? `de mailbox ${adres.trim()}` : 'de mailbox van de Power Automate-stroom van de AIOS';
   return `Controleer over 30 minuten of de e-mails zichtbaar zijn in de verzonden items van ${mailbox}.`;
+}
+
+type AiosMailUitslagScherm = { verstuurd: boolean; aantal?: number; melding?: string };
+
+/**
+ * What the page says after an action. "Rooster opnieuw mailen" says it was sent only when it was (2.25.0, the
+ * audit: without mail set up it read "De mail is opnieuw verstuurd. Er is geen e-mail verstuurd, ...").
+ */
+export function aiosActieMelding(
+  actie: Actie,
+  mail: AiosMailUitslagScherm,
+  roosterbureau: { verstuurd: boolean; melding?: string } | undefined,
+  verzendlijstAan: string | null | undefined
+): { fout: boolean; tekst: string } {
+  if (actie === 'intrekken') return { fout: false, tekst: 'De publicatie is ingetrokken.' };
+  const fout = !mail.verstuurd || roosterbureau?.verstuurd === false;
+  if (actie === 'opnieuw') {
+    return {
+      fout,
+      tekst: mail.verstuurd ? `De mail aan ${mail.aantal} AIOS is opnieuw verstuurd. ${aiosMailControleZin(verzendlijstAan)}` : `${mail.melding}`,
+    };
+  }
+  const wat = actie === 'publiceren' ? 'Voorlopig gepubliceerd.' : 'Het rooster is definitief.';
+  const rbZin = !roosterbureau || !mail.verstuurd ? '' : roosterbureau.verstuurd ? ' Het hele rooster is naar het roosterbureau gestuurd.' : ` ${roosterbureau.melding}`;
+  return {
+    fout,
+    tekst: mail.verstuurd
+      ? `${wat} De mail aan ${mail.aantal} AIOS is verstuurd.${rbZin} ${aiosMailControleZin(verzendlijstAan)}`
+      : `${wat} ${mail.melding}`,
+  };
 }
 
 export function AiosPubliceren({ periodId, status, onChanged }: { periodId: string; status: string; onChanged: () => void }) {
@@ -71,27 +101,10 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
         if (data?.error?.controle) setControle(data.error.controle);
         throw new Error(data?.error?.message || 'Dat is mislukt');
       }
-      const mail = data.data.mail as { verstuurd: boolean; aantal?: number; melding?: string };
+      const mail = data.data.mail as AiosMailUitslagScherm;
       // 2.10.0: after "Definitief maken", whether the roosterbureau got the roster. Not set up is said once, in the mail's own sentence.
       const roosterbureau = data.data.roosterbureau as { verstuurd: boolean; melding?: string } | undefined;
-      const rbZin = !roosterbureau || !mail.verstuurd ? '' : roosterbureau.verstuurd ? ' Het hele rooster is naar het roosterbureau gestuurd.' : ` ${roosterbureau.melding}`;
-      const wat =
-        actie === 'publiceren'
-          ? 'Voorlopig gepubliceerd.'
-          : actie === 'definitief'
-            ? 'Het rooster is definitief.'
-            : actie === 'opnieuw'
-              ? 'De mail is opnieuw verstuurd.'
-              : 'De publicatie is ingetrokken.';
-      setMelding({
-        fout: !mail.verstuurd || roosterbureau?.verstuurd === false,
-        tekst:
-          actie === 'intrekken'
-            ? wat
-            : mail.verstuurd
-              ? `${wat} De mail aan ${mail.aantal} AIOS is verstuurd.${rbZin} ${aiosMailControleZin(verzendlijstAan)}`
-              : `${wat} ${mail.melding}`,
-      });
+      setMelding(aiosActieMelding(actie, mail, roosterbureau, verzendlijstAan));
       setZeker(null);
       // Definitief or withdrawn: the notice about the roosterbureau reads again (2.12.0).
       meldAiosRoosterbureauVerstuurd(periodId);
