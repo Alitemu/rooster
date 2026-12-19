@@ -26,6 +26,12 @@ import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 // the allowance within minutes of being sent - and the participant page
 // shows a 429 as "Ongeldige of verlopen toegangslink" (see
 // app/person/[token]/page.tsx), i.e. exactly the wrong advice.
+//
+// And a link that works is never refused (2.25.0, the security audit): the
+// whole ward shares one address, so thirty wrong links from one colleague
+// locked everyone out of their own link for a quarter of an hour. Only the
+// next wrong one is refused: guessing is what the limit is for, and a
+// token of 256 bits is not guessed by being let through either way.
 const MAX_ATTEMPTS = 30;
 
 interface VerifyLinkResponse {
@@ -51,10 +57,13 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       );
     }
     const rateLimitKey = `verify-link:${getClientIp(req)}`;
-    const rateLimit = checkRateLimit(rateLimitKey, MAX_ATTEMPTS);
-    if (!rateLimit.allowed) {
-      return NextResponse.json(rateLimitedResponseBody(rateLimit.retryAfterSeconds), { status: 429 });
-    }
+    // A wrong link once the allowance is used up: 429, before anything is counted.
+    const afgewezen = (): NextResponse | null => {
+      const rateLimit = checkRateLimit(rateLimitKey, MAX_ATTEMPTS);
+      if (!rateLimit.allowed) return NextResponse.json(rateLimitedResponseBody(rateLimit.retryAfterSeconds), { status: 429 });
+      recordAttempt(rateLimitKey);
+      return null;
+    };
 
     const { searchParams } = new URL(req.url);
     const token = searchParams.get('token');
@@ -88,7 +97,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const link = linkStmt.get(tokenHash) as any;
 
     if (!link) {
-      recordAttempt(rateLimitKey);
+      const geweigerd = afgewezen();
+      if (geweigerd) return geweigerd;
       const response: ApiErrorResponse = {
         success: false,
         error: {
@@ -101,7 +111,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
     // Check if token was revoked
     if (link.ingetrokken_op) {
-      recordAttempt(rateLimitKey);
+      const geweigerd = afgewezen();
+      if (geweigerd) return geweigerd;
       const response: ApiErrorResponse = {
         success: false,
         error: {

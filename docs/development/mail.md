@@ -297,7 +297,12 @@ must send nothing rather than mail everyone. The flow looks the address
 up in its sheet and sends only that codenaam's bericht, to the sheet's
 address. The answer is the same for any address; rate-limited per caller
 (3 an hour) and in total (10 per 15 minutes), because every request mints a link
-for every participant and costs a Gmail send. The address is never
+for every participant and costs a Gmail send. Since 2.25.0 (the security audit) also at most
+100 a day, the achterwacht's and the AIOS's routes together
+(lib/rateLimit.ts LINK_AANVRAAG_PER_DAG, app/api/linkAanvraagDaglimiet.test.ts):
+the one Gmail account has a daily limit of about 500 that the invitations,
+reminders and the backup need too, and a few addresses at 3 an hour could use
+it up. The form asks both routes, so 100 is some 50 requests. The address is never
 stored or logged.
 
 The page says the mail can take up to a quarter of an hour, before and after

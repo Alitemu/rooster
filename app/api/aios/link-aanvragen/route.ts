@@ -16,7 +16,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJsonBody, internalErrorResponse } from '@/lib/api-errors';
-import { checkRateLimit, getClientIp, rateLimitedResponseBody, recordAttempt } from '@/lib/rateLimit';
+import { checkRateLimit, getClientIp, LINK_AANVRAAG_PER_DAG, rateLimitedResponseBody, recordAttempt } from '@/lib/rateLimit';
 import { aiosNaamInMail, buildVerzendlijst, deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
 import { deadlinePassed } from '@/lib/aiosInvoer';
 import { aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
@@ -42,6 +42,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     for (const [key, max] of [
       [callerKey, MAX_PER_CALLER],
       [totalKey, MAX_TOTAL],
+      [LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.max],
     ] as const) {
       const limit = checkRateLimit(key, max);
       if (!limit.allowed) return NextResponse.json(rateLimitedResponseBody(limit.retryAfterSeconds), { status: 429 });
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
     recordAttempt(callerKey, CALLER_WINDOW_MS);
     recordAttempt(totalKey);
+    recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
 
     const now = new Date();
     const namen: string[] = [];

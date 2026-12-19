@@ -12,6 +12,13 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
    - Long random token → SHA256 hash in DB
    - Grants access to own period/preferences only
    - Read-only after deadline
+   - Thirty wrong links per client per quarter of an hour, then 429 for
+     the next wrong one. A link that works is always let through (2.25.0,
+     the security audit): the whole ward shares one address, and the limit
+     used to be asked before the link was looked up, so one colleague with
+     thirty wrong links locked everyone out of their own link
+     (app/api/auth/verifyLinkLimiet.test.ts). A revoked link counts as a
+     wrong one.
    - Valid for its own period; a new export issues an extra link rather
      than retiring earlier ones, so someone can still use the link in the
      original invitation mail. `ingetrokken_op` is honoured on every

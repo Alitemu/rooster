@@ -9785,6 +9785,57 @@ const MUTATIONS = [
     replace: "${i.beheerder ? ', voorkeuren importeren' : ''}",
     tests: ["lib/periodeIndeling"],
   },
+  // 2.25.0, the security audit: a link that works is never refused by the limit on wrong links.
+  {
+    name: "verify-link: the limit is asked before the link is looked up",
+    file: "app/api/auth/verify-link/route.ts",
+    find: "    const { searchParams } = new URL(req.url);",
+    replace: "    { const r = checkRateLimit(rateLimitKey, MAX_ATTEMPTS); if (!r.allowed) return NextResponse.json(rateLimitedResponseBody(r.retryAfterSeconds), { status: 429 }); }\n    const { searchParams } = new URL(req.url);",
+    tests: ["app/api/auth/verifyLinkLimiet.test.ts"],
+  },
+  {
+    name: "verify-link: a wrong link past the allowance is let through",
+    file: "app/api/auth/verify-link/route.ts",
+    find: "if (!rateLimit.allowed) return NextResponse.json(rateLimitedResponseBody",
+    replace: "if (false) return NextResponse.json(rateLimitedResponseBody",
+    tests: ["app/api/auth/verifyLinkLimiet.test.ts"],
+  },
+  {
+    name: "verify-link: a revoked link is not counted as a wrong one",
+    file: "app/api/auth/verify-link/route.ts",
+    find: "if (link.ingetrokken_op) {\n      const geweigerd = afgewezen();\n      if (geweigerd) return geweigerd;",
+    replace: "if (link.ingetrokken_op) {",
+    tests: ["app/api/auth/verifyLinkLimiet.test.ts"],
+  },
+  // 2.25.0, the security audit: Link kwijt has a cap per day, both routes together.
+  {
+    name: "link-aanvragen: the achterwacht's route does not ask the cap per day",
+    file: "app/api/link-aanvragen/route.ts",
+    find: "      [LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.max],\n",
+    replace: "",
+    tests: ["app/api/linkAanvraagDaglimiet.test.ts"],
+  },
+  {
+    name: "link-aanvragen: the AIOS's route does not ask the cap per day",
+    file: "app/api/aios/link-aanvragen/route.ts",
+    find: "      [LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.max],\n",
+    replace: "",
+    tests: ["app/api/linkAanvraagDaglimiet.test.ts"],
+  },
+  {
+    name: "link-aanvragen: a request does not count against the day",
+    file: "app/api/link-aanvragen/route.ts",
+    find: "    recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);\n",
+    replace: "",
+    tests: ["app/api/linkAanvraagDaglimiet.test.ts"],
+  },
+  {
+    name: "link-aanvragen: the cap per day reaches the Gmail limit",
+    file: "lib/rateLimit.ts",
+    find: "key: 'link-aanvraag:dag', max: 100,",
+    replace: "key: 'link-aanvraag:dag', max: 500,",
+    tests: ["app/api/linkAanvraagDaglimiet.test.ts"],
+  },
 ];
 
 const args = process.argv.slice(2);

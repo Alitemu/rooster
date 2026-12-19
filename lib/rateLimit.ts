@@ -117,6 +117,17 @@ export function releaseAttempt(key: string): void {
 }
 
 /**
+ * "Link kwijt?" for a day, the achterwacht's and the AIOS's routes together
+ * (2.25.0, the security audit). Every request costs a mail from the one Gmail
+ * account the app shares, whose daily limit (about 500) the invitations,
+ * reminders and the backup need too, and issues a fresh link for every
+ * participant. Without a day's cap a few addresses at 3 an hour could use the
+ * whole limit up. The form asks both routes, so 100 is some 50 requests: far
+ * more than a ward asks in a day.
+ */
+export const LINK_AANVRAAG_PER_DAG = { key: 'link-aanvraag:dag', max: 100, windowMs: 24 * 60 * 60 * 1000 } as const;
+
+/**
  * Client identifier for rate-limiting keys.
  *
  * Only trusts `X-Real-IP` when TRUST_PROXY_HEADERS is explicitly enabled,

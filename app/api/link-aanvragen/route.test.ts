@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
-import { clearRateLimit } from '@/lib/rateLimit';
+import { clearRateLimit, LINK_AANVRAAG_PER_DAG } from '@/lib/rateLimit';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, type SmtpSink } from '@/tests/smtpSink';
 import { POST } from './route';
 
@@ -106,6 +106,7 @@ afterEach(() => {
   sink.received.length = 0;
   clearRateLimit('link-aanvraag:unknown');
   clearRateLimit('link-aanvraag:alle');
+  clearRateLimit(LINK_AANVRAAG_PER_DAG.key);
   for (const id of created.periods) {
     db.prepare('DELETE FROM dienstrooster_person_access_link WHERE geldt_voor_periode_id = ?').run(id);
     db.prepare('DELETE FROM dienstrooster_schedule_period WHERE id = ?').run(id);
