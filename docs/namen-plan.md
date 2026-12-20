@@ -1,8 +1,8 @@
 # Echte namen en e-mailadressen in de app (plan)
 
-**Status:** ontwerp, nog niets gebouwd. Het gaat pas door als de proef met de
-versleutelde bijlage slaagt (een Office Script in de stroom ontsleutelt de
-bijlage) en de functionaris gegevensbescherming (FG) akkoord is.
+**Status:** ontwerp, nog niets gebouwd. De FG is akkoord. Versie 1 begint als
+de proef met het Office Script geslaagd is (het script ontsleutelt in de
+stroom een bijlage die met de proefsleutel is versleuteld).
 
 ## Waarom
 
@@ -13,9 +13,24 @@ leest steeds over van de ene naar de andere ("is staf07 echt Anna?").
 
 Het doel:
 
-- de planner ziet echte namen, de deelnemers zien de namen van collega's;
+- de planner ziet echte namen, gesorteerd op achternaam;
 - de app kent de e-mailadressen, dus de Excel-lijst van de stroom vervalt;
 - Gmail ziet geen namen, geen adressen en geen persoonlijke links.
+
+## Besluiten (20-12-2026)
+
+- **FG:** akkoord. De grond is het noodzakelijk belang: het rooster is nodig
+  voor het werk. Er komt een uitleg in het kwaliteitssysteem van het
+  ziekenhuis. Die uitleg noemt ook de weg via Gmail en de versleuteling,
+  want dat is precies het deel waar een buitenstaander (Google) bij komt.
+- **Tweestapsverificatie:** nog niet. Gevolg: de adressenlijst in de app is
+  zo veilig als de wachtwoorden van planners en beheerders. Kies die lang.
+- **Volgorde:** eerst de achterwacht, de AIOS daarna.
+- **Lijsten:** gesorteerd op achternaam, met de voornaam erbij.
+- **Office Scripts** staan aan in de omgeving van het ziekenhuis. De proef
+  met dit script moet nog. Dat Office Scripts eerder werkten, zegt niet dat
+  dit script snel genoeg is: het rekent AES zelf uit, zonder hulp van de
+  computer.
 
 ## Wat de versleuteling wel en niet beschermt
 
@@ -33,22 +48,6 @@ alleen bereikbaar op het interne netwerk, beheerd door IT.
 **Gmail ziet nog steeds:** dat er een mail is, wanneer, hoe groot de bijlage
 is en de naam van de periode in de tekst van de mail.
 
-## Stap 0: eerst toestemming
-
-Dit gaat vóór al het bouwen, omdat het de grondslag van de app verandert.
-
-- De README belooft nu "Pseudoniem: geen herleidbare persoonsgegevens in de
-  database". Als IT of de FG de app op die grond heeft goedgekeurd, vervalt
-  die grond. Leg de FG voor welke gegevens erbij komen (naam, voornaam,
-  e-mailadres), wie ze ziet, waar ze staan, hoe lang ze blijven en wat er
-  versleuteld de server verlaat. De FG beslist of een DPIA nodig is.
-- De proef laat zien of Office Scripts in de omgeving van het ziekenhuis
-  aanstaan. Een Microsoft 365-beheerder kan ze uitzetten. Dan valt deze
-  route af.
-- De proef laat ook zien hoe lang de stap duurt. Power Automate begrenst
-  "Script uitvoeren" per dag en per aanroep. Voor een paar verzendlijsten per
-  dag is dat ruim genoeg, maar meet het.
-
 ## De keuzes in het ontwerp
 
 ### 1. De naam komt in het veld dat nu codenaam heet
@@ -58,21 +57,38 @@ Elk scherm toont nu de codenaam: 35 schermonderdelen en 71 bestanden in
 plekken herschrijven. Voor de AIOS nog een keer (de kopieën). Dat is veel
 werk met veel kans op een plek die vergeten wordt.
 
-In plaats daarvan wordt staf07 hernoemd tot "Anna Voorbeeld". Het veld heet in
-de code `codenaam` en in het scherm "Naam". Wat al geldt, blijft gelden: de
-naam is uniek (zonder verschil in hoofdletters), dus twee keer "Anna Voorbeeld"
-kan niet. De planner maakt er dan "Anna Voorbeeld (SEH)" of "A.M. Voorbeeld" van.
-Dat is ook wat de planner wil: twee mensen die je niet uit elkaar kunt houden,
-geven precies de fouten die we weg willen hebben.
+In plaats daarvan krijgt een deelnemer drie velden: voornaam, tussenvoegsel en
+achternaam. De app maakt daar de **lijstnaam** "Vries, Anna de" van en zet
+die in het veld dat in de code `codenaam` heet. In het scherm heet het "Naam".
+Dat levert drie dingen op:
 
-Er komen twee kolommen bij in `dienstrooster_person`, alleen gevuld voor
-deelnemers:
+- Alle lijsten sorteren meteen op achternaam. Ze sorteren nu al op dat veld
+  (29 databasevragen en 9 sorteringen in de schermen), dus daar verandert
+  niets.
+- De voornaam staat erbij.
+- Het tussenvoegsel telt niet mee bij het sorteren: de Vries staat bij de V,
+  zoals in Nederland gebruikelijk is.
 
-- `voornaam`, voor "Beste Anna" in de mails;
-- `email`, uniek zonder verschil in hoofdletters.
+In mails en in zinnen gebruikt de app de gewone volgorde: "Beste Anna" en
+"Anna de Vries wil met je ruilen". Dat zijn een paar plekken in de schermen
+voor ruilen.
 
-Accounts van planners en beheerders veranderen niet. Ze loggen in met hun
-accountnaam en krijgen geen adres in deze tabel.
+Wat al geldt, blijft gelden: de lijstnaam is uniek (zonder verschil in
+hoofdletters). Twee keer "Vries, Anna de" kan dus niet. Dan zet de planner
+bij één van beiden een voorletter achter de voornaam ("Anna M."). Dat is ook
+wat je wilt: twee mensen die je niet uit elkaar houdt, geven precies de
+fouten die we weg willen hebben.
+
+Een lange naam ("Voorbeeld-Proefmans, Anna-Maria van den", 39 tekens) is veel
+langer dan staf07. De grens van 40 tekens gaat omhoog. De demodata krijgen
+lange namen, zodat de schermcontroles (ui-check, Playwright) op 375 pixels
+breed laten zien waar een naam niet past.
+
+Er komen vier kolommen bij in `dienstrooster_person`, alleen gevuld voor
+deelnemers: `voornaam`, `tussenvoegsel`, `achternaam` en `email` (uniek
+zonder verschil in hoofdletters). Accounts van planners en beheerders
+veranderen niet. Ze loggen in met hun accountnaam en krijgen geen adres in
+deze tabel.
 
 ### 2. Een sleutel die de app maakt, geen wachtwoord
 
@@ -110,27 +126,32 @@ meer in de app staan. Zo kan een naam nooit leesbaar naar Gmail gaan.
 
 ### 5. Wat deelnemers zien
 
-Deelnemers zien de namen van collega's waar ze nu codenamen zien (ruilen, het
-rooster van anderen). Een e-mailadres ziet een deelnemer nooit, ook het eigen
-adres niet.
+Een e-mailadres ziet een deelnemer nooit, ook het eigen adres niet.
 
-## Versie 1: versleuteld naar de stroom (middelgroot)
+Of deelnemers de namen van collega's zien (bij ruilen en in het rooster van
+anderen), is nog open: je vraagt het eerst je collega's. Het raakt alleen de
+schermen voor deelnemers in versie 2, niet versie 1.
+
+Heeft één iemand een zwaarwegend belang, dan is het antwoord niet om alle
+namen te verbergen. Dan krijgt die persoon een vinkje "Naam afschermen voor
+collega's": andere deelnemers zien dan "een collega". De planner ziet de naam
+wel. Dat bouwen we alleen als iemand erom vraagt.
+
+## Versie 1: versleuteld naar de stroom, achterwacht (middelgroot)
 
 **De app**
 
-- Een versleutelfunctie voor de achterwacht en een kopie voor de AIOS
-  (`lib/stroomVersleuteling.ts`, `lib/aiosStroomVersleuteling.ts`), volgens
-  de regel "kopiëren, niet veranderen". AES-256-GCM, formaat zoals in de proef:
+- Een versleutelfunctie voor de achterwacht (`lib/stroomVersleuteling.ts`).
+  AES-256-GCM, formaat zoals in de proef:
   `{"formaat":"dienstrooster-versleuteld-1","iv":"…","gegevens":"…"}`.
-- Alle mail naar de stroom gaat door twee functies: `sendVerzendlijst`
-  (lib/verzendlijstMail.ts) en `verstuurAiosVerzendlijst` (lib/aiosMail.ts).
-  Daar komt de versleuteling, op één plek per dienst. In stand 2 heet de
-  bijlage `verzendlijst.versleuteld.json`, zodat de stroom aan de naam ziet
-  welke tak hij neemt.
-- Mailinstellingen (beheerder), per dienst: "Sleutel maken", "Sleutel tonen",
-  "Nieuwe sleutel" (met de waarschuwing dat de stroom tegelijk moet worden
-  bijgewerkt) en de stand. Elke actie komt in het logboek, de sleutel zelf
-  nooit.
+- Alle mail van de achterwacht naar de stroom gaat door één functie:
+  `sendVerzendlijst` (lib/verzendlijstMail.ts). Daar komt de versleuteling.
+  In stand 2 heet de bijlage `verzendlijst.versleuteld.json`, zodat de stroom
+  aan de naam ziet welke tak hij neemt.
+- Mailinstellingen (beheerder), voor de achterwacht: "Sleutel maken",
+  "Sleutel tonen", "Nieuwe sleutel" (met de waarschuwing dat de stroom
+  tegelijk moet worden bijgewerkt) en de stand. Elke actie komt in het
+  logboek, de sleutel zelf nooit.
 - Een knop "Proefbericht versturen": een versleutelde verzendlijst van een
   nieuwe soort `PROEF` aan het contactadres van de planner. Pas als die
   aankomt, kan de stand naar 2.
@@ -169,40 +190,46 @@ adres niet.
 - Het formaat van de app en dat van het script blijven gelijk (de
   contracttest hierboven). Mutatie: een ander formaatlabel in de app.
 
-## Versie 2: namen en e-mailadressen (groot)
+## Versie 2: namen en e-mailadressen, achterwacht (groot)
 
-Alleen voor een dienst in stand 2. Anders weigert de app met "Zet eerst
-versleuteld versturen aan".
+Alleen in stand 2. Anders weigert de app met "Zet eerst versleuteld
+versturen aan".
 
-**Gegevens:** `voornaam` en `email` in de tabel (schema, migratie, de seed met
-`LATER_COLUMNS`, schema-drift, een upgradetest). Een unieke index op het
-adres in kleine letters.
+**Gegevens:** `voornaam`, `tussenvoegsel`, `achternaam` en `email` in de tabel
+(schema, migratie, de seed met `LATER_COLUMNS`, schema-drift, een
+upgradetest). Een unieke index op het adres in kleine letters. Eén functie
+maakt de lijstnaam uit de drie delen. Een test houdt het veld `codenaam` gelijk
+aan wat die functie ervan maakt.
 
 **Overstappen met de bestaande Excel-lijst:** in Personeel beheren de knop
 "Adressenlijst inlezen". Die leest het Excel-bestand van de stroom
-(Codenaam, Voornaam, Tussenvoegsel en achternaam, E-mail) en toont eerst wat
-er gebeurt: "staf07 wordt Anna Voorbeeld". Daarbij staan de problemen:
+(Codenaam, Voornaam, Tussenvoegsel en achternaam, E-mail). De kolom
+"Tussenvoegsel en achternaam" splitst de app: de woorden vooraan met een
+kleine letter worden het tussenvoegsel ("van der Berg" wordt "van der" en
+"Berg"). Eerst toont de app wat er gebeurt: "staf07 wordt Vries, Anna de",
+met de splitsing erbij, zodat de planner een fout ziet voordat die wordt
+doorgevoerd. Daarbij staan de problemen:
 
 - codenamen in de lijst die de app niet kent;
 - deelnemers die niet in de lijst staan;
 - een adres dat twee keer voorkomt of geen geldig adres is;
-- twee mensen met dezelfde naam.
+- twee mensen met dezelfde lijstnaam.
 
 Pas als er geen problemen meer zijn, voert de planner het in één keer door
-(één transactie, in het logboek) en gaat de dienst naar stand 3. Daarna zijn
-de codenamen weg.
+(één transactie, in het logboek) en gaat de achterwacht naar stand 3. Daarna
+zijn de codenamen weg.
 
-**Personeel beheren:** Toevoegen en Wijzigen vragen naam, voornaam en
-e-mailadres. De val van nu verdwijnt: wie iemand toevoegt met een naam of
-adres dat al bestaat, krijgt de vraag "Er is al iemand met dit adres (in de
-pool tot 31-12-2026). Is dit dezelfde persoon?" in plaats van dat de app
-stilletjes de oude persoon met diens saldo hergebruikt.
+**Personeel beheren:** Toevoegen en Wijzigen vragen voornaam, tussenvoegsel,
+achternaam en e-mailadres. De val van nu verdwijnt: wie iemand toevoegt met
+een naam of adres dat al bestaat, krijgt de vraag "Er is al iemand met dit
+adres (in de pool tot 31-12-2026). Is dit dezelfde persoon?" in plaats van dat
+de app stilletjes de oude persoon met diens saldo hergebruikt.
 
 **Mail in formaat 2:** de app vult de namen zelf in de teksten in (geen
 `{[…]}` meer). Elk bericht krijgt `aan` en `cc` met naam en adres. De
 adressen van de planner en het roosterbureau komen uit Mailinstellingen (het
-adres van het roosterbureau wordt een nieuwe instelling per dienst). De
-stroom verstuurt alleen nog: voor elk bericht naar de adressen in `aan`.
+adres van het roosterbureau wordt een nieuwe instelling). De stroom verstuurt
+alleen nog: voor elk bericht naar de adressen in `aan`.
 
 **Link kwijt:** de app zoekt het adres zelf op en stuurt één bericht, alleen
 aan die persoon. Een onbekend adres geeft geen bericht, met dezelfde melding
@@ -212,20 +239,25 @@ vervalt.
 **Tests en mutaties**
 
 - Geen enkele route voor deelnemers geeft een e-mailadres terug: een
-  sweeptest over app/api/person en app/api/aios/deelnemer met herkenbare
-  testadressen. Mutatie: het adres in een select.
-- De planner van de andere dienst ziet geen namen of adressen van deze dienst
-  (de bestaande scheidingstests uitgebreid met het adres).
-- Een dienst kan niet naar stand 3 zolang een actieve deelnemer geen adres
-  heeft. Toevoegen zonder adres kan niet in stand 3.
+  sweeptest over app/api/person met herkenbare testadressen. Mutatie: het
+  adres in een select.
+- De planner van de AIOS ziet geen namen of adressen van de achterwacht (de
+  bestaande scheidingstests uitgebreid met het adres).
+- De achterwacht kan niet naar stand 3 zolang een actieve deelnemer geen
+  adres heeft. Toevoegen zonder adres kan niet in stand 3.
 - Link kwijt: een bekend adres geeft precies één bericht aan die persoon, een
   onbekend adres geen bericht en hetzelfde antwoord.
 - Het inlezen: elk probleem uit de lijst hierboven houdt het doorvoeren tegen.
 
-Wat in schermen van de AIOS verandert, gebeurt in de eigen bestanden van de
-AIOS (components/Aios*, lib/aios*, app/api/aios).
+## Versie 3: de AIOS (middelgroot)
 
-## Versie 3: opruimen (klein)
+Als de achterwacht één periode goed in stand 3 heeft gedraaid: hetzelfde voor
+de AIOS, in de eigen bestanden van de AIOS (lib/aios*, components/Aios*,
+app/api/aios), volgens de regel "kopiëren, niet veranderen". Een eigen
+sleutel, een eigen stroom, dezelfde drie standen. De sweeptest voor
+e-mailadressen gaat dan ook over app/api/aios/deelnemer.
+
+## Versie 4: opruimen (klein)
 
 Als beide diensten in stand 3 staan en er één periode goed doorheen is:
 
@@ -254,18 +286,10 @@ Als beide diensten in stand 3 staan en er één periode goed doorheen is:
 
 ## Open vragen
 
-1. **FG:** akkoord? Is een DPIA nodig? Hoe lang blijft een adres staan na
-   vertrek? Voorstel: de app wist het adres twaalf maanden na het einde van
-   het laatste lidmaatschap. De naam blijft, voor de geschiedenis van de
-   feestdagdiensten.
-2. **Deelnemers zien de namen van collega's** bij ruilen en in het rooster.
-   Advies: ja. Op het geprinte rooster staan ze ook.
-3. **Tweestapsverificatie voor planner en beheerder terug?** Die is in
-   0.805.0 op jouw verzoek weggehaald. Met namen en adressen in de app levert
-   een gestolen plannerwachtwoord een adressenlijst van 40 collega's op,
-   bruikbaar voor phishing. Advies: in elk geval voor de beheerder.
-4. **Welke dienst eerst?** Advies: de dienst waarvan jij de stroom zelf
-   beheert, de andere een periode later.
-5. **Volgorde in lijsten:** gesorteerd op de naam zoals die er staat (dus op
-   voornaam) kost niets. Sorteren op achternaam vraagt een aparte kolom en
-   een aanpassing van elke lijst.
+1. **Bewaartermijn:** hoe lang blijft een adres staan na vertrek? Voorstel:
+   de app wist het adres twaalf maanden na het einde van het laatste
+   lidmaatschap. De naam blijft, voor de geschiedenis van de
+   feestdagdiensten. Hoort in de uitleg voor het kwaliteitssysteem.
+2. **Namen van collega's voor deelnemers:** wacht op je collega's (keuze 5).
+   Nodig vóór versie 2.
+3. **De lijstnaam "Vries, Anna de":** bevestigen dat lijsten er zo uitzien.
