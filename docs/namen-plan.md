@@ -13,7 +13,7 @@ leest steeds over van de ene naar de andere ("is staf07 echt Anna?").
 
 Het doel:
 
-- de planner ziet echte namen ("Anna de Vries"), gesorteerd op achternaam;
+- de planner ziet echte namen ("Anna de Vries"), gesorteerd op voornaam;
 - de app kent de e-mailadressen, dus de Excel-lijst van de stroom vervalt;
 - Gmail ziet geen namen, geen adressen en geen persoonlijke links.
 
@@ -27,8 +27,10 @@ Het doel:
   want dat is precies het deel waar een buitenstaander (Google) bij komt.
 - **Tweestapsverificatie:** nog niet. Gevolg: de adressenlijst in de app is
   zo veilig als de wachtwoorden van planners en beheerders. Kies die lang.
-- **Namen:** in de gewone volgorde ("Anna de Vries"), gesorteerd op
-  achternaam.
+- **Namen:** in de gewone volgorde ("Anna de Vries"), gesorteerd op voornaam.
+  Dat kost niets: de lijsten sorteren al op het naamveld. Sorteren op
+  achternaam zou een aparte sorteersleutel en een aanpassing van ongeveer 34
+  lijsten vragen.
 - **Overstappen:** met de hand, geen inlezen van de Excel-lijst.
 - **Achterwacht en AIOS tegelijk:** elke versie bouwt beide diensten. Het
   overstappen gebeurt wel per dienst (keuze 4), zodat het niet op dezelfde dag
@@ -63,24 +65,12 @@ Elk scherm toont nu de codenaam: 35 schermonderdelen en 71 bestanden in
 plekken herschrijven. Voor de AIOS nog een keer (de kopieën). Dat is veel
 werk met veel kans op een plek die vergeten wordt.
 
-In plaats daarvan krijgt een deelnemer drie velden: voornaam, tussenvoegsel en
-achternaam. De app maakt daar "Anna de Vries" van en zet dat in het veld dat in
-de code `codenaam` heet. In het scherm heet het "Naam". Zo toont elk scherm
-meteen de echte naam.
-
-**Sorteren op achternaam** komt er apart bij. De app maakt uit dezelfde drie
-velden een sorteersleutel (`sorteernaam`, bijvoorbeeld "vries anna de": de
-achternaam eerst, het tussenvoegsel achteraan, kleine letters, zonder
-accenten). De Vries staat dan bij de V, zoals in Nederland gebruikelijk is.
-Elke lijst van deelnemers sorteert nu op het naamveld: ongeveer 25
-databasevragen en 9 sorteringen in de schermen, in beide diensten. Die gaan
-allemaal over op de sorteersleutel. Een sweeptest faalt als een lijst van
-deelnemers weer op het naamveld sorteert. Lijsten van planner- en
-beheerdersaccounts (inloggen) blijven zoals ze zijn.
-
-Een gevolg om te weten: een lijst die op achternaam staat maar met de voornaam
-vooraan, ziet er op het eerste gezicht niet gesorteerd uit ("Bert Bakker",
-"Kees van Dam", "Anna de Vries"). Outlook doet het net zo.
+In plaats daarvan krijgt een deelnemer twee naamvelden, zoals in de
+Excel-lijst: "Voornaam" en "Tussenvoegsel en achternaam". De app maakt daar
+"Anna de Vries" van en zet dat in het veld dat in de code `codenaam` heet. In
+het scherm heet het "Naam". Zo toont elk scherm meteen de echte naam. Elke
+lijst sorteert dan op voornaam, omdat de lijsten nu al op dat veld sorteren.
+De voornaam staat ook apart voor "Beste Anna" in de mails.
 
 De naam blijft uniek (zonder verschil in hoofdletters). Twee keer "Anna de
 Vries" kan dus niet. Dan zet de planner bij één van beiden een voorletter
@@ -92,11 +82,11 @@ langer dan staf07. De grens van 40 tekens gaat omhoog. De demodata krijgen
 lange namen, zodat de schermcontroles (ui-check, Playwright) op 375 pixels
 breed laten zien waar een naam niet past.
 
-Er komen vijf kolommen bij in `dienstrooster_person`: `voornaam`,
-`tussenvoegsel`, `achternaam`, `email` (uniek zonder verschil in
-hoofdletters) en `sorteernaam`. De eerste vier alleen voor deelnemers. Voor
-accounts van planners en beheerders is de sorteernaam de accountnaam in kleine
-letters. Ze loggen in zoals nu en krijgen geen adres in deze tabel.
+Er komen drie kolommen bij in `dienstrooster_person`, alleen gevuld voor
+deelnemers: `voornaam`, `achternaam` (met het tussenvoegsel ervoor, zoals in
+de Excel-lijst) en `email` (uniek zonder verschil in hoofdletters). Accounts
+van planners en beheerders veranderen niet. Ze loggen in zoals nu en krijgen
+geen adres in deze tabel.
 
 ### 2. Een sleutel die de app maakt, geen wachtwoord
 
@@ -214,15 +204,13 @@ Voor beide diensten, elk in de eigen bestanden.
 
 Voor beide diensten, elk in de eigen bestanden.
 
-**Gegevens:** de vijf kolommen uit keuze 1 (schema, migratie, de seed met
-`LATER_COLUMNS`, schema-drift, een upgradetest). De migratie vult de
-sorteernaam van iedereen met de huidige codenaam in kleine letters, zodat
-lijsten tot het overstappen sorteren zoals nu. Eén functie maakt de naam en de
-sorteernaam uit de drie delen. Een test houdt beide gelijk aan wat die
-functie ervan maakt.
+**Gegevens:** de drie kolommen uit keuze 1 (schema, migratie, de seed met
+`LATER_COLUMNS`, schema-drift, een upgradetest). Eén functie maakt de naam uit
+voornaam en achternaam. Een test houdt het naamveld in stand 3 gelijk aan wat
+die functie ervan maakt.
 
 **Overstappen met de hand:** in Personeel beheren vult de planner per persoon
-voornaam, tussenvoegsel, achternaam en e-mailadres in. Dat kan in stand 1 en
+de voornaam, het tussenvoegsel met de achternaam en het e-mailadres in. Dat kan in stand 1 en
 2, in je eigen tempo. Het naamveld blijft dan nog staf07, zodat de stroom met
 de Excel-lijst gewoon blijft werken. Boven de lijst staat hoeveel er klaar is
 ("32 van 38 ingevuld").
@@ -239,8 +227,8 @@ adres is precies het soort fout dat we weg willen hebben. De app weigert een
 ongeldig adres en een adres dat al bij een ander staat. Een adres dat geldig
 is maar van iemand anders, ziet alleen jij.
 
-**Personeel beheren in stand 3:** Toevoegen en Wijzigen vragen voornaam,
-tussenvoegsel, achternaam en e-mailadres. De val van nu verdwijnt: wie iemand
+**Personeel beheren in stand 3:** Toevoegen en Wijzigen vragen de voornaam,
+het tussenvoegsel met de achternaam en het e-mailadres. De val van nu verdwijnt: wie iemand
 toevoegt met een naam of adres dat al bestaat, krijgt de vraag "Er is al
 iemand met dit adres (in de pool tot 31-12-2026). Is dit dezelfde persoon?"
 in plaats van dat de app stilletjes de oude persoon met diens saldo
@@ -265,8 +253,6 @@ app/api/aios/link-aanvragen).
   testadressen. Mutatie: het adres in een select.
 - De planner van de ene dienst ziet geen namen of adressen van de andere (de
   bestaande scheidingstests uitgebreid met het adres).
-- Geen lijst van deelnemers sorteert op het naamveld (sweeptest). Mutatie:
-  één lijst terug op het naamveld.
 - Een dienst kan niet naar stand 3 zolang een actieve deelnemer geen naam of
   adres heeft. Toevoegen zonder adres kan niet in stand 3.
 - Overstappen verandert niets aan de stroom zolang de dienst niet in stand 3
