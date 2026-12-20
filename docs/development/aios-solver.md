@@ -408,6 +408,25 @@ leave them out, and test_hulp.los_op does so unless a test passes
 endpoint calls `los_op` with the request alone: the app's request always has
 them (test_grenzen.py, with a mutation on the default).
 
+What an empty dienst does to the saldo (measured in December 2026, kept as
+it is: the user's choice, option A). The shares (`aandeel`) are of every
+dienst of the quarter, also those that stay empty: the zo t/m di nights no
+part-timer is left for, and what the limits leave. lib/aiosSaldo.ts takes the
+saldo as the stored share (aios_doel) minus what was done. So the saldi of all
+AIOS together grow each quarter by exactly the number of empty diensten (in
+nights, in points, in feestdagen) and never drop: the shares add up to the
+diensten plus the saldi carried in, what is done to the diensten minus the
+empty ones. With 20 AIOS over three quarters in a row (90 s, two workers, no
+marks): 10 part-timers left 9, 3 and 0 nights empty and the nights saldo
+stopped at 12 in total, as the saldo raises the part-timers' `max_nachten`
+and they take the empty blocks; 5 part-timers left 24, 24 and 15 empty and it
+grew to 24, 48 and 63, the highest fulltimer at 8.4 nights. Nor does it help
+whoever got the fewest nights while nights stay empty: everyone is under their
+share, so the linear |count - share| does not care who gets them (one fulltimer
+had 0 nights, then 1, while their saldo rose to 8.4). Option B, the saldo over
+the diensten that were filled, stops the growth but loses the filling of the
+empty blocks seen with 10 part-timers; it waits in docs/todo.md.
+
 test_grenzen.py: 20 AIOS of whom one at 0,8 fte (the audit's case) gets at
 most four nights and the zo t/m di nights stay empty with their reasons;
 two AIOS in four weeks stay at 5 points each with PLAFOND on the rest;

@@ -394,6 +394,23 @@ met de compensatiedagen; de app kent de uren overdag niet (F9).
   zoals bij de achterwacht (H4, H5, G13). Het doel telt alleen de dagen waarop
   iemand diensten kan doen, zodat wie niet dienstklaar was dat later niet
   hoeft in te halen.
+  Het eerlijke deel telt wel alle diensten van het kwartaal, ook de diensten
+  die leeg blijven: de nachtblokken zondag tot en met dinsdag die geen
+  parttimer meer kan doen en wat door de grenzen van 2.24.0 leeg blijft. Een
+  lege dienst wordt zo een saldo dat niemand kan inhalen. Opgeteld over alle
+  AIOS groeit het saldo elk kwartaal met het aantal lege diensten, en het
+  daalt nooit, want elke dienst is er maar één keer. Gemeten in december 2026
+  (20 AIOS, drie kwartalen achter elkaar, het saldo doorgeschoven): bij 10
+  parttimers bleven 9, 3 en 0 nachten leeg en stopte het nachtsaldo opgeteld
+  op 12. Het saldo verhoogt de grens van de parttimers, zodat de lege nachten
+  vanzelf gevuld raken. Bij 5 parttimers bleven 24, 24 en 15 nachten leeg en
+  liep het op tot 24, 48 en 63, de hoogste fulltimer 8,4 nachtdiensten extra.
+  Het helpt dan ook niet wie de minste nachten kreeg: zolang er nachten leeg
+  blijven, zit iedereen onder het eerlijke deel en maakt het de solver niet
+  uit wie de nachten krijgt. De keuze van de gebruiker in december 2026 (optie
+  A): zo laten, omdat er genoeg parttimers zijn. Na het eerste echte kwartaal
+  met deze grenzen kijken of het aantal lege nachten daalt. Zo niet, dan staat
+  het rekenen over de gevulde diensten in docs/todo.md.
 - Avonden, nachten en dagdiensten in het weekend en op feestdagen worden elk
   apart eerlijk naar fte verdeeld, met een streefbereik per soort (H1). Nachten
   zijn het zwaarst en wegen het meest (H2). Voor wie inwerkt, telt het

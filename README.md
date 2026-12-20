@@ -347,7 +347,8 @@ houdt avond- en nachtblokken waar mogelijk heel en bewaakt rust en
 compensatiedagen, ook over de grens van een kwartaal. De planner kiest
 vooraf wat er gebeurt met blokken rond feestdagen. De solver zoekt standaard
 10 minuten en hoogstens een uur. Het dienstpercentage per AIOS hoort onder de
-25% te blijven.
+25% te blijven. Sinds 2.24.0 geeft de solver niemand meer dan 25% en niemand
+meer nachten dan eerlijk. Wat daardoor niet gevuld kan worden, blijft leeg.
 
 De harde regels van de AIOS staan op drie plekken die gelijk moeten blijven:
 de solver (`aios-solver/model.py`), zijn onafhankelijke controle
@@ -654,6 +655,10 @@ achterwacht. Alle onderdelen staan eerst dicht. Klik op een titel om het
 te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
+
+**Vanaf versie 2.25.0** kan *Link kwijt?* hoogstens 100 keer in 24 uur voor de hele app, gerekend vanaf de eerste aanvraag. Daarboven krijgt iedereen de melding dat het te vaak is geprobeerd, tot die 24 uur om zijn. Een herstart van de app begint opnieuw te tellen. Dat geldt ook voor de beheerder die via *Link kwijt?* een nieuw wachtwoord aanvraagt. Zo kan niemand met een stroom aanvragen het Gmail-account aan zijn daglimiet brengen, waardoor ook uitnodigingen en herinneringen niet meer zouden gaan. Een persoonlijke link die werkt, opent nu altijd. Alleen na 30 verkeerde of ingetrokken links in een kwartier weigert de app de volgende verkeerde link. Eerder sloot dertig keer een verkeerde link de hele afdeling een kwartier buiten, omdat het ziekenhuis voor de app één adres is.
+
+**Vanaf versie 2.24.0** geeft de solver van de AIOS niemand meer dan 25% en niemand meer nachten dan eerlijk, de bovenkant van het eerlijke bereik in *Dienstdoende*. Wat vooraf is ingevuld, blijft staan, ook als het daarboven komt. Met de hand en bij een ruil blijft 25% een waarschuwing. Zijn er weinig AIOS met minder dan 0,9 fte, dan blijven nachten van zondag tot en met dinsdag leeg. De uitleg bij een lege dienst noemt dan *al op het plafond van 25%* of *al het eerlijke aantal nachten*. De waarschuwing vóór het maken zegt ongeveer hoeveel nachtblokken leeg blijven. Een lege dienst telt in het eerlijke deel mee. Na het kwartaal staat hij daarom bij de AIOS als saldo, bijvoorbeeld *1 nachtdienst extra*, ook al kon niemand hem doen. Bij genoeg parttimers vullen die nachten zich in de kwartalen erna. Bij weinig parttimers groeit het saldo elk kwartaal (`docs/aios-rooster.md`, *Eerlijkheid*).
 
 **Vanaf versie 2.23.0** controleert de app bij de AIOS de einddatums. Bij *Periode openen* en bij *Rooster maken* staat wie volgens de app vóór het einde van het volgende kwartaal stopt, met de datum en het saldo dat die AIOS nog heeft. De knop werkt pas als je het vinkje *Ik heb deze einddatums gecontroleerd* zet. Klopt een datum niet, pas dan *Geldig tot* aan bij *Personeel beheren*. Wat iemand niet inhaalt voor die datum, vervalt. De app noemt ook wie geen einddatum heeft (31-12-2099). Dat is alleen een waarschuwing. Het saldo wordt niet over de resterende kwartalen verdeeld: de solver vraagt elk kwartaal al het hele saldo, en verdelen zou van wie snel stopt juist minder vragen.
 

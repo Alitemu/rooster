@@ -276,7 +276,12 @@ overslaan:
 - [ ] **E4.** Rooster maken met de AIOS-solver. Hebben te weinig AIOS parttimedagen
   opgegeven, dan staat er vóór het maken een gele waarschuwing over de nachtblokken
   van zondag tot en met dinsdag. Geen lege diensten die er niet
-  hoeven te zijn, en de uitleg bij lege diensten klopt.
+  hoeven te zijn, en de uitleg bij lege diensten klopt. Bij weinig AIOS in
+  deeltijd blijven nachten leeg. Dat is de bedoeling: sinds 2.24.0 krijgt
+  niemand meer dan 25% of meer nachten dan eerlijk. De uitleg noemt dan
+  *al op het plafond van 25%* of *al het eerlijke aantal nachten*. Geen
+  AIOS staat boven 25% in *Dienstpercentage en saldo*, behalve door wat je
+  vooraf hebt ingevuld.
 - [ ] **E4a.** Open bij *Dienstrooster* het tabblad *Dienstdoende*. Je ziet: onder
   elke balk het eerlijke aantal tussen blokhaken ("[7 of 8]"). Bij alle soorten
   behalve feestdagen een gestippeld vak over de balk. Wie op de onder- of
