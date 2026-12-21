@@ -302,8 +302,15 @@ for every participant and costs a Gmail send. Since 2.25.0 (the security audit) 
 (lib/rateLimit.ts LINK_AANVRAAG_PER_DAG, app/api/linkAanvraagDaglimiet.test.ts):
 the one Gmail account has a daily limit of about 500 that the invitations,
 reminders and the backup need too, and a few addresses at 3 an hour could use
-it up. The form asks both routes, so 100 is some 50 requests. The address is never
-stored or logged.
+it up. The form asks both routes, so 100 is some 50 requests. The beheerder's
+password reset (the Gmail address of Mailinstellingen) counts per caller but not
+in those totals: since 2.25.2 (the audit of 2.2.0) it has 10 a day of its own
+(HERSTEL_AANVRAAG_PER_DAG), and past them it answers the same and sends nothing.
+Sharing the totals let anyone who filled them lock the beheerder out of the one
+way back in. The price: while the totals are full, that address is answered and
+the others get 429, which tells a prober the Gmail address; that address is no
+secret worth a locked out beheerder (lib/wachtwoordHerstel.test.ts). The address
+is never stored or logged.
 
 The page says the mail can take up to a quarter of an hour, before and after
 asking, and to ask once (issue #1, 0.905.0): the operator's flow triggers on a

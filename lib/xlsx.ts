@@ -26,7 +26,8 @@ const MAX_COLUMNS = 16384;
 // A worksheet is read into memory as rows of text cells. A row with one cell in
 // the last column is padded to 16384 cells, so 343 000 such rows (59 kB zipped)
 // used to exhaust the heap and take the whole app down. The planner's own files
-// have a few hundred rows of a few dozen columns.
+// have a few hundred rows of a few dozen columns. Only a cell with text is
+// padded out to: empty cells take no room, so an empty row costs nothing.
 const MAX_ROWS = 20_000;
 const MAX_CELL_SLOTS = 1_000_000;
 
@@ -222,10 +223,13 @@ export function readFirstSheetMetRegels(buf: Buffer): { rijen: string[][]; regel
     const regel = Number.isInteger(opgegeven) && opgegeven >= teller ? opgegeven : teller;
     teller = regel;
     const cells: string[] = [];
+    // Where a cell without a reference goes: after the one before it, empty or not.
+    let volgende = 0;
     for (const c of elements(row.body ?? '', 'c')) {
       const tag = ` ${c.attrs}`;
       const ref = attr(tag, 'r');
-      const col = ref ? columnIndex(ref) : cells.length;
+      const col = ref ? columnIndex(ref) : volgende;
+      volgende = col + 1;
       if (col >= MAX_COLUMNS) throw new XlsxError('Het Excel-bestand heeft een cel buiten het werkblad.');
       const body = c.body ?? '';
       const type = attr(tag, 't');
@@ -235,8 +239,13 @@ export function readFirstSheetMetRegels(buf: Buffer): { rijen: string[][]; regel
       else if (type === 'inlineStr') text = itemText(body);
       else if (type === 'b') text = v === '1' ? 'WAAR' : 'ONWAAR';
       else if (v !== undefined) text = decodeXml(v);
+      const waarde = text.trim();
+      // An empty cell is not padded out to its column: a row that is empty but for one empty cell in
+      // XFD used to become 16384 slots, and an empty row is left out without being counted, so a
+      // 60 kB file of such rows held the app up for a minute and a half (2.25.2).
+      if (waarde === '') continue;
       while (cells.length < col) cells.push('');
-      cells[col] = text.trim();
+      cells[col] = waarde;
     }
     if (cells.some((cell) => cell !== '')) {
       celPlaatsen += cells.length;

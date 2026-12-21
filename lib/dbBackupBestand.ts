@@ -34,8 +34,13 @@ const SCRYPT = { N: 1 << 15, r: 8, p: 1 };
 const SCRYPT_N_MAX = 1 << 16;
 const SCRYPT_R_MAX = 8;
 
-/** A database larger than this after decompressing is not ours (a zip bomb, or something else entirely). */
-const MAX_DATABASE_BYTES = 1024 * 1024 * 1024;
+/**
+ * A database larger than this after decompressing is not ours (a zip bomb, or something else entirely).
+ * A ward's database is a few MB. It was 1 GB until 2.25.2 (the audit of 2.2.0): the whole web container,
+ * which unpacking it kills instead of refusing it.
+ */
+export const MAX_DATABASE_BYTES = 256 * 1024 * 1024;
+const TE_GROOT = 'Uitgepakt is dit bestand groter dan 256 MB. Zo groot wordt een back-up van Dienstrooster niet.';
 
 export const MIN_WACHTWOORD_LENGTE = 12;
 
@@ -128,7 +133,8 @@ export function openBackupBestand(bestand: Buffer, wachtwoord: string): { kop: B
   }
   try {
     return { kop, database: zlib.gunzipSync(gzip, { maxOutputLength: MAX_DATABASE_BYTES }) };
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') throw new BackupBestandFout(TE_GROOT);
     throw new BackupBestandFout('Het back-upbestand is beschadigd.');
   }
 }

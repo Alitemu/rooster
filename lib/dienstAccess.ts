@@ -71,14 +71,17 @@ export function staffMayAccessPeriod(auth: AuthContext, periodId: string): boole
  * and the pool or the period (through its pool) it hangs on. A membership
  * is the usual sign, but the rest stays after the last membership is
  * removed (a link, a mark, a dienst, a hand-in, a swap, a balance, an AIOS
- * wish ...), and that is what keeps them in their dienst.
+ * wish ...), and that is what keeps them in their dienst. Every table that
+ * ties a person to a period or a pool is here or the sweep in
+ * app/api/dienstSeparationAudit.test.ts says why not (2.25.2, the audit of
+ * 2.2.0: a factor, an edit, a mail log and a filled in beforehand were missing).
  */
-const PERSON_IN_POOL: Array<{ from: string; person: string; pool: string }> = [
+export const PERSON_IN_POOL: Array<{ from: string; person: string; pool: string }> = [
   { from: 'dienstrooster_pool_membership', person: 'person_id', pool: 'pool_id' },
   { from: 'dienstrooster_ledger_entry', person: 'person_id', pool: 'pool_id' },
   { from: 'dienstrooster_aios_beginstand', person: 'person_id', pool: 'pool_id' },
 ];
-const PERSON_IN_PERIOD: Array<{ from: string; person: string; period: string }> = [
+export const PERSON_IN_PERIOD: Array<{ from: string; person: string; period: string }> = [
   { from: 'dienstrooster_person_access_link', person: 'person_id', period: 'geldt_voor_periode_id' },
   { from: 'dienstrooster_availability JOIN dienstrooster_shift_slot s ON s.id = x.slot_id', person: 'person_id', period: 's.period_id' },
   { from: 'dienstrooster_assignment', person: 'person_id', period: 'schedule_version_id' },
@@ -93,6 +96,11 @@ const PERSON_IN_PERIOD: Array<{ from: string; person: string; period: string }> 
   { from: 'dienstrooster_aios_doel', person: 'person_id', period: 'period_id' },
   { from: 'dienstrooster_aios_ruil', person: 'aanvrager_id', period: 'period_id' },
   { from: 'dienstrooster_aios_ruil', person: 'respondent_id', period: 'period_id' },
+  { from: 'dienstrooster_period_factor', person: 'person_id', period: 'period_id' },
+  { from: 'dienstrooster_assignment_edit', person: 'person_id', period: 'periode_id' },
+  { from: 'dienstrooster_assignment_edit', person: 'oorspronkelijke_person_id', period: 'periode_id' },
+  { from: 'dienstrooster_notification_log', person: 'person_id', period: 'period_id' },
+  { from: 'dienstrooster_vooraf', person: 'person_id', period: 'period_id' },
 ];
 
 const DIENSTEN_VAN_SQL = [

@@ -55,13 +55,6 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 export const DUMMY_PASSWORD_HASH = bcrypt.hashSync('dummy-password-for-timing-safety', 12);
 
 /**
- * Constant-time comparison to prevent timing attacks
- */
-export function secureCompare(a: string, b: string): boolean {
-  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-}
-
-/**
  * Check if a token is valid (hasn't been revoked)
  * Returns true if tokenRetractedOn is null
  */

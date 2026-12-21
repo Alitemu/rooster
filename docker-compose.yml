@@ -237,7 +237,9 @@ services:
       # data/backups/preferences/) show up as ordinary files/folders in
       # whatever file manager already browses this host (e.g. Synology's
       # File Station), instead of living inside Docker's own hidden
-      # volume storage. Override DATA_DIR in .env to point elsewhere - but
+      # volume storage. Since 2.25.2 docker-entrypoint.sh closes it to every
+      # account but the app's (chmod 700): browsing it takes root (sudo),
+      # which a NAS file manager's user is not. Override DATA_DIR in .env to point elsewhere - but
       # a custom path must already exist as a real folder before the first
       # `docker compose up` (unlike the default ./data, which ships
       # pre-created via the git-tracked data/.gitkeep), since a bind mount

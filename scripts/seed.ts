@@ -51,10 +51,14 @@ async function resolvePlannerPassword(): Promise<{ hash: string; usedOverride: b
 
   const errors = validatePasswordStrength(override);
   if (errors.length > 0) {
-    console.warn(
-      `SEED_PLANNER_PASSWORD voldoet niet aan de eisen (${errors.join(', ')}) - standaardwachtwoord gebruikt.`
+    // No account with the public seed password instead (2.25.2): whoever set this believes the account
+    // opens with theirs, and the one warning about the other is easy to miss in the log. Nothing is
+    // created, so the database stays without an account and the next start, with a valid one, makes it.
+    // This only runs on a database without staff accounts: an existing installation never gets here.
+    throw new Error(
+      `SEED_PLANNER_PASSWORD voldoet niet aan de eisen (${errors.join(', ')}). Er is geen account aangemaakt. ` +
+        'Pas het wachtwoord in .env aan en voer docker compose up -d uit.'
     );
-    return { hash: await hashPassword(DEFAULT_TEST_PASSWORD), usedOverride: false };
   }
 
   return { hash: await hashPassword(override), usedOverride: true };

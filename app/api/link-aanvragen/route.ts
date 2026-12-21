@@ -17,12 +17,24 @@
  * issues a fresh link for every participant (see lib/linkAanvraag.ts) and
  * costs one mail from the planner's Gmail account, whose daily limit is
  * shared with invitations and reminders. A real participant asks once.
+ * The beheerder's reset counts per caller too, but not in the totals: it
+ * has a day's count of its own (HERSTEL_AANVRAAG_PER_DAG, 2.25.2), so
+ * requests for other addresses can't use up the way back in. While the
+ * totals are full that address is answered and the others are not; that
+ * the Gmail account is the one is no secret worth a locked out beheerder.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJsonBody, internalErrorResponse } from '@/lib/api-errors';
-import { checkRateLimit, getClientIp, LINK_AANVRAAG_PER_DAG, rateLimitedResponseBody, recordAttempt } from '@/lib/rateLimit';
+import {
+  checkRateLimit,
+  getClientIp,
+  HERSTEL_AANVRAAG_PER_DAG,
+  LINK_AANVRAAG_PER_DAG,
+  rateLimitedResponseBody,
+  recordAttempt,
+} from '@/lib/rateLimit';
 import { buildVerzendlijst } from '@/lib/verzendlijst';
 import { sendVerzendlijst, verzendlijstMailConfigured } from '@/lib/verzendlijstMail';
 import { linkAanvraagKandidaten } from '@/lib/linkAanvraag';
@@ -44,13 +56,21 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const parsed = bodySchema.safeParse(await parseJsonBody(req));
     if (!parsed.success) return fail(400, 'VALIDATION_ERROR', 'Vul een geldig e-mailadres in.');
 
+    // The Gmail account of Mailinstellingen is nobody's participant address:
+    // it starts a password reset for the beheerder instead, answered the same
+    // (lib/wachtwoordHerstel.ts). The form also asks the AIOS's route, which
+    // does not know this address.
+    const herstel = isHerstelAdres(parsed.data.email);
     const callerKey = `link-aanvraag:${getClientIp(req)}`;
     const totalKey = 'link-aanvraag:alle';
-    for (const [key, max] of [
-      [callerKey, MAX_PER_CALLER],
-      [totalKey, MAX_TOTAL],
-      [LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.max],
-    ] as const) {
+    const limits: ReadonlyArray<readonly [string, number]> = herstel
+      ? [[callerKey, MAX_PER_CALLER]]
+      : [
+          [callerKey, MAX_PER_CALLER],
+          [totalKey, MAX_TOTAL],
+          [LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.max],
+        ];
+    for (const [key, max] of limits) {
       const limit = checkRateLimit(key, max);
       if (!limit.allowed) return NextResponse.json(rateLimitedResponseBody(limit.retryAfterSeconds), { status: 429 });
     }
@@ -60,17 +80,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     recordAttempt(callerKey, CALLER_WINDOW_MS);
-    recordAttempt(totalKey);
-    recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
-
-    // The Gmail account of Mailinstellingen is nobody's participant address:
-    // it starts a password reset for the beheerder instead, answered the same
-    // (lib/wachtwoordHerstel.ts). The form also asks the AIOS's route, which
-    // does not know this address.
-    if (isHerstelAdres(parsed.data.email)) {
-      await stuurHerstelMail();
+    if (herstel) {
+      // Its own day's count: past it nothing goes out and the answer stays the same.
+      if (checkRateLimit(HERSTEL_AANVRAAG_PER_DAG.key, HERSTEL_AANVRAAG_PER_DAG.max).allowed) {
+        recordAttempt(HERSTEL_AANVRAAG_PER_DAG.key, HERSTEL_AANVRAAG_PER_DAG.windowMs);
+        await stuurHerstelMail();
+      }
       return NextResponse.json({ success: true });
     }
+    recordAttempt(totalKey);
+    recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
 
     const now = new Date();
     const { periode, kandidaten } = linkAanvraagKandidaten(now);

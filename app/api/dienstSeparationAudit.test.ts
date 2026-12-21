@@ -23,7 +23,7 @@ import { GET as verzendlijstStatus } from './exports/verzendlijst-status/route';
 import { GET as aiosMailInstellingen } from './aios/mail-instellingen/route';
 import { GET as generatedDays } from './person/[id]/parttime-patterns/generated-days/route';
 import { GET as absences } from './person/[id]/absences/route';
-import { dienstenVan, personHasOtherDienst, staffMayAccessPerson } from '@/lib/dienstAccess';
+import { dienstenVan, PERSON_IN_PERIOD, PERSON_IN_POOL, personHasOtherDienst, staffMayAccessPerson } from '@/lib/dienstAccess';
 import { isAiosPerson } from '@/lib/aiosPeriod';
 import { reminderMoment, runAutoReminders } from '@/lib/autoReminders';
 import { linkAanvraagKandidaten } from '@/lib/linkAanvraag';
@@ -139,6 +139,62 @@ describe('a person is of the dienst they have anything in', () => {
       expect([...dienstenVan(iemand)], tabel).toEqual(['AIOS']);
       expect(isAiosPerson(iemand), tabel).toBe(true);
     }
+  });
+
+  it('counts a factor, a shift filled in beforehand, an edit of the roster and a mail log of theirs (2.25.2)', () => {
+    for (const [naam, rij] of [
+      ['factor', (p: string) => insert('dienstrooster_period_factor', { period_id: staf.period, person_id: p, factor: 0.5 })],
+      ['vooraf', (p: string) =>
+        db
+          .prepare(`INSERT INTO dienstrooster_vooraf (period_id, slot_id, person_id, bron, vastgelegd_op) VALUES (?, ?, ?, 'MANUAL', ?)`)
+          .run(staf.period, staf.slot, p, now)],
+      ['maillog', (p: string) => insert('dienstrooster_notification_log', { person_id: p, period_id: staf.period, type: 'PERIOD_OPENED', opgesteld_op: now })],
+      ['nieuw', (p: string) => insert('dienstrooster_assignment_edit', {
+        toewijzing_id: staf.assignment, periode_id: staf.period, person_id: p, slot_id: staf.slot, edit_type: 'HANDMATIG_TOEWIJZEN',
+        bewerkt_door_person_id: staf.planner, aangemaakt_op: now,
+      })],
+      ['oorspronkelijk', (p: string) => insert('dienstrooster_assignment_edit', {
+        toewijzing_id: staf.assignment, periode_id: staf.period, person_id: staf.y, oorspronkelijke_person_id: p, slot_id: staf.slot,
+        edit_type: 'HANDMATIG_TOEWIJZEN', bewerkt_door_person_id: staf.planner, aangemaakt_op: now,
+      })],
+    ] as const) {
+      const iemand = insert('dienstrooster_person', { codenaam: `enkel-${naam}-${tag}`, rol: 'DEELNEMER', actief: 1, aangemaakt_op: now });
+      expect(dienstenVan(iemand).size).toBe(0);
+      rij(iemand);
+      expect([...dienstenVan(iemand)], naam).toEqual(['ACHTERWACHT']);
+      expect(staffMayAccessPerson(auth('AIOS'), iemand), naam).toBe(false);
+    }
+  });
+
+  // Who a person is of comes from these tables, so a table that ties a person to a period or a pool and is
+  // missing lets the other dienst's planner at someone who has only that left (the audit of 2.2.0).
+  it('knows every table that ties a person to a period or a pool, or says why it does not count', () => {
+    const geteld = new Set([
+      ...PERSON_IN_POOL.map((t) => `${t.from.split(' ')[0]}.${t.person}`),
+      ...PERSON_IN_PERIOD.map((t) => `${t.from.split(' ')[0]}.${t.person}`),
+    ]);
+    const nietGeteld: Record<string, string> = {
+      'dienstrooster_ledger_entry.aangemaakt_door': 'the planner who wrote it, a staff account',
+      'dienstrooster_prior_assignment.aangemaakt_door': 'the planner who wrote it, a staff account',
+      'dienstrooster_assignment_edit.bewerkt_door_person_id': 'the planner who made the edit, a staff account',
+      'dienstrooster_swap_request.afgehandeld_door_person_id': 'the planner who handled it, a staff account',
+      'dienstrooster_schedule_period.gepubliceerd_door_person_id': 'the planner who published, a staff account',
+      'dienstrooster_schedule_period.definitief_door_person_id': 'the planner who made it final, a staff account',
+    };
+    const tabellen = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'dienstrooster_%'").all() as Array<{ name: string }>).map((r) => r.name);
+    const gevonden: string[] = [];
+    for (const tabel of tabellen) {
+      const fks = db.prepare(`PRAGMA foreign_key_list(${tabel})`).all() as Array<{ table: string; from: string }>;
+      if (!fks.some((f) => f.table === 'dienstrooster_schedule_period' || f.table === 'dienstrooster_pool')) continue;
+      for (const f of fks.filter((f) => f.table === 'dienstrooster_person')) gevonden.push(`${tabel}.${f.from}`);
+    }
+    const ontbreekt = gevonden.filter((k) => !geteld.has(k) && !(k in nietGeteld));
+    expect(ontbreekt, 'a person in a period or a pool that says nothing of their dienst').toEqual([]);
+    // The sweep itself finds them: a table renamed away does not pass unseen.
+    expect(gevonden).toEqual(
+      expect.arrayContaining(['dienstrooster_period_factor.person_id', 'dienstrooster_notification_log.person_id', 'dienstrooster_vooraf.person_id'])
+    );
+    for (const k of Object.keys(nietGeteld)) expect(gevonden, k).toContain(k);
   });
 
   // A staff account has nothing in either dienst, so the footprint check lets everyone through: the rol says it is nobody's participant.

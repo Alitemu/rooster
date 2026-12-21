@@ -144,6 +144,9 @@ is not read as one: verifySessionToken accepts only kind staff and person.
      (see "Diensten: the achterwacht and the AIOS"). A production start
      (--alleen-planner) creates only 'admin' (ADMIN, seed password or
      SEED_PLANNER_PASSWORD) as staff, who adds the planners with names of their own;
+     a SEED_PLANNER_PASSWORD that fails the strength rules stops the seed with
+     no account at all (2.25.2; it used to fall back to the public seed
+     password without a word, scripts/seed.startWachtwoord.test.ts);
      the demo seed also creates 'planner', which the browser checks log in
      as. Every start, whatever SEED_ON_START says (seed.ts addAdminIfNone, also
      in --schema-only and the already-seeded demo run), adds 'admin' to an

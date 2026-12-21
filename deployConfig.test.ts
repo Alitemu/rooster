@@ -332,6 +332,22 @@ describe('the build context and the start', () => {
   it('re-owns the data folder without following links', () => {
     expect(readFileSync('docker-entrypoint.sh', 'utf8')).toMatch(/chown -R -h node:node \/data/);
   });
+
+  // 2.25.2: with the default rights every account on the server could read the database and its copies.
+  it('closes the data folder to every account but the app, before it hands over to the app', () => {
+    const regels = readFileSync('docker-entrypoint.sh', 'utf8')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l !== '' && !l.startsWith('#'));
+    const overdracht = regels.findIndex((l) => l.startsWith('exec su-exec node'));
+    expect(overdracht).toBeGreaterThan(-1);
+    for (const regel of ['umask 077', 'chmod 700 /data']) {
+      const plek = regels.indexOf(regel);
+      expect(plek, regel).toBeGreaterThan(-1);
+      // Before su-exec: as root the folder can be changed whoever owns it, and the app inherits the umask.
+      expect(plek, regel).toBeLessThan(overdracht);
+    }
+  });
 });
 
 // 1.6.1: an installation was made from this file alone, without the handleiding. What only the handleiding

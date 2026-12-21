@@ -1,7 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import zlib from 'zlib';
-import { BACKUP_MAGIC, BackupBestandFout, backupBestandsnaam, leesBackupKop, maakBackupBestand, openBackupBestand } from './dbBackupBestand';
+import {
+  BACKUP_MAGIC,
+  BackupBestandFout,
+  backupBestandsnaam,
+  leesBackupKop,
+  maakBackupBestand,
+  MAX_DATABASE_BYTES,
+  openBackupBestand,
+} from './dbBackupBestand';
 
 /**
  * The rules: a backup opens with its password and gives back exactly the
@@ -24,6 +32,15 @@ function fout(f: () => unknown): string {
 }
 
 describe('backup file', () => {
+  // The web container has 1 GB: unpacking 1 GB killed it instead of refusing the file (2.25.2, the audit of 2.2.0).
+  it('refuses a database that unpacks to more than 256 MB, and says so', () => {
+    expect(MAX_DATABASE_BYTES).toBe(256 * 1024 * 1024);
+    const bestand = maakBackupBestand(Buffer.alloc(MAX_DATABASE_BYTES + 1), WACHTWOORD, META);
+    expect(fout(() => openBackupBestand(bestand, WACHTWOORD))).toBe(
+      'Uitgepakt is dit bestand groter dan 256 MB. Zo groot wordt een back-up van Dienstrooster niet.'
+    );
+  }, 30_000);
+
   it('gives back exactly the database that went in, with its header', () => {
     fc.assert(
       fc.property(fc.uint8Array({ maxLength: 4000 }), fc.string({ minLength: 1, maxLength: 40 }), (bytes, wachtwoord) => {

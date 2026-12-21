@@ -128,6 +128,18 @@ export function releaseAttempt(key: string): void {
 export const LINK_AANVRAAG_PER_DAG = { key: 'link-aanvraag:dag', max: 100, windowMs: 24 * 60 * 60 * 1000 } as const;
 
 /**
+ * The beheerder's password reset ("Link kwijt?" with the Gmail address of
+ * Mailinstellingen, lib/wachtwoordHerstel.ts) for a day, a count of its own
+ * (2.25.2, the audit of 2.2.0). It used to share the participants' limits:
+ * a flood of requests for other addresses filled them and so locked the
+ * beheerder out of the one way back in. Each request mails the Gmail
+ * account itself; ten a day is far more than a beheerder needs. Past it the
+ * answer stays the same and nothing is sent. The per caller limit still
+ * holds for it.
+ */
+export const HERSTEL_AANVRAAG_PER_DAG = { key: 'herstel-aanvraag:dag', max: 10, windowMs: 24 * 60 * 60 * 1000 } as const;
+
+/**
  * Client identifier for rate-limiting keys.
  *
  * Only trusts `X-Real-IP` when TRUST_PROXY_HEADERS is explicitly enabled,

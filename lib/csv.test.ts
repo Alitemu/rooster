@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { csvField, parseCsv } from './csv';
+import { csvField, parseCsv, withoutFormulaGuard } from './csv';
 
 /**
  * The hard rule: nothing that leaves here can act as anything other than
@@ -31,6 +31,24 @@ describe('csvField', () => {
       const field = csvField(`${trigger}SUM(A1:A9)`);
       expect(field.startsWith(`"'${trigger}`), JSON.stringify(trigger)).toBe(true);
     }
+  });
+
+  it('neutralises a line feed and a formula behind leading spaces (2.25.2)', () => {
+    // Some spreadsheet apps drop leading spaces on opening and then see the formula.
+    for (const value of ['\nSUM(A1:A9)', ' =SUM(A1:A9)', '  +1', '\t-1', '\u00a0@SUM(A1)', ' \n =1']) {
+      expect(csvField(value).startsWith(`"'`), JSON.stringify(value)).toBe(true);
+    }
+    // A space before ordinary text is no formula.
+    expect(csvField(' Persoon-01')).toBe('" Persoon-01"');
+  });
+
+  it('reads back every value it guarded as it was, and leaves an apostrophe of the value itself', () => {
+    for (const value of ['=1', '+1', '-1', '@x', '\tx', '\rx', '\nx', ' =1', '  @x']) {
+      const guarded = csvField(value).slice(1, -1);
+      expect(withoutFormulaGuard(guarded), JSON.stringify(value)).toBe(value);
+    }
+    expect(withoutFormulaGuard("'Persoon")).toBe("'Persoon");
+    expect(withoutFormulaGuard("' Persoon")).toBe("' Persoon");
   });
 
   it('neutralises the classic exfiltration one-liner', () => {

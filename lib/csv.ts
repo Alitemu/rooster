@@ -17,7 +17,10 @@
 // Prefixing a bare apostrophe is the standard mitigation: spreadsheet apps
 // render it as plain text starting with the original character, not as a
 // formula, and it's invisible in the actual cell content.
-const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
+// Also a line feed, and one of =, +, - or @ after leading spaces: some
+// spreadsheet apps drop those spaces on opening and then see the formula
+// (2.25.2, the audit of 2.2.0).
+const FORMULA_TRIGGER = /^(?:[\t\r\n]|\s*[=+\-@])/;
 
 function guardFormulaInjection(value: string): string {
   return FORMULA_TRIGGER.test(value) ? `'${value}` : value;
@@ -25,13 +28,13 @@ function guardFormulaInjection(value: string): string {
 
 /**
  * A cell as this app wrote it, read back: the apostrophe csvField put in
- * front of =, +, - or @ comes back from Excel with the value. For
+ * front of a formula (see FORMULA_TRIGGER) comes back from Excel with the value. For
  * matching a codenaam a re-imported file names.
  */
 export function withoutFormulaGuard(value: string): string {
   // \x27 is the apostrophe: a bare one here reads as the start of a string
   // to app/dutchStyle.test.ts, which then runs on into the comments.
-  return /^\x27[=+\-@\t\r]/.test(value) ? value.slice(1) : value;
+  return /^\x27(?:[\t\r\n]|\s*[=+\-@])/.test(value) ? value.slice(1) : value;
 }
 
 /**

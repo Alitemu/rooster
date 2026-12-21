@@ -40,6 +40,25 @@ describe('readFirstSheet', () => {
     expect(() => readFirstSheet(file)).toThrow('te veel rijen of cellen');
   });
 
+  // An empty row is left out without being counted, so an empty cell may not cost anything either: a
+  // 60 kB file of rows with nothing but an empty cell in XFD held the app up for a minute and a half (2.25.2).
+  it('does not pad an empty cell out to its column', () => {
+    const sheet =
+      '<worksheet><sheetData>' +
+      '<row r="1"><c r="XFD1"/></row>' +
+      '<row r="2"><c r="A2" t="inlineStr"><is><t>x</t></is></c><c r="Z2"/><c r="XFD2" t="inlineStr"><is><t> </t></is></c></row>' +
+      '</sheetData></worksheet>';
+    const file = buildXlsx([['x']], { sheetOverride: { packed: zlib.deflateRawSync(Buffer.from(sheet)), size: sheet.length } });
+    expect(readFirstSheet(file)).toEqual([['x']]);
+  });
+
+  it('keeps the column of a cell without a reference that follows an empty one', () => {
+    const tekst = (t: string) => `<c t="inlineStr"><is><t>${t}</t></is></c>`;
+    const sheet = `<worksheet><sheetData><row r="1">${tekst('a')}<c/>${tekst('c')}</row></sheetData></worksheet>`;
+    const file = buildXlsx([['x']], { sheetOverride: { packed: zlib.deflateRawSync(Buffer.from(sheet)), size: sheet.length } });
+    expect(readFirstSheet(file)).toEqual([['a', '', 'c']]);
+  });
+
   it('refuses more rows than a roster file ever has, and takes the most it allows', () => {
     const sheetMet = (n: number) =>
       `<worksheet><sheetData>${Array.from({ length: n }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}" t="inlineStr"><is><t>x</t></is></c></row>`).join('')}</sheetData></worksheet>`;

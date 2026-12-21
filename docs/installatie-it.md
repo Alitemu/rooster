@@ -92,13 +92,15 @@ een eigen wachtwoord.
 Lukt inloggen met het startwachtwoord niet bij een nieuwe installatie? Dan
 heeft iemand anders het account al overgenomen. De database is dan nog leeg,
 dus er is niets verloren. Begin opnieuw: voer `docker compose down` uit, maak
-de map `data/` leeg en start weer met `docker compose up -d`.
+de map `data/` leeg (met `sudo`) en start weer met `docker compose up -d`.
 
 Wil je het startwachtwoord overslaan? Zet dan vóór de eerste start een eigen
 wachtwoord in `.env`, met de regel `SEED_PLANNER_PASSWORD=` gevolgd door het
 wachtwoord. Het moet minstens 8 tekens hebben, met een kleine letter, een
-hoofdletter, een cijfer en een speciaal teken. Een zwakker wachtwoord wordt
-genegeerd en dan geldt toch het startwachtwoord. Het werkt alleen bij een lege
+hoofdletter, een cijfer en een speciaal teken. Voldoet het daar niet aan, dan
+maakt de app geen account aan (sinds 2.25.2). In `docker compose logs web` staat
+waarom. Pas het wachtwoord in `.env` aan en voer `docker compose up -d` opnieuw
+uit. Het werkt alleen bij een lege
 map `data/`. Haal de regel na de eerste start weer uit `.env`, zodat het
 wachtwoord niet in een bestand blijft staan.
 
@@ -107,6 +109,12 @@ wachtwoord niet in een bestand blijft staan.
 Alles wat de app bewaart staat in de map `data/` naast `docker-compose.yml`.
 Neem die map mee in de back-up van de server. De app maakt elke dag zelf een
 volledige kopie van de database in `data/backups/database/` (de laatste 14).
+
+Sinds versie 2.25.2 kan alleen de app de map `data/` openen, en root. Andere
+accounts op de server kunnen er niet meer in. Werk je zelf met bestanden in
+`data/`, gebruik dan `sudo`. Draait het back-upprogramma van de server niet als
+root, controleer dan na het bijwerken dat het de map nog kan lezen. Een
+back-up van de hele virtuele machine merkt er niets van.
 
 Bewaar ook het bestand `data/.session_secret` op een veilige plek, niet in
 dezelfde map als de back-ups. Het begint met een punt, dus een back-up slaat
@@ -126,7 +134,7 @@ De app zelf hoeft niet te stoppen en er gaan geen gegevens verloren.
 ## Bijwerken naar een nieuwe versie
 
 **Maak eerst een back-up** (zie hieronder, *Terug naar een eerdere versie*): in de
-app bij *Back-up* of door `data/` te kopiëren terwijl de app stilstaat. Die
+app bij *Back-up* of door `data/` met `sudo` te kopiëren terwijl de app stilstaat. Die
 back-up is je terugweg. Een oudere versie zet een back-up van een nieuwere
 namelijk niet terug in de app.
 
@@ -160,7 +168,7 @@ vrijgegeven (`stable`). Wil je een versie vastzetten, zet dan
 
 **Maak vóór elke overstap naar een nieuwe versie een back-up en bewaar die
 apart.** Dat kan in de app (beheerder, *Back-up*, *Nu een back-up versturen*)
-of door `data/` te kopiëren terwijl de app stilstaat. Die back-up is je
+of door `data/` met `sudo` te kopiëren terwijl de app stilstaat. Die back-up is je
 terugweg.
 
 Terug naar een oudere versie:
@@ -190,7 +198,7 @@ Je hebt dan twee keuzes:
 
 - **De back-up van vóór de overstap.** Die zet de oude versie gewoon terug in
   de app. Alles wat na de overstap is gedaan, ben je kwijt.
-- **De nieuwere back-up op de server openen.** Zet het bestand in `data/`
+- **De nieuwere back-up op de server openen.** Zet het bestand met `sudo` in `data/`
   (in de container is dat `/data`) en voer uit, terwijl de oude versie draait:
 
   ```bash
@@ -201,9 +209,9 @@ Je hebt dan twee keuzes:
 
   ```bash
   docker compose down
-  cp data/rooster.db data/rooster.db.voor-terugzetten
-  rm -f data/rooster.db data/rooster.db-wal data/rooster.db-shm
-  cp data/teruggezet.db data/rooster.db
+  sudo cp data/rooster.db data/rooster.db.voor-terugzetten
+  sudo rm -f data/rooster.db data/rooster.db-wal data/rooster.db-shm
+  sudo cp data/teruggezet.db data/rooster.db
   docker compose up -d
   ```
 

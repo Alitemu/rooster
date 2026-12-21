@@ -384,8 +384,9 @@ caddy:443 ──→ web:3000 ──┬─→ solver:8000        (achterwacht)
 De database en de back-ups van de voorkeuren-CSV (`lib/preferencesBackup.ts`)
 staan in `DATA_DIR` (standaard `./data`, naast `docker-compose.yml`),
 bind-mounted in de container - een gewone map in plaats van een door
-Docker beheerd volume, zodat deze ook direct met een bestandsbeheerder
-(bijv. Synology File Station) te bekijken is. De standaard `./data` bestaat
+Docker beheerd volume. Sinds 2.25.2 kan alleen de app zelf (en root) in die
+map: een bestandsbeheerder als Synology File Station opent hem voor een
+gewone gebruiker niet meer. Kijk erin met `sudo` op de server. De standaard `./data` bestaat
 al bij een verse clone (leeg, via het git-getrackte `data/.gitkeep`) - een
 bind mount heeft namelijk een al bestaande hostmap nodig, in tegenstelling
 tot een named volume. Bij een eigen `DATA_DIR` moet die map zelf van
@@ -656,9 +657,11 @@ te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
 
+**Vanaf versie 2.25.2** kan alleen de app zelf nog in de map `data/` op de server. Andere accounts op de server kunnen de database en de back-ups niet meer lezen. Wie er als beheerder van de server iets in doet, gebruikt `sudo` (zie de installatiehandleiding). Een eigen startwachtwoord in `.env` dat niet aan de eisen voldoet, wordt niet meer stil vervangen door het openbare startwachtwoord: de app maakt dan geen account aan en zegt in het log waarom. De beheerder kan via *Link kwijt?* altijd een nieuw wachtwoord aanvragen, ook als anderen de grens van 100 aanvragen per dag al hebben bereikt. Daarvoor geldt een eigen grens van 10 per dag. Een Excel-bestand met heel veel lege rijen leest nu in een oogwenk in. Een back-up die uitgepakt groter is dan 256 MB wordt geweigerd. Verder een paar kleine verbeteringen aan de beveiliging, na een tweede audit.
+
 **Vanaf versie 2.25.1** zegt *Rooster opnieuw mailen* bij de AIOS alleen dat de mail opnieuw is verstuurd als dat ook zo is. Lukte het versturen niet, dan staat er waarom. De installatiehandleiding legt nu uit dat `admin` met een openbaar startwachtwoord begint, dat je direct na de eerste start inlogt en hoe je vooraf een eigen wachtwoord kiest.
 
-**Vanaf versie 2.25.0** kan *Link kwijt?* hoogstens 100 keer in 24 uur voor de hele app, gerekend vanaf de eerste aanvraag. Daarboven krijgt iedereen de melding dat het te vaak is geprobeerd, tot die 24 uur om zijn. Een herstart van de app begint opnieuw te tellen. Dat geldt ook voor de beheerder die via *Link kwijt?* een nieuw wachtwoord aanvraagt. Zo kan niemand met een stroom aanvragen het Gmail-account aan zijn daglimiet brengen, waardoor ook uitnodigingen en herinneringen niet meer zouden gaan. Een persoonlijke link die werkt, opent nu altijd. Alleen na 30 verkeerde of ingetrokken links in een kwartier weigert de app de volgende verkeerde link. Eerder sloot dertig keer een verkeerde link de hele afdeling een kwartier buiten, omdat het ziekenhuis voor de app één adres is.
+**Vanaf versie 2.25.0** kan *Link kwijt?* hoogstens 100 keer in 24 uur voor de hele app, gerekend vanaf de eerste aanvraag. Daarboven krijgt iedereen de melding dat het te vaak is geprobeerd, tot die 24 uur om zijn. Een herstart van de app begint opnieuw te tellen. Dat geldt ook voor de beheerder die via *Link kwijt?* een nieuw wachtwoord aanvraagt (sinds 2.25.2 niet meer, zie daar). Zo kan niemand met een stroom aanvragen het Gmail-account aan zijn daglimiet brengen, waardoor ook uitnodigingen en herinneringen niet meer zouden gaan. Een persoonlijke link die werkt, opent nu altijd. Alleen na 30 verkeerde of ingetrokken links in een kwartier weigert de app de volgende verkeerde link. Eerder sloot dertig keer een verkeerde link de hele afdeling een kwartier buiten, omdat het ziekenhuis voor de app één adres is.
 
 **Vanaf versie 2.24.0** geeft de solver van de AIOS niemand meer dan 25% en niemand meer nachten dan eerlijk, de bovenkant van het eerlijke bereik in *Dienstdoende*. Wat vooraf is ingevuld, blijft staan, ook als het daarboven komt. Met de hand en bij een ruil blijft 25% een waarschuwing. Zijn er weinig AIOS met minder dan 0,9 fte, dan blijven nachten van zondag tot en met dinsdag leeg. De uitleg bij een lege dienst noemt dan *al op het plafond van 25%* of *al het eerlijke aantal nachten*. De waarschuwing vóór het maken zegt ongeveer hoeveel nachtblokken leeg blijven. Een lege dienst telt in het eerlijke deel mee. Na het kwartaal staat hij daarom bij de AIOS als saldo, bijvoorbeeld *1 nachtdienst extra*, ook al kon niemand hem doen. Bij genoeg parttimers vullen die nachten zich in de kwartalen erna. Bij weinig parttimers groeit het saldo elk kwartaal (`docs/aios-rooster.md`, *Eerlijkheid*).
 
@@ -1318,7 +1321,9 @@ image, zodat een installatie niets van GitHub nodig heeft behalve de image.
    `rooster.db` niet zelf terwijl de app draait: de laatste wijzigingen
    kunnen dan nog in `rooster.db-wal` staan. Neem de map
    `data/backups/database/` mee in de back-up van de NAS zelf (bijvoorbeeld
-   Hyper Backup), zodat er ook een kopie buiten de NAS is.
+   Hyper Backup), zodat er ook een kopie buiten de NAS is. Sinds 2.25.2 kan
+   alleen root nog in `data/`: kijk na de update of die back-up de map nog
+   meeneemt.
    **Bewaar ook de sleutel.** Het Gmail-app-wachtwoord staat versleuteld in
    de database. De sleutel
    daarvoor staat in `data/.session_secret` (of in `SESSION_SECRET` in

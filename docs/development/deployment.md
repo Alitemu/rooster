@@ -120,7 +120,9 @@ it in OneDrive (docs/back-up-power-automate.md). Details that cost time:
   (2^15) of the beheerder's backup password, the JSON header as additional
   data. Not the session secret: a backup must open on a new server. The
   header's scrypt cost is capped before any work (a crafted file must not tie
-  up the server). Gmail's Sent folder keeps every one, hence the encryption.
+  up the server), and so is what it unpacks to: 256 MB (MAX_DATABASE_BYTES;
+  1 GB until 2.25.2, the whole web container, which unpacking it killed
+  instead of refusing). Gmail's Sent folder keeps every one, hence the encryption.
 - "Changed" is the sha256 of a `VACUUM INTO` copy: unchanged data gives the
   same bytes (tried). What went out is kept in `backups/mail-status.json`, not
   in the database: a status row would change the database every day.
@@ -158,7 +160,11 @@ it in OneDrive (docs/back-up-power-automate.md). Details that cost time:
 node_modules/.bin/next start`, not `npm start`: npm stays as a parent that
 passes no SIGTERM on (reproduced), so `docker stop` ended npm and left the
 server to be killed in the middle of its requests. `/data` is re-owned with
-`chown -R -h`, a link the app user left there is not followed. The build
+`chown -R -h`, a link the app user left there is not followed. Then it is
+closed with `chmod 700`, and `umask 077` (set before su-exec, which keeps it)
+makes every file the app writes its own (2.25.2): with the default rights any
+account on the server could read the database and its daily copies. IT works
+in `data/` with sudo since (docs/installatie-it.md). The build
 context leaves out `certs/`, `*.pem`, `*.key`, `*.crt` and `*.p12`: with
 TLS_MODUS=bestand the private key sits next to the compose file, and a build
 from the source would copy it into the image. The daily backup removes a

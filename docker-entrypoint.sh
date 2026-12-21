@@ -6,6 +6,11 @@
 # creates anything the first time a fresh DATA_DIR boots.
 set -e
 
+# What the app writes in DATA_DIR (the database, the daily copies, the voorkeuren backups) is for its
+# own account only: with the default umask every account on the server could read those files (2.25.2).
+# Set before su-exec below, which keeps it for the app.
+umask 077
+
 # The image starts this container as root (no USER in the Dockerfile)
 # specifically so this can happen first: DATA_DIR is a bind mount (see
 # docker-compose.yml), and unlike a Docker-managed named volume, Docker
@@ -19,6 +24,8 @@ if [ "$(id -u)" = "0" ]; then
   mkdir -p /data
   # -h: a link the app user left in /data is re-owned itself, not what it points at.
   chown -R -h node:node /data
+  # Nobody but the app (and root) gets into the folder, files from before 2.25.2 included.
+  chmod 700 /data
   exec su-exec node "$0" "$@"
 fi
 

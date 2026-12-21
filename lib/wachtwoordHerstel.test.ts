@@ -4,7 +4,7 @@ import { db } from '@/db/client';
 import { hashPassword, verifyPassword } from '@/lib/auth';
 import { createSessionToken, signPayload, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { getSessionVersion } from '@/lib/sessionVersion';
-import { clearRateLimit } from '@/lib/rateLimit';
+import { checkRateLimit, clearRateLimit, HERSTEL_AANVRAAG_PER_DAG, LINK_AANVRAAG_PER_DAG, recordAttempt } from '@/lib/rateLimit';
 import { DEFAULT_TEST_PASSWORD } from '@/lib/seedPassword';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, SMTP_SINK_USER, type SmtpSink } from '@/tests/smtpSink';
 import { POST as herstel } from '@/app/api/auth/wachtwoord-herstel/route';
@@ -77,6 +77,8 @@ afterEach(() => {
   clearRateLimit('wachtwoord-herstel:unknown');
   clearRateLimit('link-aanvraag:unknown');
   clearRateLimit('link-aanvraag:alle');
+  clearRateLimit(LINK_AANVRAAG_PER_DAG.key);
+  clearRateLimit(HERSTEL_AANVRAAG_PER_DAG.key);
   delete process.env.BASE_URL;
   db.prepare("DELETE FROM dienstrooster_app_setting WHERE sleutel = 'herstel.basis_url'").run();
 });
@@ -283,6 +285,41 @@ describe('"Link kwijt?"', () => {
     for (let i = 0; i < 3; i++) expect((await vraag(linkAanvraag, SMTP_SINK_USER)).status).toBe(200);
     expect((await vraag(linkAanvraag, SMTP_SINK_USER)).status).toBe(429);
     expect(sink.received).toHaveLength(3);
+  });
+
+  it("is not blocked when requests for other addresses have used up the totals (2.25.2)", async () => {
+    configureSmtp(sink);
+    process.env.BASE_URL = 'https://rooster.test';
+    // Somebody filled the quarter of an hour and the day, from elsewhere.
+    for (let i = 0; i < 10; i++) recordAttempt('link-aanvraag:alle');
+    for (let i = 0; i < LINK_AANVRAAG_PER_DAG.max; i++) recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
+    expect((await vraag(linkAanvraag, 'iemand@werk.example')).status).toBe(429);
+
+    const eigen = await vraag(linkAanvraag, SMTP_SINK_USER);
+    expect(eigen.status).toBe(200);
+    expect(sink.received).toHaveLength(1);
+    expect(sink.received[0].to).toEqual([SMTP_SINK_USER]);
+  });
+
+  it('has a day of its own: past it the answer stays the same and nothing is sent', async () => {
+    configureSmtp(sink);
+    process.env.BASE_URL = 'https://rooster.test';
+    for (let i = 0; i < HERSTEL_AANVRAAG_PER_DAG.max; i++) {
+      recordAttempt(HERSTEL_AANVRAAG_PER_DAG.key, HERSTEL_AANVRAAG_PER_DAG.windowMs);
+    }
+    const eigen = await vraag(linkAanvraag, SMTP_SINK_USER);
+    expect(eigen.status).toBe(200);
+    expect(await eigen.json()).toEqual({ success: true });
+    expect(sink.received).toHaveLength(0);
+  });
+
+  it("doesn't count in the participants' totals", async () => {
+    configureSmtp(sink);
+    process.env.BASE_URL = 'https://rooster.test';
+    await vraag(linkAanvraag, SMTP_SINK_USER);
+    expect(checkRateLimit('link-aanvraag:alle', 1).allowed).toBe(true);
+    expect(checkRateLimit(LINK_AANVRAAG_PER_DAG.key, 1).allowed).toBe(true);
+    expect(checkRateLimit(HERSTEL_AANVRAAG_PER_DAG.key, 1).allowed).toBe(false);
   });
 });
 
