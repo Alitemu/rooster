@@ -1355,7 +1355,7 @@ image, zodat een installatie niets van GitHub nodig heeft behalve de image.
    bestand heel is, van Dienstrooster is en een beheerder heeft die kan
    inloggen. Daarna bewaart hij de huidige database als
    `data/backups/database/voor-terugzetten-....db` en zet hij de back-up
-   terug. Alles wat sinds de back-up is veranderd, is dan weg, voor de
+   terug. Die kopie verdwijnt na 30 dagen vanzelf. Alles wat sinds de back-up is veranderd, is dan weg, voor de
    achterwacht en de AIOS samen. Een back-up van een nieuwere versie van de
    app weigert hij: werk de app dan eerst bij.
    **Terugzetten zonder de app** (de app start niet meer, of een nieuwe

@@ -195,7 +195,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
     if (vernieuwen !== eersteVernieuwen.current) loadAssignments(true);
   }, [vernieuwen, loadAssignments]);
 
-  const handleRemove = async (assignmentId: string) => {
+  const handleRemove = async (assignmentId: string, wasPersonId: string) => {
     setRemoving(assignmentId);
     setError(null);
     try {
@@ -204,7 +204,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
         {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ reason: reason.trim() || null }),
+          body: JSON.stringify({ was_person_id: wasPersonId, reason: reason.trim() || null }),
         }
       );
       const data = await res.json();
@@ -269,7 +269,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
           body: JSON.stringify(
             rij.id === null
               ? { person_id: personId, slot_id: rij.slot_id, reason: reassignReason.trim() || null }
-              : { person_id: personId, reason: reassignReason.trim() || null }
+              : { person_id: personId, was_person_id: rij.person_id, reason: reassignReason.trim() || null }
           ),
         }
       );
@@ -448,7 +448,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
                           className="px-2 py-1 border rounded text-xs w-44"
                         />
                         <button
-                          onClick={() => handleRemove(a.id!)}
+                          onClick={() => handleRemove(a.id!, a.person_id!)}
                           disabled={removing === a.id || (isPublished && !reason.trim())}
                           className="text-xs px-2 py-1 rounded bg-red-600 text-white hover:bg-red-700 disabled:bg-neutral-300"
                         >

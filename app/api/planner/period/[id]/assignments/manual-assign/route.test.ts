@@ -222,7 +222,7 @@ describe('POST /api/planner/period/[id]/assignments/[assignment-id]/reassign', (
       plannerRequest(
         `http://localhost/api/planner/period/${f.periodId}/assignments/${assignment.id}/reassign`,
         f.plannerId,
-        { person_id: f.outsiderId }
+        { person_id: f.outsiderId, was_person_id: f.memberId }
       ),
       { params: Promise.resolve({ id: f.periodId, 'assignment-id': assignment.id }) }
     );
@@ -248,7 +248,7 @@ describe('POST /api/planner/period/[id]/assignments/[assignment-id]/reassign', (
       plannerRequest(
         `http://localhost/api/planner/period/${f.periodId}/assignments/${assignment.id}/reassign`,
         f.plannerId,
-        { person_id: f.outsiderId }
+        { person_id: f.outsiderId, was_person_id: f.memberId }
       ),
       { params: Promise.resolve({ id: f.periodId, 'assignment-id': assignment.id }) }
     );

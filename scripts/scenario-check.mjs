@@ -117,8 +117,8 @@ async function req(method, path, { jar, body } = {}) {
 // same code had filled them all at 0.901.0: this case sits on the edge of what
 // 10 minutes finds.
 const LONGER = [TIME_LIMIT * 5, TIME_LIMIT * 15];
-async function generateOnce(periodId, jar, timeLimit) {
-  const start = await req('POST', `/api/planner/period/${periodId}/generate-roster`, { jar, body: { time_limit_seconds: timeLimit } });
+async function generateOnce(periodId, jar, timeLimit, mee = {}) {
+  const start = await req('POST', `/api/planner/period/${periodId}/generate-roster`, { jar, body: { time_limit_seconds: timeLimit, ...mee } });
   if (start.status !== 200) return { ok: false, detail: `start ${start.status} ${JSON.stringify(start.json)}` };
   const until = Date.now() + (timeLimit + 300) * 1000;
   while (Date.now() < until) {
@@ -134,8 +134,9 @@ async function generateOnce(periodId, jar, timeLimit) {
 // dialog offers it (a CP-SAT result not proven best), try longer. The
 // window counts days since 0.22.0, and at window 2 these 15 people need
 // more than the first 120 seconds (audit 14).
-async function generate(periodId, jar) {
-  let run = await generateOnce(periodId, jar, TIME_LIMIT);
+async function generate(periodId, jar, mee = {}) {
+  // New settings (`mee`) go with the first run only: its roster saved them.
+  let run = await generateOnce(periodId, jar, TIME_LIMIT, mee);
   let langer = 0;
   while (
     run.ok &&
@@ -286,19 +287,15 @@ const overBand = () =>
 for (const objectiveMode of MODES) {
   for (const windowWeeks of WINDOWS) {
     const label = `${objectiveMode}, venster ${windowWeeks}`;
-    const patched = await req('PATCH', `/api/periods/${periodId}/ruleset`, {
-      jar: planner,
-      body: { windowWeeks, objectiveMode, ...(objectiveMode === 'multi_start' || objectiveMode === 'randomized' ? { maxAttempts: 3 } : {}) },
-    });
-    if (patched.status !== 200) {
-      rec(`${label}: settings saved`, false, `status=${patched.status} ${JSON.stringify(patched.json)}`);
-      continue;
-    }
-    const run = await generate(periodId, planner);
+    // The settings go along with the generation, as the dialog sends them, and are saved with its roster (2.27.0).
+    const ruleset = { windowWeeks, objectiveMode, ...(objectiveMode === 'multi_start' || objectiveMode === 'randomized' ? { maxAttempts: 3 } : {}) };
+    const run = await generate(periodId, planner, { ruleset });
     if (!run.ok) {
       rec(`${label}: generated`, false, run.detail);
       continue;
     }
+    const bewaard = JSON.parse(db.prepare('SELECT bevroren_ruleset_json AS r FROM dienstrooster_schedule_period WHERE id = ?').get(periodId).r);
+    if (Object.entries(ruleset).some(([veld, waarde]) => bewaard[veld] !== waarde)) rec(`${label}: settings saved`, false, JSON.stringify(bewaard));
     const r = run.result;
     const tekort = Object.values(r.bereik_tekort ?? {}).reduce((sum, t) => sum + t.diensten - t.maximaal, 0);
     // "Willekeurig" is a heuristic over a few attempts: it may leave a
@@ -384,7 +381,10 @@ const avonden = zieke
   : [];
 let afgehaald = 0;
 for (const a of avonden) {
-  const del = await req('DELETE', `/api/planner/period/${periodId}/assignments/${a.id}/delete`, { jar: planner, body: { reason: 'Ziek gemeld' } });
+  const del = await req('DELETE', `/api/planner/period/${periodId}/assignments/${a.id}/delete`, {
+    jar: planner,
+    body: { was_person_id: zieke.p, reason: 'Ziek gemeld' },
+  });
   if (del.status === 200) afgehaald++;
 }
 rec('After publication a dienst falls away: one person ends one avonddienst short', !!zieke && weg > 0 && afgehaald === weg, `${afgehaald} van ${weg} afgehaald, had ${zieke?.count}, minimum ${zieke?.min}`);

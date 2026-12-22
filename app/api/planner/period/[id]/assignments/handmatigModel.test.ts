@@ -111,12 +111,14 @@ describe('the achterwacht roster filled in by hand', () => {
           } else if (s.soort === 'wisselen') {
             const wie = w.mensen[s.wie];
             const toe = toewijzing(id, diensten[s.dienst]);
-            res = await wisselen(vraag(`${id}/assignments/${toe}/reassign`, 'POST', { person_id: wie, reason: 'Model' }), ctx(toe));
+            const was = voor[s.dienst]?.person_id;
+            res = await wisselen(vraag(`${id}/assignments/${toe}/reassign`, 'POST', { person_id: wie, was_person_id: was, reason: 'Model' }), ctx(toe));
             if (voor[s.dienst] && voor[s.dienst]!.person_id !== wie) na = voor.map((c, i) => (i === s.dienst ? { person_id: wie, bron: 'MANUAL' } : c));
             expect(res.status, naam).toBe(voor[s.dienst] ? 200 : 404);
           } else if (s.soort === 'verwijderen') {
             const toe = toewijzing(id, diensten[s.dienst]);
-            res = await verwijderen(vraag(`${id}/assignments/${toe}/delete`, 'DELETE', { reason: 'Model' }), ctx(toe));
+            const was = voor[s.dienst]?.person_id;
+            res = await verwijderen(vraag(`${id}/assignments/${toe}/delete`, 'DELETE', { was_person_id: was, reason: 'Model' }), ctx(toe));
             if (voor[s.dienst]) na = voor.map((c, i) => (i === s.dienst ? null : c));
             expect(res.status, naam).toBe(voor[s.dienst] ? 200 : 404);
           } else {

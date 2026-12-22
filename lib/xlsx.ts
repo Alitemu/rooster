@@ -178,12 +178,14 @@ function columnIndex(ref: string): number {
 function firstSheetPath(buf: Buffer, entries: Map<string, ZipEntry>): string {
   const workbook = entryText(buf, entries, 'xl/workbook.xml');
   if (!workbook) throw new XlsxError('Dit is geen Excel-bestand (.xlsx).');
-  const sheet = /<sheet\b[^>]*>/.exec(workbook);
-  const relId = sheet ? attr(sheet[0], 'r:id') : null;
+  // elements(), not a regular expression: /<sheet\b[^>]*>/ looked on to the end of the part from every tag that
+  // never closes, so 1 kB of upload held the app up for twenty seconds and 20 kB for hours (2.27.0).
+  const sheet = elements(workbook, 'sheet').next().value;
+  const relId = sheet ? attr(sheet.attrs, 'r:id') : null;
   const rels = entryText(buf, entries, 'xl/_rels/workbook.xml.rels') ?? '';
-  for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
-    if (attr(m[0], 'Id') !== relId) continue;
-    const target = attr(m[0], 'Target') ?? '';
+  for (const { attrs } of elements(rels, 'Relationship')) {
+    if (attr(attrs, 'Id') !== relId) continue;
+    const target = attr(attrs, 'Target') ?? '';
     return target.startsWith('/') ? target.slice(1) : `xl/${target}`;
   }
   return 'xl/worksheets/sheet1.xml';

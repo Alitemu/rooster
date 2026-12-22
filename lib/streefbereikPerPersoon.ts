@@ -38,6 +38,7 @@ export function bereikCel(t: MemberTarget): BereikCel {
   if (t.fellow) return { tekst, toelichting: 'fellow: geen weekenddienst verwacht' };
   const saldo = t.saldo ?? 0;
   const delen: string[] = [];
+  if (t.laterBij) delen.push('kwam erbij toen het rooster er al was');
   const naarRato = t.factor !== undefined && t.factor < 1;
   if (saldo !== 0 && t.basis) delen.push(`basis ${naarRato ? 'naar rato ' : ''}${bereikKort(t.basis[0], t.basis[1])}`);
   if (saldo !== 0) {

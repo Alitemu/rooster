@@ -112,12 +112,15 @@ async function doManualAssign(f: Fixture, slotId: string, personId: string) {
   );
 }
 
+const wieHeeft = (assignmentId: string) =>
+  (db.prepare('SELECT person_id FROM dienstrooster_assignment WHERE id = ?').get(assignmentId) as { person_id: string } | undefined)?.person_id;
+
 async function doReassign(f: Fixture, assignmentId: string, personId: string) {
   return reassign(
     plannerRequest(
       `http://localhost/api/planner/period/${f.periodId}/assignments/${assignmentId}/reassign`,
       f.plannerId,
-      { method: 'POST', body: { person_id: personId } }
+      { method: 'POST', body: { person_id: personId, was_person_id: wieHeeft(assignmentId) } }
     ),
     { params: Promise.resolve({ id: f.periodId, 'assignment-id': assignmentId }) }
   );
@@ -128,7 +131,7 @@ async function doDelete(f: Fixture, assignmentId: string) {
     plannerRequest(
       `http://localhost/api/planner/period/${f.periodId}/assignments/${assignmentId}/delete`,
       f.plannerId,
-      { method: 'DELETE', body: {} }
+      { method: 'DELETE', body: { was_person_id: wieHeeft(assignmentId) } }
     ),
     { params: Promise.resolve({ id: f.periodId, 'assignment-id': assignmentId }) }
   );

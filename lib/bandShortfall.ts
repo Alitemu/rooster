@@ -145,7 +145,8 @@ export function bandCheckForPeriod(periodId: string, typed: BandOverridesInput =
     if (row.teller in slotCountByTeller) slotCountByTeller[row.teller] = row.n;
   }
 
-  const members = loadPeriodMembers(period);
+  // Everyone as the next generation takes them, also who came since the roster there is now was made.
+  const members = loadPeriodMembers(period, { vers: true });
   const fellowIds = getFellowIds(periodId);
   const distributionMode = typeof config.distributionMode === 'string' ? config.distributionMode : 'GELIJK';
   const targets = resolvePeriodTargets(config, slotCountByTeller, members, fellowIds, distributionMode);

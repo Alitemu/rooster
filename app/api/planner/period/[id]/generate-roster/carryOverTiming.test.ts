@@ -157,7 +157,7 @@ describe('carry-over follows corrections made after the next period opened', () 
       new NextRequest(`http://localhost/api/planner/period/${current.id}/assignments/${aShift}/reassign`, {
         method: 'POST',
         headers: { Cookie: cookie(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ person_id: ids.B, reason: 'Ziek' }),
+        body: JSON.stringify({ person_id: ids.B, was_person_id: ids.A, reason: 'Ziek' }),
       }),
       { params: Promise.resolve({ id: current.id, 'assignment-id': aShift }) }
     );

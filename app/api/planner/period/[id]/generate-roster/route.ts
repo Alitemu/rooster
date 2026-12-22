@@ -49,6 +49,8 @@ import { writeAuditLog } from '@/lib/auditLog';
 import { isBetterRoster, isPerfectRoster } from '@/lib/rosterVergelijk';
 import { vorigePeriodeDenial } from '@/lib/periodVolgorde';
 import { MAX_ZOEKTIJD_SECONDEN, zoektijdVoorGeneratie } from '@/lib/solverZoektijd';
+import { metWijziging, type RulesetWijziging } from '@/lib/rulesetWijziging';
+import { validateRulesetFields } from '@/lib/rulesetValidation';
 
 /** The period as this route reads it (SELECT *): the columns it uses. */
 interface PeriodeRij {
@@ -124,6 +126,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     // enforces so an out-of-range value fails fast here with a clear
     // message instead of a generic solver error.
     let timeLimitSeconds: number | undefined;
+    let wijziging: RulesetWijziging | null = null;
+    let gezienVersie: unknown;
     const rawBody = await request.text();
     if (rawBody) {
       let parsedBody: unknown;
@@ -145,19 +149,43 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         }
         timeLimitSeconds = candidate;
       }
+      // Settings changed in the dialog come along here and are saved with the roster they make (2.27.0): until
+      // then the roster that is there keeps the settings it was made with, also when this generation fails.
+      const ruleset = (parsedBody as { ruleset?: unknown })?.ruleset;
+      if (ruleset !== undefined) {
+        const invalid =
+          ruleset === null || typeof ruleset !== 'object' || Array.isArray(ruleset)
+            ? { message: 'Ongeldige aanvraag' }
+            : validateRulesetFields(ruleset as Record<string, unknown>);
+        if (invalid) return NextResponse.json({ success: false, error: invalid.message }, { status: 400 });
+        wijziging = ruleset as RulesetWijziging;
+        gezienVersie = (parsedBody as { rowVersion?: unknown }).rowVersion;
+      }
     }
 
     // Fetch period
-    const period = db
+    const opgeslagen = db
       .prepare('SELECT * FROM dienstrooster_schedule_period WHERE id = ?')
       .get(periodId) as PeriodeRij | undefined;
 
-    if (!period) {
+    if (!opgeslagen) {
       return NextResponse.json(
         { success: false, error: 'Periode niet gevonden' },
         { status: 404 }
       );
     }
+    if (wijziging && gezienVersie !== undefined && gezienVersie !== opgeslagen.row_version) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Deze periode is intussen door iemand anders aangepast. Laad de pagina opnieuw en probeer het nog eens.',
+        },
+        { status: 409 }
+      );
+    }
+    // The period with the settings of this run: everything below reads them from here, not from the database.
+    const regels = wijziging ? metWijziging(opgeslagen.bevroren_ruleset_json, wijziging) : null;
+    const period: PeriodeRij = regels ? { ...opgeslagen, bevroren_ruleset_json: JSON.stringify(regels.nieuw) } : opgeslagen;
 
     // Only a closed period generates: until it is closed, preferences and
     // absences can still change under the solver. CONCEPT is excluded as
@@ -305,7 +333,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     // The same for the previous roster's last weeks ("Eerdere
     // toewijzingen", read further down for the window rule): swaps and sick
     // leave there go on while this period is open (audit 10).
-    const prior = refreshDerivedPriorAssignments(periodId, actorId, now);
+    const prior = refreshDerivedPriorAssignments(periodId, actorId, now, period.bevroren_ruleset_json);
     if (prior.added + prior.changed + prior.removed > 0) {
       writeAuditLog({
         actorId,
@@ -324,7 +352,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     }
 
     const jobId = createRosterGenerationJob(periodId);
-    runGeneration({ jobId, periodId, actorId, now, timeLimitSeconds, period, slots, allSlots, afspraken, poolMembers, people, factorenVoor }).catch(
+    runGeneration({ jobId, periodId, actorId, now, timeLimitSeconds, period, regels, slots, allSlots, afspraken, poolMembers, people, factorenVoor }).catch(
       (error) => {
         // runGeneration reports its own failures via failRosterGenerationJob;
         // this only catches a genuinely unexpected throw that slipped past
@@ -348,7 +376,10 @@ async function runGeneration(args: {
   actorId: string;
   now: string;
   timeLimitSeconds: number | undefined;
+  /** With the settings of this run (`regels`), which are saved together with its roster. */
   period: PeriodeRij;
+  /** The settings that came along, before and after; null when they stay as they are. */
+  regels: { oud: Record<string, unknown>; nieuw: Record<string, unknown> } | null;
   slots: DienstRij[];
   allSlots: DienstRij[];
   /** What the solver keeps as filled in by hand (lib/voorafAfspraken.ts afsprakenVoorGeneratie). */
@@ -358,7 +389,7 @@ async function runGeneration(args: {
   /** The factors held before this run replaced them: put back when it ends without a roster. */
   factorenVoor: FactorenOpname;
 }): Promise<void> {
-  const { jobId, periodId, actorId, now, timeLimitSeconds, period, slots, allSlots, afspraken, poolMembers, people, factorenVoor } = args;
+  const { jobId, periodId, actorId, now, timeLimitSeconds, period, regels, slots, allSlots, afspraken, poolMembers, people, factorenVoor } = args;
   try {
     // Only consulted by the solver when distribution_mode is NAAR_RATO -
     // see lib/rosterBands's resolveRulesetConfig / the RuleSet comment.
@@ -772,6 +803,17 @@ async function runGeneration(args: {
          SET status = ?, row_version = row_version + 1
          WHERE id = ?`
       ).run('GEGENEREERD', periodId);
+      if (regels) {
+        db.prepare('UPDATE dienstrooster_schedule_period SET bevroren_ruleset_json = ? WHERE id = ?').run(period.bevroren_ruleset_json, periodId);
+        writeAuditLog({
+          actorId,
+          entiteit: 'period',
+          entiteitId: periodId,
+          actie: 'UPDATE',
+          oud: { status: period.status, ruleset: regels.oud },
+          nieuw: { wijziging: 'regels gewijzigd', status: 'GEGENEREERD', ruleset: regels.nieuw },
+        });
+      }
 
       // Re-read rather than compute (period.row_version + 1): this is the
       // value the client needs to hand back on its *next* call (a

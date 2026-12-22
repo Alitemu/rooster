@@ -93,8 +93,8 @@ describe('the carry-over on the period page', () => {
     expect(doorgeschovenSaldo(p1)).toEqual({
       vorige_periode: '2034-A',
       regels: [
-        { codenaam: ids.naamA, tekst: '1 avonddienst te veel gehad in vorige periode' },
-        { codenaam: ids.naamB, tekst: '1 avonddienst in te halen van vorige periode' },
+        { codenaam: ids.naamA, tekst: '1 avonddienst te veel gehad in vorige periode', doet_mee: true },
+        { codenaam: ids.naamB, tekst: '1 avonddienst in te halen van vorige periode', doet_mee: true },
       ],
     });
   });

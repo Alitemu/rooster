@@ -6,11 +6,12 @@ import zlib from 'zlib';
  * sheet found through workbook.xml and its relationships. `deflate` packs
  * the parts the way Excel does; without it they are stored as they are.
  * `sheetOverride` replaces the packed sheet and the size it declares, to
- * build a file that lies about how large it unpacks.
+ * build a file that lies about how large it unpacks. `partOverride` replaces
+ * the text of one part by name, to build one that is not what Excel writes.
  */
 export function buildXlsx(
   rows: Array<Array<string | number | null>>,
-  options: { deflate?: boolean; sheetOverride?: { packed: Buffer; size: number } } = {}
+  options: { deflate?: boolean; sheetOverride?: { packed: Buffer; size: number }; partOverride?: Record<string, string> } = {}
 ): Buffer {
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const strings: string[] = [];
@@ -39,6 +40,8 @@ export function buildXlsx(
     'xl/sharedStrings.xml': `<?xml version="1.0" encoding="UTF-8"?><sst count="${strings.length}">${strings.map((s) => `<si><t>${esc(s)}</t></si>`).join('')}</sst>`,
     'xl/worksheets/sheet1.xml': `<?xml version="1.0" encoding="UTF-8"?><worksheet><sheetData>${sheetRows}</sheetData></worksheet>`,
   };
+
+  Object.assign(files, options.partOverride);
 
   const local: Buffer[] = [];
   const central: Buffer[] = [];

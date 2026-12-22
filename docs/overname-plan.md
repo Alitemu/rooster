@@ -95,8 +95,9 @@ correcties* wat er al is doorgeschoven en vul alleen aan wat ontbreekt.
   planner de keuze alsnog maken, zolang de volgende periode geen rooster heeft.
 - **Het rooster wordt ingetrokken.** De afspraken blijven staan. Wordt het opnieuw
   gegenereerd of verwijderd, dan vervallen ze. De app waarschuwt daar vooraf voor.
-- **Iemand doet de volgende periode niet mee.** Dan vervalt zijn of haar kant,
-  zoals bij de overloop. De lijst zegt dat.
+- **Iemand doet de volgende periode niet mee.** Dan wacht zijn of haar kant tot de
+  eerste periode waarin die persoon weer meedoet, net als de overloop. De lijst zegt
+  dat.
 - **Een fellow** neemt een weekenddienst over: het saldo wacht tot die persoon
   geen fellow meer is, zoals nu.
 

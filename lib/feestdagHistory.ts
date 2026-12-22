@@ -40,6 +40,8 @@ interface PeriodRow {
 }
 
 function weight(member: PeriodMember, distributionMode: string): number {
+  // Into the pool after the roster was made: no share in it, so not behind either (PeriodMember.laterBij).
+  if (member.laterBij) return 0;
   return member.dekking * (distributionMode === 'NAAR_RATO' ? member.deelnamefactor : 1);
 }
 

@@ -194,6 +194,7 @@ export function ImportEnCorrecties({ periodId, status, mensen, onGewijzigd }: Pr
                 {doorgeschoven.regels.map((r) => (
                   <li key={`${r.codenaam}|${r.tekst}`}>
                     <span className="font-medium">{r.codenaam}</span>: {r.tekst}
+                    {!r.doet_mee && ' (doet deze periode niet mee, het saldo blijft staan)'}
                   </li>
                 ))}
               </ul>

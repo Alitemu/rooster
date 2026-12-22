@@ -25,9 +25,10 @@
  * shortfallWeight, bandImbalanceWeight, preferenceRewardWeight - unused by
  * the other three methods) on the frozen ruleset itself (distributionMode
  * and anything else already stored is left alone), right before a
- * (re)generate - the same statuses generate-roster accepts, minus CONCEPT
- * (which has no frozen ruleset yet - that's set via POST .../open instead)
- * and GEPUBLICEERD (frozen for good once published).
+ * (re)generate. Only while there is no roster: OPEN and GESLOTEN. CONCEPT has
+ * no frozen ruleset yet (that's set via POST .../open instead), a made roster
+ * gets new settings from generate-roster itself, together with the roster they
+ * make (2.27.0), and GEPUBLICEERD is frozen for good.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -41,34 +42,10 @@ import { writeAuditLog } from '@/lib/auditLog';
 import { validateRulesetFields } from '@/lib/rulesetValidation';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 import { periodStatusLabel } from '@/lib/statusLabels';
+import { metWijziging, type RulesetWijziging } from '@/lib/rulesetWijziging';
 
-interface BlockBudgetPerTeller {
-  AVOND: { maxFraction: number };
-  WEEKEND: { maxFraction: number };
-  FEESTDAG: { maxFraction: number };
-  parttimeExempt: boolean;
-}
-
-interface UpdateRulesetRequest {
-  windowWeeks?: number;
-  windowWeeksAvond?: number;
-  windowWeeksWeekendFeestdag?: number;
-  bandAvond?: [number, number];
-  bandWeekend?: [number, number];
-  bandFeestdag?: [number, number];
-  blockBudget?: BlockBudgetPerTeller;
-  softBlockBudget?: BlockBudgetPerTeller;
-  softBlockPenalty?: number;
-  bandDeviationPenalty?: number[];
-  bandDeviationMultiplier?: number;
-  shortfallWeight?: number;
-  bandImbalanceWeight?: number;
-  preferenceRewardWeight?: number;
-  objectiveMode?: 'weighted' | 'lexicographic' | 'multi_start' | 'randomized';
-  maxAttempts?: number;
-  randomizedVariant?: 'medewerker' | 'dagen';
-  rowVersion?: number;
-}
+/** The settings with the period's row_version as the planner saw it. */
+type UpdateRulesetRequest = RulesetWijziging & { rowVersion?: number };
 
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
   const params = await props.params;
@@ -101,7 +78,22 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       return NextResponse.json(response, { status: 404 });
     }
 
-    if (!['OPEN', 'GESLOTEN', 'GEGENEREERD'].includes(period.status)) {
+    // A roster and the settings it was made with belong together (2.27.0). This route used to send a made roster
+    // back to GESLOTEN with the diensten still in it: a hand change of after the generation then counted as an
+    // afspraak vooraf and stayed, and a generation that failed left half a roster behind. The dialog sends new
+    // settings along with generate-roster now, which saves them with the roster it makes.
+    if (period.status === 'GEGENEREERD') {
+      const response: ApiErrorResponse = {
+        success: false,
+        error: {
+          code: 'ROSTER_EXISTS',
+          message: 'Er is al een rooster. Wijzig de instellingen in het venster "Rooster genereren". Ze gaan in met het nieuwe rooster.',
+        },
+      };
+      return NextResponse.json(response, { status: 409 });
+    }
+
+    if (!['OPEN', 'GESLOTEN'].includes(period.status)) {
       const response: ApiErrorResponse = {
         success: false,
         error: {
@@ -131,57 +123,10 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       return NextResponse.json(response, { status: 409 });
     }
 
-    let config: Record<string, unknown> = {};
-    if (period.bevroren_ruleset_json) {
-      try {
-        config = JSON.parse(period.bevroren_ruleset_json);
-      } catch {
-        // Corrupt frozen JSON - proceed with an empty base rather than fail.
-      }
-    }
+    const { oud: config, nieuw: updated } = metWijziging(period.bevroren_ruleset_json, body);
 
-    const updated = {
-      ...config,
-      ...(body.windowWeeks !== undefined ? { windowWeeks: body.windowWeeks } : {}),
-      ...(body.windowWeeksAvond !== undefined ? { windowWeeksAvond: body.windowWeeksAvond } : {}),
-      ...(body.windowWeeksWeekendFeestdag !== undefined
-        ? { windowWeeksWeekendFeestdag: body.windowWeeksWeekendFeestdag }
-        : {}),
-      ...(body.bandAvond !== undefined ? { bandAvond: body.bandAvond } : {}),
-      ...(body.bandWeekend !== undefined ? { bandWeekend: body.bandWeekend } : {}),
-      ...(body.bandFeestdag !== undefined ? { bandFeestdag: body.bandFeestdag } : {}),
-      ...(body.blockBudget !== undefined ? { blockBudget: body.blockBudget } : {}),
-      ...(body.softBlockBudget !== undefined ? { softBlockBudget: body.softBlockBudget } : {}),
-      ...(body.softBlockPenalty !== undefined ? { softBlockPenalty: body.softBlockPenalty } : {}),
-      ...(body.bandDeviationPenalty !== undefined ? { bandDeviationPenalty: body.bandDeviationPenalty } : {}),
-      ...(body.bandDeviationMultiplier !== undefined ? { bandDeviationMultiplier: body.bandDeviationMultiplier } : {}),
-      ...(body.shortfallWeight !== undefined ? { shortfallWeight: body.shortfallWeight } : {}),
-      ...(body.bandImbalanceWeight !== undefined ? { bandImbalanceWeight: body.bandImbalanceWeight } : {}),
-      ...(body.preferenceRewardWeight !== undefined ? { preferenceRewardWeight: body.preferenceRewardWeight } : {}),
-      ...(body.objectiveMode !== undefined ? { objectiveMode: body.objectiveMode } : {}),
-      ...(body.maxAttempts !== undefined ? { maxAttempts: body.maxAttempts } : {}),
-      ...(body.randomizedVariant !== undefined ? { randomizedVariant: body.randomizedVariant } : {}),
-    };
-
-    // A period already sitting on a generated roster (GEGENEREERD) must go
-    // back when its ruleset changes - otherwise the existing assignments
-    // (made under the old window/band) could reach GEPUBLICEERD without
-    // ever being regenerated against the new one. Back to GESLOTEN, as
-    // "Rooster verwijderen" does: generate-roster accepts it and re-promotes
-    // it on its next run, and the preferences stay closed as they were
-    // under the generated roster. It used to be OPEN, which opened them
-    // again whenever the deadline was still ahead - a planner who changed
-    // the window in the generation dialog and then saw the generation
-    // fail had preferences open without knowing it (audit 11).
-    let sql: string;
-    const sqlParams: unknown[] = [JSON.stringify(updated)];
-    if (period.status === 'GEGENEREERD') {
-      sql = 'UPDATE dienstrooster_schedule_period SET bevroren_ruleset_json = ?, status = ?, row_version = row_version + 1 WHERE id = ?';
-      sqlParams.push('GESLOTEN', id);
-    } else {
-      sql = 'UPDATE dienstrooster_schedule_period SET bevroren_ruleset_json = ?, row_version = row_version + 1 WHERE id = ?';
-      sqlParams.push(id);
-    }
+    let sql = 'UPDATE dienstrooster_schedule_period SET bevroren_ruleset_json = ?, row_version = row_version + 1 WHERE id = ?';
+    const sqlParams: unknown[] = [JSON.stringify(updated), id];
 
     // When the caller supplies rowVersion, fold it into the UPDATE's own
     // WHERE clause rather than only comparing it in the SELECT above - a
@@ -229,7 +174,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       oud: { status: period.status, ruleset: config },
       nieuw: {
         wijziging: 'regels gewijzigd',
-        status: period.status === 'GEGENEREERD' ? 'GESLOTEN' : period.status,
+        status: period.status,
         ruleset: updated,
       },
     });

@@ -31,6 +31,29 @@ describe('readFirstSheet', () => {
     expect(() => readFirstSheet(file)).toThrow('beschadigd of te groot');
   });
 
+  // The one thread that serves everyone stood still for 22 seconds on 400 kB of "<sheet " (1 kB packed), four
+  // times as long for twice as much, and hours at the 20 MB a part may unpack to (audit of 2.26.0).
+  it.each([
+    ['xl/workbook.xml', '<sheet '],
+    ['xl/_rels/workbook.xml.rels', '<Relationship '],
+  ])('reads past %s full of tags that never close in no time', (deel, tag) => {
+    const file = buildXlsx([['x']], { deflate: true, partOverride: { [deel]: tag.repeat(200_000) } });
+    const begin = performance.now();
+    expect(readFirstSheet(file)).toEqual([['x']]);
+    expect(performance.now() - begin).toBeLessThan(1000);
+  });
+
+  it('finds the first sheet through its relationship, whatever the order and the name', () => {
+    const file = buildXlsx([['x']], {
+      partOverride: {
+        'xl/workbook.xml': '<workbook><sheets><sheets2/><sheet\n name="A" r:id="rId7"/><sheet name="B" r:id="rId1"/></sheets></workbook>',
+        'xl/_rels/workbook.xml.rels':
+          '<Relationships><Relationship Id="rId1" Target="worksheets/ander.xml"/><Relationship Id="rId7" Target="/xl/worksheets/sheet1.xml"></Relationship></Relationships>',
+      },
+    });
+    expect(readFirstSheet(file)).toEqual([['x']]);
+  });
+
   // A 59 kB file used to take the whole app down: about 343 000 rows with one
   // cell in the last column, each row padded to 16384 empty cells in memory.
   it('refuses rows that are padded out to the last column by the hundreds of thousands', () => {

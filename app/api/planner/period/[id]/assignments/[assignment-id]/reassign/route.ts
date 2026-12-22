@@ -34,6 +34,7 @@ import { periodStatusLabel } from '@/lib/statusLabels';
 import { telwoord } from '@/lib/telwoord';
 import { bereikNaWissel } from '@/lib/wisselBereik';
 import type { Teller } from '@/lib/rosterBands';
+import { andersDanGetoond } from '@/lib/toewijzingStand';
 
 const OVERRIDE_REDEN_FALLBACK: Record<string, string> = {
   BLOCKED_OVERRIDE: 'een geblokkeerde dag is toch ingepland',
@@ -112,6 +113,10 @@ export async function POST(
         { status: 404 }
       );
     }
+
+    // Only from the person the planner saw on it (lib/toewijzingStand.ts).
+    const veranderd = andersDanGetoond(assignment, body.was_person_id);
+    if (veranderd) return veranderd;
 
     // Same rule as plain delete: a published roster is what staff already
     // see, so an unexplained change to it isn't acceptable.

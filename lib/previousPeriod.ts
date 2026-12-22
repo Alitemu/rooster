@@ -83,11 +83,18 @@ export interface PriorRefresh {
  * and rows marked unknown (ONBEKEND) are theirs and stay. Called by
  * "afleiden" and before every generation.
  */
-export function refreshDerivedPriorAssignments(periodId: string, actorId: string, now: string = new Date().toISOString()): PriorRefresh {
-  const period = db
+export function refreshDerivedPriorAssignments(
+  periodId: string,
+  actorId: string,
+  now: string = new Date().toISOString(),
+  /** The settings of the generation that asks, when they are not the period's own yet: the window says how far back. */
+  regels?: string | null
+): PriorRefresh {
+  const opgeslagen = db
     .prepare('SELECT id, pool_id, start_datum, bevroren_ruleset_json FROM dienstrooster_schedule_period WHERE id = ?')
     .get(periodId) as { id: string; pool_id: string; start_datum: string; bevroren_ruleset_json: string | null } | undefined;
-  if (!period) return { previous: undefined, range: null, added: 0, changed: 0, removed: 0 };
+  if (!opgeslagen) return { previous: undefined, range: null, added: 0, changed: 0, removed: 0 };
+  const period = regels === undefined ? opgeslagen : { ...opgeslagen, bevroren_ruleset_json: regels };
 
   const previous = findPreviousPublishedPeriod(period.pool_id, period.start_datum);
   const range = previous ? calculatePriorAssignmentRange(previous.eind_datum, resolvePriorAssignmentWeeks(period)) : null;

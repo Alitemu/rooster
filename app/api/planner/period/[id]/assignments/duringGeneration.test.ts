@@ -158,11 +158,14 @@ describe('the roster stays as it is while a generation runs', () => {
     );
     expect(assign.status).toBe(409);
     const moved = await reassign(
-      request(`/api/planner/period/${ids.period}/assignments/${ids.manual}/reassign`, 'POST', { person_id: ids.C }),
+      request(`/api/planner/period/${ids.period}/assignments/${ids.manual}/reassign`, 'POST', { person_id: ids.C, was_person_id: ids.A }),
       onAssignment
     );
     expect(moved.status).toBe(409);
-    const removed = await remove(request(`/api/planner/period/${ids.period}/assignments/${ids.manual}/delete`, 'DELETE'), onAssignment);
+    const removed = await remove(
+      request(`/api/planner/period/${ids.period}/assignments/${ids.manual}/delete`, 'DELETE', { was_person_id: ids.A }),
+      onAssignment
+    );
     expect(removed.status).toBe(409);
     db.transaction(() =>
       setPendingUndo({

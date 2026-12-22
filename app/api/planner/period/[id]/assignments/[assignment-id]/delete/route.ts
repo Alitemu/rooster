@@ -17,6 +17,7 @@ import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/li
 import { optionalText } from '@/lib/requestFields';
 import { setPendingUndo, assignmentSlotLabel } from '@/lib/pendingUndo';
 import { periodStatusLabel } from '@/lib/statusLabels';
+import { andersDanGetoond } from '@/lib/toewijzingStand';
 
 export async function DELETE(
   request: NextRequest,
@@ -84,6 +85,10 @@ export async function DELETE(
         { status: 404 }
       );
     }
+
+    // Only from the person the planner saw on it (lib/toewijzingStand.ts).
+    const veranderd = andersDanGetoond(assignment, body.was_person_id);
+    if (veranderd) return veranderd;
 
     const removedPerson = db
       .prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?')

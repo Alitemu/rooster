@@ -3,7 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import Database from 'better-sqlite3';
-import { runDailyDatabaseBackup, BACKUPS_KEPT } from './dbBackup';
+import { runDailyDatabaseBackup, BACKUPS_KEPT, VEILIGHEIDSKOPIE_DAGEN } from './dbBackup';
 import { dbFilePath } from '@/db/client';
 
 /**
@@ -51,6 +51,18 @@ describe('daily database backup', () => {
     expect(left).toContain('eigen-kopie.db');
     expect(left).not.toContain('rooster-2027-01-01.db');
     expect(left).toContain(`rooster-2027-01-${String(BACKUPS_KEPT + 3).padStart(2, '0')}.db`);
+  });
+
+  it(`removes the copy from before a restore after ${VEILIGHEIDSKOPIE_DAGEN} days, also when the disk is full`, () => {
+    const dir = tempDir();
+    const kopie = (datum: string) => `voor-terugzetten-${datum}-1200-abcdef12.db`;
+    fs.writeFileSync(path.join(dir, kopie('2027-01-10')), '');
+    fs.writeFileSync(path.join(dir, kopie('2027-01-11')), '');
+    // Thirty days after 11 January is 10 February: that copy stays the whole day.
+    runDailyDatabaseBackup(new Date(2027, 1, 10, 3, 0), dir, () => 0);
+    expect(fs.readdirSync(dir)).toEqual([kopie('2027-01-11')]);
+    runDailyDatabaseBackup(new Date(2027, 1, 11, 3, 0), dir, () => 0);
+    expect(fs.readdirSync(dir)).toEqual([]);
   });
 
   it('removes a half-written copy of an earlier day, which is as large as the database', () => {

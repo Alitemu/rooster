@@ -65,6 +65,8 @@ export interface CarryOverEntry {
   delta: number;
   target: number;
   actual: number;
+  /** No member in the previous period: the saldo is one of before it, passed on as it was. */
+  nietMee?: true;
 }
 
 interface PeriodRow {
@@ -78,15 +80,14 @@ interface PeriodRow {
 /**
  * What each person over- or under-worked in `period`, per counter.
  *
- * Only people who were pool members during that period are considered -
- * somebody who joined afterwards has nothing to carry.
+ * Someone who was no member during that period did nothing in it and owed
+ * nothing: a saldo they brought in goes on as it was, so it is still there
+ * when they are back (2.27.0). It was lost: only members were looked at.
  */
 export function computeCarryOver(period: PeriodRow): CarryOverEntry[] {
   // One per person, all their memberships in the period together - the
   // same members generate-roster built the period with.
   const members = loadPeriodMembers(period);
-
-  if (members.length === 0) return [];
 
   // The same bands the solver built this period with: fellows don't count
   // for the weekend, so everyone else's WEEKEND band was raised.
@@ -141,6 +142,16 @@ export function computeCarryOver(period: PeriodRow): CarryOverEntry[] {
         continue;
       }
 
+      // Came into the pool when this roster was already made (PeriodMember.laterBij): it owed them nothing and
+      // they it, so no debt. A saldo they brought in waits, as a fellow's does; more than their share counts.
+      if (member.laterBij) {
+        const eigenMax = scaledBandForMember(bands, teller, member, distributionMode)[1];
+        const open = shift > 0 ? Math.max(0, shift - count) : shift;
+        const delta = open - Math.max(0, count - Math.max(0, shift) - eigenMax);
+        if (delta !== 0) entries.push({ person_id: member.id, teller, delta, target: count + delta, actual: count });
+        continue;
+      }
+
       // Their own target, scaled for joining or leaving halfway and, under
       // NAAR_RATO, for their deelnamefactor - the band the solver held them
       // to. Against the period's flat band someone who worked exactly
@@ -176,6 +187,12 @@ export function computeCarryOver(period: PeriodRow): CarryOverEntry[] {
         entries.push({ person_id: member.id, teller, delta, target, actual: count });
       }
     }
+  }
+
+  const mee = new Set(members.map((m) => m.id));
+  for (const row of priorRows) {
+    if (mee.has(row.person_id) || !row.total) continue;
+    entries.push({ person_id: row.person_id, teller: row.teller as Teller, delta: row.total, target: 0, actual: 0, nietMee: true });
   }
 
   return entries;
@@ -252,9 +269,10 @@ export function refreshCarryOverForPeriod(periodId: string, actorId: string): { 
       const label = amount === 1 ? TELLER_LABEL_SINGULAR[entry.teller] : TELLER_LABEL_PLURAL[entry.teller];
       // Dutch, in words, no raw numbers beyond the count itself (CLAUDE.md
       // bans showing the underlying band/target-vs-actual ratio directly).
+      const wanneer = entry.nietMee ? 'een eerdere periode' : 'vorige periode';
       const reden = shortfall
-        ? `${amount} ${label} in te halen van vorige periode`
-        : `${amount} ${label} te veel gehad in vorige periode`;
+        ? `${amount} ${label} in te halen van ${wanneer}`
+        : `${amount} ${label} te veel gehad in ${wanneer}`;
 
       insert.run(
         crypto.randomUUID(),
@@ -280,7 +298,7 @@ export interface DoorgeschovenSaldo {
   /** The published period the carry-over comes from; null when none is published now. */
   vorige_periode: string | null;
   /** Each booked row, as the ledger says it: "1 avonddienst in te halen van vorige periode". */
-  regels: Array<{ codenaam: string; tekst: string }>;
+  regels: Array<{ codenaam: string; tekst: string; /** False: no member in this period, their saldo waits (2.27.0). */ doet_mee: boolean }>;
 }
 
 /**
@@ -293,24 +311,25 @@ export interface DoorgeschovenSaldo {
  */
 export function doorgeschovenSaldo(periodId: string): DoorgeschovenSaldo | null {
   const period = db
-    .prepare('SELECT pool_id, start_datum, status FROM dienstrooster_schedule_period WHERE id = ?')
-    .get(periodId) as { pool_id: string; start_datum: string; status: string } | undefined;
+    .prepare('SELECT id, pool_id, start_datum, eind_datum, status FROM dienstrooster_schedule_period WHERE id = ?')
+    .get(periodId) as { id: string; pool_id: string; start_datum: string; eind_datum: string; status: string } | undefined;
   if (!period || period.status === 'CONCEPT') return null;
 
   const vorige = findPreviousPublishedPeriod(period.pool_id, period.start_datum);
   const regels = db
     .prepare(
-      `SELECT p.codenaam, l.reden AS tekst
+      `SELECT p.id, p.codenaam, l.reden AS tekst
        FROM dienstrooster_ledger_entry l
        JOIN dienstrooster_person p ON p.id = l.person_id
        WHERE l.geldt_voor_periode_id = ? AND l.categorie = 'CARRY_OVER'
        ORDER BY p.codenaam, CASE l.teller WHEN 'AVOND' THEN 0 WHEN 'WEEKEND' THEN 1 ELSE 2 END`
     )
-    .all(periodId) as Array<{ codenaam: string; tekst: string }>;
+    .all(periodId) as Array<{ id: string; codenaam: string; tekst: string }>;
   if (!vorige && regels.length === 0) return null;
 
   const naam = vorige
     ? (db.prepare('SELECT naam FROM dienstrooster_schedule_period WHERE id = ?').get(vorige.id) as { naam: string }).naam
     : null;
-  return { vorige_periode: naam, regels };
+  const leden = new Set(loadPeriodMembers(period).map((m) => m.id));
+  return { vorige_periode: naam, regels: regels.map(({ id, ...r }) => ({ ...r, doet_mee: leden.has(id) })) };
 }

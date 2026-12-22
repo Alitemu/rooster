@@ -70,12 +70,15 @@ function period(status: string, wie = ['A', 'A', 'B', 'B', 'C', 'C', 'D', 'D']) 
   return { id, slots, toewijzingen };
 }
 
+const wieHeeft = (assignmentId: string) =>
+  (db.prepare('SELECT person_id FROM dienstrooster_assignment WHERE id = ?').get(assignmentId) as { person_id: string } | undefined)?.person_id;
+
 async function wissel(periodId: string, assignmentId: string, naar: string, reason?: string) {
   const res = await reassign(
     new NextRequest(`http://localhost/api/planner/period/${periodId}/assignments/${assignmentId}/reassign`, {
       method: 'POST',
       headers: { Cookie: cookie(), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ person_id: ids[naar], reason: reason ?? null }),
+      body: JSON.stringify({ person_id: ids[naar], was_person_id: wieHeeft(assignmentId), reason: reason ?? null }),
     }),
     { params: Promise.resolve({ id: periodId, 'assignment-id': assignmentId }) }
   );

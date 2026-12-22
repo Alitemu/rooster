@@ -133,7 +133,8 @@ it in OneDrive (docs/back-up-power-automate.md). Details that cost time:
   Refused while a generation runs (either dienst), from a newer version, when
   integrity_check fails, without the tables, or without an active ADMIN with
   a password (a restore must not lock everyone out). The live database is
-  copied to `voor-terugzetten-*.db` first. An older backup gets
+  copied to `voor-terugzetten-*.db` first; the daily backup removes such a
+  copy after 30 days (VEILIGHEIDSKOPIE_DAGEN, lib/dbBackup.ts). An older backup gets
   `seed.ts --schema-only` afterwards.
 - The upload is the file as base64 in JSON, larger than any other body:
   parseJsonBody takes `maxBytes` (MAX_BACKUP_UPLOAD_BYTES, 32 MB) for that one

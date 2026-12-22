@@ -186,14 +186,9 @@ export function RosterGenerationDialog({ periodId, isOpen, onClose, onSuccess }:
   const [error, setError] = useState<string | null>(null);
   const [rulesetLoading, setRulesetLoading] = useState(false);
   const [ruleset, setRuleset] = useState<RulesetConfig | null>(null);
-  // The last value actually confirmed to be on the server - either just
-  // loaded, or just PATCHed. Compared against `ruleset` in handleGenerate
-  // so a plain "opnieuw genereren"/"langer proberen" click (nothing
-  // edited) can skip the PATCH entirely: that PATCH unconditionally
-  // demotes a GEGENEREERD period back to GESLOTEN (see ruleset/route.ts) even
-  // when nothing actually changed, which briefly hides the very
-  // assignments/gap-filling UI this dialog's result is about to report on
-  // if the generate call after it fails for any reason.
+  // The settings the server has: as loaded, or as saved with the last
+  // roster made here. Compared against `ruleset` in handleGenerate, so a
+  // plain "opnieuw genereren"/"langer proberen" (nothing edited) sends none.
   const [originalRuleset, setOriginalRuleset] = useState<RulesetConfig | null>(null);
   const [rulesetError, setRulesetError] = useState<string | null>(null);
   const [rulesetRowVersion, setRulesetRowVersion] = useState<number | null>(null);
@@ -312,8 +307,8 @@ export function RosterGenerationDialog({ periodId, isOpen, onClose, onSuccess }:
         const parsed = raw ? JSON.parse(raw) : {};
         // A period frozen before per-teller windows existed only has the
         // old pooled windowWeeks - fall back to that value for BOTH new
-        // fields so it displays sensibly; saving from this dialog then
-        // submits the two fields going forward (see handleGenerate's PATCH),
+        // fields so it displays sensibly; generating from this dialog then
+        // submits the two fields going forward (see handleGenerate),
         // upgrading the period the same way regenerating already upgrades
         // objectiveMode for a period that predates it.
         const legacyWindowWeeks = typeof parsed.windowWeeks === 'number' ? parsed.windowWeeks : 2;
@@ -407,7 +402,8 @@ export function RosterGenerationDialog({ periodId, isOpen, onClose, onSuccess }:
   // server) is retried rather than treated as the generation having
   // failed: the job keeps running server-side either way, so losing one
   // poll is harmless as long as a later one gets through.
-  const pollJobStatus = async (jobId: string, timeLimitSeconds?: number) => {
+  // `gewijzigd`: the settings that went along, saved on the server once the roster is there.
+  const pollJobStatus = async (jobId: string, timeLimitSeconds?: number, gewijzigd: RulesetConfig | null = null) => {
     let consecutiveFailures = 0;
 
     while (!pollCancelledRef.current) {
@@ -459,13 +455,12 @@ export function RosterGenerationDialog({ periodId, isOpen, onClose, onSuccess }:
       if (job.status === 'DONE') {
         setResult(job.result);
         setLastTimeLimitSeconds(timeLimitSeconds ?? null);
-        // generate-roster bumps row_version once more on top of any PATCH
-        // in handleGenerate below (it moves the period to/through
-        // GEGENEREERD) - without this, the *next* PATCH or generate call in
-        // this same dialog session (a second "opnieuw genereren", or
-        // "langer proberen") would submit a version that's already one
-        // behind and get rejected as a conflict that was actually just
-        // this same request.
+        if (gewijzigd) setOriginalRuleset(gewijzigd);
+        // generate-roster bumps row_version (the period moves to/through
+        // GEGENEREERD) - without this, the *next* generate call with other
+        // settings in this same dialog session would submit a version
+        // that's already one behind and get rejected as a conflict that
+        // was actually just this same request.
         if (typeof job.result?.row_version === 'number') {
           setRulesetRowVersion(job.result.row_version);
         }
@@ -492,30 +487,10 @@ export function RosterGenerationDialog({ periodId, isOpen, onClose, onSuccess }:
     setPendingTimeLimitSeconds(timeLimitSeconds ?? null);
 
     try {
-      // Only send the PATCH when the fields actually differ from what's
-      // already on the server - see originalRuleset's comment. This is
-      // what makes "opnieuw genereren" and "langer proberen" (which call
-      // this with the same `ruleset` every time, since the fields are
-      // hidden once a result exists) not demote-then-repromote the period
-      // on every single click.
-      if (ruleset && JSON.stringify(ruleset) !== JSON.stringify(originalRuleset)) {
-        const rulesetRes = await fetch(withBasePath(`/api/periods/${periodId}/ruleset`), {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...ruleset,
-            rowVersion: rulesetRowVersion ?? undefined,
-          }),
-        });
-        const rulesetData = await rulesetRes.json();
-        if (!rulesetRes.ok) {
-          throw new Error(rulesetData.error?.message || 'Opslaan van venster/streefbereik mislukt');
-        }
-        if (typeof rulesetData?.data?.row_version === 'number') {
-          setRulesetRowVersion(rulesetData.data.row_version);
-        }
-        setOriginalRuleset(ruleset);
-      }
+      // Changed settings go along with the generation, which saves them with the roster it makes (2.27.0). They
+      // used to be saved first: a roster that was there lost its status, what had been changed in it by hand
+      // came back as agreed beforehand, and a generation that failed left half a roster behind.
+      const gewijzigd = ruleset && JSON.stringify(ruleset) !== JSON.stringify(originalRuleset) ? ruleset : null;
 
       // Fast call: just registers the job and returns its id - the actual
       // solve happens server-side afterwards (see generate-roster/route.ts
@@ -524,9 +499,10 @@ export function RosterGenerationDialog({ periodId, isOpen, onClose, onSuccess }:
       const res = await fetch(withBasePath(`/api/planner/period/${periodId}/generate-roster`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          timeLimitSeconds !== undefined ? { time_limit_seconds: timeLimitSeconds } : {}
-        ),
+        body: JSON.stringify({
+          ...(timeLimitSeconds !== undefined ? { time_limit_seconds: timeLimitSeconds } : {}),
+          ...(gewijzigd ? { ruleset: gewijzigd, rowVersion: rulesetRowVersion ?? undefined } : {}),
+        }),
       });
 
       if (!res.ok) {
@@ -541,7 +517,7 @@ export function RosterGenerationDialog({ periodId, isOpen, onClose, onSuccess }:
       }
 
       setCurrentJobId(jobId);
-      await pollJobStatus(jobId, timeLimitSeconds);
+      await pollJobStatus(jobId, timeLimitSeconds, gewijzigd);
     } catch (err) {
       if (!pollCancelledRef.current) {
         setError(foutTekst(err, 'Genereren van rooster mislukt'));

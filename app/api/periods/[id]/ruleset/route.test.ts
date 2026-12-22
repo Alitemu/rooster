@@ -8,16 +8,11 @@ import { checkPeriodAcceptsInput } from '@/lib/periodInputGate';
 import { PATCH } from './route';
 
 /**
- * The rule: changing the venster or streefbereik of a generated roster
- * makes it wait for a new generation - it never opens the preferences
- * again (audit 11).
- *
- * Generating closes the preferences (they are only taken while OPEN), and
- * "Rooster verwijderen" goes back to GESLOTEN for the same reason. This
- * route went back to OPEN: whoever changed the window in the generation
- * dialog of a roster made before the deadline - or after closing early -
- * and then saw the generation fail, had a period open for preferences
- * again without knowing it.
+ * The rule: the venster and streefbereik change here only while there is no
+ * roster. A made roster gets new ones together with the generation that uses
+ * them (2.27.0, generate-roster/instellingenMee.test.ts): this route sent it
+ * back to GESLOTEN with its diensten still in it, and before that to OPEN,
+ * which opened the preferences again (audit 11).
  */
 
 const ids: Record<string, string> = {};
@@ -91,12 +86,14 @@ afterAll(() => {
 });
 
 describe('PATCH /api/periods/[id]/ruleset', () => {
-  it('sends a generated roster back to gesloten, not open', async () => {
+  it('leaves a made roster alone: its status, its settings, and no preferences', async () => {
+    const rij = () => db.prepare('SELECT * FROM dienstrooster_schedule_period WHERE id = ?').get(ids.GEGENEREERD);
+    const voor = rij();
     const res = await patch(ids.GEGENEREERD, { windowWeeks: 3 });
-    expect(res.status).toBe(200);
-    const period = statusOf(ids.GEGENEREERD);
-    expect(period.status).toBe('GESLOTEN');
-    expect(checkPeriodAcceptsInput(period, new Date('2035-12-01T12:00:00Z')).allowed).toBe(false);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe('ROSTER_EXISTS');
+    expect(rij()).toEqual(voor);
+    expect(checkPeriodAcceptsInput(statusOf(ids.GEGENEREERD), new Date('2035-12-01T12:00:00Z')).allowed).toBe(false);
   });
 
   it('leaves gesloten and open as they are', async () => {

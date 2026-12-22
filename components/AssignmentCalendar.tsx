@@ -274,14 +274,18 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
           res = await fetch(withBasePath(`/api/planner/period/${periodId}/assignments/${assignmentId}/delete`), {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ reason: reason.trim() || null }),
+            body: JSON.stringify({ was_person_id: contextMenu.currentAssignment!.person_id, reason: reason.trim() || null }),
           });
         } else if (action.type === 'reassign') {
           const assignmentId = contextMenu.currentAssignment!.id;
           res = await fetch(withBasePath(`/api/planner/period/${periodId}/assignments/${assignmentId}/reassign`), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ person_id: action.personId, reason: reason.trim() || null }),
+            body: JSON.stringify({
+              person_id: action.personId,
+              was_person_id: contextMenu.currentAssignment!.person_id,
+              reason: reason.trim() || null,
+            }),
           });
         } else {
           res = await fetch(withBasePath(`/api/planner/period/${periodId}/assignments/manual-assign`), {

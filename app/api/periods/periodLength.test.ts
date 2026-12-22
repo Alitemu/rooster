@@ -52,7 +52,8 @@ function request(url: string, method: string, body?: unknown): NextRequest {
   });
 }
 
-const RULESET = { windowWeeks: 2, bandAvond: [0, 9], bandWeekend: [0, 9], bandFeestdag: [0, 9] };
+// x or x+1 (2.9.0): another range is refused itself, before the length is looked at.
+const RULESET = { windowWeeks: 2, bandAvond: [3, 4], bandWeekend: [1, 2], bandFeestdag: [0, 1] };
 
 beforeAll(() => {
   rowidsBefore = new Map(tables().map((t) => [t, (db.prepare(`SELECT COALESCE(MAX(rowid), 0) AS m FROM ${t}`).get() as { m: number }).m]));
@@ -103,6 +104,7 @@ describe('a period is at most two years long', () => {
       { params: Promise.resolve({ id: ids.period }) }
     );
     expect(res.status).toBe(400);
+    expect(JSON.stringify(await res.json())).toMatch(/hoogstens twee jaar/);
     const slots = db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_shift_slot WHERE period_id = ?').get(ids.period) as { n: number };
     expect(slots.n).toBe(0);
   });

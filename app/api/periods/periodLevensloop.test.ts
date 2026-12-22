@@ -47,7 +47,8 @@ let snapshot: Map<string, number>;
 let server: http.Server;
 const bewaardeUrl = process.env.SOLVER_URL;
 const w = {} as { pool: string; planner: string; a: string; b: string };
-const RULESET = { windowWeeks: 0, bandAvond: [0, 20], bandWeekend: [0, 20], bandFeestdag: [0, 20] };
+// x or x+1, or the open route refuses it: with [0, 20] no run left the concept from 2.9.0 to 2.26.0, and the test stayed green.
+const RULESET = { windowWeeks: 0, bandAvond: [3, 4], bandWeekend: [1, 2], bandFeestdag: [0, 1] };
 
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 
@@ -212,6 +213,7 @@ const diensten = (id: string) => (db.prepare('SELECT COUNT(*) AS n FROM dienstro
 
 describe('an achterwacht period, any order of steps', () => {
   it('keeps its status, its roster and what a participant sees as the flow allows', async () => {
+    const bereikt = new Set<string>();
     await fc.assert(
       // A head start to a random status, then any steps.
       fc.asyncProperty(fc.nat(4), fc.array(fc.nat(STAPPEN.length - 1), { minLength: 3, maxLength: 12 }), async (ver, keuzes) => {
@@ -224,6 +226,7 @@ describe('an achterwacht period, any order of steps', () => {
           const voorMarkeringen = markeringen(id);
           const res = await stap.doe(id);
           const na = stand(id);
+          bereikt.add(na.status);
           const naam = `${stap.naam} vanuit ${voor.status}${voor.verwijderd_op ? ' (prullenbak)' : ''}`;
           expect(res.status, naam).toBeLessThan(500);
           // In the prullenbak only coming back goes through (lib/periodTrash.ts).
@@ -252,7 +255,10 @@ describe('an achterwacht period, any order of steps', () => {
           expect(eigen.status, naam).toBe(na.verwijderd_op ? 404 : na.status === 'GEPUBLICEERD' ? 200 : 403);
         }
       }),
-      { numRuns: 40 }
+      // The example always walks the whole flow; the rest is random.
+      { numRuns: 40, examples: [[4, []]] }
     );
+    // A test of the flow that never gets past the first step proves nothing.
+    expect([...bereikt].sort()).toEqual(['CONCEPT', 'GEGENEREERD', 'GEPUBLICEERD', 'GESLOTEN', 'OPEN']);
   }, 180_000);
 });

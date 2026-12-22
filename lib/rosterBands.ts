@@ -161,6 +161,13 @@ export interface PeriodMember {
   id: string;
   dekking: number;
   deelnamefactor: number;
+  /**
+   * Came into the pool when the period's roster was already made (2.27.0). It was divided over the others, so
+   * nothing is expected of this one: no minimum (computeMemberTargets), no part in the others' bands
+   * (effectiveHeadcount) and no debt for the next period (lib/carryOver.ts). They used to be booked their share
+   * of the rest of the period as diensten to make up, for which nobody else did fewer.
+   */
+  laterBij?: true;
 }
 
 /**
@@ -216,7 +223,7 @@ export function loadPeriodMembers(
   const patronen = laadParttimePatronen([...new Set(rows.map((r) => r.id))], period.start_datum, period.eind_datum);
   // Once the roster is made, the factor of that moment; `vers` is the generation itself, which makes a new one.
   const vast = period.id && !opties.vers ? bevrorenFactoren(period.id) : new Map<string, number>();
-  return combineMemberships(
+  const leden = combineMemberships(
     rows.map((r) => ({
       ...r,
       deelnamefactor: vast.get(r.id) ?? afgeleideDeelnamefactor(
@@ -229,6 +236,10 @@ export function loadPeriodMembers(
     // The days someone said they are not in service count as days outside their membership (2.9.0).
     laadNietInDienst([...new Set(rows.map((r) => r.id))], period.start_datum, period.eind_datum)
   );
+  // Everyone the roster was made with has a factor held. No factors at all: there is no roster yet, or one of
+  // before they were held, and then nobody can be told apart.
+  if (vast.size === 0) return leden;
+  return leden.map((l) => (vast.has(l.id) ? l : { ...l, laterBij: true as const }));
 }
 
 /**
@@ -247,7 +258,10 @@ export function loadPeriodMembers(
  * minimums never ask for more than there are (lib/calendarRules.test.ts).
  */
 export function effectiveHeadcount(members: PeriodMember[], distributionMode: string): number {
-  return members.reduce((sum, m) => sum + m.dekking * (distributionMode === 'NAAR_RATO' ? m.deelnamefactor : 1), 0);
+  return members.reduce(
+    (sum, m) => sum + (m.laterBij ? 0 : m.dekking * (distributionMode === 'NAAR_RATO' ? m.deelnamefactor : 1)),
+    0
+  );
 }
 
 /**
@@ -386,6 +400,8 @@ export interface MemberTarget {
    * basis is then their own share in proportion (scaledBandForMember), which the planner's table says.
    */
   factor?: number;
+  /** Came into the pool after the roster was made: no minimum (PeriodMember.laterBij, 2.27.0). */
+  laterBij?: true;
 }
 
 /**
@@ -434,7 +450,7 @@ export function computeMemberTargets(periodId: string): Map<string, Record<Telle
   for (const member of members) {
     const byTeller = {} as Record<Teller, MemberTarget>;
     const factor = member.dekking * (distributionMode === 'NAAR_RATO' ? member.deelnamefactor : 1);
-    const deel = factor < 1 ? { factor } : {};
+    const deel = { ...(factor < 1 ? { factor } : {}), ...(member.laterBij ? { laterBij: true as const } : {}) };
     for (const teller of TELLERS) {
       const scaled = scaledBandForMember(bands, teller, member, distributionMode);
       if (teller === 'WEEKEND' && fellows.has(member.id)) {
@@ -443,6 +459,11 @@ export function computeMemberTargets(periodId: string): Map<string, Record<Telle
         continue;
       }
       const delta = deltas.get(`${member.id}|${teller}`) || 0;
+      if (member.laterBij) {
+        // Up to their own share, and nothing expected: a debt they brought in waits (lib/carryOver.ts).
+        byTeller[teller] = { min: 0, max: Math.max(0, scaled[1] + delta), fellow: false, basis: [0, scaled[1]], saldo: delta, ...deel };
+        continue;
+      }
       // A credit bigger than the bereik pulls the ceiling below zero: nobody
       // has fewer than none, so zero shifts is then exactly right (the solver
       // lets such a person end on zero as well, solver/constraints.py).
