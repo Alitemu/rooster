@@ -140,7 +140,9 @@ a broken mutation and is reported as such.
 
 Which mutations a release runs (the user's choice in October 2026; until
 0.81.0 every release ran all of them, about 12 minutes): a 0.x.0 release
-runs `node scripts/mutation-check.mjs --sinds v<the previous 0.x.0>`, the
+runs `node scripts/mutation-check.mjs --sinds v<the previous 0.x.0>` (with
+`--deel 1/4` to `4/4` in four copies of the working tree side by side it
+takes a quarter of the time, 2.27.0), the
 mutations whose file changed since then or one of whose tests did (a
 vitest filter as a path prefix, a pytest file in the solver's folder; the
 working tree counts too). Counting from the previous 0.x.0 and not from

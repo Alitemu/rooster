@@ -130,7 +130,7 @@ describe('the dienstpercentage over four quarters', () => {
 
   it('warns at publishing above 25% over the quarters, not with this quarter alone', () => {
     const rooster = (a: { jaar_percentage: number; jaar_kwartalen: number }): AiosRooster =>
-      ({ dagen: [], leeg: 0, overtredingen: [], per_aios: [{ codenaam: 'aios07', dienstpercentage: 0.2, ...a }] }) as unknown as AiosRooster;
+      ({ dagen: [], leeg: 0, overtredingen: [], laat_verlof: [], per_aios: [{ codenaam: 'aios07', dienstpercentage: 0.2, ...a }] }) as unknown as AiosRooster;
     expect(aiosPublicatieControle(rooster({ jaar_percentage: 0.27, jaar_kwartalen: 4 })).waarschuwingen).toEqual([
       'aios07: dienstpercentage over vier kwartalen samen 27%, boven 25%.',
     ]);

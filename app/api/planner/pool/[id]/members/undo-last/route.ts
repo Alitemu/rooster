@@ -11,11 +11,9 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db/client';
-import { syncAbsencesForPerson } from '@/lib/absenceSync';
-import { syncPatternsForPerson } from '@/lib/parttimeSync';
+import { synchroniseer } from '@/lib/poolLeden';
 import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-context';
 import { personHasOtherDienst, poolDienstDenial } from '@/lib/dienstAccess';
-import { syncAiosPersoon } from '@/lib/aiosSync';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { writeAuditLog } from '@/lib/auditLog';
 import { getPendingUndo, clearPendingUndo } from '@/lib/pendingUndo';
@@ -102,10 +100,7 @@ export async function POST(
 
     clearPendingUndo(poolId);
     // Same backfill as adding a member - see members/route.ts.
-    syncAbsencesForPerson(payload.person_id);
-    syncPatternsForPerson(payload.person_id);
-    // The AIOS's own sync for an AIOS pool (lib/aiosSync.ts), as when adding a member.
-    syncAiosPersoon(payload.person_id);
+    synchroniseer(payload.person_id, poolId, [[payload.geldig_vanaf, payload.geldig_tot]]);
     const response: ApiSuccessResponse<{ undone: true; label: string }> = {
       success: true,
       data: { undone: true, label: pending.label },

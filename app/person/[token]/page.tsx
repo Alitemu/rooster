@@ -463,8 +463,8 @@ function PersonalLinkPageContent() {
   // is never blocked, only changing it. The deeltijd/afwezigheid editors
   // follow inputClosed below, like everything else on this screen: their
   // routes accept a change whatever the period's status (they warn
-  // instead, lib/periodInputGate.ts buildDeadlinePassedWarning), so only
-  // the screen keeps a closed period closed.
+  // instead, lib/verlofNaSluiten.ts), so only the screen keeps a closed
+  // period closed.
   const deadlinePassed = period.status !== 'GEPUBLICEERD' && new Date() > new Date(period.deadline);
 
   // The voorkeurenkalender and the bevestigingsstap are different: their

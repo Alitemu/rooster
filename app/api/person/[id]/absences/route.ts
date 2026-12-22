@@ -16,10 +16,10 @@ import { periodUsableFor } from '@/lib/periodAccess';
 import { optionalFreeText } from '@/lib/freeText';
 import { internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
 import { syncAvailabilityForAbsence } from '@/lib/absenceSync';
-import { getOpenPeriodsForPerson, findDeadlinePassedOverlappingPeriods } from '@/lib/parttimeSync';
+import { getOpenPeriodsForPerson } from '@/lib/parttimeSync';
 import { clearParttimeCheck, markSubmissionStarted } from '@/lib/submissionStatus';
 import { writePreferencesBackup } from '@/lib/preferencesBackup';
-import { buildDeadlinePassedWarning } from '@/lib/periodInputGate';
+import { inVerlof, verlofNaSluiten } from '@/lib/verlofNaSluiten';
 import { isValidIsoDate } from '@/lib/isoDate';
 import { NIET_IN_DIENST, nietInDienstDichtMelding, nietInDienstGeslotenPeriode } from '@/lib/nietInDienst';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
@@ -285,9 +285,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       notitie: notitieCheck.value ?? undefined,
     };
 
-    const warning = buildDeadlinePassedWarning(
-      findDeadlinePassedOverlappingPeriods(id, van_datum, tot_datum)
-    );
+    const warning = verlofNaSluiten(id, 'verlof', null, inVerlof({ van_datum, tot_datum }), requirePlannerAccess(auth));
 
     const response: ApiSuccessResponse<Absence & { warning?: string }> = {
       success: true,

@@ -43,6 +43,16 @@ export function veranderdeDagen(oud: Bereik, nieuw: Bereik | null): Array<[strin
   return stukken;
 }
 
+/** Of those days the ones the person takes part on from now on: added, not given up. */
+export function bijgekomenDagen(oud: Bereik, nieuw: Bereik): Array<[string, string]> {
+  return veranderdeDagen(oud, nieuw)
+    .map(([van, tot]): [string, string] => [
+      van > nieuw.geldig_vanaf ? van : nieuw.geldig_vanaf,
+      tot < nieuw.geldig_tot ? tot : nieuw.geldig_tot,
+    ])
+    .filter(([van, tot]) => van <= tot);
+}
+
 export interface GetroffenPeriode {
   id: string;
   naam: string;

@@ -12,12 +12,10 @@ import { isUniqueViolation } from '@/lib/api-errors';
 import { optionalFreeText } from '@/lib/freeText';
 import { isPlausibleIsoDate, isValidIsoDate } from '@/lib/isoDate';
 import { addDays, getISOWeek, parseISO } from '@/lib/holidays';
-import { buildDeadlinePassedWarning } from '@/lib/aiosInvoer';
 import type { AuthContext } from '@/lib/auth-context';
 import { aiosPeriodeBruikbaarVoor } from '@/lib/aiosToegang';
 import { loadAiosPeriode } from '@/lib/aiosPreferences';
 import {
-  aiosPeriodesNaDeadline,
   aiosPeriodesVoorInvoer,
   laatAiosBronLos,
   patroonDekt,
@@ -25,6 +23,7 @@ import {
   syncAiosPatroon,
   syncAiosPersoon,
 } from '@/lib/aiosSync';
+import { aiosVerlofNaSluiten, inAiosPatroon, inAiosVerlof } from '@/lib/aiosVerlofNaSluiten';
 import { schrijfAiosVoorkeurBackup } from '@/lib/aiosVoorkeurBackup';
 
 export type Antwoord = { status: number; body: Record<string, unknown> };
@@ -65,8 +64,9 @@ function naWijziging(personId: string): void {
   }
 }
 
-const waarschuwing = (personId: string, van: string, tot: string) =>
-  buildDeadlinePassedWarning(aiosPeriodesNaDeadline(personId, van, tot));
+/** The answer of a change, with what a quarter that no longer takes preferences makes of it (lib/aiosVerlofNaSluiten.ts). */
+const metWaarschuwing = (data: Record<string, unknown>, warning: string | undefined, status = 200): Antwoord =>
+  goed({ ...data, ...(warning ? { warning } : {}) }, status);
 
 // --- Part-time days ---------------------------------------------------------
 
@@ -159,15 +159,15 @@ export function voegPatroonToe(personId: string, body: Record<string, unknown>):
   return { ...goed({ id, weekdag, frequentie, geldig_vanaf: van, geldig_tot: tot }, 201), id };
 }
 
-export function maakPatroon(personId: string, body: Record<string, unknown>): Antwoord {
+export function maakPatroon(personId: string, body: Record<string, unknown>, doorPlanner: boolean): Antwoord {
   const gedaan = voegPatroonToe(personId, body);
   if (gedaan.status >= 300) return { status: gedaan.status, body: gedaan.body };
   naWijziging(personId);
-  const w = waarschuwing(personId, String(body.geldig_vanaf), String(body.geldig_tot));
-  return goed({ ...(gedaan.body.data as Record<string, unknown>), ...(w ? { warning: w } : {}) }, 201);
+  const patroon = gedaan.body.data as PatroonVelden & Record<string, unknown>;
+  return metWaarschuwing(patroon, aiosVerlofNaSluiten(personId, 'parttime', null, inAiosPatroon(patroon), doorPlanner), 201);
 }
 
-export function wijzigPatroon(personId: string, patternId: string, body: Record<string, unknown>): Antwoord {
+export function wijzigPatroon(personId: string, patternId: string, body: Record<string, unknown>, doorPlanner: boolean): Antwoord {
   if (!bestaatPersoon(personId)) return geenPersoon(personId);
   const patroon = db
     .prepare('SELECT weekdag, frequentie, geldig_vanaf, geldig_tot FROM dienstrooster_parttime_pattern WHERE id = ? AND person_id = ?')
@@ -183,7 +183,8 @@ export function wijzigPatroon(personId: string, patternId: string, body: Record<
   const tot = nieuw.geldig_tot ?? patroon.geldig_tot;
   const ongeldig = patroonFout(nieuw.weekdag, nieuw.frequentie, van, tot);
   if (ongeldig) return ongeldig;
-  const overlap = deeltDag(personId, { ...patroon, ...nieuw, geldig_vanaf: van, geldig_tot: tot }, patternId);
+  const wordt = { ...patroon, ...nieuw };
+  const overlap = deeltDag(personId, wordt, patternId);
   if (overlap) return overlap;
   try {
     db.transaction(() => {
@@ -198,15 +199,15 @@ export function wijzigPatroon(personId: string, patternId: string, body: Record<
     throw error;
   }
   naWijziging(personId);
-  const w = waarschuwing(personId, van, tot);
-  return goed({ updated: true, ...(w ? { warning: w } : {}) });
+  return metWaarschuwing({ updated: true }, aiosVerlofNaSluiten(personId, 'parttime', inAiosPatroon(patroon), inAiosPatroon(wordt), doorPlanner));
 }
 
-export function verwijderPatroon(personId: string, patternId: string): Antwoord {
+export function verwijderPatroon(personId: string, patternId: string, doorPlanner: boolean): Antwoord {
   if (!bestaatPersoon(personId)) return geenPersoon(personId);
-  if (!db.prepare('SELECT 1 FROM dienstrooster_parttime_pattern WHERE id = ? AND person_id = ?').get(patternId, personId)) {
-    return fout(404, 'PATTERN_NOT_FOUND', 'Patroon niet gevonden');
-  }
+  const patroon = db
+    .prepare('SELECT weekdag, frequentie, geldig_vanaf, geldig_tot FROM dienstrooster_parttime_pattern WHERE id = ? AND person_id = ?')
+    .get(patternId, personId) as PatroonVelden | undefined;
+  if (!patroon) return fout(404, 'PATTERN_NOT_FOUND', 'Patroon niet gevonden');
   db.transaction(() => {
     laatAiosBronLos('bron_pattern_id', patternId);
     // The achterwacht's rows of this pattern, if the person ever had any,
@@ -216,7 +217,7 @@ export function verwijderPatroon(personId: string, patternId: string): Antwoord 
     syncAiosPersoon(personId);
   })();
   naWijziging(personId);
-  return goed({ deleted: true });
+  return metWaarschuwing({ deleted: true }, aiosVerlofNaSluiten(personId, 'parttime', inAiosPatroon(patroon), null, doorPlanner));
 }
 
 // --- Absences ---------------------------------------------------------------
@@ -265,7 +266,7 @@ function afwezigheidFout(soort?: string, van?: string, tot?: string): Antwoord |
   return null;
 }
 
-export function maakAfwezigheid(personId: string, body: Record<string, unknown>): Antwoord {
+export function maakAfwezigheid(personId: string, body: Record<string, unknown>, doorPlanner: boolean): Antwoord {
   const [van, tot, soort] = [body.van_datum, body.tot_datum, body.soort].map(tekst);
   if (!van || !tot || !soort) return fout(400, 'INVALID_INPUT', 'Vul een begin- en einddatum en de soort in');
   const ongeldig = afwezigheidFout(soort, van, tot);
@@ -282,11 +283,14 @@ export function maakAfwezigheid(personId: string, body: Record<string, unknown>)
     syncAiosAfwezigheid(id);
   })();
   naWijziging(personId);
-  const w = waarschuwing(personId, van, tot);
-  return goed({ id, van_datum: van, tot_datum: tot, soort, notitie: notitie.value ?? undefined, ...(w ? { warning: w } : {}) }, 201);
+  return metWaarschuwing(
+    { id, van_datum: van, tot_datum: tot, soort, notitie: notitie.value ?? undefined },
+    aiosVerlofNaSluiten(personId, 'verlof', null, inAiosVerlof({ van_datum: van, tot_datum: tot }), doorPlanner),
+    201
+  );
 }
 
-export function wijzigAfwezigheid(personId: string, absenceId: string, body: Record<string, unknown>): Antwoord {
+export function wijzigAfwezigheid(personId: string, absenceId: string, body: Record<string, unknown>, doorPlanner: boolean): Antwoord {
   if (!bestaatPersoon(personId)) return geenPersoon(personId);
   const afwezigheid = db
     .prepare('SELECT van_datum, tot_datum FROM dienstrooster_absence WHERE id = ? AND person_id = ?')
@@ -314,15 +318,18 @@ export function wijzigAfwezigheid(personId: string, absenceId: string, body: Rec
     syncAiosPersoon(personId);
   })();
   naWijziging(personId);
-  const w = waarschuwing(personId, van, tot);
-  return goed({ updated: true, ...(w ? { warning: w } : {}) });
+  return metWaarschuwing(
+    { updated: true },
+    aiosVerlofNaSluiten(personId, 'verlof', inAiosVerlof(afwezigheid), inAiosVerlof({ van_datum: van, tot_datum: tot }), doorPlanner)
+  );
 }
 
-export function verwijderAfwezigheid(personId: string, absenceId: string): Antwoord {
+export function verwijderAfwezigheid(personId: string, absenceId: string, doorPlanner: boolean): Antwoord {
   if (!bestaatPersoon(personId)) return geenPersoon(personId);
-  if (!db.prepare('SELECT 1 FROM dienstrooster_absence WHERE id = ? AND person_id = ?').get(absenceId, personId)) {
-    return fout(404, 'ABSENCE_NOT_FOUND', 'Afwezigheid niet gevonden');
-  }
+  const afwezigheid = db
+    .prepare('SELECT van_datum, tot_datum FROM dienstrooster_absence WHERE id = ? AND person_id = ?')
+    .get(absenceId, personId) as { van_datum: string; tot_datum: string } | undefined;
+  if (!afwezigheid) return fout(404, 'ABSENCE_NOT_FOUND', 'Afwezigheid niet gevonden');
   db.transaction(() => {
     laatAiosBronLos('bron_absence_id', absenceId);
     db.prepare('UPDATE dienstrooster_availability SET bron_absence_id = NULL WHERE bron_absence_id = ?').run(absenceId);
@@ -330,5 +337,5 @@ export function verwijderAfwezigheid(personId: string, absenceId: string): Antwo
     syncAiosPersoon(personId);
   })();
   naWijziging(personId);
-  return goed({ deleted: true });
+  return metWaarschuwing({ deleted: true }, aiosVerlofNaSluiten(personId, 'verlof', inAiosVerlof(afwezigheid), null, doorPlanner));
 }

@@ -13,10 +13,10 @@ import { aiosPersonDenial } from '@/lib/aiosPeriod';
 import { optionalFreeText } from '@/lib/freeText';
 import { internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
 import { removeAbsenceAvailability, syncAbsencesForPerson } from '@/lib/absenceSync';
-import { getOpenPeriodsForPerson, findDeadlinePassedOverlappingPeriods, syncPatternsForPerson } from '@/lib/parttimeSync';
+import { getOpenPeriodsForPerson, syncPatternsForPerson } from '@/lib/parttimeSync';
 import { clearParttimeCheck, markSubmissionStarted } from '@/lib/submissionStatus';
 import { writePreferencesBackup } from '@/lib/preferencesBackup';
-import { buildDeadlinePassedWarning } from '@/lib/periodInputGate';
+import { inVerlof, verlofNaSluiten } from '@/lib/verlofNaSluiten';
 import { isValidIsoDate } from '@/lib/isoDate';
 import { NIET_IN_DIENST, nietInDienstDichtMelding, nietInDienstGeslotenPeriode } from '@/lib/nietInDienst';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
@@ -183,8 +183,12 @@ export async function PATCH(
       }
     }
 
-    const warning = buildDeadlinePassedWarning(
-      findDeadlinePassedOverlappingPeriods(id, newVanDatum, newTotDatum)
+    const warning = verlofNaSluiten(
+      id,
+      'verlof',
+      inVerlof(absence),
+      inVerlof({ van_datum: newVanDatum, tot_datum: newTotDatum }),
+      requirePlannerAccess(auth)
     );
 
     const response: ApiSuccessResponse<{ updated: boolean; warning?: string }> = {
@@ -284,9 +288,10 @@ export async function DELETE(
       }
     }
 
-    const response: ApiSuccessResponse<{ deleted: boolean }> = {
+    const warning = verlofNaSluiten(id, 'verlof', inVerlof(absence), null, requirePlannerAccess(auth));
+    const response: ApiSuccessResponse<{ deleted: boolean; warning?: string }> = {
       success: true,
-      data: { deleted: true },
+      data: { deleted: true, ...(warning ? { warning } : {}) },
     };
 
     // Niet in dienst gives the days back to the dekking (2.9.0): the log says so by name.

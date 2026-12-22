@@ -9,6 +9,7 @@ import { bewaarAiosContactAdres, bewaarAiosStroomAdres } from '@/lib/aiosMail';
 import { aiosPersoonlijkeLink } from '@/lib/aiosUitnodigen';
 import { readFirstSheet } from '@/lib/xlsx';
 import { excelSerialToDate } from '@/lib/isoDate';
+import { localIsoDate } from '@/lib/localDate';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, type SmtpSink } from '@/tests/smtpSink';
 import { GET as publicatie } from './periode/[id]/publicatie/route';
 import { POST as publiceren } from './periode/[id]/publiceren/route';
@@ -453,6 +454,26 @@ describe('the roster as Excel', () => {
 });
 
 describe('intrekken', () => {
+  // From gegenereerd the roster can be made again or emptied: of the running quarter nothing was left (2.27.0).
+  it('not once a dienst has been, and the page says so; a dienst today does not count yet', async () => {
+    const eerste = slots()[0];
+    const zet = (datum: string) => db.prepare('UPDATE dienstrooster_shift_slot SET datum = ? WHERE id = ?').run(datum, eerste.id);
+    const dicht = async () => (await (await publicatie(req(`${w.period}/publicatie`), ctx(w.period))).json()).data.intrekken_dicht;
+    try {
+      zet(localIsoDate());
+      expect(await dicht()).toBeNull();
+      zet(localIsoDate(new Date(Date.now() - 26 * 3600_000)));
+      expect(await dicht()).toContain('er zijn al diensten geweest');
+      const voor = stand();
+      const r = await doe(intrekken, 'publicatie-intrekken');
+      expect(r.status).toBe(409);
+      expect(r.json.error).toMatchObject({ code: 'DIENSTEN_GEWEEST', message: expect.stringContaining('er zijn al diensten geweest') });
+      expect(stand()).toEqual(voor);
+    } finally {
+      zet(eerste.datum);
+    }
+  });
+
   it('back to gegenereerd, every dienst kept, the AIOS sees nothing', async () => {
     const voor = slots().map((s) => wieHeeft(s.id));
     const r = await doe(intrekken, 'publicatie-intrekken');

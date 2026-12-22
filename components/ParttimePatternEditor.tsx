@@ -151,6 +151,7 @@ export function ParttimePatternEditor({
       if (!res.ok) throw new Error(data.error?.message || 'Verwijderen van deeltijdpatroon mislukt');
 
       if (editingId === patternId) cancelEdit();
+      if (data.data?.warning) setWarning(data.data.warning);
       await refresh();
     } catch (err) {
       setError(foutTekst(err, 'Verwijderen van deeltijdpatroon mislukt'));

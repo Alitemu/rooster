@@ -21,7 +21,7 @@ export async function PATCH(req: NextRequest, props: Props): Promise<NextRespons
     const auth = getAuthContextFromRequest(req);
     const denied = personAccessDenial(auth, id) ?? geenAiosDenial(id);
     if (denied) return denied;
-    const { status, body } = wijzigPatroon(id, patternId, await parseJsonBody(req));
+    const { status, body } = wijzigPatroon(id, patternId, await parseJsonBody(req), requirePlannerAccess(auth));
     if (status < 300) {
       writeOnBehalfAuditLog(requirePlannerAccess(auth) ? auth!.userId : null, id, { wijziging: 'deeltijd gewijzigd door planner', pattern_id: patternId });
     }
@@ -37,7 +37,7 @@ export async function DELETE(req: NextRequest, props: Props): Promise<NextRespon
     const auth = getAuthContextFromRequest(req);
     const denied = personAccessDenial(auth, id) ?? geenAiosDenial(id);
     if (denied) return denied;
-    const { status, body } = verwijderPatroon(id, patternId);
+    const { status, body } = verwijderPatroon(id, patternId, requirePlannerAccess(auth));
     if (status < 300) {
       writeOnBehalfAuditLog(requirePlannerAccess(auth) ? auth!.userId : null, id, { wijziging: 'deeltijd verwijderd door planner', pattern_id: patternId });
     }

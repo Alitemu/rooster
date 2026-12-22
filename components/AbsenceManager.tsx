@@ -155,6 +155,7 @@ export function AbsenceManager({
       if (!res.ok) throw new Error(data.error?.message || 'Verwijderen van afwezigheid mislukt');
 
       if (editingId === absenceId) cancelEdit();
+      if (data.data?.warning) setWarning(data.data.warning);
       await refresh();
     } catch (err) {
       setError(foutTekst(err, 'Verwijderen van afwezigheid mislukt'));

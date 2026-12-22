@@ -16,7 +16,6 @@ import {
   syncPatternsForPerson,
   removePatternAvailability,
   getOpenPeriodsForPerson,
-  findDeadlinePassedOverlappingPeriods,
   overlappingPatternOf,
   PARTTIME_WEEKDAGEN,
   PATTERN_OVERLAPS_MESSAGE,
@@ -25,7 +24,7 @@ import {
 import { syncAbsencesForPerson } from '@/lib/absenceSync';
 import { clearParttimeCheck, markSubmissionStarted } from '@/lib/submissionStatus';
 import { writePreferencesBackup } from '@/lib/preferencesBackup';
-import { buildDeadlinePassedWarning } from '@/lib/periodInputGate';
+import { inPatroon, verlofNaSluiten } from '@/lib/verlofNaSluiten';
 import { isPlausibleIsoDate, isValidIsoDate } from '@/lib/isoDate';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 
@@ -190,7 +189,7 @@ export async function PATCH(
       }
     }
 
-    const warning = buildDeadlinePassedWarning(findDeadlinePassedOverlappingPeriods(id, newVanaf, newTot));
+    const warning = verlofNaSluiten(id, 'deeltijd', inPatroon(pattern), inPatroon({ ...pattern, ...updates }), requirePlannerAccess(auth));
 
     const response: ApiSuccessResponse<{
       updated: boolean;
@@ -252,8 +251,8 @@ export async function DELETE(
     // out of every period still open for input. Same order the absence
     // DELETE route already uses.
     const owned = db
-      .prepare(`SELECT id FROM dienstrooster_parttime_pattern WHERE id = ? AND person_id = ?`)
-      .get(patternId, id);
+      .prepare(`SELECT weekdag, frequentie, geldig_vanaf, geldig_tot FROM dienstrooster_parttime_pattern WHERE id = ? AND person_id = ?`)
+      .get(patternId, id) as PatternRule | undefined;
     if (!owned) {
       const response: ApiErrorResponse = {
         success: false,
@@ -287,9 +286,10 @@ export async function DELETE(
       }
     }
 
-    const response: ApiSuccessResponse<{ deleted: boolean }> = {
+    const warning = verlofNaSluiten(id, 'deeltijd', inPatroon(owned), null, requirePlannerAccess(auth));
+    const response: ApiSuccessResponse<{ deleted: boolean; warning?: string }> = {
       success: true,
-      data: { deleted: true },
+      data: { deleted: true, ...(warning ? { warning } : {}) },
     };
 
     writeOnBehalfAuditLog(requirePlannerAccess(auth) ? auth!.userId : null, id, { wijziging: 'deeltijdpatroon verwijderd door planner' });

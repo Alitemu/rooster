@@ -20,6 +20,9 @@
  *       # only those whose file, or one of whose tests, changed since that
  *       # git ref (the working tree included): what a 0.x.0 release runs,
  *       # since the previous 0.x.0 (CLAUDE.md, "Testing"; the user's choice)
+ *   node scripts/mutation-check.mjs --sinds v0.81.0 --deel 2/4
+ *       # every fourth of those, from the second: four of them side by side, each in its OWN copy of the
+ *       # repository (it changes sources while it runs, and has its own test database), take a quarter of the time
  */
 import fs from 'fs';
 import os from 'os';
@@ -317,8 +320,8 @@ const MUTATIONS = [
   },
   {
     name: 'reopen: absences entered while closed are not blocked',
-    file: 'app/api/periods/[id]/reopen/route.ts',
-    find: '      syncAbsenceAvailability(id);\n',
+    file: 'lib/verlofNaSluiten.ts',
+    find: '    syncVerlof(periodId);\n',
     replace: '',
     tests: ['app/api/periods/[id]/reopen'],
   },
@@ -2096,7 +2099,7 @@ const MUTATIONS = [
   {
     name: 'aios deeltijd: a part-time day changed onto another one',
     file: 'lib/aiosDeeltijd.ts',
-    find: '  const overlap = deeltDag(personId, { ...patroon, ...nieuw, geldig_vanaf: van, geldig_tot: tot }, patternId);',
+    find: '  const overlap = deeltDag(personId, wordt, patternId);',
     replace: '  const overlap = null;',
     tests: ['app/api/aios/aiosDeeltijd'],
   },
@@ -2165,9 +2168,9 @@ const MUTATIONS = [
   },
   {
     name: 'aios: Geldig tot extended without the part-time days',
-    file: 'app/api/planner/pool/[id]/members/[membershipId]/route.ts',
-    find: '    syncAiosPersoon(membership.person_id);',
-    replace: '    void membership;',
+    file: 'lib/poolLeden.ts',
+    find: '  syncAiosPersoon(personId);\n',
+    replace: '',
     tests: ['app/api/aios/aiosApart'],
   },
   {
@@ -2545,7 +2548,7 @@ const MUTATIONS = [
   {
     name: "aios: a night marked in 0.82.0 stays liever niet",
     file: "lib/aiosSync.ts",
-    find: "    if (!doel.has(slotId)) weg.run(p.id, slotId);",
+    find: "    if (!doel.has(slotId)) losgelaten += weg.run(p.id, slotId).changes;",
     replace: "    if (!doel.has(slotId)) void slotId;",
     tests: ["lib/aiosPreferences"],
   },
@@ -4176,8 +4179,8 @@ const MUTATIONS = [
   {
     name: "aios voortgangstoets: putting a night back clears leave elsewhere",
     file: "lib/aiosSync.ts",
-    find: "      .filter((id) => !alleen || id === alleen)",
-    replace: "      .filter(() => true)",
+    find: "      .filter(binnen)\n      .map((r) => r.id)",
+    replace: "      .map((r) => r.id)",
     tests: ["app/api/aios/aiosVoortgangstoets"],
   },
   {
@@ -6899,7 +6902,7 @@ const MUTATIONS = [
   {
     name: "reeks: an added member not brought into the open period",
     file: "app/api/planner/pool/[id]/members/reeks/route.ts",
-    find: "        synchroniseer(uit.personId);\n",
+    find: "        synchroniseer(uit.personId, pool.id, [[vanaf, tot]]);\n",
     replace: "",
     tests: ["app/api/planner/pool/[id]/members/meerdere"],
   },
@@ -9212,6 +9215,300 @@ const MUTATIONS = [
     tests: ['app/api/periods/periodLength'],
   },
   {
+    name: "2.27.0: a roster that runs is taken back",
+    file: "app/api/planner/period/[id]/unpublish/route.ts",
+    find: "    if (dienstenGeweest(periodId)) {\n",
+    replace: "    if (false) {\n",
+    tests: ["unpublish/route"],
+  },
+  {
+    name: "2.27.0: a dienst today counts as one that has been",
+    file: "lib/roosterLoopt.ts",
+    find: "s.datum < ? LIMIT 1",
+    replace: "s.datum <= ? LIMIT 1",
+    tests: ["unpublish/route"],
+  },
+  {
+    name: "2.27.0: the page offers to take back a roster that runs",
+    file: "app/api/planner/period/[id]/dashboard/route.ts",
+    find: "period.status === 'GEPUBLICEERD' && dienstenGeweest(periodId) ? INTREKKEN_DICHT : null",
+    replace: "null",
+    tests: ["unpublish/route"],
+  },
+  {
+    name: "2.27.0: AIOS: a roster that runs is taken back",
+    file: "lib/aiosPublicatie.ts",
+    find: "  if (aiosDienstenGeweest(period.id)) return nee(409, 'DIENSTEN_GEWEEST', INTREKKEN_DICHT);\n",
+    replace: "",
+    tests: ["app/api/aios/aiosPublicatie"],
+  },
+  {
+    name: "2.27.0: AIOS: a dienst today counts as one that has been",
+    file: "lib/aiosPublicatie.ts",
+    find: "s.datum < ? LIMIT 1",
+    replace: "s.datum <= ? LIMIT 1",
+    tests: ["app/api/aios/aiosPublicatie"],
+  },
+  {
+    name: "2.27.0: AIOS: the page offers to take back a roster that runs",
+    file: "lib/aiosPublicatie.ts",
+    find: "s.status === 'GEPUBLICEERD' && aiosDienstenGeweest(period.id) ? INTREKKEN_DICHT : null",
+    replace: "null",
+    tests: ["app/api/aios/aiosPublicatie"],
+  },
+  {
+    name: "2.27.0: a day one absence lets go of goes to the other one that covers it",
+    file: "lib/absenceSync.ts",
+    find: "  if (result.deleted > 0) ronde();",
+    replace: "  if (result.deleted < 0) ronde();",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: that also holds when a period catches up",
+    file: "lib/absenceSync.ts",
+    find: "    if (losgelaten > 0) ronde();",
+    replace: "    if (losgelaten < 0) ronde();",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: catching up takes leave that moved out of the period while it was closed",
+    file: "lib/absenceSync.ts",
+    find: "WHERE av.bron_absence_id = ab.id AND s.period_id = ?))",
+    replace: "WHERE av.bron_absence_id = ab.id AND s.period_id = ? AND 1 = 0))",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: a part-time day moved while closed gives its day to the other pattern",
+    file: "lib/parttimeSync.ts",
+    find: "    if (losgelaten > 0) ronde();",
+    replace: "    if (losgelaten < 0) ronde();",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: catching up takes a part-time day that moved out of the period while it was closed",
+    file: "lib/parttimeSync.ts",
+    find: "WHERE av.bron_pattern_id = pp.id AND s.period_id = ?))",
+    replace: "WHERE av.bron_pattern_id = pp.id AND s.period_id = ? AND 1 = 0))",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: an AIOS's shorter leave gives the day to other leave that covers it",
+    file: "lib/aiosSync.ts",
+    find: "    if (ronde() > 0) ronde();",
+    replace: "    ronde();",
+    tests: ["app/api/aios/aiosDeeltijd.test.ts", "app/api/aios/aiosVerlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: catching up a quarter gives a day let go of to other leave",
+    file: "lib/aiosSync.ts",
+    find: "    if (verlof() > 0) verlof();",
+    replace: "    verlof();",
+    tests: ["app/api/aios/aiosVerlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: catching up a quarter gives a day let go of to another part-time pattern",
+    file: "lib/aiosSync.ts",
+    find: "    if (deeltijd() > 0) deeltijd();",
+    replace: "    deeltijd();",
+    tests: ["app/api/aios/aiosVerlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: catching up a quarter takes what moved out of it while it was closed",
+    file: "lib/aiosSync.ts",
+    find: "WHERE av.${kolom} = x.id AND s.period_id = ?)`;",
+    replace: "WHERE av.${kolom} = x.id AND s.period_id = ? AND 1 = 0)`;",
+    tests: ["app/api/aios/aiosVerlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: back to open brings in the leave of meanwhile",
+    file: "app/api/periods/[id]/reopen/route.ts",
+    find: "      haalVerlofIn(id);\n",
+    replace: "",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: a later deadline brings in the leave of meanwhile",
+    file: "app/api/periods/[id]/deadline/route.ts",
+    find: "      if (gezet.changes > 0) haalVerlofIn(id);\n",
+    replace: "",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: catching up drops what was taken back meanwhile",
+    file: "lib/verlofNaSluiten.ts",
+    find: "      weg.run(r.id);\n",
+    replace: "",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: a fellow's weekend stays blocked when leave on it goes",
+    file: "lib/verlofNaSluiten.ts",
+    find: "      restoreFellowBlocks(r.person_id, [r.slot_id]);\n",
+    replace: "",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: catching up a quarter drops what was taken back meanwhile",
+    file: "lib/aiosVerlofNaSluiten.ts",
+    find: "WHERE source IN ('ABSENCE', 'PARTTIME') AND bron_absence_id IS NULL",
+    replace: "WHERE source IN ('ABSENCE') AND 1 = 0 AND bron_absence_id IS NULL",
+    tests: ["app/api/aios/aiosVerlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: someone added after closing brings their leave",
+    file: "lib/poolLeden.ts",
+    find: "  zetVerlofOpNieuweDagen(personId, poolId, nieuweDagen);\n",
+    replace: "",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: an AIOS added after closing brings their leave",
+    file: "lib/poolLeden.ts",
+    find: "  zetAiosVerlofOpNieuweDagen(personId, poolId, nieuweDagen);\n",
+    replace: "",
+    tests: ["app/api/aios/aiosVerlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: only days the person comes to take part on, not those they give up",
+    file: "lib/membershipRooster.ts",
+    find: "    .filter(([van, tot]) => van <= tot);",
+    replace: "    .filter(() => true);",
+    tests: ["lib/membershipRooster.test.ts"],
+  },
+  {
+    name: "2.27.0: leave on new days leaves a draft and the prullenbak alone",
+    file: "lib/verlofNaSluiten.ts",
+    find: "WHERE sp.pool_id = ? AND pl.type <> 'AIOS' AND sp.verwijderd_op IS NULL AND sp.status <> 'CONCEPT' AND sp.eind_datum >= ?`",
+    replace: "WHERE sp.pool_id = ? AND pl.type <> 'AIOS' AND sp.eind_datum >= ?`",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: a participant is not told about diensten in a roster they have not seen",
+    file: "lib/verlofNaSluiten.ts",
+    find: "p.status === 'GEPUBLICEERD' || doorPlanner ? erbij",
+    replace: "p.status !== 'OPEN' || doorPlanner ? erbij",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: nor that the roster has been made",
+    file: "lib/verlofNaSluiten.ts",
+    find: "p.status === 'GEGENEREERD' && doorPlanner",
+    replace: "p.status === 'GEGENEREERD'",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: leave in a published roster without diensten on it says nothing",
+    file: "lib/verlofNaSluiten.ts",
+    find: "if (p.status === 'GEPUBLICEERD' ? diensten === 0 : erbij",
+    replace: "if (p.status === 'x' ? diensten === 0 : erbij",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: only days the person takes part on count for the message",
+    file: "lib/verlofNaSluiten.ts",
+    find: "s.datum BETWEEN pm.geldig_vanaf AND pm.geldig_tot)`",
+    replace: "1 = 1)`",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: no message about a draft or a period in the prullenbak",
+    file: "lib/verlofNaSluiten.ts",
+    find: "pl.type <> 'AIOS' AND sp.verwijderd_op IS NULL\n           AND sp.status <> 'CONCEPT' AND",
+    replace: "pl.type <> 'AIOS' AND",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: the check before publishing names diensten on leave that came too late",
+    file: "lib/publicationCheck.ts",
+    find: "  if (laatVerlof.length > 0) {",
+    replace: "  if (laatVerlof.length > 99) {",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: it leaves a part-time day the person wants alone",
+    file: "lib/verlofNaSluiten.ts",
+    find: "(d.niveau !== 'VOORKEUR' && (patronen",
+    replace: "(true && (patronen",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: it counts a part-time day that came too late",
+    file: "lib/verlofNaSluiten.ts",
+    find: "some((p) => dateMatchesPattern(p, d.datum, d.iso_week))",
+    replace: "some(() => false)",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: a part-time day marked voorkeur is no part of the message",
+    file: "lib/verlofNaSluiten.ts",
+    find: "        !(soort === 'deeltijd' && s.niveau === 'VOORKEUR')\n",
+    replace: "        soort !== undefined\n",
+    tests: ["lib/verlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: the AIOS's check names diensten on leave that came too late",
+    file: "lib/aiosPublicatie.ts",
+    find: "    ...rooster.laat_verlof.map(",
+    replace: "    ...rooster.laat_verlof.slice(0, 0).map(",
+    tests: ["app/api/aios/aiosVerlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: leave on a feestdag is liever niet, so a dienst on it is not named",
+    file: "lib/aiosVerlofNaSluiten.ts",
+    find: " AND s.is_feestdag = 0 AND av.blocking_level IS NOT 'ABSOLUUT'",
+    replace: " AND av.blocking_level IS NOT 'ABSOLUUT'",
+    tests: ["app/api/aios/aiosVerlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: an AIOS is not told about diensten in a roster they have not seen",
+    file: "lib/aiosVerlofNaSluiten.ts",
+    find: "p.status === 'GEPUBLICEERD' || doorPlanner ? erbij",
+    replace: "p.status !== 'OPEN' || doorPlanner ? erbij",
+    tests: ["app/api/aios/aiosVerlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: leave in a published AIOS roster without diensten on it says nothing",
+    file: "lib/aiosVerlofNaSluiten.ts",
+    find: "const alleenMetDienst = p.status === 'GEPUBLICEERD' || (soort",
+    replace: "const alleenMetDienst = (soort",
+    tests: ["app/api/aios/aiosVerlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: a later deadline of a quarter brings in the leave of meanwhile",
+    file: "lib/aiosStatus.ts",
+    find: "with a new one it catches up (2.27.0).\n    haalAiosVerlofIn(period.id);\n",
+    replace: "with a new one it catches up (2.27.0).\n",
+    tests: ["app/api/aios/aiosVerlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: a quarter back to open brings in the leave of meanwhile",
+    file: "lib/aiosStatus.ts",
+    find: "only follow changes while it is open.\n    haalAiosVerlofIn(period.id);\n",
+    replace: "only follow changes while it is open.\n",
+    tests: ["app/api/aios/aiosVerlofNaSluiten.test.ts"],
+  },
+  {
+    name: "2.27.0: a quarter is made over the head of the one before",
+    file: "app/api/aios/periode/[id]/genereren/route.ts",
+    find: "    if (vorig) return aiosFout(409, VORIG_KWARTAAL_CODE, vorig);\n",
+    replace: "",
+    tests: ["app/api/aios/aiosSaldo.test.ts"],
+  },
+  {
+    name: "2.27.0: and published over its head",
+    file: "lib/aiosPublicatie.ts",
+    find: "  if (vorig) return nee(409, VORIG_KWARTAAL_CODE, vorig);\n",
+    replace: "",
+    tests: ["app/api/aios/aiosSaldo.test.ts"],
+  },
+  {
+    name: "2.27.0: a quarter in the prullenbak stands in the way of the next",
+    file: "lib/aiosPeriodVolgorde.ts",
+    find: " AND verwijderd_op IS NULL",
+    replace: "",
+    tests: ["app/api/aios/aiosSaldo.test.ts"],
+  },
+  {
     name: "2.21.0: herverdeling proposes for someone within what is fair",
     file: "lib/aiosHerverdeling.ts",
     find: "        if (tel(gever.person_id, soort) <= r.tot) break;",
@@ -10138,8 +10435,15 @@ if (sindsAt >= 0 && !sinds) {
   console.error('--sinds needs a git ref, such as v0.81.0');
   process.exit(2);
 }
+const deelAt = args.indexOf('--deel');
+const deel = deelAt >= 0 ? /^([1-9]\d*)\/([1-9]\d*)$/.exec(args[deelAt + 1] ?? '') : null;
+if (deelAt >= 0 && (!deel || Number(deel[1]) > Number(deel[2]))) {
+  console.error('--deel needs a part, such as 2/4');
+  process.exit(2);
+}
 const droog = args.includes('--droog');
-const only = args.filter((a, i) => a !== '--droog' && (sindsAt < 0 || (i !== sindsAt && i !== sindsAt + 1)))[0];
+const vanOptie = new Set([sindsAt, deelAt].filter((i) => i >= 0).flatMap((i) => [i, i + 1]));
+const only = args.filter((a, i) => a !== '--droog' && !vanOptie.has(i))[0];
 let changed = null;
 if (sinds) {
   const diff = spawnSync('git', ['diff', '--name-only', sinds], { cwd: repoRoot, encoding: 'utf8' });
@@ -10155,7 +10459,9 @@ if (sinds) {
 const testPaths = (m) =>
   m.runner === 'pytest' ? m.tests.filter((t) => t.endsWith('.py')).map((t) => path.posix.join(m.cwd ?? 'solver', t)) : m.tests;
 const touched = (m) => changed.includes(m.file) || testPaths(m).some((t) => changed.some((c) => c.startsWith(t)));
-const chosen = MUTATIONS.filter((m) => (!only || m.name.includes(only)) && (!changed || touched(m)));
+const chosen = MUTATIONS.filter((m) => (!only || m.name.includes(only)) && (!changed || touched(m))).filter(
+  (_, i) => !deel || i % Number(deel[2]) === Number(deel[1]) - 1
+);
 if (changed) console.log(`${MUTATIONS.filter(touched).length} of ${MUTATIONS.length} mutations: their file or a test of theirs changed since ${sinds}\n`);
 const originals = new Map();
 // A copy of a file next to the run, taken before it is mutated: SIGKILL, an out-of-memory kill or a crash of the

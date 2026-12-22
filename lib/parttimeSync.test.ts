@@ -10,7 +10,6 @@ import {
   removePatternAvailability,
   syncAvailabilityForPeriod,
   getOpenPeriodsForPerson,
-  findDeadlinePassedOverlappingPeriods,
   type PatternRule,
 } from '@/lib/parttimeSync';
 
@@ -477,9 +476,6 @@ describe('parttimeSync', () => {
 
       expect(getOpenPeriodsForPerson(fixture.personId, halfHourEarly)).toContain(fixture.periodId);
       expect(getOpenPeriodsForPerson(fixture.personId, halfHourLate)).not.toContain(fixture.periodId);
-      expect(
-        findDeadlinePassedOverlappingPeriods(fixture.personId, '2027-02-01', '2027-02-07', halfHourLate).map((p) => p.id)
-      ).toContain(fixture.periodId);
     });
 
     it('does the same 1h45 after a summer deadline (UTC+2)', () => {

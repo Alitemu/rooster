@@ -63,6 +63,10 @@ export interface SyncResult {
 
 export type PatternRule = Pick<ParttimePatternRow, 'weekdag' | 'frequentie' | 'geldig_vanaf' | 'geldig_tot'>;
 
+/** From and to, both included, as YYYY-MM-DD. */
+export type DagBereik = [string, string];
+const ALLE_DAGEN: DagBereik = ['0000-00-00', '9999-99-99'];
+
 /**
  * The one predicate that decides whether a pattern covers a given date -
  * shared by the real matching below (against actual slots) and the preview
@@ -71,7 +75,7 @@ export type PatternRule = Pick<ParttimePatternRow, 'weekdag' | 'frequentie' | 'g
  * preview shown before a period opens can never drift from what actually
  * gets blocked once it does.
  */
-function dateMatchesPattern(pattern: PatternRule, datum: string, isoWeek: number): boolean {
+export function dateMatchesPattern(pattern: PatternRule, datum: string, isoWeek: number): boolean {
   if (datum < pattern.geldig_vanaf || datum > pattern.geldig_tot) return false;
   if (parseISO(datum).getDay() !== WEEKDAG_TO_JS_DAY[pattern.weekdag]) return false;
   if (pattern.frequentie === 'EVEN_WEKEN' && isoWeek % 2 !== 0) return false;
@@ -201,11 +205,12 @@ export function findBlockedElsewhereDays(
  * Reconciles one pattern's PARTTIME rows against one period's slots:
  * deletes stale rows this pattern owns, inserts missing ones, and skips
  * (never overwrites) any slot that already has a non-PARTTIME row.
+ * `alleen`: these days of the period and no others (lib/verlofNaSluiten.ts).
  */
-function reconcilePatternForPeriod(pattern: ParttimePatternRow, periodId: string): SyncResult {
+export function reconcilePatternForPeriod(pattern: ParttimePatternRow, periodId: string, alleen: DagBereik = ALLE_DAGEN): SyncResult {
   const slots = db
-    .prepare('SELECT id, datum, iso_week FROM dienstrooster_shift_slot WHERE period_id = ?')
-    .all(periodId) as SlotForMatching[];
+    .prepare('SELECT id, datum, iso_week FROM dienstrooster_shift_slot WHERE period_id = ? AND datum BETWEEN ? AND ?')
+    .all(periodId, ...alleen) as SlotForMatching[];
 
   const targetSlotIds = new Set(matchSlotsToPattern(pattern, slots));
 
@@ -213,9 +218,9 @@ function reconcilePatternForPeriod(pattern: ParttimePatternRow, periodId: string
     .prepare(
       `SELECT a.slot_id FROM dienstrooster_availability a
        JOIN dienstrooster_shift_slot s ON s.id = a.slot_id
-       WHERE a.bron_pattern_id = ? AND s.period_id = ?`
+       WHERE a.bron_pattern_id = ? AND s.period_id = ? AND s.datum BETWEEN ? AND ?`
     )
-    .all(pattern.id, periodId) as Array<{ slot_id: string }>;
+    .all(pattern.id, periodId, ...alleen) as Array<{ slot_id: string }>;
   const currentSlotIds = new Set(currentRows.map((r) => r.slot_id));
 
   const toDelete = [...currentSlotIds].filter((id) => !targetSlotIds.has(id));
@@ -304,7 +309,7 @@ export function getOpenPeriodsForPerson(personId: string, now: Date = new Date()
     .map((p) => p.id);
 }
 
-function openPeriodsForPerson(personId: string): Array<{ id: string; naam: string; deadline: string; start_datum: string; eind_datum: string }> {
+function openPeriodsForPerson(personId: string): Array<{ id: string; deadline: string }> {
   // A period in the trash is on its way to being purged - nothing should
   // still be written into it (verify-link stops resolving it for the same
   // reason, see app/api/auth/verify-link/route.ts). Nor an AIOS period:
@@ -313,7 +318,7 @@ function openPeriodsForPerson(personId: string): Array<{ id: string; naam: strin
   // free; docs/aios-rooster.md), which its preferences step brings.
   return db
     .prepare(
-      `SELECT DISTINCT sp.id, sp.naam, sp.deadline, sp.start_datum, sp.eind_datum
+      `SELECT DISTINCT sp.id, sp.deadline
        FROM dienstrooster_schedule_period sp
        JOIN dienstrooster_pool_membership pm ON pm.pool_id = sp.pool_id
        JOIN dienstrooster_pool pl ON pl.id = sp.pool_id
@@ -323,28 +328,7 @@ function openPeriodsForPerson(personId: string): Array<{ id: string; naam: strin
          AND sp.verwijderd_op IS NULL
          AND pm.geldig_vanaf <= sp.eind_datum AND pm.geldig_tot >= sp.start_datum`
     )
-    .all(personId) as Array<{ id: string; naam: string; deadline: string; start_datum: string; eind_datum: string }>;
-}
-
-/**
- * Periods this person belongs to, overlapping [vanDatum, totDatum], that
- * are still OPEN but whose deadline has already passed - exactly the
- * periods getOpenPeriodsForPerson excludes. An absence or part-time
- * pattern submitted here still gets saved (it may well apply to a future,
- * not-yet-generated period too), but syncAvailabilityForAbsence /
- * syncAvailabilityForPattern silently skip these periods - without
- * surfacing that, the participant sees "saved" with no indication that it
- * does not actually apply to a period whose input window already closed.
- */
-export function findDeadlinePassedOverlappingPeriods(
-  personId: string,
-  vanDatum: string,
-  totDatum: string,
-  now: Date = new Date()
-): Array<{ id: string; naam: string }> {
-  return openPeriodsForPerson(personId)
-    .filter((p) => deadlinePassed(p.deadline, now) && p.start_datum <= totDatum && p.eind_datum >= vanDatum)
-    .map((p) => ({ id: p.id, naam: p.naam }));
+    .all(personId) as Array<{ id: string; deadline: string }>;
 }
 
 /**
@@ -477,7 +461,9 @@ export function removePatternAvailability(patternId: string): { deleted: number;
 /**
  * Backfills PARTTIME rows for every active pattern of every pool member,
  * scoped to one period. Called after a period's slots are (re)generated
- * so patterns created before the period opened still take effect.
+ * so patterns created before the period opened still take effect. Also a
+ * pattern that has days here but was moved out of the period while it was
+ * closed (2.27.0).
  */
 export function syncAvailabilityForPeriod(periodId: string): { inserted: number; patternsProcessed: number } {
   const period = db
@@ -496,17 +482,27 @@ export function syncAvailabilityForPeriod(periodId: string): { inserted: number;
        JOIN dienstrooster_pool_membership pm ON pm.person_id = pp.person_id
        JOIN dienstrooster_person p ON p.id = pp.person_id
        WHERE pm.pool_id = ?
-         AND pp.geldig_vanaf <= ? AND pp.geldig_tot >= ?
+         AND ((pp.geldig_vanaf <= ? AND pp.geldig_tot >= ?) OR EXISTS (
+           SELECT 1 FROM dienstrooster_availability av JOIN dienstrooster_shift_slot s ON s.id = av.slot_id
+           WHERE av.bron_pattern_id = pp.id AND s.period_id = ?))
          AND pm.geldig_vanaf <= ? AND pm.geldig_tot >= ?
          AND p.actief = 1`
     )
-    .all(period.pool_id, period.eind_datum, period.start_datum, period.eind_datum, period.start_datum) as ParttimePatternRow[];
+    .all(period.pool_id, period.eind_datum, period.start_datum, periodId, period.eind_datum, period.start_datum) as ParttimePatternRow[];
 
   let inserted = 0;
   const run = db.transaction(() => {
-    for (const pattern of patterns) {
-      inserted += reconcilePatternForPeriod(pattern, periodId).inserted;
-    }
+    let losgelaten = 0;
+    const ronde = () => {
+      for (const pattern of patterns) {
+        const r = reconcilePatternForPeriod(pattern, periodId);
+        inserted += r.inserted;
+        losgelaten += r.deleted;
+      }
+    };
+    ronde();
+    // A pattern moved while the period was closed lets go of a day another one was given meanwhile.
+    if (losgelaten > 0) ronde();
   });
   run();
 

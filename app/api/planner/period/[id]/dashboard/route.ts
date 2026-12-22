@@ -10,6 +10,7 @@ import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-cont
 import { periodDienstDenial } from '@/lib/dienstAccess';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { resolveRulesetConfig } from '@/lib/rosterBands';
+import { dienstenGeweest, INTREKKEN_DICHT } from '@/lib/roosterLoopt';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 
 interface SubmissionStats {
@@ -39,6 +40,8 @@ interface DashboardData {
   // For "Volgende stap" (lib/volgendeStap.ts, 1.8.0): since when voorlopig, and whether the invitations went out.
   gepubliceerd_op: string | null;
   uitgenodigd_op: string | null;
+  /** GEPUBLICEERD only: why the publication can't be taken back any more, or null when it can (lib/roosterLoopt.ts). */
+  intrekken_dicht: string | null;
   submission_stats: SubmissionStats;
   large_imbalances: ImbalanceItem[];
   large_balance_threshold: number;
@@ -185,6 +188,7 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
         voorlopig_gemaild_op: period.voorlopig_gemaild_op ?? null,
         gepubliceerd_op: period.gepubliceerd_op ?? null,
         uitgenodigd_op: period.uitgenodigd_op ?? null,
+        intrekken_dicht: period.status === 'GEPUBLICEERD' && dienstenGeweest(periodId) ? INTREKKEN_DICHT : null,
         submission_stats: {
           not_started: stats.not_started || 0,
           in_progress: stats.in_progress || 0,

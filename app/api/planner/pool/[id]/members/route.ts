@@ -186,7 +186,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       return NextResponse.json(response, { status: result.status });
     }
     // Someone joining while a period is already open (lib/poolLeden.ts synchroniseer).
-    synchroniseer(result.personId);
+    synchroniseer(result.personId, poolId, [[body.geldig_vanaf, body.geldig_tot]]);
 
     const response: ApiSuccessResponse<{ id: string; person_id: string; codenaam: string }> = {
       success: true,

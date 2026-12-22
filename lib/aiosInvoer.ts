@@ -24,19 +24,6 @@ export interface InputGateResult {
 }
 
 /**
- * The warning when leave or a part-time day was saved but overlaps periods
- * past their deadline: the sync leaves those alone (lib/aiosSync.ts), and
- * without this it looks as if it worked.
- */
-export function buildDeadlinePassedWarning(periods: Array<{ naam: string }>): string | undefined {
-  if (periods.length === 0) return undefined;
-  const namen = periods.map((p) => `"${p.naam}"`).join(', ');
-  return periods.length === 1
-    ? `Let op: voor periode ${namen} is de deadline al verstreken. Daar is dit niet in verwerkt.`
-    : `Let op: voor de periodes ${namen} is de deadline al verstreken. Daar is dit niet in verwerkt.`;
-}
-
-/**
  * A deadline as the forms write it ("2026-11-05T17:00", with seconds, a zone or milliseconds if added): a copy of the
  * achterwacht's isDeadlineText (lib/periodInputGate.ts), as the rest of this file is. A number or an object passed
  * `new Date(...)` and was stored as it came, and a deadline that cannot be read is never passed.

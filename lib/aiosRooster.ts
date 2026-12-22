@@ -21,6 +21,7 @@ import { aiosSaldi, aiosSaldoWoorden, type SaldoBron } from '@/lib/aiosSaldo';
 import { fellowNacht } from '@/lib/aiosToetsNacht';
 import { aiosJaarPercentages } from '@/lib/aiosJaarPercentage';
 import { eerlijkBereik, type Bereik, type EerlijkSoort } from '@/lib/aiosEerlijk';
+import { aiosDienstenOpLaatVerlof } from '@/lib/aiosVerlofNaSluiten';
 
 export interface AiosRoosterDienst {
   slot_id: string;
@@ -88,6 +89,8 @@ export interface AiosRooster {
   per_aios: AiosRoosterPerAios[];
   leeg: number;
   overtredingen: AiosRoosterOvertreding[];
+  // Per AIOS the days with a dienst on leave entered too late for the generation (lib/aiosVerlofNaSluiten.ts).
+  laat_verlof: Array<{ codenaam: string; datums: string[] }>;
   // A dienst was given or emptied by hand since the roster was last made: the heading says so (lib/aiosTeksten.ts aiosDienstroosterStatus).
   handmatig: boolean;
 }
@@ -251,5 +254,12 @@ export function laadAiosRooster(period: AiosUitnodigPeriode): AiosRooster {
       )
       .get(period.id, period.id)
   );
-  return { dagen, per_aios, leeg: rows.filter((r) => !r.person_id).length, overtredingen, handmatig };
+  return {
+    dagen,
+    per_aios,
+    leeg: rows.filter((r) => !r.person_id).length,
+    overtredingen,
+    laat_verlof: aiosDienstenOpLaatVerlof(period.id),
+    handmatig,
+  };
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { veranderdeDagen } from './membershipRooster';
+import { bijgekomenDagen, veranderdeDagen } from './membershipRooster';
 
 const oud = { geldig_vanaf: '2030-01-01', geldig_tot: '2030-12-31' };
 
@@ -27,5 +27,22 @@ describe('veranderdeDagen', () => {
       ['2030-01-01', '2030-01-31'],
       ['2031-01-01', '2031-01-31'],
     ]);
+  });
+});
+
+describe('bijgekomenDagen', () => {
+  it('is only what they take part on from now on, never the days they give up', () => {
+    expect(bijgekomenDagen(oud, { ...oud })).toEqual([]);
+    expect(bijgekomenDagen(oud, { geldig_vanaf: '2030-02-01', geldig_tot: '2030-11-30' })).toEqual([]);
+    expect(bijgekomenDagen(oud, { geldig_vanaf: '2029-12-01', geldig_tot: '2031-01-31' })).toEqual([
+      ['2029-12-01', '2029-12-31'],
+      ['2031-01-01', '2031-01-31'],
+    ]);
+    // Moved along: the first month goes, one at the end comes.
+    expect(bijgekomenDagen(oud, { geldig_vanaf: '2030-02-01', geldig_tot: '2031-01-31' })).toEqual([['2031-01-01', '2031-01-31']]);
+  });
+
+  it('is the whole new stretch when it does not touch the old one, without the days between', () => {
+    expect(bijgekomenDagen(oud, { geldig_vanaf: '2032-01-01', geldig_tot: '2032-06-30' })).toEqual([['2032-01-01', '2032-06-30']]);
   });
 });

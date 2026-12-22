@@ -28,7 +28,7 @@ eigen dienst, de beheerder ziet beide.
   in de volgende periode verrekend. Feestdagdiensten worden over de jaren
   gelijk verdeeld: het aantal telt, niet welke feestdag.
 - **Publiceren:** eerst voorlopig, zodat iedereen kan nakijken, daarna
-  definitief. Intrekken kan.
+  definitief. Intrekken kan tot de eerste dienst is geweest.
 - **Ruilen:** deelnemers ruilen onderling bij een definitief rooster. De
   collega keurt goed of wijst af.
 - **Mail:** de app bewaart geen e-mailadressen van deelnemers en mailt hen
@@ -554,7 +554,8 @@ toch publiceren*. Bij *Voorlopig publiceren* krijgt elke AIOS een mail met de
 eigen diensten om na te kijken, via de stroom van de AIOS, en ziet die op de
 eigen pagina. Pas daarna aan wat de AIOS melden: met de hand, met een reden.
 Met *Definitief maken* krijgt iedereen de definitieve diensten met wat er
-veranderde. *Publicatie intrekken* zet het rooster terug, zonder mail. Voor
+veranderde. *Publicatie intrekken* zet het rooster terug, zonder mail (vanaf
+versie 2.27.0 alleen zolang er nog geen dienst is geweest). Voor
 het roosterbureau, de opleider en de afdeling download je *Rooster per dag*
 als Excelbestand.
 

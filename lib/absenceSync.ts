@@ -16,7 +16,7 @@
  */
 
 import { db } from '@/db/client';
-import { getOpenPeriodsForPerson, releaseSourceAvailability } from '@/lib/parttimeSync';
+import { getOpenPeriodsForPerson, releaseSourceAvailability, type DagBereik } from '@/lib/parttimeSync';
 import { isAiosPool } from '@/lib/aiosPeriod';
 import { restoreFellowBlocks } from '@/lib/fellowBlocks';
 
@@ -39,6 +39,8 @@ export interface SyncResult {
   periodsAffected: string[];
 }
 
+const ALLE_DAGEN: DagBereik = ['0000-00-00', '9999-99-99'];
+
 /** Pure matching: which of these slots fall within the absence's date range? */
 export function matchSlotsToAbsence(absence: Pick<AbsenceRow, 'van_datum' | 'tot_datum'>, slots: SlotForMatching[]): string[] {
   return slots
@@ -59,11 +61,13 @@ export function matchSlotsToAbsence(absence: Pick<AbsenceRow, 'van_datum' | 'tot
  * "liever niet" earlier stayed soft, and the solver could put someone on
  * it during their vacation. What they marked there is gone once the
  * absence is removed again; the day is then simply open.
+ *
+ * `alleen`: these days of the period and no others (lib/verlofNaSluiten.ts).
  */
-function reconcileAbsenceForPeriod(absence: AbsenceRow, periodId: string): SyncResult {
+export function reconcileAbsenceForPeriod(absence: AbsenceRow, periodId: string, alleen: DagBereik = ALLE_DAGEN): SyncResult {
   const slots = db
-    .prepare('SELECT id, datum FROM dienstrooster_shift_slot WHERE period_id = ?')
-    .all(periodId) as SlotForMatching[];
+    .prepare('SELECT id, datum FROM dienstrooster_shift_slot WHERE period_id = ? AND datum BETWEEN ? AND ?')
+    .all(periodId, ...alleen) as SlotForMatching[];
 
   const targetSlotIds = new Set(matchSlotsToAbsence(absence, slots));
 
@@ -71,9 +75,9 @@ function reconcileAbsenceForPeriod(absence: AbsenceRow, periodId: string): SyncR
     .prepare(
       `SELECT a.slot_id FROM dienstrooster_availability a
        JOIN dienstrooster_shift_slot s ON s.id = a.slot_id
-       WHERE a.bron_absence_id = ? AND s.period_id = ?`
+       WHERE a.bron_absence_id = ? AND s.period_id = ? AND s.datum BETWEEN ? AND ?`
     )
-    .all(absence.id, periodId) as Array<{ slot_id: string }>;
+    .all(absence.id, periodId, ...alleen) as Array<{ slot_id: string }>;
   const currentSlotIds = new Set(currentRows.map((r) => r.slot_id));
 
   const toDelete = [...currentSlotIds].filter((id) => !targetSlotIds.has(id));
@@ -194,13 +198,18 @@ export function syncAbsencesForPerson(personId: string): SyncResult {
     .all(personId) as AbsenceRow[];
 
   const result: SyncResult = { inserted: 0, deleted: 0, skippedManualConflicts: 0, periodsAffected: [] };
-  for (const absence of absences) {
-    const absenceResult = syncAvailabilityForAbsence(absence.id);
-    result.inserted += absenceResult.inserted;
-    result.deleted += absenceResult.deleted;
-    result.skippedManualConflicts += absenceResult.skippedManualConflicts;
-    result.periodsAffected.push(...absenceResult.periodsAffected);
-  }
+  const ronde = () => {
+    for (const absence of absences) {
+      const absenceResult = syncAvailabilityForAbsence(absence.id);
+      result.inserted += absenceResult.inserted;
+      result.deleted += absenceResult.deleted;
+      result.skippedManualConflicts += absenceResult.skippedManualConflicts;
+      result.periodsAffected.push(...absenceResult.periodsAffected);
+    }
+  };
+  ronde();
+  // A day one absence let go of may be in another that came earlier in the round and found it taken (2.27.0).
+  if (result.deleted > 0) ronde();
   return result;
 }
 
@@ -218,7 +227,8 @@ export function removeAbsenceAvailability(absenceId: string): { deleted: number;
  * Backfills ABSENCE rows for every pool member's absences, scoped to one
  * period. Called after a period's slots are (re)generated so absences
  * registered before the period opened still take effect - mirrors
- * lib/parttimeSync.ts's syncAvailabilityForPeriod.
+ * lib/parttimeSync.ts's syncAvailabilityForPeriod. Also an absence that has
+ * days here but was moved out of the period while it was closed (2.27.0).
  */
 export function syncAvailabilityForPeriod(periodId: string): { inserted: number; absencesProcessed: number } {
   const period = db
@@ -237,17 +247,27 @@ export function syncAvailabilityForPeriod(periodId: string): { inserted: number;
        JOIN dienstrooster_pool_membership pm ON pm.person_id = ab.person_id
        JOIN dienstrooster_person p ON p.id = ab.person_id
        WHERE pm.pool_id = ?
-         AND ab.van_datum <= ? AND ab.tot_datum >= ?
+         AND ((ab.van_datum <= ? AND ab.tot_datum >= ?) OR EXISTS (
+           SELECT 1 FROM dienstrooster_availability av JOIN dienstrooster_shift_slot s ON s.id = av.slot_id
+           WHERE av.bron_absence_id = ab.id AND s.period_id = ?))
          AND pm.geldig_vanaf <= ? AND pm.geldig_tot >= ?
          AND p.actief = 1`
     )
-    .all(period.pool_id, period.eind_datum, period.start_datum, period.eind_datum, period.start_datum) as AbsenceRow[];
+    .all(period.pool_id, period.eind_datum, period.start_datum, periodId, period.eind_datum, period.start_datum) as AbsenceRow[];
 
   let inserted = 0;
   const run = db.transaction(() => {
-    for (const absence of absences) {
-      inserted += reconcileAbsenceForPeriod(absence, periodId).inserted;
-    }
+    let losgelaten = 0;
+    const ronde = () => {
+      for (const absence of absences) {
+        const r = reconcileAbsenceForPeriod(absence, periodId);
+        inserted += r.inserted;
+        losgelaten += r.deleted;
+      }
+    };
+    ronde();
+    // As in syncAbsencesForPerson: a day let go of may be in another absence.
+    if (losgelaten > 0) ronde();
   });
   run();
 

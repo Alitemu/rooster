@@ -265,6 +265,11 @@ describe('blocks around feestdagen', () => {
 });
 
 describe("New Year's Eve", () => {
+  // The fourth quarter is made once the one before it is published (lib/aiosPeriodVolgorde.ts).
+  beforeAll(() => {
+    zetStatus(w.q2, 'GEPUBLICEERD');
+  });
+
   it('two AIOS unless the planner says one', async () => {
     const v = await haal(w.q4);
     expect(v.oudjaar).toEqual({ datum: '2096-12-31', aantal: 2 });

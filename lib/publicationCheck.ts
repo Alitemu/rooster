@@ -63,6 +63,7 @@ import {
 import { getFellowIds } from '@/lib/fellows';
 import { countWindowRuleViolations } from '@/lib/windowRule';
 import { formatSwapDate } from './swapMailDetails';
+import { dienstenOpLaatVerlof } from './verlofNaSluiten';
 
 export interface PublicationCheckResult {
   valid: boolean;
@@ -90,6 +91,10 @@ interface PeriodRow {
   eind_datum: string;
   bevroren_ruleset_json: string | null;
 }
+
+/** "staf03 op 12 maart 2027, ..." for the first five. */
+const voorbeelden = (diensten: Array<{ codenaam: string; datum: string }>) =>
+  diensten.slice(0, 5).map((r) => `${r.codenaam} op ${formatSwapDate(r.datum)}`).join(', ') + (diensten.length > 5 ? ' en meer' : '');
 
 export function runPublicationCheck(period: PeriodRow): PublicationCheckResult {
   const periodId = period.id;
@@ -130,10 +135,9 @@ export function runPublicationCheck(period: PeriodRow): PublicationCheckResult {
       .all(periodId) as Array<{ codenaam: string; datum: string }>
   );
   if (outsideMembership.length > 0) {
-    const voorbeelden = outsideMembership.slice(0, 5).map((r) => `${r.codenaam} op ${formatSwapDate(r.datum)}`);
     issues.push(
       `${outsideMembership.length} ${outsideMembership.length === 1 ? 'dienst staat' : 'diensten staan'} bij iemand die ` +
-        `die dag niet meer of nog niet meedoet (${voorbeelden.join(', ')}${outsideMembership.length > 5 ? ' en meer' : ''}). ` +
+        `die dag niet meer of nog niet meedoet (${voorbeelden(outsideMembership)}). ` +
         `Geef die diensten aan een ander.`
     );
   }
@@ -155,6 +159,16 @@ export function runPublicationCheck(period: PeriodRow): PublicationCheckResult {
     warnings.push(
       `${blockingViolations.count === 1 ? '1 toewijzing staat' : `${blockingViolations.count} toewijzingen staan`} op een dag die geblokkeerd is voor die persoon. ` +
         `Controleer of dit bewust is afgesproken met ${blockingViolations.count === 1 ? 'de betrokkene' : 'de betrokkenen'}.`
+    );
+  }
+
+  // Leave and part-time days entered too late are not in the period, so nothing above counts them (2.27.0).
+  const laatVerlof = dienstenOpLaatVerlof(periodId);
+  if (laatVerlof.length > 0) {
+    warnings.push(
+      `${laatVerlof.length === 1 ? '1 dienst staat' : `${laatVerlof.length} diensten staan`} op een dag met afwezigheid of deeltijd ` +
+        `die te laat is opgegeven (${voorbeelden(laatVerlof)}). Bij het genereren telde die niet mee. ` +
+        `Geef ${laatVerlof.length === 1 ? 'die dienst' : 'die diensten'} aan een ander of controleer of dit zo is afgesproken.`
     );
   }
 

@@ -258,7 +258,7 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
             </button>
           )}
           {gepubliceerd && (
-            <button type="button" className={knop} disabled={bezig} onClick={() => setZeker('intrekken')}>
+            <button type="button" className={knop} disabled={bezig || stand.intrekken_dicht !== null} onClick={() => setZeker('intrekken')}>
               Publicatie intrekken
             </button>
           )}
@@ -268,6 +268,11 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
             </button>
           )}
         </div>
+      )}
+      {!zeker && gepubliceerd && stand.intrekken_dicht && (
+        <p className="text-xs text-neutral-600" data-testid="aios-intrekken-dicht">
+          {stand.intrekken_dicht}
+        </p>
       )}
       {melding && (
         <p role={melding.fout ? 'alert' : 'status'} className={`text-sm ${melding.fout ? 'text-red-700' : 'text-neutral-800'}`}>

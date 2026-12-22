@@ -16,7 +16,6 @@ import { internalErrorResponse, isUniqueViolation, parseJsonBody } from '@/lib/a
 import {
   syncAvailabilityForPattern,
   getOpenPeriodsForPerson,
-  findDeadlinePassedOverlappingPeriods,
   overlappingPatternOf,
   PARTTIME_WEEKDAGEN,
   PATTERN_OVERLAPS_MESSAGE,
@@ -24,7 +23,7 @@ import {
 } from '@/lib/parttimeSync';
 import { clearParttimeCheck, markSubmissionStarted } from '@/lib/submissionStatus';
 import { writePreferencesBackup } from '@/lib/preferencesBackup';
-import { buildDeadlinePassedWarning } from '@/lib/periodInputGate';
+import { inPatroon, verlofNaSluiten } from '@/lib/verlofNaSluiten';
 import { isPlausibleIsoDate, isValidIsoDate } from '@/lib/isoDate';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 
@@ -230,9 +229,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       geldig_tot,
     };
 
-    const warning = buildDeadlinePassedWarning(
-      findDeadlinePassedOverlappingPeriods(id, geldig_vanaf, geldig_tot)
-    );
+    const warning = verlofNaSluiten(id, 'deeltijd', null, inPatroon(createdPattern as PatternRule), requirePlannerAccess(auth));
 
     const response: ApiSuccessResponse<
       ParttimePattern & { availability_generated: number; warning?: string }

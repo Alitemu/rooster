@@ -12,6 +12,7 @@ import { aiosSaldi } from '@/lib/aiosSaldo';
 import { readFirstSheet } from '@/lib/xlsx';
 import { buildXlsx } from '../../../tests/fixtures/buildXlsx';
 import { POST as genereren } from './periode/[id]/genereren/route';
+import { POST as publiceren } from './periode/[id]/publiceren/route';
 import { POST as verwijderen } from './periode/[id]/rooster-verwijderen/route';
 import { GET as geschiedenis, POST as inlezen } from './periode/[id]/geschiedenis/route';
 import { GET as sjabloon } from './periode/[id]/geschiedenis-sjabloon/route';
@@ -185,12 +186,37 @@ describe('after a published quarter', () => {
     }
   });
 
-  it('a quarter not published does not count', async () => {
+  it('a quarter not published does not count, so the next one waits for it (2.27.0)', async () => {
+    // B was made and published over A's head: A's saldo was never made up, in B or later.
+    zetStatus(w.b, 'GESLOTEN');
+    for (const [stand, woord] of [['GEGENEREERD', 'gegenereerd'], ['OPEN', 'open'], ['CONCEPT', 'concept']] as const) {
+      zetStatus(w.a, stand);
+      try {
+        expect(aiosSaldi(aiosUitnodigPeriode(w.b)!, [w.x]).get(w.x)).toMatchObject({ saldo_punten: 0, feestdag_achterstand: 0, bron: 'GEEN' });
+        opgevangen.length = 0;
+        const res = await genereren(req(`${w.b}/genereren`, 'POST', {}), ctx(w.b));
+        expect(res.status).toBe(409);
+        expect((await res.json()).error).toEqual({
+          code: 'VORIG_KWARTAAL_NIET_GEPUBLICEERD',
+          message: `Publiceer eerst het vorige kwartaal "AiosSaldo-A-${tag}" (nu ${woord}) of zet het in de prullenbak. Anders klopt het saldo van dit kwartaal niet.`,
+        });
+        expect(opgevangen).toHaveLength(0);
+      } finally {
+        zetStatus(w.a, 'GEPUBLICEERD');
+      }
+    }
+    // A roster of before 2.27.0, made over its head, is not published either.
+    await maakB();
     zetStatus(w.a, 'GEGENEREERD');
     try {
-      const s = await maakB();
-      expect(s.get(w.x)).toEqual({ saldo_punten: 0, feestdag_achterstand: 0 });
+      const res = await publiceren(req(`${w.b}/publiceren`, 'POST', { bevestigd: true }), ctx(w.b));
+      expect([res.status, (await res.json()).error.code]).toEqual([409, 'VORIG_KWARTAAL_NIET_GEPUBLICEERD']);
+      // In the prullenbak it no longer stands in the way: only the empty diensten of this roster do.
+      db.prepare('UPDATE dienstrooster_schedule_period SET verwijderd_op = ? WHERE id = ?').run(now, w.a);
+      const daarna = await publiceren(req(`${w.b}/publiceren`, 'POST', { bevestigd: true }), ctx(w.b));
+      expect((await daarna.json()).error.code).toBe('NOT_READY');
     } finally {
+      db.prepare('UPDATE dienstrooster_schedule_period SET verwijderd_op = NULL WHERE id = ?').run(w.a);
       zetStatus(w.a, 'GEPUBLICEERD');
     }
   });
@@ -290,7 +316,7 @@ describe('the history from before the app', () => {
     expect(s.get(w.z)).toEqual({ saldo_punten: 10, feestdag_achterstand: 1.33 });
     zetStatus(w.a, 'GEGENEREERD');
     try {
-      expect((await maakB()).get(w.x)).toEqual({ saldo_punten: -10, feestdag_achterstand: -1.33 });
+      expect(aiosSaldi(aiosUitnodigPeriode(w.b)!, [w.x]).get(w.x)).toMatchObject({ saldo_punten: -10, feestdag_achterstand: -1.33, bron: 'BEGINSTAND' });
     } finally {
       zetStatus(w.a, 'GEPUBLICEERD');
     }

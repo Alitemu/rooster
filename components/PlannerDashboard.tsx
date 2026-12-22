@@ -92,6 +92,8 @@ interface DashboardData {
   definitief_deadline: string | null;
   gepubliceerd_op: string | null;
   uitgenodigd_op: string | null;
+  /** Why the publication can't be taken back any more, or null (lib/roosterLoopt.ts, 2.27.0). */
+  intrekken_dicht: string | null;
   /** 2.9.0: when the mail with the voorlopig roster went out; a withdrawal then mails too. */
   voorlopig_gemaild_op: string | null;
   submission_stats: {
@@ -545,15 +547,17 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
   // roster is generated; the participant only until the deadline.
   // Niet in dienst weghalen (2.9.0): asked once more, it changes the streefbereik of everyone.
   const [nidWeg, setNidWeg] = useState<string | null>(null);
+  // What a period that no longer takes preferences makes of it (lib/verlofNaSluiten.ts): those days stay blocked.
+  const [nidMelding, setNidMelding] = useState<{ personId: string; tekst: string } | null>(null);
   const handleNietInDienstWeg = async (personId: string, absenceId: string) => {
     setSubmittingFor(personId);
     setActionError(null);
+    setNidMelding(null);
     try {
       const res = await fetch(withBasePath(`/api/person/${personId}/absences/${absenceId}`), { method: 'DELETE' });
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(data?.error?.message || 'Weghalen mislukt');
-      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error?.message || 'Weghalen mislukt');
+      if (data?.data?.warning) setNidMelding({ personId, tekst: data.data.warning });
       setNidWeg(null);
       await loadData();
     } catch (err) {
@@ -899,7 +903,8 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
                 setUnpublishError(null);
                 setShowUnpublishConfirm(true);
               }}
-              className="px-4 py-2 rounded font-medium bg-white border border-red-300 text-red-700 hover:bg-red-50 transition-colors"
+              disabled={dashboard.intrekken_dicht !== null}
+              className="px-4 py-2 rounded font-medium bg-white border border-red-300 text-red-700 hover:bg-red-50 disabled:border-neutral-300 disabled:bg-neutral-100 disabled:text-neutral-600 transition-colors"
             >
               ↩️ Publicatie intrekken
             </button>
@@ -925,6 +930,11 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
       Iedereen kan het rooster nu controleren. Voer correcties gewoon in het rooster in. Komen er
       geen reacties meer, bijvoorbeeld na twee weken? Maak het rooster dan definitief. Iedereen
       krijgt dan het definitieve rooster met de wijzigingen.
+    </p>
+  );
+  const intrekkenUitleg = dashboard.intrekken_dicht && (
+    <p className="text-xs text-neutral-600 mt-1" data-testid="intrekken-dicht">
+      {dashboard.intrekken_dicht}
     </p>
   );
 
@@ -969,6 +979,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
           <div className="space-y-4">
             {periodeKop?.(kanGenereren || dashboard.status === 'GEPUBLICEERD' ? <div className="flex flex-wrap gap-2">{statusKnoppen}</div> : undefined)}
             {roosterMailUitkomst}
+            {intrekkenUitleg}
             {/* 2.19.0: generating again starts from the vooraf-afspraken; said before the click, when it changes hand work. */}
             {dashboard.status === 'GEGENEREERD' && (
               <div className="mt-2">
@@ -1126,6 +1137,11 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
                         )}
                       </div>
                     ))}
+                    {nidMelding?.personId === person.person_id && (
+                      <p className="mt-1 p-2 rounded bg-amber-50 border border-amber-200 text-xs font-normal text-amber-900" role="status">
+                        {nidMelding.tekst}
+                      </p>
+                    )}
                   </td>
                   <td className="px-3 py-2">
                     {!person.submission_status || person.submission_status === 'NIET_BEGONNEN' ? (

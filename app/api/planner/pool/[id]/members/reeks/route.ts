@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       const uit = voegLidToe(pool, codenaam, vanaf, tot, auth!.userId);
       if (uit.ok) {
         toegevoegd.push(codenaam);
-        synchroniseer(uit.personId);
+        synchroniseer(uit.personId, pool.id, [[vanaf, tot]]);
       } else {
         overgeslagen.push({ codenaam, reden: uit.message });
       }

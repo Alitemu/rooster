@@ -55,7 +55,9 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   From GEGENEREERD the roster goes back to the vooraf-afspraken (below) and
   the pending undo goes. Not from GEPUBLICEERD (409): unpublish first,
   which tells participants. The deadline can then be moved like any OPEN
-  period's.
+  period's. Reopening and a new deadline both bring in the leave and
+  part-time days of meanwhile (docs/development/roster-rules.md, "Leave
+  and part-time days after the deadline").
 - **Remove the generated roster** (`POST /api/periods/[id]/reset-roster`,
   "Rooster verwijderen" in the period header, a confirmation with a
   checkbox): GEGENEREERD back to GESLOTEN, ready to generate afresh with
@@ -160,12 +162,17 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   UNIQUE constraint, on another it could give someone a second shift that
   week (audit 10). Publish too (audit 11): it mailed everyone the roster
   being replaced, and the generation then died on the row_version.
-- **Venster/streefbereik of a generated roster** (PATCH
-  /api/periods/[id]/ruleset, the generation dialog saves its edits there
-  at "Genereren"): GEGENEREERD goes back to GESLOTEN, like "Rooster
-  verwijderen", so it waits for a new generation with the preferences
-  still closed. It went to OPEN, which opened them again whenever the
-  deadline was still ahead (audit 11).
+- **Venster/streefbereik of a generated roster** (2.27.0,
+  lib/rulesetWijziging.ts): the generation dialog sends its settings with
+  `POST .../generate-roster` (`ruleset`, `rowVersion`), and the job saves
+  them in the transaction that writes the roster they made. A generation
+  that fails or finds nothing leaves the old roster with its own settings.
+  PATCH /api/periods/[id]/ruleset takes OPEN and GESLOTEN only. Until then
+  the dialog saved through that route first, which put a GEGENEREERD
+  period back to GESLOTEN with the old roster still in it: the generation
+  took its diensten changed by hand for vooraf-afspraken and kept them,
+  while the dialog said they would go
+  (generate-roster/instellingenMee.test.ts).
 - **Length:** a period is at most two years (lib/isoDate.ts
   MAX_PERIODE_DAGEN, periodRangeProblem; create, open, the capacity
   check's date overrides and the wizard's first step). Every day becomes a
@@ -234,6 +241,13 @@ roster needs a reason, as here. What follows is the achterwacht's.)
   `confirmOverrides: true` on `POST .../publish` (409 without it) but never
   block on their own - blocking on the same override a planner just made
   on purpose would mean no roster using it could ever be published.
+- `POST .../unpublish` takes a publication back only until a dienst of the
+  roster has been (2.27.0, 409 `PERIOD_STARTED`, lib/roosterLoopt.ts
+  dienstenGeweest; the AIOS lib/aiosPublicatie.ts). Back at GEGENEREERD the
+  roster could be made again, which put other names on diensten people had
+  worked. The button stays in its place, off, with the reason under it
+  (`intrekken_dicht` in the dashboard). A dienst today does not count as
+  one that has been.
 - `POST .../unpublish` is for a roster published by mistake (the
   planner's words after audit 9: a published roster only changes through
   swaps, and nobody withdraws one while working on the next period - so
@@ -287,9 +301,8 @@ From the functional audit and the audit per role (all of section 2 of the overvi
 - **The streefbereik while the period is open (R-06).** It could be changed only in Rooster genereren,
   which is closed while the period is open, so a wrong range went into every invitation without a way
   back. "Aanpassen" next to the streefbereik on the period page, only while OPEN
-  (components/streefbereikAanpassen.ts), saves through PATCH /api/periods/[id]/ruleset: the route of
-  Rooster genereren, which took an open period all along, writes the audit log and refuses an old
-  row_version. Not a change to "the ruleset is frozen when a period opens": that freeze is about the
+  (components/streefbereikAanpassen.ts), saves through PATCH /api/periods/[id]/ruleset, which writes the
+  audit log and refuses an old row_version. Not a change to "the ruleset is frozen when a period opens": that freeze is about the
   pool's ruleset, the period's own copy was always the planner's to change. The invitations name the
   expected number (lib/periodInvitations.ts indicatieTekst), so after `uitgenodigd_op` (now in GET
   /api/periods/[id] for the planner) the page says they named the old one and that sending them again

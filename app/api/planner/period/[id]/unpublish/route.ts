@@ -9,6 +9,10 @@
  * all - publishing a roster too early, or with something a planner only
  * noticed afterwards, was final.
  *
+ * Not once a dienst of it has been (2.27.0, lib/roosterLoopt.ts): from
+ * GEGENEREERD the roster can be made again, with other names on diensten
+ * that were worked.
+ *
  * Deliberately symmetric with publish/route.ts:
  *   - Same guard shape (status check, transaction, audit log, participant
  *     notifications).
@@ -45,6 +49,7 @@ import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { insertNotification } from '@/lib/notifications';
 import { periodStatusLabel } from '@/lib/statusLabels';
 import { sendIngetrokkenMail } from '@/lib/publication';
+import { dienstenGeweest, INTREKKEN_DICHT } from '@/lib/roosterLoopt';
 
 export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -82,6 +87,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         { success: false, error: `Alleen een gepubliceerde periode kan ingetrokken worden (huidige status: ${periodStatusLabel(period.status)})` },
         { status: 400 }
       );
+    }
+
+    if (dienstenGeweest(periodId)) {
+      return NextResponse.json({ success: false, error: INTREKKEN_DICHT }, { status: 409 });
     }
 
     const people = db

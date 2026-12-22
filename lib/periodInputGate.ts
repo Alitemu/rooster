@@ -25,21 +25,6 @@ export interface InputGateResult {
 }
 
 /**
- * Builds the Dutch warning shown when an absence/part-time pattern was
- * saved but overlaps one or more periods whose deadline has already
- * passed - those periods' sync silently excludes it (see
- * lib/parttimeSync.ts's findDeadlinePassedOverlappingPeriods), so without
- * this the participant has no way to tell that apart from "it worked".
- */
-export function buildDeadlinePassedWarning(periods: Array<{ naam: string }>): string | undefined {
-  if (periods.length === 0) return undefined;
-  const namen = periods.map((p) => `"${p.naam}"`).join(', ');
-  return periods.length === 1
-    ? `Let op: voor periode ${namen} is de deadline al verstreken. Daar is dit niet in verwerkt.`
-    : `Let op: voor de periodes ${namen} is de deadline al verstreken. Daar is dit niet in verwerkt.`;
-}
-
-/**
  * The one place that decides whether a deadline has passed. A deadline is
  * stored as the planner's datetime-local input sent it (no timezone, e.g.
  * "2027-01-15T17:00"), which `new Date()` reads as local time - the ward's

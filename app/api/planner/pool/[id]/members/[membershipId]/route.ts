@@ -16,10 +16,8 @@ import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/li
 import { writeAuditLog } from '@/lib/auditLog';
 import { isValidIsoDate } from '@/lib/isoDate';
 import { setPendingUndo } from '@/lib/pendingUndo';
-import { syncAbsencesForPerson } from '@/lib/absenceSync';
-import { syncPatternsForPerson } from '@/lib/parttimeSync';
-import { syncAiosPersoon } from '@/lib/aiosSync';
-import { lidmaatschapRoosterDenial } from '@/lib/membershipRooster';
+import { synchroniseer } from '@/lib/poolLeden';
+import { bijgekomenDagen, lidmaatschapRoosterDenial } from '@/lib/membershipRooster';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 
 interface UpdateMembershipRequest {
@@ -140,10 +138,7 @@ export async function PATCH(
 
     // A widened range can bring the person into a period that is already
     // open - same backfill as adding a member (see members/route.ts).
-    syncAbsencesForPerson(membership.person_id);
-    syncPatternsForPerson(membership.person_id);
-    // The AIOS's own sync for an AIOS pool (lib/aiosSync.ts): the two above leave its periods alone.
-    syncAiosPersoon(membership.person_id);
+    synchroniseer(membership.person_id, poolId, bijgekomenDagen(membership, { geldig_vanaf, geldig_tot }));
 
     const response: ApiSuccessResponse<{ id: string; geldig_vanaf: string; geldig_tot: string }> = {
       success: true,

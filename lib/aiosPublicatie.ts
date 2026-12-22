@@ -6,7 +6,9 @@
  * every AIOS gets their final diensten with what changed for them since.
  * In between the planner corrects by hand, with a reason (lib/aiosHandmatig.ts).
  * "Publicatie intrekken" takes it back to gegenereerd: for a roster
- * published by mistake.
+ * published by mistake, and only until a dienst of it has been (2.27.0,
+ * aiosDienstenGeweest): from there it could be made again or emptied, with
+ * other names on diensten that were done.
  *
  * The check before each step: an empty dienst stops it (D2: the planner
  * fills it by hand first); a hard rule the roster breaks (a change by hand)
@@ -41,6 +43,8 @@ import { BLOK_VORM_LABELS } from '@/lib/aiosDiensten';
 import { DOORGEVEN_AAN, meldAiosRuilenIngetrokken, trekAlleOpenAiosRuilenIn, type IngetrokkenRuil } from '@/lib/aiosRuilen';
 import { aiosRoosterTekst, type AiosRoosterTekst } from '@/lib/aiosRoosterTekst';
 import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
+import { VORIG_KWARTAAL_CODE, vorigKwartaalOpen } from '@/lib/aiosPeriodVolgorde';
+import { localIsoDate } from '@/lib/localDate';
 import { aiosHuidigeIndeling, legAiosHeleStandVast } from '@/lib/aiosRoosterbureauStand';
 
 export interface AiosGepubliceerd {
@@ -106,6 +110,9 @@ export function aiosPublicatieControle(rooster: AiosRooster): AiosPublicatieCont
   );
   const waarschuwingen = [
     ...harde_regels,
+    ...rooster.laat_verlof.map(
+      (v) => `${v.codenaam}: ingedeeld tijdens verlof dat te laat is opgegeven (${v.datums.map(datumKort).join(', ')}). Bij het genereren telde dat niet mee.`
+    ),
     ...rooster.per_aios
       .filter((a) => a.dienstpercentage !== null && a.dienstpercentage > PERCENTAGE_GRENS)
       .map((a) => `${a.codenaam}: dienstpercentage ${procent(a.dienstpercentage!)}, boven 25%.`),
@@ -125,6 +132,22 @@ export interface AiosPublicatieStand {
   definitief_op: string | null;
   mail_ingesteld: boolean;
   controle: AiosPublicatieControle;
+  /** Gepubliceerd only: why the publication can't be taken back any more, or null when it can. */
+  intrekken_dicht: string | null;
+}
+
+const INTREKKEN_DICHT = 'Intrekken kan niet meer, want er zijn al diensten geweest. Een losse dienst wijzig je met de hand in het rooster.';
+
+/** A dienst of this roster has been. One today may not have started yet, so it does not count (as in lib/aiosRuilen.ts). */
+function aiosDienstenGeweest(periodId: string): boolean {
+  return Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM dienstrooster_assignment a JOIN dienstrooster_shift_slot s ON s.id = a.slot_id
+         WHERE a.schedule_version_id = ? AND s.datum < ? LIMIT 1`
+      )
+      .get(periodId, localIsoDate())
+  );
 }
 
 function stand(periodId: string): { status: string; gepubliceerd_op: string | null; definitief_op: string | null; voorlopig_rooster_json: string | null } {
@@ -141,6 +164,7 @@ export function aiosPublicatieStand(period: AiosUitnodigPeriode): AiosPublicatie
     definitief_op: s.definitief_op,
     mail_ingesteld: aiosMailIngesteld(),
     controle: aiosPublicatieControle(laadAiosRooster(period)),
+    intrekken_dicht: s.status === 'GEPUBLICEERD' && aiosDienstenGeweest(period.id) ? INTREKKEN_DICHT : null,
   };
 }
 
@@ -313,6 +337,9 @@ export async function publiceerAiosRooster(period: AiosUitnodigPeriode, bevestig
     return nee(409, 'INVALID_STATUS', `Publiceren kan als het rooster gemaakt is, niet in status "${periodStatusLabel(period.status)}".`);
   }
   if (aiosGeneratieLoopt(period.id)) return nee(409, 'GENERATION_RUNNING', AIOS_GENERATIE_LOOPT);
+  // A quarter made before 2.27.0 may still wait for the one before it.
+  const vorig = vorigKwartaalOpen(period);
+  if (vorig) return nee(409, VORIG_KWARTAAL_CODE, vorig);
   const weigering = controleer(period, bevestigd);
   if (weigering) return weigering;
   const op = new Date().toISOString();
@@ -436,6 +463,7 @@ export function trekAiosPublicatieIn(period: AiosUitnodigPeriode, actorId: strin
   if (period.status !== 'GEPUBLICEERD') {
     return nee(409, 'INVALID_STATUS', `Intrekken kan alleen bij een gepubliceerd rooster, niet in status "${periodStatusLabel(period.status)}".`);
   }
+  if (aiosDienstenGeweest(period.id)) return nee(409, 'DIENSTEN_GEWEEST', INTREKKEN_DICHT);
   let ingetrokken: IngetrokkenRuil[] = [];
   db.transaction(() => {
     db.prepare(

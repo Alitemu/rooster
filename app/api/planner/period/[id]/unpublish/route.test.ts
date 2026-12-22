@@ -3,6 +3,8 @@ import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
 import { createSessionToken, SESSION_COOKIE_NAME, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { getSessionVersion } from '@/lib/sessionVersion';
+import { localIsoDate } from '@/lib/localDate';
+import { GET as dashboard } from '../dashboard/route';
 import { POST } from './route';
 
 /**
@@ -34,7 +36,7 @@ function createPool(): { poolId: string; personId: string } {
   ).run(personId, `Test-${personId.slice(0, 8)}`);
   db.prepare(
     `INSERT INTO dienstrooster_pool_membership (id, person_id, pool_id, geldig_vanaf, geldig_tot)
-     VALUES (?, ?, ?, '2020-01-01', '2030-12-31')`
+     VALUES (?, ?, ?, '2020-01-01', '2099-12-31')`
   ).run(crypto.randomUUID(), personId, poolId);
 
   return { poolId, personId };
@@ -54,21 +56,21 @@ function createPeriod(poolId: string, status: string): string {
   db.prepare(
     `INSERT INTO dienstrooster_schedule_period
        (id, pool_id, naam, start_datum, eind_datum, deadline, status, gepubliceerd_op, gepubliceerd_door_person_id, aangemaakt_op)
-     VALUES (?, ?, 'P', '2027-01-04', '2027-01-10', '2099-01-01T00:00:00Z', ?, ?, NULL, datetime('now'))`
-  ).run(periodId, poolId, status, status === 'GEPUBLICEERD' ? '2027-01-01' : null);
+     VALUES (?, ?, 'P', '2099-01-05', '2099-01-11', '2098-12-01T00:00', ?, ?, NULL, datetime('now'))`
+  ).run(periodId, poolId, status, status === 'GEPUBLICEERD' ? '2098-12-20' : null);
   createdPeriodIds.push(periodId);
   return periodId;
 }
 
-function assignOne(periodId: string, personId: string): string {
+function assignOne(periodId: string, personId: string, datum = '2099-01-06'): string {
   const shiftTypeId = crypto.randomUUID();
   const poolId = (db.prepare('SELECT pool_id FROM dienstrooster_schedule_period WHERE id = ?').get(periodId) as { pool_id: string }).pool_id;
   db.prepare(`INSERT INTO dienstrooster_shift_type (id, pool_id, naam, teller) VALUES (?, ?, 'Avond', 'AVOND')`).run(shiftTypeId, poolId);
   const slotId = crypto.randomUUID();
   db.prepare(
     `INSERT INTO dienstrooster_shift_slot (id, period_id, shift_type_id, datum, iso_jaar, iso_week, benodigd_aantal_personen)
-     VALUES (?, ?, ?, '2027-01-05', 2027, 1, 1)`
-  ).run(slotId, periodId, shiftTypeId);
+     VALUES (?, ?, ?, ?, 2099, 2, 1)`
+  ).run(slotId, periodId, shiftTypeId, datum);
   db.prepare(
     `INSERT INTO dienstrooster_assignment (id, schedule_version_id, person_id, slot_id, bron, row_version, aangemaakt_op)
      VALUES (?, ?, ?, ?, 'SOLVER', 1, datetime('now'))`
@@ -76,15 +78,28 @@ function assignOne(periodId: string, personId: string): string {
   return slotId;
 }
 
-function post(periodId: string, plannerId: string) {
+function cookie(plannerId: string) {
   const token = createSessionToken(
     { kind: 'staff', personId: plannerId, sessionVersion: getSessionVersion(plannerId)! } as never,
     STAFF_SESSION_MAX_AGE_SECONDS
   );
+  return `${SESSION_COOKIE_NAME}=${token}`;
+}
+
+/** What the period page says about the button: null when it can be used. */
+async function dicht(periodId: string, plannerId: string): Promise<string | null> {
+  const res = await dashboard(
+    new NextRequest(`http://localhost/api/planner/period/${periodId}/dashboard`, { headers: { Cookie: cookie(plannerId) } }),
+    { params: Promise.resolve({ id: periodId }) }
+  );
+  return (await res.json()).data.intrekken_dicht;
+}
+
+function post(periodId: string, plannerId: string) {
   return POST(
     new NextRequest(`http://localhost/api/planner/period/${periodId}/unpublish`, {
       method: 'POST',
-      headers: { Cookie: `${SESSION_COOKIE_NAME}=${token}` },
+      headers: { Cookie: cookie(plannerId) },
     }),
     { params: Promise.resolve({ id: periodId }) }
   );
@@ -155,6 +170,28 @@ describe('POST /api/planner/period/[id]/unpublish', () => {
 
     const count = db.prepare('SELECT COUNT(*) AS c FROM dienstrooster_assignment WHERE schedule_version_id = ?').get(periodId) as { c: number };
     expect(count.c).toBe(1);
+  });
+
+  // From gegenereerd the roster can be made again: other names on diensten that were worked, and another saldo (2.27.0).
+  it('refuses once a dienst has been, and says so on the page; a dienst today does not count yet', async () => {
+    const { poolId, personId } = createPool();
+    const planner = createPlanner();
+    const periodId = createPeriod(poolId, 'GEPUBLICEERD');
+    assignOne(periodId, personId);
+    const vandaag = assignOne(periodId, personId, localIsoDate());
+    expect(await dicht(periodId, planner)).toBeNull();
+
+    db.prepare('UPDATE dienstrooster_shift_slot SET datum = ? WHERE id = ?').run(localIsoDate(new Date(Date.now() - 26 * 3600_000)), vandaag);
+    expect(await dicht(periodId, planner)).toContain('er zijn al diensten geweest');
+    const res = await post(periodId, planner);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toContain('er zijn al diensten geweest');
+    const row = db.prepare('SELECT status, gepubliceerd_op FROM dienstrooster_schedule_period WHERE id = ?').get(periodId);
+    expect(row).toEqual({ status: 'GEPUBLICEERD', gepubliceerd_op: '2098-12-20' });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_notification WHERE periode_id = ?').get(periodId)).toEqual({ n: 0 });
+
+    db.prepare('UPDATE dienstrooster_shift_slot SET datum = ? WHERE id = ?').run(localIsoDate(), vandaag);
+    expect((await post(periodId, planner)).status).toBe(200);
   });
 
   it('tells every pool member the publication was withdrawn', async () => {

@@ -32,8 +32,7 @@ import { herstelNaarVooraf } from '@/lib/voorafAfspraken';
 import { clearPendingUndo } from '@/lib/pendingUndo';
 import { wisBevrorenFactoren } from '@/lib/deelnamefactor';
 import { localIsoDate } from '@/lib/localDate';
-import { syncAvailabilityForPeriod as syncParttimeAvailability } from '@/lib/parttimeSync';
-import { syncAvailabilityForPeriod as syncAbsenceAvailability } from '@/lib/absenceSync';
+import { haalVerlofIn } from '@/lib/verlofNaSluiten';
 import type { ApiErrorResponse, ApiSuccessResponse } from '@/types';
 
 const REOPENABLE = ['GESLOTEN', 'GEGENEREERD'];
@@ -99,9 +98,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       db.prepare(
         `UPDATE dienstrooster_schedule_period SET status = 'OPEN', row_version = row_version + 1 WHERE id = ?`
       ).run(id);
-      // Only follow changes while OPEN, so catch up now that it is.
-      syncParttimeAvailability(id);
-      syncAbsenceAvailability(id);
+      // Leave and part-time days only follow changes while OPEN, so catch up now that it is.
+      haalVerlofIn(id);
       db.prepare(
         `INSERT INTO dienstrooster_audit_log (id, actor_id, entiteit, entiteit_id, actie, oud_json, nieuw_json, tijdstip)
          VALUES (?, ?, 'schedule_period', ?, 'UPDATE', ?, ?, ?)`

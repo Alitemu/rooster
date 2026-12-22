@@ -223,7 +223,10 @@ the achterwacht's behaviour it has a copy (0.84.0): lib/aiosInvoer.ts
 (the deadline rules), lib/aiosVerzendlijst.ts (the verzendlijst, the same
 format for the AIOS's flow), lib/aiosTeksten.ts (status words, dates), the
 reminder moments in lib/aiosAutoHerinneringen.ts and who may use a quarter
-in lib/aiosToegang.ts. The AIOS's:
+in lib/aiosToegang.ts; since 2.27.0 also the order of the quarters
+(lib/aiosPeriodVolgorde.ts: making or publishing one waits until the one
+before is published, or its saldo is passed over for good) and leave after
+closing (lib/aiosVerlofNaSluiten.ts). The AIOS's:
 
 - Pages: app/aios/[token] (the AIOS's personal link, /aios/<token>) and
   components/Aios*.tsx. The achterwacht's period page renders

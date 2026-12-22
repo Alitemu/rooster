@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     const auth = getAuthContextFromRequest(req);
     const denied = personAccessDenial(auth, id) ?? geenAiosDenial(id);
     if (denied) return denied;
-    const { status, body } = maakAfwezigheid(id, await parseJsonBody(req));
+    const { status, body } = maakAfwezigheid(id, await parseJsonBody(req), requirePlannerAccess(auth));
     if (status < 300) {
       writeOnBehalfAuditLog(requirePlannerAccess(auth) ? auth!.userId : null, id, { wijziging: 'afwezigheid toegevoegd door planner' });
     }

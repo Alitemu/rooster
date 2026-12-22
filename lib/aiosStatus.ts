@@ -14,6 +14,7 @@ import { haalTweedeNachtWeg } from '@/lib/aiosFeestdagBlokken';
 import { AIOS_GENERATIE_LOOPT, aiosGeneratieLoopt, verwijderAiosRooster } from '@/lib/aiosGenereren';
 import type { AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { isDeadlineTekst } from '@/lib/aiosInvoer';
+import { haalAiosVerlofIn } from '@/lib/aiosVerlofNaSluiten';
 
 export type StatusUitkomst = { ok: true } | { ok: false; status: number; code: string; message: string };
 
@@ -50,6 +51,8 @@ export function zetAiosDeadline(
       .prepare('UPDATE dienstrooster_schedule_period SET deadline = ?, row_version = row_version + 1 WHERE id = ? AND deadline = ?')
       .run(gevraagd, period.id, period.deadline);
     if (info.changes === 0) return false;
+    // Past its deadline a quarter takes no leave or part-time days either: with a new one it catches up (2.27.0).
+    haalAiosVerlofIn(period.id);
     writeAuditLog({
       actorId,
       entiteit: 'period',
@@ -107,6 +110,8 @@ export function heropenAiosPeriode(period: AiosUitnodigPeriode, actorId: string)
     wissel(period, 'GESLOTEN', 'OPEN', 'terug naar open', actorId);
     // The AIOS mark the block again; a generation makes the second night anew.
     haalTweedeNachtWeg(period);
+    // Leave and part-time days only follow changes while it is open.
+    haalAiosVerlofIn(period.id);
   })();
   return { ok: true };
 }

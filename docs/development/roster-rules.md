@@ -189,6 +189,14 @@ Audit 0.94.0 on top of that:
   the part-time days as they are. `loadPeriodMembers` takes `{ vers: true }`
   for the generation itself, which makes a new one. Someone who joined after
   it was made is counted by their part-time days.
+- **Who came after the roster was made (2.27.0)** has no row there while the
+  others do: `laterBij` on PeriodMember. The roster was divided over the
+  others, so nothing is expected of this one: no minimum and no part in the
+  others' bands (computeMemberTargets, effectiveHeadcount), no share in the
+  feestdagdiensten, and no debt for the next period. What they do above
+  their own share is a tegoed, and a saldo they brought in waits. They used
+  to be booked their share of the rest of the period as diensten to make up,
+  for which nobody else had done fewer (lib/saldoErbijEnEruit.test.ts).
 
 - **The solver** gets the derived value: `loadPeriodMembers`
   (lib/rosterBands.ts) overrides the stored column with
@@ -301,6 +309,10 @@ Audit 0.94.0 on top of that:
   never reached a ledger (audit 8). A published next period is not
   generated again, so it keeps what it had. Rows are dated ISO like every
   other ledger row (they used datetime('now'), which sorts wrong as text).
+  Someone who takes no part in a period keeps their saldo (2.27.0): it is
+  booked on as it was, worded "van een eerdere periode", until the period
+  they are back. Only members were looked at before, so it was gone after
+  one period away.
 - **"Eerdere toewijzingen"** (dienstrooster_prior_assignment, the previous
   roster's last weeks for the window rule across the boundary, read by the
   solver and lib/windowRule.ts; the whole window back since the window
@@ -468,6 +480,47 @@ The participant's calendar shows the real block budget per counter
 lib/blockBudget.ts blockBudgetLimits: max and whether part-time days are
 exempt), counted the way checkBlockBudget counts; without a budget it
 shows blocked days out of all days and speaks of no maximum.
+
+## Leave and part-time days after the deadline (2.27.0)
+
+An absence or a pattern reaches a period only while it is OPEN and before its
+deadline (lib/parttimeSync.ts getOpenPeriodsForPerson, lib/aiosSync.ts
+aiosPeriodesVoorInvoer). After that the input is frozen: what is entered later
+is saved and blocks nothing there, what is removed leaves its block as a row
+without a source (releaseSourceAvailability). The audit of 2.26.0 found that
+nobody was told, that opening the period again did not always repair it, and
+that the generation put someone who came later on their vacation.
+lib/verlofNaSluiten.ts holds what follows from it, lib/aiosVerlofNaSluiten.ts
+is the AIOS's copy:
+
+- **Whoever saves it is told** (`verlofNaSluiten`), on adding, changing and
+  removing, for every period of theirs that is past its deadline, closed or
+  has a roster and is not over, with the number of diensten on the new days.
+  A participant hears nothing about a roster that is not published ("is al
+  gesloten"), and a published roster without a dienst on the new days says
+  nothing: nothing there changes. Until 2.27.0 only a passed deadline was
+  said, and nothing at all on removing.
+- **A period that takes preferences again catches up** (`haalVerlofIn`, at
+  "Terug naar open" and at a new deadline): the rows without a source go (a
+  fellow's weekend gets its block back), then leave, then part-time days. The
+  syncs also take what has rows in the period but was moved out of it
+  meanwhile, and go round twice when the first round let go of a day:
+  another absence or pattern may cover it.
+- **Who comes to take part on new days brings theirs**
+  (`zetVerlofOpNieuweDagen`, through lib/poolLeden.ts synchroniseer: added,
+  wider dates, a removal taken back), in every period of the pool that is not
+  over, a draft or in the prullenbak. Of those days nothing was frozen. Only
+  on the new days: leave entered after closing on a day they took part in
+  already stays out, as for everyone.
+- **Before publishing** the check names the diensten on leave or a part-time
+  day that came too late (`dienstenOpLaatVerlof`, a warning). The AIOS's
+  names leave only: the generation reads the patterns itself, and an
+  uitloopdienst on a part-time day breaks a rule.
+
+For the AIOS leave is synced before part-time days. The other way round a
+part-time day that leave lay over lost its marks when that leave got shorter:
+the pattern had found the day taken and nothing looked again
+(app/api/aios/aiosDeeltijd.test.ts).
 
 ## Preferences import (test, beheerder only)
 
@@ -646,6 +699,8 @@ differently. The days are also blocked like every absence (lib/absenceSync.ts).
 - The planner sees each range in Status voorkeuren (GET .../progress, `niet_in_dienst`) and can remove it at
   any time; the log says "niet in dienst weggehaald door planner". Removed in a generated period, its days stay
   blocked as a plain block, like any absence (removeAbsenceAvailability).
+- A range taken back in a period that no longer takes preferences says so under the row of that person (2.27.0,
+  the message of "Leave and part-time days after the deadline").
 - Dekking is not frozen at generation (only the deelnamefactor is, lib/deelnamefactor.ts): a range removed
   after the roster is made changes the targets the publication check judges by, as a changed membership does.
 

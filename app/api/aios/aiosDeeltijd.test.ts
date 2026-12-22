@@ -243,6 +243,30 @@ describe("an AIOS's leave", () => {
     expect(markeringen(w.y, w.open, 'ABSENCE')).toEqual([]);
   });
 
+  // Changed, the leave let go of days a part-time day or other leave covers as well: those have to stay marked (2.27.0).
+  it('a part-time day the leave lay over is marked again when the leave gets shorter, and so is a day of other leave', async () => {
+    const z = insert('dienstrooster_person', { codenaam: `aiosdt-z-${tag}`, rol: 'DEELNEMER', actief: 1, aangemaakt_op: now });
+    insert('dienstrooster_pool_membership', { person_id: z, pool_id: w.pool, deelnamefactor: 1, geldig_vanaf: '2096-01-01', geldig_tot: '2098-12-31' });
+    insert('dienstrooster_person_access_link', { person_id: z, token_hash: `aiosdt-z-${tag}`, aangemaakt_op: now });
+    expect((await maakPatroon(z, { weekdag: 'WO', frequentie: 'ELKE_WEEK', geldig_vanaf: '2097-01-01', geldig_tot: '2097-12-31' })).status).toBe(201);
+    const verlof = (await maakAfwezigheid(z, { van_datum: '2097-06-03', tot_datum: '2097-06-14', soort: 'VAKANTIE' })).json.data.id;
+    // Wednesday 5 and 12 June are leave now.
+    expect(markeringen(z, w.open, 'PARTTIME').filter((d) => d.startsWith('2097-06-05') || d.startsWith('2097-06-12'))).toEqual([]);
+    const wijzig = async (id: string, body: Record<string, unknown>) =>
+      (await wijzigAfwezigheid(vraag(`${z}/afwezigheid/${id}`, 'PATCH', z, body), ctx({ id: z, absenceId: id }))).status;
+    expect(await wijzig(verlof, { tot_datum: '2097-06-08' })).toBe(200);
+    expect(markeringen(z, w.open, 'PARTTIME').filter((d) => d.startsWith('2097-06-12'))).toEqual(['2097-06-12 AD', '2097-06-12 UD']);
+    expect(markeringen(z, w.open, 'ABSENCE').filter((d) => d > '2097-06-09')).toEqual([]);
+
+    // Two stretches that overlap from the 6th: the first gave the 6th to the 8th up, the second holds them, and gives them back.
+    const ander = (await maakAfwezigheid(z, { van_datum: '2097-06-06', tot_datum: '2097-06-10', soort: 'OVERIG' })).json.data.id;
+    expect(await wijzig(verlof, { tot_datum: '2097-06-05' })).toBe(200);
+    expect(await wijzig(verlof, { tot_datum: '2097-06-08' })).toBe(200);
+    expect(await wijzig(ander, { van_datum: '2097-06-09' })).toBe(200);
+    const dagen = [...new Set(markeringen(z, w.open, 'ABSENCE').map((d) => d.slice(0, 10)))];
+    expect(dagen).toEqual(['2097-06-03', '2097-06-04', '2097-06-05', '2097-06-06', '2097-06-07', '2097-06-08', '2097-06-09', '2097-06-10']);
+  });
+
   it("changes and removes only their own: another AIOS's leave answers 404 and stays", async () => {
     const van = (await maakAfwezigheid(w.x, { van_datum: '2097-06-03', tot_datum: '2097-06-04', soort: 'VAKANTIE' })).json.data.id as string;
     const voor = markeringen(w.x, w.open, 'ABSENCE');

@@ -20,6 +20,7 @@ import { trashedPeriodDenial } from '@/lib/periodTrash';
 import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
 import { writeAuditLog } from '@/lib/auditLog';
 import { parseISO } from '@/lib/holidays';
+import { haalVerlofIn } from '@/lib/verlofNaSluiten';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 import { periodStatusLabel } from '@/lib/statusLabels';
 
@@ -139,7 +140,12 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       sqlParams.push(body.rowVersion);
     }
 
-    const info = db.prepare(sql).run(...sqlParams);
+    const info = db.transaction(() => {
+      const gezet = db.prepare(sql).run(...sqlParams);
+      // Past its deadline a period takes no leave or part-time days either: with a new one it catches up (2.27.0).
+      if (gezet.changes > 0) haalVerlofIn(id);
+      return gezet;
+    })();
 
     if (info.changes === 0) {
       // Distinguish "the row was deleted in the meantime" from a genuine

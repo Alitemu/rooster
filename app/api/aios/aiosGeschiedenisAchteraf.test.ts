@@ -174,6 +174,8 @@ describe('the history from before the app, read in after the opening', () => {
 
   it('while a roster of any quarter of the pool is being made: saving is refused and nothing written, checking still works', async () => {
     const voor = beginstand();
+    // B is made once A is published (lib/aiosPeriodVolgorde.ts).
+    zetStatus(w.a, 'GEPUBLICEERD');
     let los!: () => void;
     wacht = new Promise<void>((r) => (los = r));
     const jobB = await start(w.b);
@@ -194,6 +196,7 @@ describe('the history from before the app, read in after the opening', () => {
       los();
       wacht = null;
       await klaar(w.b, jobB);
+      zetStatus(w.a, 'GEGENEREERD');
     }
     // Done: saving works again.
     const res = await inlezen(req(`${w.a}/geschiedenis`, 'POST', { bestand: bestand(15, 15), toepassen: true, bevestigd: true }), ctx(w.a));

@@ -24,7 +24,8 @@
  *   planner's choice in October 2026), and blocked it counts for the 50%
  *   rule (lib/aiosVoorkeur.ts blokkadeTellers).
  * Only a period that takes input (OPEN, not in the prullenbak, before the
- * deadline) is written, as at the achterwacht.
+ * deadline) is written, as at the achterwacht. What that leaves for a period
+ * that no longer does: lib/aiosVerlofNaSluiten.ts.
  */
 
 import { db } from '@/db/client';
@@ -36,14 +37,17 @@ type Frequentie = 'ELKE_WEEK' | 'EVEN_WEKEN' | 'ONEVEN_WEKEN';
 
 const JS_DAG: Record<Weekdag, number> = { ZO: 0, MA: 1, DI: 2, WO: 3, DO: 4, VR: 5, ZA: 6 };
 
-interface Afwezigheid {
+/** From and to, both included, as YYYY-MM-DD. */
+export type DagBereik = [string, string];
+
+export interface AiosAfwezigheidRij {
   id: string;
   person_id: string;
   van_datum: string;
   tot_datum: string;
 }
 
-interface Patroon {
+export interface AiosPatroonRij {
   id: string;
   person_id: string;
   weekdag: Weekdag;
@@ -60,7 +64,7 @@ interface Slot {
 }
 
 /** Whether the pattern covers this day (lib/parttimeSync.ts dateMatchesPattern, copied). */
-export function patroonDekt(p: Pick<Patroon, 'weekdag' | 'frequentie' | 'geldig_vanaf' | 'geldig_tot'>, datum: string, isoWeek: number): boolean {
+export function patroonDekt(p: Pick<AiosPatroonRij, 'weekdag' | 'frequentie' | 'geldig_vanaf' | 'geldig_tot'>, datum: string, isoWeek: number): boolean {
   if (datum < p.geldig_vanaf || datum > p.geldig_tot) return false;
   if (parseISO(datum).getDay() !== JS_DAG[p.weekdag]) return false;
   if (p.frequentie === 'EVEN_WEKEN' && isoWeek % 2 !== 0) return false;
@@ -84,28 +88,6 @@ export function aiosPeriodesVoorInvoer(personId: string, now: Date = new Date())
   return rows.filter((r) => !deadlinePassed(r.deadline, now)).map((r) => r.id);
 }
 
-/** AIOS periods this person takes part in, overlapping the dates, open but past their deadline: saved, not applied. */
-export function aiosPeriodesNaDeadline(
-  personId: string,
-  van: string,
-  tot: string,
-  now: Date = new Date()
-): Array<{ id: string; naam: string }> {
-  const rows = db
-    .prepare(
-      `SELECT DISTINCT sp.id, sp.naam, sp.deadline
-       FROM dienstrooster_schedule_period sp
-       JOIN dienstrooster_pool pl ON pl.id = sp.pool_id
-       JOIN dienstrooster_pool_membership pm ON pm.pool_id = sp.pool_id
-       WHERE pm.person_id = ? AND pl.type = 'AIOS'
-         AND sp.status = 'OPEN' AND sp.verwijderd_op IS NULL
-         AND pm.geldig_vanaf <= sp.eind_datum AND pm.geldig_tot >= sp.start_datum
-         AND sp.start_datum <= ? AND sp.eind_datum >= ?`
-    )
-    .all(personId, tot, van) as Array<{ id: string; naam: string; deadline: string }>;
-  return rows.filter((r) => deadlinePassed(r.deadline, now)).map((r) => ({ id: r.id, naam: r.naam }));
-}
-
 function isAiosPeriode(periodId: string): boolean {
   return Boolean(
     db
@@ -120,31 +102,40 @@ function isAiosPeriode(periodId: string): boolean {
 const bestaand = () =>
   db.prepare('SELECT source, blocking_level FROM dienstrooster_availability WHERE person_id = ? AND slot_id = ?');
 
+/** What reconciling one absence or pattern did to a period. */
+interface Verzoend {
+  gezet: number;
+  losgelaten: number;
+}
+
 /**
  * One absence against one AIOS period: stale rows out, missing ones in,
- * softer marks taken over. `alleen`: that one dienst and nothing else (a
- * night put back, lib/aiosVoortgangstoets.ts).
+ * softer marks taken over. `alleen`: that one dienst (a night put back,
+ * lib/aiosVoortgangstoets.ts) or those days, and nothing else.
  */
-function verzoenAfwezigheid(a: Afwezigheid, periodId: string, alleen?: string): number {
+export function verzoenAiosAfwezigheid(a: AiosAfwezigheidRij, periodId: string, alleen?: string | DagBereik): Verzoend {
+  const binnen = (s: { id: string; datum: string }) =>
+    alleen === undefined || (typeof alleen === 'string' ? s.id === alleen : s.datum >= alleen[0] && s.datum <= alleen[1]);
   const slots = (
     db.prepare('SELECT id, datum, iso_week, is_feestdag FROM dienstrooster_shift_slot WHERE period_id = ?').all(periodId) as Slot[]
-  ).filter((s) => !alleen || s.id === alleen);
+  ).filter(binnen);
   const doel = new Map(slots.filter((s) => s.datum >= a.van_datum && s.datum <= a.tot_datum).map((s) => [s.id, s]));
   const nu = new Set(
     (
       db
         .prepare(
-          `SELECT av.slot_id FROM dienstrooster_availability av
+          `SELECT s.id, s.datum FROM dienstrooster_availability av
            JOIN dienstrooster_shift_slot s ON s.id = av.slot_id
            WHERE av.bron_absence_id = ? AND s.period_id = ?`
         )
-        .all(a.id, periodId) as Array<{ slot_id: string }>
+        .all(a.id, periodId) as Array<{ id: string; datum: string }>
     )
-      .map((r) => r.slot_id)
-      .filter((id) => !alleen || id === alleen)
+      .filter(binnen)
+      .map((r) => r.id)
   );
   const weg = db.prepare('DELETE FROM dienstrooster_availability WHERE bron_absence_id = ? AND slot_id = ?');
-  for (const slotId of nu) if (!doel.has(slotId)) weg.run(a.id, slotId);
+  let losgelaten = 0;
+  for (const slotId of nu) if (!doel.has(slotId)) losgelaten += weg.run(a.id, slotId).changes;
 
   const insert = db.prepare(
     `INSERT INTO dienstrooster_availability (id, person_id, slot_id, blocking_level, source, bron_absence_id, aangemaakt_op)
@@ -169,7 +160,7 @@ function verzoenAfwezigheid(a: Afwezigheid, periodId: string, alleen?: string): 
       gezet++;
     }
   }
-  return gezet;
+  return { gezet, losgelaten };
 }
 
 /** What a part-time day puts on its diensten (the header above); the others it leaves. */
@@ -178,15 +169,15 @@ const PARTTIME_CODES = Object.keys(OP_PARTTIMEDAG);
 // How much a mark keeps someone off a dienst (lib/aiosVoorkeur.ts STERKTE); no level is between voorkeur and liever niet.
 const sterkte = (niveau: string | null) => ({ VOORKEUR: 0, LIEVER_NIET: 2, ABSOLUUT: 3 })[niveau ?? ''] ?? 1;
 
-/** One pattern against one AIOS period: its uitloopdiensten and evenings. */
-function verzoenPatroon(p: Patroon, periodId: string): number {
+/** One pattern against one AIOS period: its uitloopdiensten and evenings. `alleen`: on those days only. */
+export function verzoenAiosPatroon(p: AiosPatroonRij, periodId: string, alleen: DagBereik = ['0000-00-00', '9999-99-99']): Verzoend {
   const slots = db
     .prepare(
       `SELECT s.id, s.datum, s.iso_week, s.is_feestdag, st.code FROM dienstrooster_shift_slot s
        JOIN dienstrooster_shift_type st ON st.id = s.shift_type_id
-       WHERE s.period_id = ? AND st.code IN (${PARTTIME_CODES.map(() => '?').join(', ')})`
+       WHERE s.period_id = ? AND s.datum BETWEEN ? AND ? AND st.code IN (${PARTTIME_CODES.map(() => '?').join(', ')})`
     )
-    .all(periodId, ...PARTTIME_CODES) as Array<Slot & { code: keyof typeof OP_PARTTIMEDAG }>;
+    .all(periodId, ...alleen, ...PARTTIME_CODES) as Array<Slot & { code: keyof typeof OP_PARTTIMEDAG }>;
   const doel = new Map(slots.filter((s) => patroonDekt(p, s.datum, s.iso_week)).map((s) => [s.id, OP_PARTTIMEDAG[s.code]]));
   const nu = new Map(
     (
@@ -194,17 +185,18 @@ function verzoenPatroon(p: Patroon, periodId: string): number {
         .prepare(
           `SELECT av.slot_id, av.blocking_level FROM dienstrooster_availability av
            JOIN dienstrooster_shift_slot s ON s.id = av.slot_id
-           WHERE av.bron_pattern_id = ? AND s.period_id = ?`
+           WHERE av.bron_pattern_id = ? AND s.period_id = ? AND s.datum BETWEEN ? AND ?`
         )
-        .all(p.id, periodId) as Array<{ slot_id: string; blocking_level: string }>
+        .all(p.id, periodId, ...alleen) as Array<{ slot_id: string; blocking_level: string }>
     ).map((r) => [r.slot_id, r.blocking_level])
   );
   // A night marked in 0.82.0 goes here: it is not in doel.
   const weg = db.prepare('DELETE FROM dienstrooster_availability WHERE bron_pattern_id = ? AND slot_id = ?');
   // A row from before 0.82.0, when the evening was blocked, to what it is now.
   const herzien = db.prepare('UPDATE dienstrooster_availability SET blocking_level = ? WHERE bron_pattern_id = ? AND slot_id = ?');
+  let losgelaten = 0;
   for (const [slotId, niveau] of nu) {
-    if (!doel.has(slotId)) weg.run(p.id, slotId);
+    if (!doel.has(slotId)) losgelaten += weg.run(p.id, slotId).changes;
     else if (doel.get(slotId) !== niveau) herzien.run(doel.get(slotId), p.id, slotId);
   }
 
@@ -231,17 +223,17 @@ function verzoenPatroon(p: Patroon, periodId: string): number {
       gezet++;
     }
   }
-  return gezet;
+  return { gezet, losgelaten };
 }
 
 const afwezigheidVan = (id: string) =>
   db.prepare('SELECT id, person_id, van_datum, tot_datum FROM dienstrooster_absence WHERE id = ?').get(id) as
-    | Afwezigheid
+    | AiosAfwezigheidRij
     | undefined;
 const patroonVan = (id: string) =>
   db
     .prepare('SELECT id, person_id, weekdag, frequentie, geldig_vanaf, geldig_tot FROM dienstrooster_parttime_pattern WHERE id = ?')
-    .get(id) as Patroon | undefined;
+    .get(id) as AiosPatroonRij | undefined;
 
 /**
  * The absences of the pool's AIOS on one dienst made again (a night put
@@ -258,42 +250,49 @@ export function zetAfwezigheidOpDienst(periodId: string, slotId: string): void {
        JOIN dienstrooster_schedule_period sp ON sp.id = s.period_id
        JOIN dienstrooster_pool_membership pm ON pm.person_id = x.person_id AND pm.pool_id = sp.pool_id`
     )
-    .all(slotId) as Afwezigheid[];
-  for (const a of afwezigheden) verzoenAfwezigheid(a, periodId, slotId);
+    .all(slotId) as AiosAfwezigheidRij[];
+  for (const a of afwezigheden) verzoenAiosAfwezigheid(a, periodId, slotId);
 }
 
-/** One absence into every AIOS period of its person that takes input. */
+/** One absence into every AIOS period of its person that takes input. How many days it let go of. */
 export function syncAiosAfwezigheid(absenceId: string): number {
   const a = afwezigheidVan(absenceId);
   if (!a) return 0;
-  return db.transaction(() => aiosPeriodesVoorInvoer(a.person_id).reduce((n, p) => n + verzoenAfwezigheid(a, p), 0))();
+  return db.transaction(() => aiosPeriodesVoorInvoer(a.person_id).reduce((n, p) => n + verzoenAiosAfwezigheid(a, p).losgelaten, 0))();
 }
 
 /** One pattern into every AIOS period of its person that takes input. */
-export function syncAiosPatroon(patternId: string): number {
+export function syncAiosPatroon(patternId: string): void {
   const p = patroonVan(patternId);
-  if (!p) return 0;
-  return db.transaction(() => aiosPeriodesVoorInvoer(p.person_id).reduce((n, id) => n + verzoenPatroon(p, id), 0))();
+  if (!p) return;
+  db.transaction(() => {
+    for (const id of aiosPeriodesVoorInvoer(p.person_id)) verzoenAiosPatroon(p, id);
+  })();
 }
 
 /**
  * Everything of one person again: after a mark is cleared, or an absence or
  * pattern is changed or removed, a day that one source left may belong to
  * another (as syncPatternsForPerson and syncAbsencesForPerson do at the
- * achterwacht).
+ * achterwacht). Leave first, twice when it let go of a day (another absence
+ * may cover it), then the part-time days: the other way round a part-time
+ * day the leave lay over lost its mark when that leave got shorter (2.27.0).
  */
 export function syncAiosPersoon(personId: string): void {
   db.transaction(() => {
+    const verlof = db.prepare('SELECT id FROM dienstrooster_absence WHERE person_id = ?').all(personId) as Array<{ id: string }>;
+    const ronde = () => verlof.reduce((n, { id }) => n + syncAiosAfwezigheid(id), 0);
+    if (ronde() > 0) ronde();
     for (const { id } of db.prepare('SELECT id FROM dienstrooster_parttime_pattern WHERE person_id = ?').all(personId) as Array<{ id: string }>) {
       syncAiosPatroon(id);
-    }
-    for (const { id } of db.prepare('SELECT id FROM dienstrooster_absence WHERE person_id = ?').all(personId) as Array<{ id: string }>) {
-      syncAiosAfwezigheid(id);
     }
   })();
 }
 
-/** Every AIOS's patterns and absences into one AIOS period, when it opens. */
+/**
+ * Every AIOS's patterns and absences into one AIOS period, when it opens or takes input again. Also one that has
+ * days here but was moved out of the period while it was closed.
+ */
 export function syncAiosPeriode(periodId: string): { patronen: number; afwezigheden: number } {
   const period = db
     .prepare('SELECT pool_id, status, start_datum, eind_datum FROM dienstrooster_schedule_period WHERE id = ?')
@@ -302,21 +301,30 @@ export function syncAiosPeriode(periodId: string): { patronen: number; afwezighe
   const leden = `JOIN dienstrooster_pool_membership pm ON pm.person_id = x.person_id
                  JOIN dienstrooster_person p ON p.id = x.person_id
                  WHERE pm.pool_id = ? AND pm.geldig_vanaf <= ? AND pm.geldig_tot >= ? AND p.actief = 1`;
+  const heeftHierDagen = (kolom: 'bron_pattern_id' | 'bron_absence_id') =>
+    `EXISTS (SELECT 1 FROM dienstrooster_availability av JOIN dienstrooster_shift_slot s ON s.id = av.slot_id
+             WHERE av.${kolom} = x.id AND s.period_id = ?)`;
   const patronen = db
     .prepare(
       `SELECT DISTINCT x.id, x.person_id, x.weekdag, x.frequentie, x.geldig_vanaf, x.geldig_tot
-       FROM dienstrooster_parttime_pattern x ${leden} AND x.geldig_vanaf <= ? AND x.geldig_tot >= ?`
+       FROM dienstrooster_parttime_pattern x ${leden}
+         AND ((x.geldig_vanaf <= ? AND x.geldig_tot >= ?) OR ${heeftHierDagen('bron_pattern_id')})`
     )
-    .all(period.pool_id, period.eind_datum, period.start_datum, period.eind_datum, period.start_datum) as Patroon[];
+    .all(period.pool_id, period.eind_datum, period.start_datum, period.eind_datum, period.start_datum, periodId) as AiosPatroonRij[];
   const afwezigheden = db
     .prepare(
       `SELECT DISTINCT x.id, x.person_id, x.van_datum, x.tot_datum
-       FROM dienstrooster_absence x ${leden} AND x.van_datum <= ? AND x.tot_datum >= ?`
+       FROM dienstrooster_absence x ${leden}
+         AND ((x.van_datum <= ? AND x.tot_datum >= ?) OR ${heeftHierDagen('bron_absence_id')})`
     )
-    .all(period.pool_id, period.eind_datum, period.start_datum, period.eind_datum, period.start_datum) as Afwezigheid[];
+    .all(period.pool_id, period.eind_datum, period.start_datum, period.eind_datum, period.start_datum, periodId) as AiosAfwezigheidRij[];
   db.transaction(() => {
-    for (const p of patronen) verzoenPatroon(p, periodId);
-    for (const a of afwezigheden) verzoenAfwezigheid(a, periodId);
+    // In the order of syncAiosPersoon, for the same reason.
+    const verlof = () => afwezigheden.reduce((n, a) => n + verzoenAiosAfwezigheid(a, periodId).losgelaten, 0);
+    if (verlof() > 0) verlof();
+    // Twice as well: a pattern moved while the period was closed lets go of a day another one was given meanwhile.
+    const deeltijd = () => patronen.reduce((n, p) => n + verzoenAiosPatroon(p, periodId).losgelaten, 0);
+    if (deeltijd() > 0) deeltijd();
   })();
   return { patronen: patronen.length, afwezigheden: afwezigheden.length };
 }

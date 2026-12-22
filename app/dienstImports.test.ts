@@ -82,11 +82,9 @@ const ACHTERWACHT_USES_AIOS: Record<string, string[]> = {
   'app/api/planner/period/[id]/aios-diensten/route.ts': ['lib/aiosSlots.ts'],
   // The period page shows an AIOS period with the AIOS's own overview.
   'app/planner/period/[id]/page.tsx': ['components/AiosPeriodOverview.tsx'],
-  // A member added or changed: the AIOS's sync after the achterwacht's (audit of the separation).
-  // Adding one or a reeks, and new dates for a selection, go through lib/poolLeden.ts (0.901.0).
-  'lib/poolLeden.ts': ['lib/aiosSync.ts'],
-  'app/api/planner/pool/[id]/members/[membershipId]/route.ts': ['lib/aiosSync.ts'],
-  'app/api/planner/pool/[id]/members/undo-last/route.ts': ['lib/aiosSync.ts'],
+  // A member added, changed or brought back: the AIOS's sync after the achterwacht's (audit of the separation),
+  // and the leave on the days they come to take part on (2.27.0). Every route goes through lib/poolLeden.ts.
+  'lib/poolLeden.ts': ['lib/aiosSync.ts', 'lib/aiosVerlofNaSluiten.ts'],
   // The hourly check runs the AIOS's reminders (for the voorkeuren, and for swap requests that wait) and its swap mail queue, each task on its own (lib/taakUitvoerder.ts).
   'instrumentation-node.ts': ['lib/aiosAutoHerinneringen.ts', 'lib/aiosRuilen.ts', 'lib/aiosRuilMail.ts'],
   // Restoring a backup replaces the whole database, so it waits for any generation, the AIOS's included.

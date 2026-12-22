@@ -20,7 +20,7 @@ export async function PATCH(req: NextRequest, props: Props): Promise<NextRespons
     const auth = getAuthContextFromRequest(req);
     const denied = personAccessDenial(auth, id) ?? geenAiosDenial(id);
     if (denied) return denied;
-    const { status, body } = wijzigAfwezigheid(id, absenceId, await parseJsonBody(req));
+    const { status, body } = wijzigAfwezigheid(id, absenceId, await parseJsonBody(req), requirePlannerAccess(auth));
     if (status < 300) {
       writeOnBehalfAuditLog(requirePlannerAccess(auth) ? auth!.userId : null, id, { wijziging: 'afwezigheid gewijzigd door planner', absence_id: absenceId });
     }
@@ -36,7 +36,7 @@ export async function DELETE(req: NextRequest, props: Props): Promise<NextRespon
     const auth = getAuthContextFromRequest(req);
     const denied = personAccessDenial(auth, id) ?? geenAiosDenial(id);
     if (denied) return denied;
-    const { status, body } = verwijderAfwezigheid(id, absenceId);
+    const { status, body } = verwijderAfwezigheid(id, absenceId, requirePlannerAccess(auth));
     if (status < 300) {
       writeOnBehalfAuditLog(requirePlannerAccess(auth) ? auth!.userId : null, id, { wijziging: 'afwezigheid verwijderd door planner', absence_id: absenceId });
     }

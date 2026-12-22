@@ -16,13 +16,15 @@
 
 import { db } from '@/db/client';
 import { syncAbsencesForPerson } from '@/lib/absenceSync';
-import { syncPatternsForPerson } from '@/lib/parttimeSync';
+import { syncPatternsForPerson, type DagBereik } from '@/lib/parttimeSync';
 import { syncAiosPersoon } from '@/lib/aiosSync';
+import { zetVerlofOpNieuweDagen } from '@/lib/verlofNaSluiten';
+import { zetAiosVerlofOpNieuweDagen } from '@/lib/aiosVerlofNaSluiten';
 import { personHasOtherDienst } from '@/lib/dienstAccess';
 import { writeAuditLog } from '@/lib/auditLog';
 import { isUniqueViolation } from '@/lib/api-errors';
 import { gereserveerdeCodenaamMelding } from '@/lib/codenaam';
-import { getroffenRoosters, type GetroffenPeriode } from '@/lib/membershipRooster';
+import { bijgekomenDagen, getroffenRoosters, type GetroffenPeriode } from '@/lib/membershipRooster';
 
 export type LidFout = { ok: false; status: number; code: string; message: string };
 
@@ -128,13 +130,19 @@ function fout(status: number, code: string, message: string): LidFout {
  * Someone joining (or rejoining, or with wider dates) while a period is
  * already open: their existing absences and part-time patterns only ever
  * reach a period through a sync, and the period's own backfill ran when it
- * opened - before this membership existed.
+ * opened - before this membership existed. `nieuweDagen`: the days they
+ * come to take part on (lib/membershipRooster.ts bijgekomenDagen). On those
+ * a period that no longer takes preferences gets their leave and part-time
+ * days as well: until 2.27.0 someone added after closing had none there, and
+ * the generation put them on their vacation.
  */
-export function synchroniseer(personId: string): void {
+export function synchroniseer(personId: string, poolId: string, nieuweDagen: DagBereik[]): void {
   syncAbsencesForPerson(personId);
   syncPatternsForPerson(personId);
-  // The AIOS's own sync for an AIOS pool (lib/aiosSync.ts): the two above leave its periods alone.
+  zetVerlofOpNieuweDagen(personId, poolId, nieuweDagen);
+  // The AIOS's own for an AIOS pool (lib/aiosSync.ts): the three above leave its periods alone.
   syncAiosPersoon(personId);
+  zetAiosVerlofOpNieuweDagen(personId, poolId, nieuweDagen);
 }
 
 interface Lidmaatschap {
@@ -234,7 +242,9 @@ export function wijzigLidmaatschappen(
       });
     }
   })();
-  for (const personId of new Set(veranderd.map((p) => p.lid.person_id))) synchroniseer(personId);
+  for (const p of veranderd) {
+    synchroniseer(p.lid.person_id, poolId, bijgekomenDagen(p.lid, { geldig_vanaf: p.vanaf, geldig_tot: p.tot }));
+  }
   return { ok: true, gewijzigd: veranderd.length };
 }
 
