@@ -645,8 +645,9 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
   // The "ongedaan maken" banner sits inside the section the change was
   // made in (pendingUndo.onderdeel, lib/pendingUndo.ts), so it folds away
   // with it. "Voorstellen voor herverdeling" hides itself once nothing is
-  // left to suggest; its undo then goes under the roster instead.
-  const herverdelingZichtbaar = dashboard.assignment_count > 0 && suggestionCount !== 0;
+  // left to suggest or the roster is definitief; its undo then goes under
+  // the roster instead.
+  const herverdelingZichtbaar = !dashboard.definitief_op && dashboard.assignment_count > 0 && suggestionCount !== 0;
   const undoOnderdeel = !pendingUndo
     ? null
     : pendingUndo.onderdeel === 'VOORAF' || (pendingUndo.onderdeel === 'HERVERDELING' && herverdelingZichtbaar)
@@ -765,6 +766,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
   const onderdelen = periodeOnderdelen({
     status: dashboard.status,
     statusTekst,
+    definitief: Boolean(dashboard.definitief_op),
     meldingen,
     legeDiensten: fillGapsCount,
     totaalPersonen: dashboard.total_staff,

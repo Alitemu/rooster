@@ -177,7 +177,10 @@ heading it was made under (ROOSTER, VOORAF = "Rooster vooraf invullen",
 HERVERDELING = "Voorstellen voor herverdeling"; the client sends it, the
 route falls back to ROOSTER). PlannerDashboard shows the button inside that
 section, so it folds away with it; a hidden herverdeling section hands it
-to the roster. A generation clears it, like "Rooster verwijderen" and
+to the roster (nothing left to suggest, or the roster is definitief: since
+2.26.0 neither dienst proposes anything on a definitief roster, the
+planner's rule, `definitief_op` in lib/rebalanceSuggestions.ts and
+lib/aiosHerverdeling.ts; a voorlopig one still gets them). A generation clears it, like "Rooster verwijderen" and
 "Terug naar open": it belonged to the roster that was replaced (audit 10).
 Undoing gives back the roster from before the change, the source of the
 row included: "Wisselen" writes a MANUAL row, and its undo put the person

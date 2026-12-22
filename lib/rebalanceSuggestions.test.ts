@@ -148,6 +148,21 @@ describe('suggestRebalances', () => {
     expect(suggestions[0].warning).toBeNull();
   });
 
+  it('proposes nothing once the roster is definitief; a voorlopig one still gets them (2.26.0)', () => {
+    const ctx = createPool({ bandAvond: [1, 1] });
+    const periodId = createPeriod(ctx, START, END, { bandAvond: [1, 1] });
+    const a = addPerson(ctx.poolId, 'Persoon-A');
+    addPerson(ctx.poolId, 'Persoon-B');
+    assign(periodId, a, slot(periodId, ctx.avondTypeId, '2027-01-04', 2027, 1));
+    assign(periodId, a, slot(periodId, ctx.avondTypeId, '2027-01-11', 2027, 2));
+
+    db.prepare(`UPDATE dienstrooster_schedule_period SET status = 'GEPUBLICEERD' WHERE id = ?`).run(periodId);
+    expect(suggestRebalances(periodId)).toHaveLength(1);
+
+    db.prepare(`UPDATE dienstrooster_schedule_period SET definitief_op = '2026-12-20T10:00:00Z' WHERE id = ?`).run(periodId);
+    expect(suggestRebalances(periodId)).toEqual([]);
+  });
+
   it('never proposes a candidate who has an ABSOLUUT block on that exact dienst', () => {
     const ctx = createPool({ bandAvond: [1, 1] });
     const periodId = createPeriod(ctx, START, END, { bandAvond: [1, 1] });

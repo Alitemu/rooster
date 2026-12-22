@@ -74,6 +74,7 @@ export function usePeriodeOnderdelen(periodId: string | null): Stand | null {
       const onderdelen = periodeOnderdelen({
         status: d.status,
         statusTekst,
+        definitief: Boolean(d.definitief_op),
         meldingen: (mailMelding ? 1 : 0) + (d.large_imbalances.length > 0 ? 1 : 0),
         legeDiensten: (lege?.data as { count?: number } | undefined)?.count ?? null,
         totaalPersonen: d.total_staff,

@@ -133,6 +133,8 @@ export interface OnderdelenInvoer {
   status: string;
   /** The status in words, as in the blue bar (lib/statusLabels.ts periodeStatusTekst). */
   statusTekst: string;
+  /** The roster is definitief: nothing is proposed any more (2.26.0, lib/rebalanceSuggestions.ts). */
+  definitief: boolean;
   /** Notices waiting in "Periode": mail not going out, large differences. */
   meldingen: number;
   /** Empty diensten, null while not known. */
@@ -196,7 +198,7 @@ export function periodeOnderdelen(i: OnderdelenInvoer): OnderdelenOverzicht {
     voorstellen: {
       titel: 'Voorstellen voor herverdeling',
       hint: i.voorstellen ? `${i.voorstellen} voorstel${i.voorstellen === 1 ? '' : 'len'}` : undefined,
-      zichtbaar: i.toewijzingen > 0 && i.voorstellen !== 0,
+      zichtbaar: !i.definitief && i.toewijzingen > 0 && i.voorstellen !== 0,
     },
     rooster: { titel: ROOSTER_TITEL[roosterStand(i.status, i.toewijzingen)], zichtbaar: naStart },
   };

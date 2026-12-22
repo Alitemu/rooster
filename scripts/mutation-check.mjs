@@ -9058,6 +9058,27 @@ const MUTATIONS = [
     tests: ["lib/aiosHerverdeling"],
   },
   {
+    name: "2.26.0: the AIOS's herverdeling proposes on a definitief roster",
+    file: "lib/aiosHerverdeling.ts",
+    find: "  if (aiosIsDefinitief(period.id)) return [];",
+    replace: "",
+    tests: ["lib/aiosHerverdeling"],
+  },
+  {
+    name: "2.26.0: the achterwacht's herverdeling proposes on a definitief roster",
+    file: "lib/rebalanceSuggestions.ts",
+    find: "  if (period.definitief_op) return [];",
+    replace: "",
+    tests: ["lib/rebalanceSuggestions"],
+  },
+  {
+    name: "2.26.0: Voorstellen voor herverdeling stays in the list on a definitief roster",
+    file: "lib/periodeIndeling.ts",
+    find: "      zichtbaar: !i.definitief && i.toewijzingen > 0 && i.voorstellen !== 0,",
+    replace: "      zichtbaar: i.toewijzingen > 0 && i.voorstellen !== 0,",
+    tests: ["lib/periodeIndeling"],
+  },
+  {
     name: "2.21.0: herverdeling proposes for someone within what is fair",
     file: "lib/aiosHerverdeling.ts",
     find: "        if (tel(gever.person_id, soort) <= r.tot) break;",

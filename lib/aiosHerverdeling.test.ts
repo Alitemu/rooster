@@ -84,7 +84,7 @@ beforeEach(() => {
   db.prepare('DELETE FROM dienstrooster_assignment WHERE schedule_version_id = ?').run(w.period);
   db.prepare('DELETE FROM dienstrooster_aios_doel WHERE period_id = ?').run(w.period);
   db.prepare('DELETE FROM dienstrooster_availability WHERE person_id IN (?, ?)').run(w.x, w.y);
-  db.prepare(`UPDATE dienstrooster_schedule_period SET status = 'GEGENEREERD' WHERE id = ?`).run(w.period);
+  db.prepare(`UPDATE dienstrooster_schedule_period SET status = 'GEGENEREERD', definitief_op = NULL WHERE id = ?`).run(w.period);
   // x has three dagdiensten where one is fair, y none where one is fair.
   for (const d of [ZA1, ZA2, ZA3]) geef(slot('DD', d), w.x);
   doel(w.x, 1);
@@ -167,6 +167,13 @@ describe('aiosHerverdelingVoorstellen', () => {
 
   it('before the roster is made: nothing', () => {
     db.prepare(`UPDATE dienstrooster_schedule_period SET status = 'GESLOTEN' WHERE id = ?`).run(w.period);
+    expect(aiosHerverdelingVoorstellen(periode())).toEqual([]);
+  });
+
+  it('a definitief roster: nothing; a voorlopig one still gets them (2.26.0)', () => {
+    db.prepare(`UPDATE dienstrooster_schedule_period SET status = 'GEPUBLICEERD' WHERE id = ?`).run(w.period);
+    expect(aiosHerverdelingVoorstellen(periode())).toHaveLength(1);
+    db.prepare(`UPDATE dienstrooster_schedule_period SET definitief_op = '2095-06-01T10:00:00Z' WHERE id = ?`).run(w.period);
     expect(aiosHerverdelingVoorstellen(periode())).toEqual([]);
   });
 });

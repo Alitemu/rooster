@@ -19,6 +19,10 @@
  * could take it, but this module never writes to the database - accepting
  * one is just a normal reassign (POST .../assignments/[id]/reassign), the
  * same action a planner already has for any other dienst.
+ *
+ * Never on a definitief roster (2.26.0, the planner's rule): everyone counts on it then, so a dienst
+ * someone took over is not a reason to move another one. Being outside the range counts in the next
+ * period instead (lib/carryOver.ts). A voorlopig roster still gets them: that is what it is for.
  */
 
 import { db } from '@/db/client';
@@ -79,10 +83,11 @@ function warningFor(category: EligibilityCategory, codenaam: string): string | n
  */
 export function suggestRebalances(periodId: string): RebalanceSuggestion[] {
   const period = db
-    .prepare('SELECT id FROM dienstrooster_schedule_period WHERE id = ?')
-    .get(periodId);
+    .prepare('SELECT definitief_op FROM dienstrooster_schedule_period WHERE id = ?')
+    .get(periodId) as { definitief_op: string | null } | undefined;
 
   if (!period) return [];
+  if (period.definitief_op) return [];
 
   const status = computeBandStatusByPerson(periodId);
   if (status.size === 0) return [];

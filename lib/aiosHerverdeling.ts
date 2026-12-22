@@ -9,9 +9,11 @@
  * "Ongedaan maken". Never proposed: an AIOS who cannot have it (not in the pool), a change that breaks a hard
  * rule or a mark (geblokkeerd, afwezig, parttimedag), one above 25%, one that takes the giver below their fair
  * range or the taker above theirs in any soort. A liever-niet day may be proposed, said as a warning, as the
- * achterwacht's are.
+ * achterwacht's are. Never on a definitief roster either (2.26.0, the planner's rule): everyone counts on it
+ * then, and what is above or below fair goes into the saldo of the next quarter (lib/aiosSaldo.ts).
  */
 
+import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
 import { aiosKandidaten } from '@/lib/aiosHandmatig';
 import { laadAiosRooster, type AiosRoosterDienst } from '@/lib/aiosRooster';
 import { EERLIJK_SOORTEN, type Bereik, type EerlijkSoort } from '@/lib/aiosEerlijk';
@@ -97,6 +99,7 @@ function eenheden(rooster: ReturnType<typeof laadAiosRooster>): Eenheid[] {
 
 export function aiosHerverdelingVoorstellen(period: AiosUitnodigPeriode): AiosVoorstel[] {
   if (period.status !== 'GEGENEREERD' && period.status !== 'GEPUBLICEERD') return [];
+  if (aiosIsDefinitief(period.id)) return [];
   const rooster = laadAiosRooster(period);
   const per = new Map(rooster.per_aios.map((a) => [a.person_id, a]));
   const aantal = new Map<string, number>(); // `${aios}|${soort}`

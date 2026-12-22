@@ -283,6 +283,7 @@ describe('the list of sections in one place (2.7.0)', () => {
   const basis: OnderdelenInvoer = {
     status: 'OPEN',
     statusTekst: 'Open',
+    definitief: false,
     meldingen: 0,
     legeDiensten: null,
     totaalPersonen: 15,
@@ -344,6 +345,15 @@ describe('the list of sections in one place (2.7.0)', () => {
     expect(periodeOnderdelen({ ...basis, toewijzingen: 10, voorstellen: 0 }).voorstellen.zichtbaar).toBe(false);
     const er = periodeOnderdelen({ ...basis, toewijzingen: 10, voorstellen: 2 });
     expect(onderdelenInLijst(er, 2).has('voorstellen')).toBe(true);
+  });
+
+  it('Voorstellen is not there on a definitief roster, not even while the count is not known (2.26.0)', () => {
+    for (const voorstellen of [2, null]) {
+      const o = periodeOnderdelen({ ...basis, status: 'GEPUBLICEERD', toewijzingen: 10, voorstellen, definitief: true });
+      expect(o.voorstellen.zichtbaar, String(voorstellen)).toBe(false);
+      expect(onderdelenInLijst(o, voorstellen).has('voorstellen')).toBe(false);
+    }
+    expect(periodeOnderdelen({ ...basis, status: 'GEPUBLICEERD', toewijzingen: 10, voorstellen: 2 }).voorstellen.zichtbaar).toBe(true);
   });
 
   it('the roster says how far it is', () => {

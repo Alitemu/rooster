@@ -5,7 +5,7 @@
  * (components/RebalanceSuggestions.tsx): per suggestion which dienst or block could go from whom to whom, both
  * their numbers in words beside what is fair, and "Toepassen". Applying is the planner's change by hand
  * (POST .../rooster/wijzigen), with a reason on a published roster. The section is in the list only while
- * there is a suggestion (lib/aiosHerverdeling.ts).
+ * there is a suggestion (lib/aiosHerverdeling.ts), never on a definitief roster (2.26.0).
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -32,11 +32,13 @@ function kant(v: AiosVoorstel, k: AiosVoorstelKant): string {
 export function AiosHerverdeling({
   periodId,
   status,
+  definitief,
   versie,
   onHandmatig,
 }: {
   periodId: string;
   status: string;
+  definitief: boolean;
   versie: number;
   onHandmatig: () => void;
 }) {
@@ -59,9 +61,9 @@ export function AiosHerverdeling({
   }, [periodId]);
 
   useEffect(() => {
-    if (status === 'GEGENEREERD' || status === 'GEPUBLICEERD') void laad();
+    if (!definitief && (status === 'GEGENEREERD' || status === 'GEPUBLICEERD')) void laad();
     else setVoorstellen([]);
-  }, [laad, status, versie]);
+  }, [laad, status, definitief, versie]);
 
   const pas = async (v: AiosVoorstel) => {
     const sleutel = v.diensten.join('|');

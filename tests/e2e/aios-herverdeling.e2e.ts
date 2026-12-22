@@ -105,3 +105,25 @@ test('a suggestion in words, Toepassen moves the dienst, and the section leaves 
   await expect(page.getByTestId('aios-herverdeling')).toHaveCount(0);
   await ctx.close();
 });
+
+test('a definitief roster: no suggestion in the list, a voorlopig one still has it (2.26.0)', async ({ browser }) => {
+  // Back to x with two dagdiensten where one is fair, whatever the first test left.
+  db.prepare('UPDATE dienstrooster_assignment SET person_id = ? WHERE schedule_version_id = ?').run(ids.x, ids.period);
+  const zet = (definitief: string | null) =>
+    db.prepare(`UPDATE dienstrooster_schedule_period SET status = 'GEPUBLICEERD', gepubliceerd_op = datetime('now'), definitief_op = ? WHERE id = ?`).run(definitief, ids.period);
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  await loginAsBeheerder(page);
+  zet(null);
+  await page.goto(`${getBaseUrl()}/planner/period/${ids.period}`);
+  await openAiosSectie(page, 'Voorstellen voor herverdeling');
+  await expect(page.getByTestId('aios-voorstel')).toHaveCount(1);
+  zet(new Date().toISOString());
+  await page.goto(`${getBaseUrl()}/planner/period/${ids.period}`);
+  await openAiosSectie(page, 'Dienstrooster (gepubliceerd)');
+  // The roster is there, with the same two dagdiensten for x; the tab Lijst has the name too, but hidden.
+  await expect(page.getByRole('button', { name: `Dagdienst za 10 sep: ahx-${stamp % 100000}.` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Dagdienst za 17 sep: ahx-${stamp % 100000}.` })).toBeVisible();
+  await expect(page.getByTestId('aios-herverdeling')).toHaveCount(0);
+  await ctx.close();
+});

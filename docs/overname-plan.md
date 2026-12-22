@@ -1,7 +1,7 @@
 # Een dienst overnemen zonder ruil (plan)
 
 **Status:** ontwerp van december 2026, nog niets gebouwd. Voor de achterwacht.
-Nagekeken tegen de code van 2.25.2.
+Nagekeken tegen de code van 2.26.0.
 
 ## De wens
 
@@ -44,15 +44,20 @@ correcties* wat er al is doorgeschoven en vul alleen aan wat ontbreekt.
 - Bij "ingevallen" komt het saldo samen op 1 dienst minder uit. De anderen
   vangen die op. Dat is zo afgesproken (december 2026).
 - "Gewone wijziging" is wat er nu gebeurt. Die blijft nodig om een fout in het
-  rooster te herstellen. De *Voorstellen voor herverdeling* gebruiken hem altijd,
-  anders ziet de overloop de herverdeling niet.
+  rooster te herstellen.
+- De app doet zelf nooit een voorstel. In een definitief rooster zijn er geen
+  *Voorstellen voor herverdeling* (sinds 2.26.0), ook niet als iemand door een
+  overname buiten het bereik valt.
 - "Later 1 dienst minder" betekent dat het bereik 1 lager wordt, zoals bij elk
   saldo.
 
 ## Regels
 
-1. **Niet dubbel tellen.** Bij de eerste drie keuzes telt de dienst voor de
-   overloop nog bij wie hem afgaf. Alleen de keuze bepaalt het saldo.
+1. **Niet dubbel tellen.** Bij de eerste drie keuzes rekent de overloop met de
+   aantallen van vóór de overname: 1 dienst minder bij wie overneemt en 1 meer
+   bij wie afgeeft. Alleen de keuze bepaalt het saldo. De correctie hoort bij de
+   twee personen en niet bij de dienst. Anders klopt de telling niet meer als die
+   dienst daarna nog wordt geruild.
 2. **Feestdagdiensten ook over de jaren.** De telling over de jaren
    (lib/feestdagHistory.ts) krijgt dezelfde regel plus het afgesproken verschil.
    Zonder die aanpassing verdwijnt "ingevallen" helemaal: in een simulatie met 15
@@ -83,6 +88,8 @@ correcties* wat er al is doorgeschoven en vul alleen aan wat ontbreekt.
 - **De dienst gaat nog een keer over.** Een nieuwe overname komt naast de eerste.
   Gaat de dienst terug, wordt hij weggehaald of is het een gewone wijziging, dan
   vervalt de eerste afspraak. De app zegt dat erbij.
+- **De dienst wordt daarna geruild.** De afspraak blijft staan. Een ruil is dienst
+  voor dienst en verandert niets aan wat de eerste twee hebben afgesproken.
 - **Ongedaan maken** haalt de afspraak ook weg.
 - **Achteraf vastleggen.** Voor een overname die al in het rooster staat, kan de
   planner de keuze alsnog maken, zolang de volgende periode geen rooster heeft.
@@ -122,6 +129,10 @@ correcties* wat er al is doorgeschoven en vul alleen aan wat ontbreekt.
   avonddienst extra."
 - Een lijst *Overgenomen diensten* bij de periode, met de periode waarin elke
   afspraak meetelt.
+- De waarschuwing na een wijziging ("staf01 heeft nu 1 avonddienst meer dan het
+  eigen bereik") zegt bij een overname wat er is afgesproken. Hetzelfde geldt voor
+  het verschil in rood bij *Dienstdoende*. Nu lijkt het alsof er nog iets moet
+  gebeuren.
 - De teksten bij *Correcties* in de wizard en bij *Import en correcties*. Die raden
   nu een correctie met de hand aan. Straks zou dat dubbel tellen.
 
@@ -133,7 +144,9 @@ correcties* wat er al is doorgeschoven en vul alleen aan wat ontbreekt.
   (fast-check).
 - Een afspraak wordt nooit twee keer geboekt, ook niet na opnieuw openen of
   genereren.
-- Een herverdeling en een wijziging in een voorlopig rooster maken geen afspraak.
+- De som klopt ook als een overgenomen dienst daarna wordt geruild.
+- Een wijziging in een voorlopig rooster maakt geen afspraak, ook niet via een
+  voorstel voor herverdeling.
 - Het venster van de volgende periode volgt wie de dienst echt deed.
 - Feestdagdiensten: de afspraak blijft over meerdere periodes staan.
 

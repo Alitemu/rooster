@@ -708,6 +708,7 @@ function Pagina({
           <AiosHerverdeling
             periodId={period.id}
             status={period.status}
+            definitief={stand?.definitief === true}
             versie={roosterVersie + handmatigVersie + toetsVersie}
             onHandmatig={() => {
               setHandmatigVersie((v) => v + 1);
