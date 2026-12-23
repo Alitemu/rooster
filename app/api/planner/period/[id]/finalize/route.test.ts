@@ -58,7 +58,7 @@ function createFixture() {
   db.prepare(
     `INSERT INTO dienstrooster_schedule_period
        (id, pool_id, naam, start_datum, eind_datum, deadline, status, aangemaakt_op)
-     VALUES (?, ?, 'Voorjaar', '2027-01-04', '2027-01-17', '2026-12-01T17:00', 'GEGENEREERD', datetime('now'))`
+     VALUES (?, ?, 'Voorjaar', '2055-01-04', '2055-01-17', '2026-12-01T17:00', 'GEGENEREERD', datetime('now'))`
   ).run(periodId, poolId);
   created.periods.push(periodId);
 
@@ -77,13 +77,13 @@ function createFixture() {
   );
   const slots: Record<string, string> = {};
   for (const [datum, week, who] of [
-    ['2027-01-05', 1, a],
-    ['2027-01-12', 2, b],
+    ['2055-01-05', 1, a],
+    ['2055-01-12', 2, b],
   ] as const) {
     const slotId = crypto.randomUUID();
     db.prepare(
       `INSERT INTO dienstrooster_shift_slot (id, period_id, shift_type_id, datum, iso_jaar, iso_week, benodigd_aantal_personen)
-       VALUES (?, ?, ?, ?, 2027, ?, 1)`
+       VALUES (?, ?, ?, ?, 2055, ?, 1)`
     ).run(slotId, periodId, shiftTypeId, datum, week);
     db.prepare(
       `INSERT INTO dienstrooster_assignment (id, schedule_version_id, person_id, slot_id, bron, row_version, aangemaakt_op)
@@ -164,7 +164,7 @@ describe('voorlopig publiceren en definitief maken', () => {
     expect(lijst.dienst).toBe('ACHTERWACHT');
     const vanA = lijst.berichten.find((b: { codenaam: string }) => b.codenaam === `A-${f.tag}`)!;
     expect(vanA.onderwerp).toBe('Voorlopig rooster Voorjaar');
-    expect(vanA.tekst).toContain('- dinsdag 5 januari 2027: avonddienst');
+    expect(vanA.tekst).toContain('- dinsdag 5 januari 2055: avonddienst');
     expect(vanA.tekst).not.toContain('12 januari');
     expect(vanA.tekst).toMatch(/https:\/\/rooster\.test\/person\/[0-9a-f]{64}/);
   });
@@ -176,7 +176,7 @@ describe('voorlopig publiceren en definitief maken', () => {
     sink.received.length = 0;
 
     // A correction during the check: B's shift on the 12th goes to A.
-    db.prepare('UPDATE dienstrooster_assignment SET person_id = ? WHERE slot_id = ?').run(f.a, f.slots['2027-01-12']);
+    db.prepare('UPDATE dienstrooster_assignment SET person_id = ? WHERE slot_id = ?').run(f.a, f.slots['2055-01-12']);
 
     const res = await call(finalize, f.periodId, f.planner);
     expect(res.status).toBe(200);
@@ -187,9 +187,9 @@ describe('voorlopig publiceren en definitief maken', () => {
     expect(lijst.soort).toBe('ROOSTER_DEFINITIEF');
     const bericht = (c: string) => lijst.berichten.find((b: { codenaam: string }) => b.codenaam === c)!;
     expect(bericht(`A-${f.tag}`).tekst).toContain('Je hebt 2 diensten');
-    expect(bericht(`A-${f.tag}`).tekst).toContain('Erbij gekomen:\n- dinsdag 12 januari 2027: avonddienst');
+    expect(bericht(`A-${f.tag}`).tekst).toContain('Erbij gekomen:\n- dinsdag 12 januari 2055: avonddienst');
     expect(bericht(`B-${f.tag}`).tekst).toContain('Je hebt in deze periode geen diensten.');
-    expect(bericht(`B-${f.tag}`).tekst).toContain('Vervallen:\n- dinsdag 12 januari 2027: avonddienst');
+    expect(bericht(`B-${f.tag}`).tekst).toContain('Vervallen:\n- dinsdag 12 januari 2055: avonddienst');
   });
 
   it('says nothing changed for someone whose shifts stayed the same', async () => {
@@ -223,7 +223,7 @@ describe('voorlopig publiceren en definitief maken', () => {
     db.prepare(
       `INSERT INTO dienstrooster_availability (id, person_id, slot_id, blocking_level, source, aangemaakt_op)
        VALUES (?, ?, ?, 'ABSOLUUT', 'MANUAL', datetime('now'))`
-    ).run(crypto.randomUUID(), f.a, f.slots['2027-01-05']);
+    ).run(crypto.randomUUID(), f.a, f.slots['2055-01-05']);
     expect((await call(publish, f.periodId, f.planner)).status).toBe(200);
     const zonder = await call(finalize, f.periodId, f.planner, {});
     expect(zonder.status).toBe(409);
@@ -235,7 +235,7 @@ describe('voorlopig publiceren en definitief maken', () => {
 
     const g = createFixture();
     await call(publish, g.periodId, g.planner);
-    db.prepare('DELETE FROM dienstrooster_assignment WHERE slot_id = ?').run(g.slots['2027-01-12']);
+    db.prepare('DELETE FROM dienstrooster_assignment WHERE slot_id = ?').run(g.slots['2055-01-12']);
     expect(await code(await call(finalize, g.periodId, g.planner))).toBe('NOT_READY');
     db.prepare('DELETE FROM dienstrooster_availability WHERE person_id = ?').run(f.a);
   });
@@ -243,7 +243,7 @@ describe('voorlopig publiceren en definitief maken', () => {
   it('refuses a roster that has an unfilled shift by then', async () => {
     const f = createFixture();
     await call(publish, f.periodId, f.planner);
-    db.prepare('DELETE FROM dienstrooster_assignment WHERE slot_id = ?').run(f.slots['2027-01-12']);
+    db.prepare('DELETE FROM dienstrooster_assignment WHERE slot_id = ?').run(f.slots['2055-01-12']);
 
     expect((await call(finalize, f.periodId, f.planner)).status).toBe(400);
     expect(periodRow(f.periodId).definitief_op).toBeNull();
@@ -306,16 +306,16 @@ describe('het rooster naar het roosterbureau', () => {
     // Every codenaam in the text, so the flow swaps each for the full name.
     expect([...b.personen].sort()).toEqual([`A-${f.tag}`, `B-${f.tag}`]);
     expect(b.onderwerp).toBe('Definitief rooster achterwacht Voorjaar');
-    expect(b.tekst).toContain('van maandag 4 januari 2027 tot en met zondag 17 januari 2027');
+    expect(b.tekst).toContain('van maandag 4 januari 2055 tot en met zondag 17 januari 2055');
     expect(rosterRegels(b.tekst)).toEqual([
       'Week 1',
-      `dinsdag 5 januari 2027, avonddienst: {[A-${f.tag}]}`,
+      `dinsdag 5 januari 2055, avonddienst: {[A-${f.tag}]}`,
       '',
       'Week 2',
-      `dinsdag 12 januari 2027, avonddienst: {[B-${f.tag}]}`,
+      `dinsdag 12 januari 2055, avonddienst: {[B-${f.tag}]}`,
     ]);
     // Below each other in the mail too, not after each other.
-    expect(b.html).toContain(`avonddienst: {[A-${f.tag}]}<br><br>Week 2<br>dinsdag 12 januari 2027`);
+    expect(b.html).toContain(`avonddienst: {[A-${f.tag}]}<br><br>Week 2<br>dinsdag 12 januari 2055`);
     expect(b).not.toHaveProperty('bijlage');
   });
 
@@ -344,8 +344,8 @@ describe('het rooster naar het roosterbureau', () => {
     sink.received.length = 0;
 
     // Corrections by hand after definitief: B's shift on the 12th goes to A, nobody has the 5th any more.
-    db.prepare('UPDATE dienstrooster_assignment SET person_id = ? WHERE slot_id = ?').run(f.a, f.slots['2027-01-12']);
-    db.prepare('DELETE FROM dienstrooster_assignment WHERE slot_id = ?').run(f.slots['2027-01-05']);
+    db.prepare('UPDATE dienstrooster_assignment SET person_id = ? WHERE slot_id = ?').run(f.a, f.slots['2055-01-12']);
+    db.prepare('DELETE FROM dienstrooster_assignment WHERE slot_id = ?').run(f.slots['2055-01-05']);
     const res = await call(naarRoosterbureau, f.periodId, f.planner, {});
     expect(res.status).toBe(200);
     expect((await res.json()).data.roosterbureau).toEqual({ verstuurd: true });
@@ -355,10 +355,10 @@ describe('het rooster naar het roosterbureau', () => {
     expect(lijst.berichten.map((b) => b.codenaam)).toEqual(['Roosterbureau']);
     expect(rosterRegels(lijst.berichten[0].tekst)).toEqual([
       'Week 1',
-      'dinsdag 5 januari 2027, avonddienst: nog niemand',
+      'dinsdag 5 januari 2055, avonddienst: nog niemand',
       '',
       'Week 2',
-      `dinsdag 12 januari 2027, avonddienst: {[A-${f.tag}]}`,
+      `dinsdag 12 januari 2055, avonddienst: {[A-${f.tag}]}`,
     ]);
     expect(lijst.berichten[0].personen).toEqual([`A-${f.tag}`]);
 

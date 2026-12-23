@@ -56,14 +56,14 @@ function setup() {
   const periodId = crypto.randomUUID();
   db.prepare(
     `INSERT INTO dienstrooster_schedule_period (id, pool_id, naam, start_datum, eind_datum, deadline, status, bevroren_ruleset_json, aangemaakt_op)
-     VALUES (?, ?, 'L', '2027-01-04', '2027-02-14', '2026-12-01T00:00', 'OPEN', ?, ?)`
+     VALUES (?, ?, 'L', '2055-01-04', '2055-02-14', '2026-12-01T00:00', 'OPEN', ?, ?)`
   ).run(periodId, poolId, JSON.stringify({ windowWeeks: 2, bandAvond: [0, 6], bandWeekend: [0, 6], bandFeestdag: [0, 6] }), now);
   created.periods.push(periodId);
   const slots = [0, 1, 2, 3, 4, 5].map((w) => {
     const id = crypto.randomUUID();
-    const d = new Date(Date.UTC(2027, 0, 4 + 7 * w)).toISOString().slice(0, 10);
+    const d = new Date(Date.UTC(2055, 0, 4 + 7 * w)).toISOString().slice(0, 10);
     db.prepare(
-      `INSERT INTO dienstrooster_shift_slot (id, period_id, shift_type_id, datum, iso_jaar, iso_week, benodigd_aantal_personen) VALUES (?, ?, ?, ?, 2027, ?, 1)`
+      `INSERT INTO dienstrooster_shift_slot (id, period_id, shift_type_id, datum, iso_jaar, iso_week, benodigd_aantal_personen) VALUES (?, ?, ?, ?, 2055, ?, 1)`
     ).run(id, periodId, typeId, d, w + 1);
     return id;
   });

@@ -40,13 +40,13 @@ function createFixture(status: string): Fixture {
   const periodId = crypto.randomUUID();
   db.prepare(
     `INSERT INTO dienstrooster_schedule_period (id, pool_id, naam, start_datum, eind_datum, deadline, status, bevroren_ruleset_json, aangemaakt_op)
-     VALUES (?, ?, 'Heropenen', '2027-01-04', '2027-01-10', '2026-12-01T00:00', ?, '{}', datetime('now'))`
+     VALUES (?, ?, 'Heropenen', '2055-01-04', '2055-01-10', '2026-12-01T00:00', ?, '{}', datetime('now'))`
   ).run(periodId, poolId, status);
-  const slotIds = ['2027-01-04', '2027-01-05'].map((datum) => {
+  const slotIds = ['2055-01-04', '2055-01-05'].map((datum) => {
     const id = crypto.randomUUID();
     db.prepare(
       `INSERT INTO dienstrooster_shift_slot (id, period_id, shift_type_id, datum, iso_jaar, iso_week, is_feestdag, benodigd_aantal_personen)
-       VALUES (?, ?, ?, ?, 2027, 1, 0, 1)`
+       VALUES (?, ?, ?, ?, 2055, 1, 0, 1)`
     ).run(id, periodId, shiftTypeId, datum);
     return id;
   });
@@ -151,7 +151,7 @@ describe('POST /api/periods/[id]/reopen', () => {
     ).run(crypto.randomUUID(), f.personIds[1], f.poolId);
     db.prepare(
       `INSERT INTO dienstrooster_absence (id, person_id, van_datum, tot_datum, soort, aangemaakt_door, aangemaakt_op)
-       VALUES (?, ?, '2027-01-04', '2027-01-05', 'VAKANTIE', ?, datetime('now'))`
+       VALUES (?, ?, '2055-01-04', '2055-01-05', 'VAKANTIE', ?, datetime('now'))`
     ).run(crypto.randomUUID(), f.personIds[1], f.personIds[0]);
     const blokken = () =>
       db.prepare(`SELECT COUNT(*) AS n FROM dienstrooster_availability WHERE person_id = ? AND source = 'ABSENCE'`).get(f.personIds[1]);
