@@ -16,6 +16,7 @@ import { trashedPeriodDenial } from '@/lib/periodTrash';
 import { unauthorizedResponse, internalErrorResponse, errorReference, internalErrorMessage } from '@/lib/api-errors';
 import {
   loadPeriodMembers,
+  berekendeBereiken,
   resolvePeriodTargets,
   resolveRulesetConfig,
   resolveWindowWeeks,
@@ -45,6 +46,7 @@ import { findPreviousPublishedPeriod, refreshDerivedPriorAssignments } from '@/l
 import { clearPendingUndo } from '@/lib/pendingUndo';
 import { feestdagTargets } from '@/lib/feestdagHistory';
 import { computeBandShortfall, memberBands } from '@/lib/bandShortfall';
+import { legBereikenVast } from '@/lib/vastBereik';
 import { writeAuditLog } from '@/lib/auditLog';
 import { isBetterRoster, isPerfectRoster } from '@/lib/rosterVergelijk';
 import { vorigePeriodeDenial } from '@/lib/periodVolgorde';
@@ -502,6 +504,7 @@ async function runGeneration(args: {
     // (2.5.0): the solver takes it as it is, so it holds each person to the
     // band the planner sees, worked out once, here (lib/rosterBands.ts
     // scaledBandForMember).
+    legBereikenVast(periodId, berekendeBereiken(periodId, periodTargets, poolMembers, fellowIds, distributionMode));
     const bandOverrides = memberBands(periodId, periodTargets, poolMembers, fellowIds, distributionMode, balances);
 
     // What the streefbereik allows at most per counter, everyone together,
