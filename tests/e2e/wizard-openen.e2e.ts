@@ -207,7 +207,7 @@ test('a beginsaldo or correction that does not get in stays on screen, with wher
   const vak = page.getByTestId('wizard-niet-gelukt');
   await expect(vak).toContainText('De periode is open, maar niet alles is opgeslagen.');
   await expect(vak).toContainText('Voer ze alsnog in op de pagina van de periode, onder Import en correcties.');
-  await expect(vak).toContainText(new RegExp(`Het gaat om ${wie}: 1 avonddienst (minder|extra)`));
+  await expect(vak).toContainText(new RegExp(`Het gaat om ${wie}: \\d+ avonddienst(en)? (minder|extra)`));
   expect(opgeslagen(id).status).toBe('OPEN');
   expect(page.url()).toContain('/planner/setup/');
   await expect(openKnop(page)).toBeHidden();

@@ -385,8 +385,12 @@ test('status, the roster, empty diensten that stay, and back to open', async ({ 
     // An empty night block to someone: what is still empty drops, now and after a refresh.
     await page.getByRole('button', { name: /^Nachtblok .*: leeg\. Wijzigen$/ }).first().click();
     const dialoog = page.getByTestId('aios-wijzigen');
-    await dialoog.getByRole('button', { name: /^Kies / }).first().click();
-    const toch = dialoog.getByRole('button', { name: 'Ja, toch indelen' });
+    await expect(dialoog.getByRole('button', { name: /^Kies / }).first()).toBeVisible();
+    // Who the solver gave a dienst on one of these days differs per roster: take someone without one, and say yes to
+    // whichever question comes.
+    const vrij = dialoog.locator('ul[aria-label="AIOS"] > li').filter({ hasNotText: 'al een andere dienst' }).getByRole('button', { name: /^Kies / });
+    await ((await vrij.count()) ? vrij : dialoog.getByRole('button', { name: /^Kies / })).first().click();
+    const toch = dialoog.getByRole('button', { name: /^Ja, (toch indelen|dit is echt de bedoeling)$/ });
     const klaar = page.getByTestId('aios-laatste-wijziging');
     await expect(klaar.or(toch)).toBeVisible();
     if (await toch.isVisible()) await toch.click();

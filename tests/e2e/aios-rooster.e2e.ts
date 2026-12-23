@@ -301,6 +301,10 @@ test('around kerst the planner chooses first, and oudjaar gets two AIOS', async 
 
   await paneel.getByLabel('Hoe lang zoeken').selectOption('eigen');
   await paneel.getByLabel(/Aantal minuten/).fill('1');
+  // The quarter before it is not published (2.27.0): said, and nothing is made. In the prullenbak it is out of the way.
+  await paneel.getByRole('button', { name: 'Rooster maken' }).click();
+  await expect(paneel.getByRole('alert')).toContainText(`Publiceer eerst het vorige kwartaal "AIOS rooster e2e ${stamp}"`);
+  db.prepare(`UPDATE dienstrooster_schedule_period SET verwijderd_op = datetime('now') WHERE id = ?`).run(ids.period);
   await paneel.getByRole('button', { name: 'Rooster maken' }).click();
   await expect(paneel.getByTestId('aios-lege-diensten').getByText(/^Gemaakt op .*: \d+ diensten ingedeeld/)).toBeVisible({ timeout: 200_000 });
   await openDienstrooster(page);
