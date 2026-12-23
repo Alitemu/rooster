@@ -92,8 +92,6 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   deelnamefactor.ts; AIOS: in the generation's transaction, lib/aiosFteVast.ts),
   replaced by a new one, removed with the roster. Counts only while the
   period is gegenereerd or gepubliceerd. Cascades with the period and the person.
-  `dekking` and `bereik_json` (2.29.0, migration 0045, the achterwacht only): the part of the period and the
-  streefbereik the roster was made with (lib/vastBereik.ts). Null in a roster from before.
 - `aios_reden` (0.91.0, migration 0031) - the optional toelichting an AIOS
   gives for a day they marked geblokkeerd or liever niet by hand (tekst, at
   most REDEN_MAX_LENGTH characters), per period, person and day. Private to

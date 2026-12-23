@@ -11,7 +11,9 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
 pruned after the build; `.npmrc` sets legacy-peer-deps because npm 10
 crashes resolving vitest 4's optional peers, and `npm ci` must match the
 lockfile. No compiler in the build stage: better-sqlite3 13 and bcrypt 6 bring
-their module ready-made for Alpine. Since the tests run in another image
+their module ready-made for Alpine. `npm ci` there has `--ignore-scripts`: npm
+compiles a package with a binding.gyp whatever its package.json says, which broke
+the first build of 2.28.0 and passes on any machine that has a compiler. Since the tests run in another image
 (node:26 on Debian) than the one that ships, "Bouwen (test)" starts each image
 once, without a network, before it pushes it: its own HEALTHCHECK has to pass
 and the app's log may not say that the seed failed. `npm audit` was at 0 with

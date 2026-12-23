@@ -35,7 +35,7 @@ import {
   countSlotsByTeller,
   resolvePeriodTargets,
   resolveRulesetConfig,
-  eigenBereiken,
+  scaledBandForMember,
   loadPeriodMembers,
   type Teller,
 } from '@/lib/rosterBands';
@@ -89,13 +89,12 @@ export function computeCarryOver(period: PeriodRow): CarryOverEntry[] {
   // same members generate-roster built the period with.
   const members = loadPeriodMembers(period);
 
-  // The bands the solver built this period with (eigenBereiken: held since
-  // 2.29.0, whatever happened to a membership after).
+  // The same bands the solver built this period with: fellows don't count
+  // for the weekend, so everyone else's WEEKEND band was raised.
   const fellows = getFellowIds(period.id);
   const config = resolveRulesetConfig(period);
   const distributionMode = typeof config.distributionMode === 'string' ? config.distributionMode : 'GELIJK';
   const bands = resolvePeriodTargets(config, countSlotsByTeller(period.id), members, fellows, distributionMode);
-  const bereiken = eigenBereiken(period.id, bands, members, fellows, distributionMode);
 
   const actualRows = db
     .prepare(
@@ -128,7 +127,6 @@ export function computeCarryOver(period: PeriodRow): CarryOverEntry[] {
 
   const entries: CarryOverEntry[] = [];
   for (const member of members) {
-    const eigen = bereiken.get(member.id)!;
     for (const teller of TELLERS) {
       const key = `${member.id}|${teller}`;
       const shift = prior.get(key) || 0;
@@ -138,7 +136,7 @@ export function computeCarryOver(period: PeriodRow): CarryOverEntry[] {
       // carries. A saldo they brought in waits until they are no longer a
       // fellow: debt is only paid off by weekend shifts they took anyway,
       // never turned into a credit by them, and a credit stays as it was.
-      if (teller === 'WEEKEND' && eigen.fellow !== null) {
+      if (teller === 'WEEKEND' && fellows.has(member.id)) {
         const delta = shift > 0 ? Math.max(0, shift - count) : shift;
         if (delta !== 0) entries.push({ person_id: member.id, teller, delta, target: count + delta, actual: count });
         continue;
@@ -147,19 +145,19 @@ export function computeCarryOver(period: PeriodRow): CarryOverEntry[] {
       // Came into the pool when this roster was already made (PeriodMember.laterBij): it owed them nothing and
       // they it, so no debt. A saldo they brought in waits, as a fellow's does; more than their share counts.
       if (member.laterBij) {
-        const eigenMax = eigen.basis[teller][1];
+        const eigenMax = scaledBandForMember(bands, teller, member, distributionMode)[1];
         const open = shift > 0 ? Math.max(0, shift - count) : shift;
         const delta = open - Math.max(0, count - Math.max(0, shift) - eigenMax);
         if (delta !== 0) entries.push({ person_id: member.id, teller, delta, target: count + delta, actual: count });
         continue;
       }
 
-      // Their own band, scaled for joining or leaving halfway and, under
+      // Their own target, scaled for joining or leaving halfway and, under
       // NAAR_RATO, for their deelnamefactor - the band the solver held them
       // to. Against the period's flat band someone who worked exactly
       // their own streefaantal was booked a debt that grew every period
       // (audit 6).
-      const [ownMin, ownMax] = eigen.basis[teller];
+      const [ownMin, ownMax] = scaledBandForMember(bands, teller, member, distributionMode);
       const adjustedMin = ownMin + shift;
       const adjustedMax = ownMax + shift;
 

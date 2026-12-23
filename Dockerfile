@@ -16,9 +16,11 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # Copy package files (.npmrc: the lockfile was resolved with
-# legacy-peer-deps, and `npm ci` has to use the same setting)
+# legacy-peer-deps, and `npm ci` has to use the same setting).
+# --ignore-scripts: npm otherwise compiles better-sqlite3 although its
+# package holds the module for Alpine, and there is no compiler here.
 COPY package*.json .npmrc ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 
 COPY . .
 
@@ -34,7 +36,7 @@ RUN npm run build
 # have no business in a running installation. tsx stays - it is a
 # dependency, and docker-entrypoint.sh runs scripts/seed.ts with it. The
 # build's own cache goes too.
-RUN npm prune --omit=dev \
+RUN npm prune --omit=dev --ignore-scripts \
   && rm -rf .next/cache \
   && chmod +x docker-entrypoint.sh
 

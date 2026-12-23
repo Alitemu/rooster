@@ -197,20 +197,6 @@ Audit 0.94.0 on top of that:
   their own share is a tegoed, and a saldo they brought in waits. They used
   to be booked their share of the rest of the period as diensten to make up,
   for which nobody else had done fewer (lib/saldoErbijEnEruit.test.ts).
-- **The streefbereik is held too (2.29.0, the achterwacht).** Next to the
-  factor: the part of the period (dekking), the band per counter before the
-  saldo and a fellow's open weekend days (lib/vastBereik.ts, written by the
-  generation once it has worked them out, put back with the factors when it
-  comes to nothing). `eigenBereiken` (lib/rosterBands.ts) gives them to
-  computeMemberTargets and computeCarryOver, so Dienstdoende, the
-  participant's page, the publication check and the carry-over all judge by
-  what the solver was sent. A Geldig tot moved out afterwards, or Niet in
-  dienst taken back, asks nothing more (loadPeriodMembers never gives more
-  dekking than was held, the feestdag history included). Who takes part in
-  less of the period than that has left and owes their part of it, worked out
-  now; the others keep theirs. The saldo needs no holding: the ledger takes no
-  corrections for a period with a roster. A roster from before 2.29.0 holds
-  nothing and is worked out as it was (lib/vastBereik.test.ts).
 
 - **The solver** gets the derived value: `loadPeriodMembers`
   (lib/rosterBands.ts) overrides the stored column with
@@ -728,8 +714,8 @@ differently. The days are also blocked like every absence (lib/absenceSync.ts).
   blocked as a plain block, like any absence (removeAbsenceAvailability).
 - A range taken back in a period that no longer takes preferences says so under the row of that person (2.27.0,
   the message of "Leave and part-time days after the deadline").
-- Dekking is held at generation (2.29.0, lib/vastBereik.ts): a range removed after the roster is made asks
-  nothing more of them in it, as a Geldig tot moved out does not.
+- Dekking is not frozen at generation (only the deelnamefactor is, lib/deelnamefactor.ts): a range removed
+  after the roster is made changes the targets the publication check judges by, as a changed membership does.
 
 ## Een codenaam wijzigen (2.9.0)
 

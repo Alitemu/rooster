@@ -777,10 +777,6 @@ export const periodFactor = sqliteTable(
     period_id: text('period_id').notNull().references(() => schedulePeriod.id, { onDelete: 'cascade' }),
     person_id: text('person_id').notNull().references(() => person.id, { onDelete: 'cascade' }),
     factor: real('factor').notNull(),
-    // The achterwacht's only (2.29.0, lib/vastBereik.ts): the part of the period and the streefbereik per counter
-    // the roster was made with. Null in a roster from before it, and at the AIOS (aios_doel holds theirs).
-    dekking: real('dekking'),
-    bereik_json: text('bereik_json'),
   },
   (table) => ({
     uniq: uniqueIndex('period_factor_uniq').on(table.period_id, table.person_id),

@@ -316,13 +316,6 @@
       "when": 1790357300000,
       "tag": "0044_aios_generatie_opgeknipt",
       "breakpoints": true
-    },
-    {
-      "idx": 45,
-      "version": "5",
-      "when": 1790443700000,
-      "tag": "0045_vast_bereik",
-      "breakpoints": true
     }
   ]
 }

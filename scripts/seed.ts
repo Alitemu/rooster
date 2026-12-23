@@ -546,9 +546,7 @@ async function createTables() {
       id TEXT PRIMARY KEY NOT NULL,
       period_id TEXT NOT NULL REFERENCES dienstrooster_schedule_period(id) ON DELETE CASCADE,
       person_id TEXT NOT NULL REFERENCES dienstrooster_person(id) ON DELETE CASCADE,
-      factor REAL NOT NULL,
-      dekking REAL,
-      bereik_json TEXT
+      factor REAL NOT NULL
     );
     CREATE UNIQUE INDEX IF NOT EXISTS period_factor_uniq
       ON dienstrooster_period_factor(period_id, person_id);
@@ -783,10 +781,6 @@ const LATER_COLUMNS: Record<string, Record<string, string>> = {
   },
   dienstrooster_aios_generatie: {
     opgeknipt_json: 'TEXT',
-  },
-  dienstrooster_period_factor: {
-    dekking: 'REAL',
-    bereik_json: 'TEXT',
   },
   dienstrooster_aios_ruil: {
     gezien_op: 'TEXT',

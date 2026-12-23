@@ -292,6 +292,18 @@ describe('the workflows', () => {
     expect(readFileSync('docker-entrypoint.sh', 'utf8')).toContain('Seed step failed - continuing startup.');
   });
 
+  it('the image installs without a compiler, on modules made ready for Alpine', () => {
+    // `npm ci` compiles a package with a binding.gyp whatever the package itself says; the first build of 2.28.0 broke on that.
+    const dockerfile = readFileSync('Dockerfile', 'utf8');
+    expect(dockerfile).not.toMatch(/apk add[^\n]*(python3|g\+\+|make)/);
+    const regels = dockerfile.match(/^RUN npm (?:ci|prune).*$/gm) ?? [];
+    expect(regels).toHaveLength(2);
+    for (const regel of regels) expect(regel).toContain('--ignore-scripts');
+    for (const bestand of ['better-sqlite3/prebuilds/linuxmusl-x64.node', 'bcrypt/prebuilds/linux-x64/bcrypt.musl.node']) {
+      expect(existsSync(`node_modules/${bestand}`), bestand).toBe(true);
+    }
+  });
+
   it('the tests run on the Node version of the image', () => {
     const image = [...readFileSync('Dockerfile', 'utf8').matchAll(/^FROM node:(\d+)-alpine/gm)].map((m) => m[1]);
     expect(image).toHaveLength(2);

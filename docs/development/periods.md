@@ -132,7 +132,7 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   roster that comes back from the solver after it went there by another way
   is not written (the apply transaction asks verwijderd_op too, for the
   achterwacht and the AIOS: the prullenbak bumps no row_version). The factors
-  and the streefbereiken a generation holds (dienstrooster_period_factor) go back to what they
+  a generation holds (dienstrooster_period_factor) go back to what they
   were when it ends without a roster: failed, no solution, a conflict, a
   lost connection to the solver.
 - **Nothing changes in the prullenbak** (lib/periodTrash.ts
