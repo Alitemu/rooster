@@ -9113,8 +9113,8 @@ const MUTATIONS = [
   {
     name: '2.27.0: someone added after the roster was made counts as if it was divided over them',
     file: 'lib/rosterBands.ts',
-    find: '  return leden.map((l) => (vast.has(l.id) ? l : { ...l, laterBij: true as const }));',
-    replace: '  return leden;',
+    find: ' : { ...l, laterBij: true as const }',
+    replace: ' : l',
     tests: ['lib/saldoErbijEnEruit'],
   },
   {
@@ -10061,6 +10061,41 @@ const MUTATIONS = [
     find: "    if (swapRequest.respondent_person_id !== personId) {",
     replace: "    if (false) {",
     tests: ["app/api/deelnemerAndermansId"],
+  },
+  {
+    name: "2.29.0: a Geldig tot moved out after the roster was made counts in it",
+    file: "lib/rosterBands.ts",
+    find: "Math.min(l.dekking, bereiken.get(l.id)?.dekking ?? 1)",
+    replace: "l.dekking",
+    tests: ["lib/vastBereik"],
+  },
+  {
+    name: "2.29.0: the streefbereik of a made roster is worked out again every time",
+    file: "lib/rosterBands.ts",
+    find: "if (v && m.dekking >= v.dekking - 1e-9) nu.set(m.id, v);",
+    replace: "void v;",
+    tests: ["lib/vastBereik"],
+  },
+  {
+    name: "2.29.0: who left after the roster was made still owes all of it",
+    file: "lib/rosterBands.ts",
+    find: "if (v && m.dekking >= v.dekking - 1e-9)",
+    replace: "if (v)",
+    tests: ["lib/vastBereik"],
+  },
+  {
+    name: "2.29.0: a generation holds no streefbereik",
+    file: "app/api/planner/period/[id]/generate-roster/route.ts",
+    find: "    legBereikenVast(periodId, berekendeBereiken(periodId, periodTargets, poolMembers, fellowIds, distributionMode));\n",
+    replace: "",
+    tests: ["lib/vastBereik"],
+  },
+  {
+    name: "2.29.0: a failed generation loses the streefbereik of the roster that stays",
+    file: "lib/deelnamefactor.ts",
+    find: "r.factor, r.dekking, r.bereik_json);",
+    replace: "r.factor, null, null);",
+    tests: ["lib/vastBereik"],
   },
   {
     name: "2.28.0: the solvers can reach the internet",

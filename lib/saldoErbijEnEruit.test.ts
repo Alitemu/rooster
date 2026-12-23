@@ -74,9 +74,11 @@ describe('added when the roster was already made', () => {
     expect(streefbereikRij(doel.get(nieuw)!).AVOND).toEqual({ tekst: '0 tot en met 3', toelichting: 'kwam erbij toen het rooster er al was' });
   });
 
-  it('leaves the others where they were also when the range is worked out from the diensten', async () => {
+  it('leaves the others where they were also when the range is worked out from the diensten, in a roster of before 2.29.0', async () => {
     verdeel(leden);
     const id = await gemaakt(0);
+    // No streefbereik held (lib/vastBereik.ts): worked out every time.
+    db.prepare('UPDATE dienstrooster_period_factor SET dekking = NULL, bereik_json = NULL WHERE period_id = ?').run(id);
     db.prepare('UPDATE dienstrooster_schedule_period SET bevroren_ruleset_json = ? WHERE id = ?').run(JSON.stringify({ windowWeeks: 0 }), id);
     // 20 avonddiensten for 4 people is 5 of 6; for 4,5 it would be 4 of 5.
     expect(computeMemberTargets(id).get(leden[0])!.AVOND).toMatchObject({ min: 5, max: 6 });

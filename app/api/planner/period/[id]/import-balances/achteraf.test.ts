@@ -296,6 +296,12 @@ describe('a beginsaldo or correctie added after the opening', () => {
     geef('import', 3);
     geef('niets', 3);
     const fellow = insert('dienstrooster_period_fellow', { period_id: ids.period, person_id: ids.niets, aangemaakt_op: new Date().toISOString() });
+    // A fellow before the roster was made (it cannot change after): held with their range (2.29.0, lib/vastBereik.ts).
+    const houdFellow = (waarde: 'null' | '0') =>
+      db
+        .prepare(`UPDATE dienstrooster_period_factor SET bereik_json = json_set(bereik_json, '$.fellow', json(?)) WHERE period_id = ? AND person_id = ?`)
+        .run(waarde, ids.period, ids.niets);
+    houdFellow('0');
     try {
       const metRooster = (await (await staffingOverview(request(`/api/planner/period/${ids.period}/staffing-overview`, 'GET'), params())).json()).data
         .staff as Rij[];
@@ -307,6 +313,7 @@ describe('a beginsaldo or correctie added after the opening', () => {
       expect(rij(metRooster, 'niets').uitkomst!.WEEKEND).toBe('goed');
       expect(rij(metRooster, 'import').bereik!.WEEKEND).not.toBeNull();
     } finally {
+      houdFellow('null');
       db.prepare('DELETE FROM dienstrooster_period_fellow WHERE id = ?').run(fellow);
       db.prepare('DELETE FROM dienstrooster_assignment WHERE schedule_version_id = ?').run(ids.period);
     }

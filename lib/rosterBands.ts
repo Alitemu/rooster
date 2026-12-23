@@ -17,6 +17,7 @@ import { combinedMembership } from '@/lib/coverageFactor';
 import { laadNietInDienst } from '@/lib/nietInDienst';
 import { afgeleideDeelnamefactor, bevrorenFactoren, laadParttimePatronen } from '@/lib/deelnamefactor';
 import { getFellowIds, releasedWeekendDays } from '@/lib/fellows';
+import { vasteBereiken, type VastBereik } from '@/lib/vastBereik';
 
 export type Teller = 'AVOND' | 'WEEKEND' | 'FEESTDAG';
 export type Band = [number, number];
@@ -239,7 +240,12 @@ export function loadPeriodMembers(
   // Everyone the roster was made with has a factor held. No factors at all: there is no roster yet, or one of
   // before they were held, and then nobody can be told apart.
   if (vast.size === 0) return leden;
-  return leden.map((l) => (vast.has(l.id) ? l : { ...l, laterBij: true as const }));
+  // Never for more of the period than the roster was made with (2.29.0): a Geldig tot moved out afterwards gives no
+  // part in it any more, as someone added afterwards has none.
+  const bereiken = vasteBereiken(period.id!);
+  return leden.map((l) =>
+    vast.has(l.id) ? { ...l, dekking: Math.min(l.dekking, bereiken.get(l.id)?.dekking ?? 1) } : { ...l, laterBij: true as const }
+  );
 }
 
 /**
@@ -386,6 +392,49 @@ export function fellowWeekendBand(scaled: Band, released: number): Band {
   return [0, Math.max(0, Math.min(released, scaled[1]))];
 }
 
+/**
+ * Everyone's own band before the saldo: the one the roster was made with (lib/vastBereik.ts), else worked out now.
+ * That is the case before there is a roster, in one from before 2.29.0, for who came later (laterBij), and for who
+ * takes part in less of the period than they were divided over: they left, and owe the part they were there for.
+ */
+export function eigenBereiken(
+  periodId: string,
+  bands: PeriodBands,
+  members: PeriodMember[],
+  fellowIds: ReadonlySet<string>,
+  distributionMode: string
+): Map<string, VastBereik> {
+  const vast = vasteBereiken(periodId);
+  const nu = berekendeBereiken(periodId, bands, members, fellowIds, distributionMode);
+  for (const m of members) {
+    const v = vast.get(m.id);
+    // A hair under: both are days over days.
+    if (v && m.dekking >= v.dekking - 1e-9) nu.set(m.id, v);
+  }
+  return nu;
+}
+
+/** The same, always worked out now: what a roster being made is held to, and holds (legBereikenVast). */
+export function berekendeBereiken(
+  periodId: string,
+  bands: PeriodBands,
+  members: PeriodMember[],
+  fellowIds: ReadonlySet<string>,
+  distributionMode: string
+): Map<string, VastBereik> {
+  const released = releasedWeekendDays(periodId);
+  return new Map(
+    members.map((m) => [
+      m.id,
+      {
+        dekking: m.dekking,
+        basis: Object.fromEntries(TELLERS.map((t) => [t, scaledBandForMember(bands, t, m, distributionMode)])) as Record<Teller, Band>,
+        fellow: fellowIds.has(m.id) ? (released.get(m.id) ?? 0) : null,
+      },
+    ])
+  );
+}
+
 export interface MemberTarget {
   min: number;
   max: number;
@@ -406,8 +455,7 @@ export interface MemberTarget {
 
 /**
  * Every active pool member's target per counter for one period: the
- * period's bands (resolvePeriodBands), scaled per person
- * (scaledBandForMember), the ledger delta folded in, and a fellow's
+ * own band (eigenBereiken), the ledger delta folded in, and a fellow's
  * WEEKEND replaced by fellowWeekendBand. The one answer to "what is this
  * person's streefbereik", shared by the publication check, the band room
  * shown when filling a gap by hand and the participant's own roster, so
@@ -430,10 +478,10 @@ export function computeMemberTargets(periodId: string): Map<string, Record<Telle
   if (members.length === 0) return result;
 
   const fellows = getFellowIds(periodId);
-  const released = releasedWeekendDays(periodId);
   const config = resolveRulesetConfig(period);
   const distributionMode = typeof config.distributionMode === 'string' ? config.distributionMode : 'GELIJK';
   const bands = resolvePeriodTargets(config, countSlotsByTeller(periodId), members, fellows, distributionMode);
+  const bereiken = eigenBereiken(periodId, bands, members, fellows, distributionMode);
 
   const deltas = new Map<string, number>();
   for (const row of db
@@ -451,10 +499,11 @@ export function computeMemberTargets(periodId: string): Map<string, Record<Telle
     const byTeller = {} as Record<Teller, MemberTarget>;
     const factor = member.dekking * (distributionMode === 'NAAR_RATO' ? member.deelnamefactor : 1);
     const deel = { ...(factor < 1 ? { factor } : {}), ...(member.laterBij ? { laterBij: true as const } : {}) };
+    const eigen = bereiken.get(member.id)!;
     for (const teller of TELLERS) {
-      const scaled = scaledBandForMember(bands, teller, member, distributionMode);
-      if (teller === 'WEEKEND' && fellows.has(member.id)) {
-        const [min, max] = fellowWeekendBand(scaled, released.get(member.id) ?? 0);
+      const scaled = eigen.basis[teller];
+      if (teller === 'WEEKEND' && eigen.fellow !== null) {
+        const [min, max] = fellowWeekendBand(scaled, eigen.fellow);
         byTeller[teller] = { min, max, fellow: true, basis: scaled, saldo: 0, ...deel };
         continue;
       }

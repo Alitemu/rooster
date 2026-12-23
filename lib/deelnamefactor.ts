@@ -205,11 +205,13 @@ export function legFactorenVast(periodId: string, leden: ReadonlyArray<{ id: str
   })();
 }
 
-/** The factors held for the period, as they are now (for putting them back, see zetFactorenTerug). */
-export type FactorenOpname = Array<{ person_id: string; factor: number }>;
+/** What is held for the period as it is now, the streefbereiken included (lib/vastBereik.ts), for putting it back (zetFactorenTerug). */
+export type FactorenOpname = Array<{ person_id: string; factor: number; dekking: number | null; bereik_json: string | null }>;
 
 export function neemFactorenOp(periodId: string): FactorenOpname {
-  return db.prepare('SELECT person_id, factor FROM dienstrooster_period_factor WHERE period_id = ?').all(periodId) as FactorenOpname;
+  return db
+    .prepare('SELECT person_id, factor, dekking, bereik_json FROM dienstrooster_period_factor WHERE period_id = ?')
+    .all(periodId) as FactorenOpname;
 }
 
 /**
@@ -220,8 +222,8 @@ export function neemFactorenOp(periodId: string): FactorenOpname {
 export function zetFactorenTerug(periodId: string, opname: FactorenOpname): void {
   db.transaction(() => {
     db.prepare('DELETE FROM dienstrooster_period_factor WHERE period_id = ?').run(periodId);
-    const voeg = db.prepare('INSERT INTO dienstrooster_period_factor (id, period_id, person_id, factor) VALUES (?, ?, ?, ?)');
-    for (const r of opname) voeg.run(crypto.randomUUID(), periodId, r.person_id, r.factor);
+    const voeg = db.prepare('INSERT INTO dienstrooster_period_factor (id, period_id, person_id, factor, dekking, bereik_json) VALUES (?, ?, ?, ?, ?, ?)');
+    for (const r of opname) voeg.run(crypto.randomUUID(), periodId, r.person_id, r.factor, r.dekking, r.bereik_json);
   })();
 }
 

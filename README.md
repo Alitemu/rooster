@@ -659,6 +659,8 @@ te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
 
+**Vanaf versie 2.29.0** bewaart de achterwacht bij elk rooster het streefbereik van iedereen, zoals het was toen het rooster werd gemaakt. *Dienstdoende*, *Jouw rooster*, de controle bij het publiceren en het saldo voor de volgende periode gaan daarvan uit. Verzet je daarna iemands *Geldig tot* naar later, of vervalt *Niet in dienst*, dan hoeft die persoon daar geen diensten voor in te halen. Gaat iemand eerder weg, dan telt alleen het deel dat die persoon er was. Voor een rooster dat al vóór deze versie is gemaakt, rekent de app zoals voorheen.
+
 **Vanaf versie 2.28.0** draait de app op Node 26 met de nieuwste versies van de onderdelen waar hij uit bestaat. Je merkt er in het gebruik niets van. De twee solvers kunnen het internet niet meer op. Dat hebben ze nergens voor nodig. **Neem bij deze versie het nieuwe `docker-compose.yml` over**, want het netwerk van de solvers staat daarin. `docker compose pull` haalt alleen de nieuwe app op, niet dit bestand. In [docs/installatie-it.md](docs/installatie-it.md) staat onder *Bijwerken* hoe dat gaat. Doe je dat niet, dan werkt alles gewoon door, alleen kunnen de solvers dan nog wel het internet op.
 
 **Vanaf versie 2.27.0** zijn de punten uit een audit op de werking en de beveiliging van de app opgelost.
