@@ -19,6 +19,8 @@ import { TELLERS, computeMemberTargets, type Teller } from '@/lib/rosterBands';
 import { getFellowIds } from '@/lib/fellows';
 import { isAiosPeriod } from '@/lib/aiosPeriod';
 import { streefbereikRij, uitkomstPerSoort, type StreefbereikRij } from '@/lib/streefbereikPerPersoon';
+import { overnameVerschil } from '@/lib/overname';
+import { overnameKort } from '@/lib/overnameKeuze';
 
 interface StaffingRow {
   person_id: string;
@@ -34,6 +36,8 @@ interface StaffingRow {
   uitkomst: Record<Teller, string> | null;
   // The range as numbers, for the dashed box over each bar (2.3.0). A fellow's weekend has none.
   bereik: Record<Teller, { min: number; max: number } | null> | null;
+  /** Per kind what was taken over or given by agreement, in words (2.30.0). */
+  overname: Record<Teller, string | null> | null;
 }
 
 export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
@@ -86,6 +90,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
           fellow: fellows.has(row.person_id),
           streefbereik: null,
           uitkomst: null,
+          overname: null,
           bereik: null,
         };
         byPerson.set(row.person_id, entry);
@@ -100,20 +105,26 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     // (2.2.0). The list showed only who was on duty.
     const targets = isAiosPeriod(periodId) ? new Map() : computeMemberTargets(periodId);
     const heeftRooster = rows.length > 0;
+    // Taken over by agreement: settled, so not "te veel" or "tekort" (docs/overname-plan.md).
+    const verschil = overnameVerschil(periodId);
     const naam = db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?');
     for (const [personId, target] of targets) {
       let entry = byPerson.get(personId);
       if (!entry) {
         const p = naam.get(personId) as { codenaam: string } | undefined;
         if (!p) continue;
-        entry = { person_id: personId, codenaam: p.codenaam, AVOND: 0, WEEKEND: 0, FEESTDAG: 0, totaal: 0, fellow: fellows.has(personId), streefbereik: null, uitkomst: null, bereik: null };
+        entry = { person_id: personId, codenaam: p.codenaam, AVOND: 0, WEEKEND: 0, FEESTDAG: 0, totaal: 0, fellow: fellows.has(personId), streefbereik: null, uitkomst: null, overname: null, bereik: null };
         byPerson.set(personId, entry);
       }
       entry.streefbereik = streefbereikRij(target);
       entry.bereik = Object.fromEntries(
         TELLERS.map((t) => [t, target[t].fellow ? null : { min: target[t].min, max: target[t].max }])
       ) as Record<Teller, { min: number; max: number } | null>;
-      entry.uitkomst = heeftRooster ? uitkomstPerSoort(target, entry) : null;
+      const telling = Object.fromEntries(TELLERS.map((t) => [t, verschil.get(`${personId}|${t}`)?.telling ?? 0])) as Record<Teller, number>;
+      entry.uitkomst = heeftRooster
+        ? uitkomstPerSoort(target, { AVOND: entry.AVOND + telling.AVOND, WEEKEND: entry.WEEKEND + telling.WEEKEND, FEESTDAG: entry.FEESTDAG + telling.FEESTDAG })
+        : null;
+      entry.overname = Object.fromEntries(TELLERS.map((t) => [t, overnameKort(telling[t])])) as Record<Teller, string | null>;
     }
 
     const staff = Array.from(byPerson.values()).sort((a, b) => a.codenaam.localeCompare(b.codenaam));

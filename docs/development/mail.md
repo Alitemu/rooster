@@ -455,3 +455,15 @@ good. The hourly check withdraws it the day after (closePastSwaps in lib/swapLif
 trekVoorbijeAiosRuilenIn in lib/aiosRuilen.ts): INGETROKKEN with AL_GEWEEST_REDEN, both told in the app and by
 mail, an audit row in the requester's name. When the dienst was more than 7 days ago (a server that was off,
 the first run after the update) it goes without a message. A dienst of today has not been yet.
+
+## A change by hand in a definitief roster (2.30.0)
+
+Until then only the roosterbureau heard of it. Now both people get a message in the app (TOEWIJZING) and a
+mail (soort ROOSTER_WIJZIGING): what is theirs now or no longer, for the achterwacht what was agreed about
+their saldo, no reason and nobody else's name. lib/wijzigingMelding.ts, and the AIOS's own copy
+lib/aiosWijzigingMelding.ts, which puts everything changed within the wait in one message.
+
+The mail waits in the queue for two minutes (`wachtTot` in melding_json), as long as Ongedaan maken is there.
+The opposite change within that time takes both the mail and the notice away. A timer sends it after that, the
+hourly run when the app was restarted meanwhile. Mails that wait on purpose are left out of every count of
+what waits (`KLAAR`, mailConfigStatus, aiosMailStatus): otherwise each change said that mail could not be sent.

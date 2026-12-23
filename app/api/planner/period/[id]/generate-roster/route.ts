@@ -42,6 +42,7 @@ import {
 import { periodStatusLabel } from '@/lib/statusLabels';
 import { blockOutsideMembership, coversDate, membershipWindows } from '@/lib/membershipWindow';
 import { refreshCarryOverForPeriod } from '@/lib/carryOver';
+import { boekAfspraken, verwijderAfspraken } from '@/lib/overnameBoeking';
 import { findPreviousPublishedPeriod, refreshDerivedPriorAssignments } from '@/lib/previousPeriod';
 import { clearPendingUndo } from '@/lib/pendingUndo';
 import { feestdagTargets } from '@/lib/feestdagHistory';
@@ -322,6 +323,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     // ledger the publication check and "Jouw rooster" read is the one the
     // solver got.
     const carryOver = refreshCarryOverForPeriod(periodId, actorId);
+    // The agreements about diensten taken over earlier, with it: fixed from here on (lib/overnameBoeking.ts).
+    boekAfspraken(period.pool_id, periodId);
     if (carryOver.changed) {
       writeAuditLog({
         actorId,
@@ -777,6 +780,8 @@ async function runGeneration(args: {
       // The last "ongedaan maken" belongs to the roster this one replaces,
       // as with "Rooster verwijderen" and "Terug naar open" (audit 10).
       clearPendingUndo(periodId);
+      // So do the agreements about its diensten (docs/overname-plan.md).
+      verwijderAfspraken(periodId);
 
       // Store assignments using raw SQL
       let assignmentCount = 0;

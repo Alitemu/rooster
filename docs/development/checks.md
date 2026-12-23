@@ -88,7 +88,11 @@ opens a "choose a new password" session (see Authentication):
   from the vooraf-afspraken. The dienst stays empty because the search
   time runs out, not as a trade for fairness; the planner fills it by
   hand. A full run that fails on anything else, or leaves more than 1
-  empty with these two methods, is a real failure. Once the fellow is ticked, the scenario asks the
+  empty with these two methods, is a real failure. The generation after
+  "Rooster verwijderen" runs at window 1 for that reason (2.30.0, the
+  user's choice): at window 2 it left 1 dienst empty in two runs of 2.29.0,
+  and the five checks on publishing and the saldo after it failed with it,
+  while the solver got the same input as from 2.28.0. Once the fellow is ticked, the scenario asks the
   band check and takes the weekend band the dialog offers when the
   wizard's leaves the 14 others no room, as a planner would (2.6.2, the
   user's choice): from 2.5.0 the configured band is literal for whoever

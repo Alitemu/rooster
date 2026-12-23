@@ -659,6 +659,17 @@ te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
 
+**Vanaf versie 2.30.0** legt de planner van de achterwacht vast wat het betekent als een collega in een definitief rooster een dienst overneemt zonder er een terug te geven. Zet je de dienst op een ander, dan kies je meteen:
+
+- *Overgenomen in overleg*: wie overneemt krijgt later 1 dienst minder, wie afgeeft 1 dienst extra.
+- *Ingevallen door overmacht*: wie overneemt krijgt later 2 diensten minder. Voor wie afgeeft verandert er niets.
+- *Onderling geregeld*: geen gevolg voor het saldo.
+- *Gewone wijziging*: de dienst telt gewoon mee voor wie hem doet, zoals voorheen.
+
+De app verrekent de afspraak zelf in de eerste periode hierna die nog geen rooster heeft. Een correctie met de hand is daar niet meer voor nodig. De redenen *Last minute overgenomen* zijn daarom weg bij *Correcties*. Onder *Rooster*, *Overgenomen* zie je alle afspraken met de periode waarin ze meetellen. Daar kun je een keuze nog wijzigen tot die periode een rooster heeft. Een wijziging van vóór deze versie staat er ook in.
+
+Bij beide roosters krijgen de mensen zelf nu bericht als de planner hun dienst in een definitief rooster met de hand wijzigt: in de app en per mail. De mail gaat na twee minuten weg. Maak je de wijziging binnen die tijd ongedaan, dan gaat er niets uit.
+
 **Vanaf versie 2.29.0** bewaart de achterwacht bij elk rooster het streefbereik van iedereen, zoals het was toen het rooster werd gemaakt. *Dienstdoende*, *Jouw rooster*, de controle bij het publiceren en het saldo voor de volgende periode gaan daarvan uit. Verzet je daarna iemands *Geldig tot* naar later, of vervalt *Niet in dienst*, dan hoeft die persoon daar geen diensten voor in te halen. Gaat iemand eerder weg, dan telt alleen het deel dat die persoon er was. Voor een rooster dat al vóór deze versie is gemaakt, rekent de app zoals voorheen.
 
 **Vanaf versie 2.28.0** draait de app op Node 26 met de nieuwste versies van de onderdelen waar hij uit bestaat. Je merkt er in het gebruik niets van. De twee solvers kunnen het internet niet meer op. Dat hebben ze nergens voor nodig. **Neem bij deze versie het nieuwe `docker-compose.yml` over**, want het netwerk van de solvers staat daarin. `docker compose pull` haalt alleen de nieuwe app op, niet dit bestand. In [docs/installatie-it.md](docs/installatie-it.md) staat onder *Bijwerken* hoe dat gaat. Doe je dat niet, dan werkt alles gewoon door, alleen kunnen de solvers dan nog wel het internet op.

@@ -137,7 +137,7 @@ export function NotificationCenter({ personId, periodId }: Props) {
 
   const typeNames: Record<string, string> = {
     ROSTER_GEREED: '📋 Rooster gereed',
-    TOEWIJZING: '📅 Toewijzing gemaakt',
+    TOEWIJZING: '📅 Rooster gewijzigd',
     RUILVERZOEK: '🔄 Ruilverzoek',
     RUIL_GOEDGEKEURD: '✓ Ruil goedgekeurd',
     RUIL_AFGEWEZEN: '✗ Ruil geweigerd',
@@ -199,7 +199,7 @@ export function NotificationCenter({ personId, periodId }: Props) {
         >
           <option value="">Alle types</option>
           <option value="ROSTER_GEREED">Rooster gereed</option>
-          <option value="TOEWIJZING">Toewijzing gemaakt</option>
+          <option value="TOEWIJZING">Rooster gewijzigd</option>
           <option value="RUILVERZOEK">Ruilverzoek</option>
           <option value="RUIL_GOEDGEKEURD">Ruil goedgekeurd</option>
           <option value="RUIL_AFGEWEZEN">Ruil geweigerd</option>

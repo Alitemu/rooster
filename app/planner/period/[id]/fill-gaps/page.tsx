@@ -78,7 +78,7 @@ export default function FillGapsPage() {
         <p className="text-neutral-600">{period.naam}</p>
       </div>
 
-      <FillGapsPanel periodId={periodId} />
+      <FillGapsPanel periodId={periodId} gepubliceerd={period.status === 'GEPUBLICEERD'} />
     </PeriodeOmlijsting>
   );
 }

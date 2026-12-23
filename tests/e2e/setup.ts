@@ -327,6 +327,9 @@ export function cleanupTestData(periodId: string, userIds: string[]): void {
   ).run(periodId);
   db.prepare('DELETE FROM dienstrooster_submission WHERE schedule_period_id = ?').run(periodId);
   db.prepare('DELETE FROM dienstrooster_pending_undo WHERE scope_id = ?').run(periodId);
+  // A dienst taken over (2.30.0): what was booked for it, then the row itself.
+  db.prepare('DELETE FROM dienstrooster_ledger_entry WHERE overname_id IN (SELECT id FROM dienstrooster_overname WHERE period_id = ?)').run(periodId);
+  db.prepare('DELETE FROM dienstrooster_overname WHERE period_id = ?').run(periodId);
   db.prepare('DELETE FROM dienstrooster_shift_slot WHERE period_id = ?').run(periodId);
   // An invitations/reminders export issues links for everyone in the pool,
   // not just the fixture's users, and each one points at this period.

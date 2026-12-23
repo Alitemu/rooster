@@ -32,6 +32,8 @@ import { AIOS_GENERATIE_LOOPT, aiosGeneratieLoopt } from '@/lib/aiosGenereren';
 import { periodStatusLabel } from '@/lib/aiosTeksten';
 import { loadAlleAiosRedenen } from '@/lib/aiosReden';
 import { meldAiosRuilenIngetrokken, trekOnmogelijkeAiosRuilenIn, type IngetrokkenRuil } from '@/lib/aiosRuilen';
+import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
+import { meldAiosWijziging } from '@/lib/aiosWijzigingMelding';
 
 // What the marks say instead: a planner overriding a mark is told it as the mark.
 const ALS_MARKERING: ReadonlySet<Regel> = new Set(['1_GEBLOKKEERD', '1_MEER_DAN_HET_DEEL_BOVEN_DE_HELFT', '1_AFWEZIG_OF_PARTTIME']);
@@ -368,5 +370,6 @@ export function wijzigAiosRooster(period: AiosUitnodigPeriode, invoer: unknown, 
   })();
   if (!geschreven) return nee(409, 'STALE', AIOS_ROOSTER_VERANDERD);
   meldAiosRuilenIngetrokken(period, ingetrokken);
+  if (aiosIsDefinitief(period.id)) meldAiosWijziging(period.id, wijzigingen);
   return { ok: true, waarschuwingen: gevolgen, terug: wijzigingen.map((w) => ({ dienst_id: w.dienst_id, aios_id: w.was, was: w.aios_id })) };
 }

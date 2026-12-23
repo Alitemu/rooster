@@ -7,7 +7,7 @@
  * Supports filtering and pagination.
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
 import { sorteerOpRuimte } from '@/lib/vooraf';
 import { getHolidayInfo } from '@/lib/holidays';
 import { withBasePath } from '@/lib/basePath';
@@ -15,6 +15,7 @@ import { meldRoosterGewijzigd } from '@/lib/roosterGewijzigd';
 import { foutTekst } from '@/lib/foutTekst';
 import { DatumTekst } from '@/components/DatumVeld';
 import { rijSleutel, toonLegeDiensten } from '@/lib/rosterLijst';
+import { NOG_GEEN_ANTWOORD, OvernameVraag, REDEN_UITLEG, type OvernameAntwoord } from '@/components/OvernameVraag';
 
 interface Assignment {
   /** Null for an empty dienst (F-03, 1.7.0): the list asks for those once the roster is made. */
@@ -142,6 +143,9 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
   const [reassignReason, setReassignReason] = useState('');
   const [reassigning, setReassigning] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
+  // What was agreed about a dienst taken over, or that an agreement lapsed (2.30.0).
+  const [melding, setMelding] = useState<string | null>(null);
+  const [antwoord, setAntwoord] = useState<OvernameAntwoord>(NOG_GEEN_ANTWOORD);
 
   const isPublished = periodStatus === 'GEPUBLICEERD';
 
@@ -209,6 +213,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
       );
       const data = await res.json();
       if (!res.ok) throw new Error((typeof data.error === 'string' ? data.error : data.error?.message) || 'Verwijderen van toewijzing mislukt');
+      setMelding(data.data?.afspraak ?? null);
 
       setConfirmingId(null);
       setReason('');
@@ -231,6 +236,8 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
     setEligiblePeople(null);
     setEligibleLoading(true);
     setWarning(null);
+    setMelding(null);
+    setAntwoord(NOG_GEEN_ANTWOORD);
     try {
       const adres =
         rij.id === null
@@ -268,8 +275,8 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(
             rij.id === null
-              ? { person_id: personId, slot_id: rij.slot_id, reason: reassignReason.trim() || null }
-              : { person_id: personId, was_person_id: rij.person_id, reason: reassignReason.trim() || null }
+              ? { person_id: personId, slot_id: rij.slot_id, reason: reassignReason.trim() || null, keuze: antwoord.keuze }
+              : { person_id: personId, was_person_id: rij.person_id, reason: reassignReason.trim() || null, keuze: antwoord.keuze }
           ),
         }
       );
@@ -278,6 +285,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
       // A block or the window, and (2.7.0) whether someone is now outside their own range: said, never refused.
       const waarschuwingen = [data.data?.warning?.message, data.data?.bereik_waarschuwing].filter(Boolean);
       if (waarschuwingen.length > 0) setWarning(waarschuwingen.join(' '));
+      setMelding(data.data?.afspraak ?? null);
 
       setReassigningId(null);
       setReassignPersonId('');
@@ -401,6 +409,11 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
           ⚠️ {warning}
         </div>
       )}
+      {melding && (
+        <p role="status" className="card p-3 bg-emerald-50 border border-emerald-300 text-sm text-emerald-900" data-testid="overname-melding">
+          {melding}
+        </p>
+      )}
 
       {/* Table */}
       <div className="card p-6">
@@ -418,7 +431,8 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
             </thead>
             <tbody className="divide-y">
               {assignments.map((a) => (
-                <tr key={rijSleutel(a)} className={a.leeg ? 'bg-amber-50 hover:bg-amber-100' : rowBackground(a)} data-testid={a.leeg ? 'lijst-lege-dienst' : undefined}>
+                <Fragment key={rijSleutel(a)}>
+                <tr className={a.leeg ? 'bg-amber-50 hover:bg-amber-100' : rowBackground(a)} data-testid={a.leeg ? 'lijst-lege-dienst' : undefined}>
                   <td className="px-3 py-2 font-medium">
                     <DatumTekst iso={a.datum} />
                   </td>
@@ -477,6 +491,7 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
                             onChange={(e) => {
                               const personId = e.target.value;
                               setReassignPersonId(personId);
+                              setAntwoord(NOG_GEEN_ANTWOORD);
                               // Picking someone is the whole action, same as in the
                               // calendar view: apply it and close the editor. A
                               // published roster still needs a reason first, so there
@@ -501,30 +516,9 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
                             ))}
                           </select>
                         )}
-                        {/* Only a published roster needs the extra step: a
-                            mandatory reason, then Bevestigen. Otherwise the pick
+                        {/* A published roster asks more, in the row under this one. Otherwise the pick
                             in the dropdown above already applies the swap. */}
-                        {isPublished ? (
-                          <>
-                            <input
-                              type="text"
-                              aria-label="Reden voor het wijzigen"
-                              value={reassignReason}
-                              onChange={(e) => setReassignReason(e.target.value)}
-                              placeholder="Reden (verplicht)"
-                              className="px-2 py-1 border rounded text-xs w-36"
-                            />
-                            <button
-                              onClick={() => handleReassign(a)}
-                              disabled={reassigning === rijSleutel(a) || !reassignPersonId || !reassignReason.trim()}
-                              className="text-xs px-2 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:bg-neutral-300"
-                            >
-                              {reassigning === rijSleutel(a) ? 'Bezig…' : 'Bevestigen'}
-                            </button>
-                          </>
-                        ) : (
-                          reassigning === rijSleutel(a) && <span className="text-xs text-neutral-500">Bezig…</span>
-                        )}
+                        {!isPublished && reassigning === rijSleutel(a) && <span className="text-xs text-neutral-500">Bezig…</span>}
                         <button
                           onClick={() => {
                             setReassigningId(null);
@@ -567,6 +561,42 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
                     )}
                   </td>
                 </tr>
+                {/* Under the row, over its whole width: what the change means for the saldo of the two (2.30.0), the reason and
+                    Bevestigen. In the row itself they were past the edge of the table. */}
+                {isPublished && reassigningId === rijSleutel(a) && reassignPersonId && (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-2 bg-neutral-50">
+                      <div className="sticky left-3 w-[min(36rem,calc(100vw-8rem))] space-y-2">
+                        <OvernameVraag
+                          key={`${a.slot_id}|${reassignPersonId}`}
+                          periodId={periodId}
+                          slotId={a.slot_id}
+                          naarId={reassignPersonId}
+                          onAntwoord={setAntwoord}
+                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="text"
+                            aria-label="Reden voor het wijzigen"
+                            value={reassignReason}
+                            onChange={(e) => setReassignReason(e.target.value)}
+                            placeholder={antwoord.klaar && !antwoord.redenNodig ? 'Reden (optioneel)' : 'Reden (verplicht)'}
+                            className="px-2 py-1 border rounded text-xs w-44 bg-white"
+                          />
+                          <button
+                            onClick={() => handleReassign(a)}
+                            disabled={reassigning === rijSleutel(a) || !reassignPersonId || !antwoord.klaar || (antwoord.redenNodig && !reassignReason.trim())}
+                            className="text-xs px-2 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:bg-neutral-300"
+                          >
+                            {reassigning === rijSleutel(a) ? 'Bezig…' : 'Bevestigen'}
+                          </button>
+                        </div>
+                        <p className="text-xs text-neutral-600">{REDEN_UITLEG}</p>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>

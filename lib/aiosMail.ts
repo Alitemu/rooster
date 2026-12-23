@@ -153,7 +153,7 @@ export function aiosMailStatus(): {
     contact_planner: aiosContactAdres(),
     laatste_fout: aiosMailFout(),
     // Counted here rather than imported from lib/aiosRuilMail.ts, which imports this module.
-    wachtrij: (db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_aios_mail_queue').get() as { n: number }).n,
+    wachtrij: (db.prepare(`SELECT COUNT(*) AS n FROM dienstrooster_aios_mail_queue WHERE COALESCE(json_extract(melding_json, '$.wachtTot'), '') <= ?`).get(new Date().toISOString()) as { n: number }).n,
   };
 }
 

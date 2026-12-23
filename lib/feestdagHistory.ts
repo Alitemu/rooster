@@ -30,6 +30,7 @@
 import { db } from '@/db/client';
 import { loadPeriodMembers, resolveRulesetConfig, type PeriodMember } from '@/lib/rosterBands';
 import { publishedPeriodsBefore } from '@/lib/previousPeriod';
+import { overnameVerschil } from '@/lib/overname';
 
 interface PeriodRow {
   id: string;
@@ -90,6 +91,12 @@ export function feestdagAchterstand(poolId: string, beforeDate: string): Map<str
     }
     for (const row of done.all(period.id) as Array<{ person_id: string; n: number }>) {
       achterstand.set(row.person_id, (achterstand.get(row.person_id) ?? 0) - row.n);
+    }
+    // A feestdagdienst taken over by agreement: the numbers of before it, and what was agreed (docs/overname-plan.md,
+    // rule 2). Without the second half "ingevallen" would be evened out over the years.
+    for (const [sleutel, v] of overnameVerschil(period.id)) {
+      const [persoon, teller] = sleutel.split('|');
+      if (teller === 'FEESTDAG') achterstand.set(persoon, (achterstand.get(persoon) ?? 0) - v.telling + v.saldo);
     }
   }
   return achterstand;

@@ -25,12 +25,14 @@ export const AIOS_MELDING_LABELS: Record<string, string> = {
   RUILVERZOEK: '🔄 Ruilverzoek',
   RUIL_GOEDGEKEURD: '✓ Ruil gaat door',
   RUIL_AFGEWEZEN: '✗ Ruil gaat niet door',
+  TOEWIJZING: '📅 Rooster gewijzigd',
 };
 
 const KLEUR: Record<string, string> = {
   RUILVERZOEK: 'text-amber-800 bg-amber-50',
   RUIL_GOEDGEKEURD: 'text-green-800 bg-green-50',
   RUIL_AFGEWEZEN: 'text-red-800 bg-red-50',
+  TOEWIJZING: 'text-blue-800 bg-blue-50',
 };
 
 export function AiosMeldingen({ personId, verversen = 0 }: { personId: string; verversen?: number }) {

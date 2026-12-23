@@ -316,8 +316,9 @@ export function ImportEnCorrecties({ periodId, status, mensen, onGewijzigd }: Pr
       <div className="space-y-3 border-t border-neutral-100 pt-4">
         <h3 className="font-semibold text-neutral-900">Correctie toevoegen</h3>
         <p className="text-sm text-neutral-600">
-          Corrigeer het saldo van een medewerker voor een uitzonderlijke situatie, bijvoorbeeld een dienst die iemand op het
-          laatste moment overnam of een ongelijke ruil. Een correctie wordt meteen opgeslagen.
+          Corrigeer het saldo van een medewerker voor een uitzonderlijke situatie, bijvoorbeeld een ongelijke ruil.
+          Een correctie wordt meteen opgeslagen. Nam iemand een dienst over in een definitief rooster? Leg dat dan bij die
+          periode vast onder Rooster, Overgenomen. De app verrekent het hier zelf.
         </p>
         {kan && <CorrectieFormulier mensen={mensen} knopTekst="Correctie opslaan" onToevoegen={slaCorrectieOp} altijdOpen />}
         {correctieMelding && (

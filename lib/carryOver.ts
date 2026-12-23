@@ -41,6 +41,7 @@ import {
 } from '@/lib/rosterBands';
 import { getFellowIds } from '@/lib/fellows';
 import { findPreviousPublishedPeriod } from '@/lib/previousPeriod';
+import { overnameVerschil } from '@/lib/overname';
 
 // Where it always lived; lib/previousPeriod.ts owns it now.
 export { findPreviousPublishedPeriod };
@@ -110,6 +111,9 @@ export function computeCarryOver(period: PeriodRow): CarryOverEntry[] {
 
   const actual = new Map<string, number>();
   for (const row of actualRows) actual.set(`${row.person_id}|${row.teller}`, row.count);
+  // A dienst taken over by agreement counts here as if it was not: what was agreed is booked on its own
+  // (docs/overname-plan.md), and counting it twice is what the planner's own corrections did.
+  for (const [key, v] of overnameVerschil(period.id)) actual.set(key, (actual.get(key) ?? 0) + v.telling);
 
   // The band this period actually enforced already included its own
   // carry-over, so the target has to include it too - otherwise a debt that

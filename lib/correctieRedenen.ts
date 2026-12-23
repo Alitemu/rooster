@@ -6,6 +6,9 @@
  * and the section "Import en correcties" on the period page (sent at once,
  * until the roster is generated): one list of reasons, so the two cannot
  * drift apart.
+ *
+ * No reason "last minute overgenomen" any more (2.30.0): the app books a dienst taken over itself
+ * (docs/overname-plan.md), and one typed here as well counted twice.
  */
 
 export type CorrectionType = 'AVOND' | 'WEEKEND' | 'FEESTDAG' | 'RUIL_AVOND_VOOR_WEEKEND' | 'RUIL_WEEKEND_VOOR_AVOND';
@@ -57,13 +60,6 @@ export const CORRECTION_REASONS_BY_TOP_LEVEL: Record<CorrectionTopLevel, Correct
   AVOND: [
     {
       type: 'AVOND',
-      label: 'Last minute avonddienst overgenomen',
-      defaultAantal: -2,
-      explain: (n) =>
-        `Heeft vorige periode last minute een avonddienst overgenomen en wordt daarvoor nu beloond met ${Math.abs(n)} avonddienst${Math.abs(n) === 1 ? '' : 'en'} minder in de huidige periode.`,
-    },
-    {
-      type: 'AVOND',
       label: 'Overig',
       defaultAantal: null,
       explain: (n) => `Handmatige correctie: avonddienst wordt ${n >= 0 ? n + ' meer' : Math.abs(n) + ' minder'}.`,
@@ -72,26 +68,12 @@ export const CORRECTION_REASONS_BY_TOP_LEVEL: Record<CorrectionTopLevel, Correct
   WEEKEND: [
     {
       type: 'WEEKEND',
-      label: 'Last minute weekenddienst overgenomen',
-      defaultAantal: -2,
-      explain: (n) =>
-        `Heeft vorige periode last minute een weekenddienst overgenomen en wordt daarvoor nu beloond met ${Math.abs(n)} weekenddienst${Math.abs(n) === 1 ? '' : 'en'} minder in de huidige periode.`,
-    },
-    {
-      type: 'WEEKEND',
       label: 'Overig',
       defaultAantal: null,
       explain: (n) => `Handmatige correctie: weekenddienst wordt ${n >= 0 ? n + ' meer' : Math.abs(n) + ' minder'}.`,
     },
   ],
   FEESTDAG: [
-    {
-      type: 'FEESTDAG',
-      label: 'Last minute feestdag overgenomen',
-      defaultAantal: -2,
-      explain: (n) =>
-        `Heeft vorige periode last minute een feestdagdienst overgenomen en wordt daarvoor nu beloond met ${Math.abs(n)} feestdagdienst${Math.abs(n) === 1 ? '' : 'en'} minder in de huidige periode.`,
-    },
     {
       type: 'FEESTDAG',
       label: 'Overig',

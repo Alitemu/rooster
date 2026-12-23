@@ -28,6 +28,7 @@ interface StaffingRow {
   streefbereik: StreefbereikRij | null;
   uitkomst: Record<Counter, string> | null;
   bereik: Record<Counter, { min: number; max: number } | null> | null;
+  overname: Record<Counter, string | null> | null;
 }
 
 interface StaffingTotals {
@@ -105,6 +106,7 @@ function StatusCel({ s }: { s: StaffingRow }) {
     <div className="text-xs leading-5 min-w-[10rem]" data-testid="streefbereik-cel">
       {SOORTEN.map(([c, label]) => {
         const status = s.uitkomst?.[c] ?? null;
+        const overname = s.overname?.[c] ?? null;
         if (!status && !s.streefbereik![c].toelichting) return null;
         return (
           <div key={c}>
@@ -121,6 +123,11 @@ function StatusCel({ s }: { s: StaffingRow }) {
               )}
             </span>
             {s.streefbereik![c].toelichting && <span className="block text-neutral-500">({s.streefbereik![c].toelichting})</span>}
+            {overname && (
+              <span className="block text-neutral-500" data-testid="dienstdoende-overname">
+                ({overname})
+              </span>
+            )}
           </div>
         );
       })}

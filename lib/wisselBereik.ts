@@ -11,6 +11,7 @@ import { db } from '@/db/client';
 import { computeMemberTargets, type Teller } from './rosterBands';
 import { bereikKort } from './bereikKort';
 import { telwoord } from './telwoord';
+import { overnameVerschil } from './overname';
 
 const DIENST: Record<Teller, [string, string]> = {
   AVOND: ['avonddienst', 'avonddiensten'],
@@ -53,12 +54,14 @@ export function bereikNaWissel(periodId: string, teller: Teller, ontvangerId: st
      WHERE a.schedule_version_id = ? AND a.person_id = ? AND st.teller = ?`
   );
   const naam = db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?');
+  // Diensten taken over by agreement are settled already (lib/overname.ts).
+  const verschil = overnameVerschil(periodId);
   const stand = (id: string | null): StandNaWissel | null => {
     const doel = id ? doelen.get(id)?.[teller] : undefined;
     if (!id || !doel) return null;
     return {
       codenaam: (naam.get(id) as { codenaam: string } | undefined)?.codenaam ?? 'iemand',
-      aantal: (telling.get(periodId, id, teller) as { n: number }).n,
+      aantal: (telling.get(periodId, id, teller) as { n: number }).n + (verschil.get(`${id}|${teller}`)?.telling ?? 0),
       min: doel.min,
       max: doel.max,
     };

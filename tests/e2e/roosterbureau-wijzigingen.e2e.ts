@@ -52,8 +52,9 @@ test('a change by hand: the pop-up names it, Later keeps the notice, the rooster
   await expect(kies.locator('option').nth(1)).toBeAttached();
   const nieuw = (await kies.locator('option').nth(1).innerText()).trim();
   await kies.selectOption({ index: 1 });
-  // A published roster: a reason first, then Bevestigen.
-  await diensten.getByLabel('Reden voor het wijzigen').fill('last minute overgenomen');
+  // Definitief: what it means for the saldo first, which is the reason as well (2.30.0), then Bevestigen.
+  await expect(diensten.getByRole('button', { name: 'Bevestigen' })).toBeDisabled();
+  await diensten.getByRole('radio', { name: /Ingevallen door overmacht/ }).check();
   await diensten.getByRole('button', { name: 'Bevestigen' }).click();
 
   const venster = page.getByTestId('roosterbureau-venster');
@@ -109,6 +110,8 @@ test('a voorlopig roster: no notice, no pop-up after a change', async ({ page })
   const kies = diensten.getByLabel('Kies iemand voor deze dienst');
   await expect(kies.locator('option').nth(1)).toBeAttached();
   await kies.selectOption({ index: 1 });
+  // Not definitief yet: nothing is asked about the saldo.
+  await expect(diensten.getByTestId('overname-vraag')).toHaveCount(0);
   await diensten.getByLabel('Reden voor het wijzigen').fill('ruil afgesproken');
   await diensten.getByRole('button', { name: 'Bevestigen' }).click();
   await expect(diensten.locator('tbody tr')).toHaveCount(1);

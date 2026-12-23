@@ -43,6 +43,10 @@ export interface MeldingMail {
   linkIntro: string;
   /** The swap request this mail is about, so a queued mail can be dropped once it no longer applies. */
   swapId?: string;
+  /** Not before this moment: a change the planner can still undo (lib/wijzigingMelding.ts). ISO. */
+  wachtTot?: string;
+  /** The change it is about, so the opposite one drops it. */
+  wijziging?: { slotId: string; richting: 'ERBIJ' | 'ERAF' | 'AFSPRAAK'; meldingId: string };
 }
 
 /**
@@ -268,8 +272,8 @@ async function sendOrQueue(melding: Mail): Promise<void> {
 /** What waits, for the beheerder: which kind, for whom, since when. No addresses and no texts. */
 export function mailWachtrijItems(): Array<{ soort: string; codenaam: string; sinds: string; pogingen: number; laatste_poging_op: string | null }> {
   const rijen = db
-    .prepare('SELECT soort, melding_json, aangemaakt_op, pogingen, laatste_poging_op FROM dienstrooster_mail_queue ORDER BY aangemaakt_op, rowid')
-    .all() as Array<{ soort: string; melding_json: string; aangemaakt_op: string; pogingen: number; laatste_poging_op: string | null }>;
+    .prepare(`SELECT soort, melding_json, aangemaakt_op, pogingen, laatste_poging_op FROM dienstrooster_mail_queue WHERE ${KLAAR} ORDER BY aangemaakt_op, rowid`)
+    .all(new Date().toISOString()) as Array<{ soort: string; melding_json: string; aangemaakt_op: string; pogingen: number; laatste_poging_op: string | null }>;
   return rijen.map((r) => {
     const mail = JSON.parse(r.melding_json) as Mail;
     const codenaam = 'doorgeven' in mail
@@ -279,8 +283,32 @@ export function mailWachtrijItems(): Array<{ soort: string; codenaam: string; si
   });
 }
 
-export function queuedMailCount(): number {
-  return (db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_mail_queue').get() as { n: number }).n;
+/** Mails that wait on purpose are no backlog. */
+const KLAAR = `COALESCE(json_extract(melding_json, '$.wachtTot'), '') <= ?`;
+
+export function queuedMailCount(now: Date = new Date()): number {
+  return (db.prepare(`SELECT COUNT(*) AS n FROM dienstrooster_mail_queue WHERE ${KLAAR}`).get(now.toISOString()) as { n: number }).n;
+}
+
+/** Puts a mail in the queue that may go out from `wachtTot` on. The hourly run sends it when the app was restarted meanwhile. */
+export function planMelding(melding: MeldingMail & { wachtTot: string }): void {
+  enqueue(melding);
+  setTimeout(() => void flushMailQueue(), Math.max(0, Date.parse(melding.wachtTot) - Date.now()) + 500).unref();
+}
+
+/** Takes the mails and in-app notices away that still wait about this dienst for this person, of these kinds. Returns how many. */
+export function schrapWachtende(personId: string, slotId: string, richtingen: string[], now: Date = new Date()): number {
+  const weg = db
+    .prepare(
+      `DELETE FROM dienstrooster_mail_queue
+       WHERE json_extract(melding_json, '$.wachtTot') > ? AND json_extract(melding_json, '$.personId') = ?
+         AND json_extract(melding_json, '$.wijziging.slotId') = ?
+         AND json_extract(melding_json, '$.wijziging.richting') IN (SELECT value FROM json_each(?))
+       RETURNING json_extract(melding_json, '$.wijziging.meldingId') AS melding`
+    )
+    .all(now.toISOString(), personId, slotId, JSON.stringify(richtingen)) as Array<{ melding: string }>;
+  for (const w of weg) db.prepare('DELETE FROM dienstrooster_notification WHERE id = ?').run(w.melding);
+  return weg.length;
 }
 
 function inPrullenbak(periodId: string): boolean {
@@ -345,8 +373,8 @@ async function runFlush(now: Date): Promise<{ verstuurd: number; vervallen: numb
     result.vervallen = pruneMailQueue(now);
     if (!verzendlijstMailConfigured()) return result;
     const rows = db
-      .prepare('SELECT id, melding_json FROM dienstrooster_mail_queue ORDER BY aangemaakt_op, rowid')
-      .all() as Array<{ id: string; melding_json: string }>;
+      .prepare(`SELECT id, melding_json FROM dienstrooster_mail_queue WHERE ${KLAAR} ORDER BY aangemaakt_op, rowid`)
+      .all(now.toISOString()) as Array<{ id: string; melding_json: string }>;
     const remove = db.prepare('DELETE FROM dienstrooster_mail_queue WHERE id = ?');
     for (const row of rows) {
       // Checked again per mail: an answer given while this run was sending

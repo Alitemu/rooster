@@ -358,7 +358,7 @@ function zetIngetrokken(rijen: RuilRij[], now: Date, kies: (r: RuilRij) => { red
   });
 }
 
-function beschrijf(ids: string[], slots: Map<string, Slot>): EenheidUit {
+export function beschrijf(ids: string[], slots: Map<string, Slot>): EenheidUit {
   const ds = ids.map((id) => slots.get(id)).filter((s): s is Slot => !!s);
   const eerste = ds[0];
   const blok = eerste && ds.length > 1 && eerste.soort && eerste.vorm;
@@ -500,7 +500,7 @@ export const ruilenKan = (period: AiosUitnodigPeriode): boolean => period.status
 
 // ---- mail -------------------------------------------------------------------
 
-const dienstTekst = (e: EenheidUit) =>
+export const dienstTekst = (e: EenheidUit) =>
   e.van === e.tot ? `${e.naam.toLowerCase()} op ${formatSwapDate(e.van)}` : `${e.naam.toLowerCase()} van ${formatSwapDate(e.van)} tot en met ${formatSwapDate(e.tot)}`;
 
 /** After the commit, not awaited: a mail that fails changes nothing about the swap. Whether the mail is set up is what the caller reports. */
@@ -523,7 +523,7 @@ function stuur(
 export const DOORGEVEN_AAN = 'Roosterbureau';
 export const DOORGEVEN_CC_PLANNER = 'Planner';
 
-const slotMap = (periodId: string) => new Map(slotsVan(periodId).map((x) => [x.id, x]));
+export const slotMap = (periodId: string) => new Map(slotsVan(periodId).map((x) => [x.id, x]));
 
 /** Tells those involved their request is off, after the transaction that withdrew it. */
 export function meldAiosRuilenIngetrokken(period: AiosUitnodigPeriode, rijen: IngetrokkenRuil[]): void {

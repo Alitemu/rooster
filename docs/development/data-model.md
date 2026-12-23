@@ -129,6 +129,11 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   what counts is the number over the years, which the app keeps itself
   from its own rosters (lib/feestdagHistory.ts). The route
   import-holidays and the table stay for old data.
+- `overname` (2.30.0, migration 0046, the achterwacht only) - what a change by hand in a definitief roster
+  meant, one row per step of a dienst (`volgnummer`): who had it, who has it now (null: nobody), the choice
+  (OVERLEG, OVERMACHT, ONDERLING, GEWOON, TERUG or LEEG) and the two differences agreed then. What counts is
+  worked out from the steps (lib/overname.ts), not stored. `verrekend_in_periode_id`: the later period whose
+  roster was made with it. `ledger_entry.overname_id` points from a booked CORRECTIE to its step.
 - `ledger_entry` - balance adjustments (categorie CARRY_OVER, CORRECTIE, BEGINSALDO).
   BEGINSALDO (the wizard's "Beginsaldi importeren") is for a pool's first
   period in the app only; after a period published here the carry-over is

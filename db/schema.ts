@@ -372,6 +372,8 @@ export const ledgerEntry = sqliteTable(
     }).notNull(),
     aangemaakt_door: text('aangemaakt_door').notNull().references(() => person.id),
     aangemaakt_op: text('aangemaakt_op').notNull().$defaultFn(() => new Date().toISOString()),
+    // Set on a CORRECTIE booked for a takeover (2.30.0, lib/overnameBoeking.ts): the app keeps those rows itself.
+    overname_id: text('overname_id'),
   },
   (table) => ({
     personPeriodIdx: index('ledger_person_period_idx').on(table.person_id, table.geldt_voor_periode_id),
@@ -1109,6 +1111,35 @@ export const vooraf = sqliteTable(
   },
   (table) => ({
     uniq: uniqueIndex('vooraf_uniq').on(table.period_id, table.slot_id),
+  })
+);
+
+/**
+ * What happened to a dienst of a definitief roster that changed hands without a swap (2.30.0,
+ * docs/overname-plan.md, lib/overname.ts): one row per step, in order. Which agreements count follows from
+ * the steps. delta_van and delta_naar are the agreed saldo (delta < 0 = fewer shifts later).
+ */
+export const overname = sqliteTable(
+  'dienstrooster_overname',
+  {
+    id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+    period_id: text('period_id').notNull().references(() => schedulePeriod.id),
+    slot_id: text('slot_id').notNull().references(() => shiftSlot.id),
+    volgnummer: integer('volgnummer').notNull(),
+    van_person_id: text('van_person_id').notNull().references(() => person.id),
+    // Null when the dienst became empty (LEEG).
+    naar_person_id: text('naar_person_id').references(() => person.id),
+    soort: text('soort', { enum: ['OVERLEG', 'OVERMACHT', 'ONDERLING', 'GEWOON', 'TERUG', 'LEEG'] }).notNull(),
+    delta_van: integer('delta_van').notNull().default(0),
+    delta_naar: integer('delta_naar').notNull().default(0),
+    // The later period whose roster was made with it: from then on the choice is fixed.
+    verrekend_in_periode_id: text('verrekend_in_periode_id').references(() => schedulePeriod.id),
+    aangemaakt_door: text('aangemaakt_door').notNull().references(() => person.id),
+    aangemaakt_op: text('aangemaakt_op').notNull(),
+  },
+  (table) => ({
+    uniq: uniqueIndex('overname_uniq').on(table.slot_id, table.volgnummer),
+    periodIdx: index('overname_period_idx').on(table.period_id),
   })
 );
 

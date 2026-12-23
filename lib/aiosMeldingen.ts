@@ -16,7 +16,7 @@ import { randomUUID } from 'crypto';
 import { db } from '@/db/client';
 import type { VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
 
-export type AiosMeldingType = 'RUILVERZOEK' | 'RUIL_GOEDGEKEURD' | 'RUIL_AFGEWEZEN';
+export type AiosMeldingType = 'RUILVERZOEK' | 'RUIL_GOEDGEKEURD' | 'RUIL_AFGEWEZEN' | 'TOEWIJZING';
 
 /**
  * Which kind of melding a swap message is. A request and a reminder of it
@@ -24,6 +24,7 @@ export type AiosMeldingType = 'RUILVERZOEK' | 'RUIL_GOEDGEKEURD' | 'RUIL_AFGEWEZ
  * that a request or reminder went out belongs with the request.
  */
 export function aiosMeldingType(soort: VerzendlijstSoort, onderwerp: string): AiosMeldingType {
+  if (soort === 'ROOSTER_WIJZIGING') return 'TOEWIJZING';
   if (soort === 'RUIL_INGETROKKEN') return 'RUIL_AFGEWEZEN';
   if (soort === 'RUIL_UITKOMST') return /goedgekeurd/i.test(onderwerp) ? 'RUIL_GOEDGEKEURD' : 'RUIL_AFGEWEZEN';
   return 'RUILVERZOEK';

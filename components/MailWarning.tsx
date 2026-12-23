@@ -29,6 +29,7 @@ const WAT: Record<string, string> = {
   RUIL_UITKOMST: 'een mail over een ruilverzoek',
   RUIL_INGETROKKEN: 'een mail over een ruilverzoek',
   LINK_AANVRAAG: 'een aangevraagde link',
+  ROOSTER_WIJZIGING: 'een mail over een gewijzigde dienst',
   ROOSTER_VOORLOPIG: 'het voorlopige rooster',
   ROOSTER_DEFINITIEF: 'het definitieve rooster',
 };

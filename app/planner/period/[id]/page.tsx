@@ -545,7 +545,7 @@ export default function PlannerPeriodPage() {
                       De diensten die de solver heeft ingedeeld worden verwijderd. De periode gaat terug naar
                       gesloten, zodat je opnieuw kunt genereren. De voorkeuren blijven dicht.
                     </p>
-                    {!resetOokHandmatig && <VoorafGevolgen periodId={periodId} testId="rooster-verwijderen-vooraf" />}
+                    <VoorafGevolgen periodId={periodId} alleenOvernames={resetOokHandmatig} testId="rooster-verwijderen-vooraf" />
                     <label className="flex items-start gap-2 text-sm text-neutral-800">
                       <input
                         type="checkbox"

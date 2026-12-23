@@ -18,6 +18,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { wisBevrorenFactoren } from '@/lib/deelnamefactor';
+import { rekenAfNaRoosterWeg } from '@/lib/overnameBoeking';
 import { db } from '@/db/client';
 import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-context';
 import { periodDienstDenial } from '@/lib/dienstAccess';
@@ -95,6 +96,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       db.prepare(
         `UPDATE dienstrooster_schedule_period SET status = 'GESLOTEN', row_version = row_version + 1 WHERE id = ?`
       ).run(id);
+      // The agreements about its diensten go too, and those of earlier periods can change again.
+      rekenAfNaRoosterWeg(id);
       writeAuditLog({
         actorId: auth!.userId,
         entiteit: 'schedule_period',

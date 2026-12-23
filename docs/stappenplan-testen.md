@@ -201,6 +201,14 @@ dus er gaat niets echt weg.
   de periode. Op een telefoon blijft de menuknop bovenaan staan.
 - [ ] **C10.** Saldo's: kloppen de aantallen diensten meer en minder met wat je
   verwacht, en staan ze in woorden ("1 avonddienst minder")?
+- [ ] **C10a.** Zet in een definitief rooster een dienst op een ander (2.30.0). Je
+  ziet: de app vraagt wat dat voor het saldo van beiden betekent, met het gevolg in
+  woorden. Bij *Overgenomen in overleg* hoef je geen reden te typen. Onder *Rooster*,
+  *Overgenomen* staat de afspraak met de periode waarin die meetelt. Open je daarna de
+  volgende periode, dan staat het saldo daar bij *Import en correcties*. Beide
+  mensen krijgen na twee minuten een mail zonder de naam van de ander.
+- [ ] **C10b.** Doe hetzelfde en klik binnen twee minuten op *Ongedaan maken*. Je
+  ziet: de afspraak is weg uit *Overgenomen* en niemand krijgt een mail.
 - [ ] **C11.** *Rooster verwijderen* en de periode naar de *Prullenbak*. Je ziet:
   hij is er terug te zetten. Terugzetten werkt.
 

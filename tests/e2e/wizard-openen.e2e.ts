@@ -192,6 +192,7 @@ test('a beginsaldo or correction that does not get in stays on screen, with wher
   await page.getByRole('button', { name: 'Correctie toepassen' }).click();
   const wie = `Open-01-${tag}`;
   await page.getByLabel('Persoon').selectOption({ label: wie });
+  await page.getByLabel('Aantal').fill('1');
   await page.getByRole('button', { name: 'Toevoegen' }).click();
   await expect(page.getByRole('cell', { name: wie })).toBeVisible();
   // The period opens, only the corrections are refused.

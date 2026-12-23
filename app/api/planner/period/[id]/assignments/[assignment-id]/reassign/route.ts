@@ -35,6 +35,10 @@ import { telwoord } from '@/lib/telwoord';
 import { bereikNaWissel } from '@/lib/wisselBereik';
 import type { Teller } from '@/lib/rosterBands';
 import { andersDanGetoond } from '@/lib/toewijzingStand';
+import { isAfspraak, isOvernameKeuze, KEUZE_LABEL, type OvernameKeuze } from '@/lib/overnameKeuze';
+import { isDefinitiefRooster } from '@/lib/overname';
+import { verwerkWissel, type WisselGevolg } from '@/lib/overnameBoeking';
+import { meldWijziging } from '@/lib/wijzigingMelding';
 
 const OVERRIDE_REDEN_FALLBACK: Record<string, string> = {
   BLOCKED_OVERRIDE: 'een geblokkeerde dag is toch ingepland',
@@ -81,6 +85,13 @@ export async function POST(
     if (!optionalText(reason).ok) {
       return NextResponse.json({ success: false, error: 'De reden moet tekst zijn' }, { status: 400 });
     }
+    if (body.keuze !== undefined && body.keuze !== null && !isOvernameKeuze(body.keuze)) {
+      return NextResponse.json({ success: false, error: 'Kies wat de wijziging voor het saldo betekent' }, { status: 400 });
+    }
+    // Only a definitief roster has agreements (lib/overname.ts); the agreement is then the reason itself.
+    const definitief = isDefinitiefRooster(periodId);
+    const keuze: OvernameKeuze | null = definitief ? ((body.keuze as OvernameKeuze | undefined) ?? null) : null;
+    const reden: string | null = (reason as string | undefined)?.trim() || (isAfspraak(keuze) ? KEUZE_LABEL[keuze] : null);
 
     const period = db
       .prepare('SELECT * FROM dienstrooster_schedule_period WHERE id = ?')
@@ -120,7 +131,7 @@ export async function POST(
 
     // Same rule as plain delete: a published roster is what staff already
     // see, so an unexplained change to it isn't acceptable.
-    if (period.status === 'GEPUBLICEERD' && !reason) {
+    if (period.status === 'GEPUBLICEERD' && !reden) {
       return NextResponse.json(
         { success: false, error: 'Een reden is verplicht bij het wijzigen van een gepubliceerd rooster' },
         { status: 400 }
@@ -211,6 +222,7 @@ export async function POST(
 
     // Open swap requests about a dienst that changed hands can never be approved: withdrawn, both sides told.
     const swapMeldingen: Array<{ send: () => void }> = [];
+    let gevolg: WisselGevolg | null = null;
     const run = db.transaction(() => {
       db.prepare(
         `INSERT INTO dienstrooster_assignment_edit
@@ -223,7 +235,7 @@ export async function POST(
         assignment.person_id,
         assignment.slot_id,
         'HANDMATIG_VERWIJDEREN',
-        reason || null,
+        reden,
         actorId,
         now,
         1
@@ -248,7 +260,7 @@ export async function POST(
         newPersonId,
         assignment.slot_id,
         'HANDMATIG_TOEWIJZEN',
-        reason || null,
+        reden,
         actorId,
         now,
         1
@@ -270,9 +282,13 @@ export async function POST(
           person_id: newPersonId,
           slot_id: assignment.slot_id,
           override: warning ? { code: warning.code } : null,
+          keuze,
         }),
         now
       );
+
+      // What it means for the saldo of the two (docs/overname-plan.md).
+      gevolg = verwerkWissel({ periodId, slotId: assignment.slot_id, vanId: assignment.person_id, naarId: newPersonId, keuze, actorId, now });
 
       // Undoing this means swapping newAssignmentId back to the person who
       // had it before - the staleness check in undo-last/route.ts refuses
@@ -290,6 +306,7 @@ export async function POST(
           // The new row is MANUAL; undo gives the old one's source back, or
           // a solver's dienst stayed fixed through the next generation.
           previous_bron: assignment.bron,
+          overname_id: gevolg.id,
         },
         label: `${oldPerson?.codenaam ?? 'iemand'} → ${newPerson.codenaam} gewisseld op ${assignmentSlotLabel(slot.datum, slot.teller)}`,
         actorId,
@@ -301,6 +318,10 @@ export async function POST(
 
     run();
     swapMeldingen.forEach((m) => m.send());
+    const uitkomst = gevolg as WisselGevolg | null;
+    if (definitief) {
+      meldWijziging({ periodId, slotId: assignment.slot_id, vanId: assignment.person_id, naarId: newPersonId, keuze: uitkomst?.soort === 'TERUG' ? null : keuze });
+    }
 
     // Prepared for when there's a way to reach the participant outside the
     // app - see lib/notifications.ts. A no-op today (NOTIFICATIONS_ENABLED
@@ -324,7 +345,9 @@ export async function POST(
         message: 'Toewijzing gewisseld',
         warning,
         // 2.7.0: whether the swap puts either of the two outside their own range (warned, never refused).
-        bereik_waarschuwing: bereikNaWissel(periodId, slot.teller as Teller, newPersonId as string, assignment.person_id),
+        // An agreement settles that (2.30.0): then it says what was agreed instead.
+        bereik_waarschuwing: isAfspraak(uitkomst?.soort) ? null : bereikNaWissel(periodId, slot.teller as Teller, newPersonId as string, assignment.person_id),
+        afspraak: uitkomst?.tekst ?? null,
       },
     });
   } catch (error) {

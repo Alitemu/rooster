@@ -142,6 +142,7 @@ async function generatedBalances(periodId: string): Promise<Record<string, Recor
 describe('carry-over follows corrections made after the next period opened', () => {
   // Audit 8: the next period kept the carry-over worked out when it
   // opened, A and B both still at zero. Generating recomputes it now.
+  // In a definitief roster the change itself does so (2.30.0, lib/overname.test.ts), so here a voorlopig one.
   it('a shift moved from A to B in the running roster reaches the next period', async () => {
     const current = period('2031-01-06', 'GEPUBLICEERD');
     // Everyone exactly at their band of two: nothing carries.
@@ -151,6 +152,7 @@ describe('carry-over follows corrections made after the next period opened', () 
     )[0];
     const next = period('2031-01-20', 'GESLOTEN');
     expect(applyCarryOverForPeriod(next.id, ids.planner)).toBe(0);
+    db.prepare('UPDATE dienstrooster_schedule_period SET definitief_op = NULL WHERE id = ?').run(current.id);
 
     // A falls ill; the planner gives one of A's shifts to B.
     const moved = await reassign(

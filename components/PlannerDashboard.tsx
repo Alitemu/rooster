@@ -30,6 +30,7 @@ import { RosterPublicationDialog, mailControleZin } from './RosterPublicationDia
 import { RebalanceSuggestions } from './RebalanceSuggestions';
 import { FillGapsSummary } from './FillGapsSummary';
 import { SwapRequestsOverview } from './SwapRequestsOverview';
+import { OvernameLijst } from './OvernameLijst';
 import { hasUnappliedFillGapsDraft } from './FillGapsPanel';
 import { periodeStatusTekst } from '@/lib/statusLabels';
 import { FellowBadge } from './FellowBadge';
@@ -108,6 +109,8 @@ interface DashboardData {
   total_staff: number;
   staff_with_parttime: number;
   assignment_count: number;
+  /** Agreements about diensten taken over that count (2.30.0). */
+  overnames: number;
 }
 
 /** What every Section reads: the sections with their titles and summaries, and the one on screen. */
@@ -263,7 +266,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
   // happened to remount them.
   const [assignmentsRefreshKey, setAssignmentsRefreshKey] = useState(0);
   const [rijenVernieuwen, setRijenVernieuwen] = useState(0);
-  const [assignmentsView, setAssignmentsView] = useState<'list' | 'calendar' | 'dienstdoende' | 'ruilverzoeken'>('list');
+  const [assignmentsView, setAssignmentsView] = useState<'list' | 'calendar' | 'dienstdoende' | 'ruilverzoeken' | 'overgenomen'>('list');
   // The single most recent reversible assign/reassign/remove for this
   // period, read from the server (lib/pendingUndo.ts). Only for the acute
   // moment (0.106.0, the planner's wish): what was already there when this
@@ -1573,6 +1576,19 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
             >
               🔁 Ruilverzoeken
             </button>
+            {/* 2.30.0: only once a roster is or was definitief, the only one that has agreements (lib/overname.ts). */}
+            {(dashboard.definitief_op || dashboard.overnames > 0) && (
+              <button
+                onClick={() => setAssignmentsView('overgenomen')}
+                className={`px-3 py-1 text-sm font-medium transition-colors border-l border-neutral-300 ${
+                  assignmentsView === 'overgenomen'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-white text-neutral-700 hover:bg-neutral-100'
+                }`}
+              >
+                🤝 Overgenomen
+              </button>
+            )}
           </div>
           </div>
 
@@ -1614,6 +1630,8 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
             />
           ) : assignmentsView === 'dienstdoende' ? (
             <StaffingOverview key={`${assignmentsRefreshKey}-${rijenVernieuwen}`} periodId={periodId} />
+          ) : assignmentsView === 'overgenomen' ? (
+            <OvernameLijst key={`${assignmentsRefreshKey}-${rijenVernieuwen}`} periodId={periodId} onGewijzigd={() => loadData(false)} />
           ) : (
             <SwapRequestsOverview key={`${assignmentsRefreshKey}-${rijenVernieuwen}`} periodId={periodId} />
           )}

@@ -22,6 +22,14 @@ export function voorafGevolgen(o: VoorafOverzicht): string[] {
   return uit;
 }
 
+/** The agreements about diensten taken over go with the roster they are about (docs/overname-plan.md). */
+export function overnamesVervallen(aantal: number): string | null {
+  if (aantal === 0) return null;
+  return aantal === 1
+    ? 'De afspraak over 1 overgenomen dienst vervalt.'
+    : `De afspraken over ${aantal} overgenomen diensten vervallen.`;
+}
+
 /** True when going back to the afspraken changes anything the planner did by hand. */
 export function voorafVerandertIets(o: VoorafOverzicht): boolean {
   return o.vastgelegd && (o.handWeg > 0 || o.terug.length > 0);

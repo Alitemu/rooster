@@ -1,7 +1,7 @@
 # Een dienst overnemen zonder ruil (plan)
 
-**Status:** ontwerp van december 2026, nog niets gebouwd. Voor de achterwacht.
-Nagekeken tegen de code van 2.26.0.
+**Status:** gebouwd in 2.30.0, voor de achterwacht. Dit blijft de uitleg van de
+regels. Hoe het in de code zit, staat in docs/development/roster-rules.md.
 
 ## De wens
 
@@ -10,24 +10,21 @@ te geven, dan kiest de planner meteen wat dat voor het saldo van beiden
 betekent. De app verrekent dat vanzelf in de eerstvolgende periode die nog geen
 rooster heeft. Die periode hoeft nog niet te bestaan.
 
-## Hoe het nu gaat
+## Hoe het tot 2.30.0 ging
 
-De planner kan de dienst al op een ander zetten. Het gevolg voor het saldo is
+De planner kon de dienst al op een ander zetten. Het gevolg voor het saldo was
 dan toeval, omdat de overloop alleen telt wat buiten iemands bereik valt. Staf01
 neemt een avonddienst over van staf12, het bereik is 5 of 6 (nagerekend met
 lib/carryOver.ts):
 
-| Voor de overname | Na de overname | Overloop nu | Met een correctie met de hand erbij |
+| Voor de overname | Na de overname | Overloop | Met een correctie met de hand erbij |
 |---|---|---|---|
 | staf01 had 5, staf12 had 6 | 6 en 5 | niets | goed: 1 minder en 1 extra |
 | staf01 had 6, staf12 had 5 | 7 en 4 | 1 minder en 1 extra | dubbel: 2 minder en 2 extra |
 
 Een correctie met de hand kan pas als de volgende periode bestaat. De schermen
-raden hem aan voor een dienst die iemand op het laatste moment overnam. In het
-tweede geval telt hij dan dubbel.
-
-**Tot dit gebouwd is:** open eerst de volgende periode, kijk bij *Import en
-correcties* wat er al is doorgeschoven en vul alleen aan wat ontbreekt.
+raadden hem aan voor een dienst die iemand op het laatste moment overnam. In het
+tweede geval telde hij dan dubbel.
 
 ## Wat de planner kiest
 

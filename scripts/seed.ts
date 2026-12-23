@@ -277,7 +277,8 @@ async function createTables() {
       reden TEXT NOT NULL,
       categorie TEXT NOT NULL CHECK(categorie IN ('CARRY_OVER', 'CORRECTIE', 'BEGINSALDO')),
       aangemaakt_door TEXT NOT NULL REFERENCES dienstrooster_person(id),
-      aangemaakt_op TEXT NOT NULL
+      aangemaakt_op TEXT NOT NULL,
+      overname_id TEXT
     );
 
     CREATE INDEX IF NOT EXISTS ledger_person_period_idx
@@ -404,6 +405,24 @@ async function createTables() {
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS roosterbureau_stand_uniq ON dienstrooster_roosterbureau_stand(period_id, slot_id);
+
+    CREATE TABLE IF NOT EXISTS dienstrooster_overname (
+      id TEXT PRIMARY KEY NOT NULL,
+      period_id TEXT NOT NULL REFERENCES dienstrooster_schedule_period(id),
+      slot_id TEXT NOT NULL REFERENCES dienstrooster_shift_slot(id),
+      volgnummer INTEGER NOT NULL,
+      van_person_id TEXT NOT NULL REFERENCES dienstrooster_person(id),
+      naar_person_id TEXT REFERENCES dienstrooster_person(id),
+      soort TEXT NOT NULL,
+      delta_van INTEGER NOT NULL DEFAULT 0,
+      delta_naar INTEGER NOT NULL DEFAULT 0,
+      verrekend_in_periode_id TEXT REFERENCES dienstrooster_schedule_period(id),
+      aangemaakt_door TEXT NOT NULL REFERENCES dienstrooster_person(id),
+      aangemaakt_op TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS overname_uniq ON dienstrooster_overname(slot_id, volgnummer);
+    CREATE INDEX IF NOT EXISTS overname_period_idx ON dienstrooster_overname(period_id);
 
     CREATE TABLE IF NOT EXISTS dienstrooster_vooraf (
       period_id TEXT NOT NULL REFERENCES dienstrooster_schedule_period(id),
@@ -725,6 +744,7 @@ const SEEDED_TABLES = [
   'dienstrooster_mail_queue',
   'dienstrooster_aios_mail_queue',
   'dienstrooster_roosterbureau_stand',
+  'dienstrooster_overname',
   'dienstrooster_vooraf',
   // References a person (gewijzigd_door), so a reset clears it as well.
   'dienstrooster_app_setting',
@@ -783,6 +803,9 @@ const LATER_COLUMNS: Record<string, Record<string, string>> = {
   },
   dienstrooster_aios_generatie: {
     opgeknipt_json: 'TEXT',
+  },
+  dienstrooster_ledger_entry: {
+    overname_id: 'TEXT',
   },
   dienstrooster_period_factor: {
     dekking: 'REAL',

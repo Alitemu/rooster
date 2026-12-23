@@ -31,6 +31,7 @@ import { periodStatusLabel } from '@/lib/statusLabels';
 import { herstelNaarVooraf } from '@/lib/voorafAfspraken';
 import { clearPendingUndo } from '@/lib/pendingUndo';
 import { wisBevrorenFactoren } from '@/lib/deelnamefactor';
+import { rekenAfNaRoosterWeg } from '@/lib/overnameBoeking';
 import { localIsoDate } from '@/lib/localDate';
 import { haalVerlofIn } from '@/lib/verlofNaSluiten';
 import type { ApiErrorResponse, ApiSuccessResponse } from '@/types';
@@ -98,6 +99,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       db.prepare(
         `UPDATE dienstrooster_schedule_period SET status = 'OPEN', row_version = row_version + 1 WHERE id = ?`
       ).run(id);
+      if (period.status === 'GEGENEREERD') rekenAfNaRoosterWeg(id);
       // Leave and part-time days only follow changes while OPEN, so catch up now that it is.
       haalVerlofIn(id);
       db.prepare(

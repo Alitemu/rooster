@@ -31,7 +31,9 @@ export type VerzendlijstSoort =
   | 'ROOSTER_DEFINITIEF'
   | 'RUIL_DOORGEVEN'
   // 2.10.0: the definitieve roster to the codenaam Roosterbureau, as text with a line per dienst since 2.11.0.
-  | 'ROOSTER_ROOSTERBUREAU';
+  | 'ROOSTER_ROOSTERBUREAU'
+  // 2.30.0: to the AIOS of a change by hand in a definitief roster (lib/aiosWijzigingMelding.ts).
+  | 'ROOSTER_WIJZIGING';
 
 export interface VerzendlijstBericht {
   soort: VerzendlijstSoort;

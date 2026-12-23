@@ -101,6 +101,8 @@ export const PERSON_IN_PERIOD: Array<{ from: string; person: string; period: str
   { from: 'dienstrooster_assignment_edit', person: 'oorspronkelijke_person_id', period: 'periode_id' },
   { from: 'dienstrooster_notification_log', person: 'person_id', period: 'period_id' },
   { from: 'dienstrooster_vooraf', person: 'person_id', period: 'period_id' },
+  { from: 'dienstrooster_overname', person: 'van_person_id', period: 'period_id' },
+  { from: 'dienstrooster_overname', person: 'naar_person_id', period: 'period_id' },
 ];
 
 const DIENSTEN_VAN_SQL = [

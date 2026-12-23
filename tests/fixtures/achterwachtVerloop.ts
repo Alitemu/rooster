@@ -18,6 +18,9 @@ import { PATCH as ruleset } from '@/app/api/periods/[id]/ruleset/route';
 import { POST as genereren } from '@/app/api/planner/period/[id]/generate-roster/route';
 import { POST as handmatig } from '@/app/api/planner/period/[id]/assignments/manual-assign/route';
 import { POST as wisselen } from '@/app/api/planner/period/[id]/assignments/[assignment-id]/reassign/route';
+import { DELETE as weghalen } from '@/app/api/planner/period/[id]/assignments/[assignment-id]/delete/route';
+import { POST as ongedaan } from '@/app/api/planner/period/[id]/assignments/undo-last/route';
+import { POST as roosterWeg } from '@/app/api/periods/[id]/reset-roster/route';
 import { PATCH as bevestigen } from '@/app/api/periods/[id]/prior-assignments/confirm/route';
 import { POST as publiceren } from '@/app/api/planner/period/[id]/publish/route';
 import { POST as intrekken } from '@/app/api/planner/period/[id]/unpublish/route';
@@ -146,12 +149,24 @@ export async function startVerloop() {
       for (let i = 0; i < 500 && getRosterGenerationJob(job, id)?.status === 'RUNNING'; i++) await new Promise((r) => setTimeout(r, 10));
       return { status: res.status, einde: getRosterGenerationJob(job, id)?.status as string, fout: null };
     },
-    handmatig: (id: string, slot_id: string, person_id: string) =>
-      handmatig(vraag(`planner/period/${id}/assignments/manual-assign`, 'POST', { person_id, slot_id, reason: 'Verloop' }), ctx(id)),
-    wijzig: (id: string, dienst: Dienst, person_id: string) =>
-      wisselen(vraag(`planner/period/${id}/assignments/${dienst.id}/reassign`, 'POST', { person_id, was_person_id: dienst.person_id, reason: 'Verloop' }), {
+    /** `keuze`: what it means for the saldo, in a definitief roster (lib/overnameKeuze.ts). */
+    handmatig: (id: string, slot_id: string, person_id: string, keuze?: string) =>
+      handmatig(vraag(`planner/period/${id}/assignments/manual-assign`, 'POST', { person_id, slot_id, reason: 'Verloop', keuze }), ctx(id)),
+    wijzig: (id: string, dienst: Pick<Dienst, 'id' | 'person_id'>, person_id: string, keuze?: string, reason: string | null = 'Verloop') =>
+      wisselen(vraag(`planner/period/${id}/assignments/${dienst.id}/reassign`, 'POST', { person_id, was_person_id: dienst.person_id, reason, keuze }), {
         params: Promise.resolve({ id, 'assignment-id': dienst.id }),
       }),
+    leeg: (id: string, dienst: Pick<Dienst, 'id' | 'person_id'>) =>
+      weghalen(vraag(`planner/period/${id}/assignments/${dienst.id}/delete`, 'DELETE', { was_person_id: dienst.person_id, reason: 'Verloop' }), {
+        params: Promise.resolve({ id, 'assignment-id': dienst.id }),
+      }),
+    ongedaan: (id: string) => ongedaan(vraag(`planner/period/${id}/assignments/undo-last`, 'POST', { reason: 'Verloop' }), ctx(id)),
+    roosterWeg: (id: string) => roosterWeg(vraag(`periods/${id}/reset-roster`, 'POST', {}), ctx(id)),
+    /** Published and made definitief, without the mail that goes with it. */
+    async definitief(id: string) {
+      await lukt(verloop.publiceer(id));
+      db.prepare('UPDATE dienstrooster_schedule_period SET definitief_op = ? WHERE id = ?').run(new Date().toISOString(), id);
+    },
     publiceer: (id: string) =>
       publiceren(vraag(`planner/period/${id}/publish`, 'POST', { confirmOverrides: true, definitief_deadline: localIsoDate() }), ctx(id)),
     trekIn: (id: string) => intrekken(vraag(`planner/period/${id}/unpublish`, 'POST', {}), ctx(id)),

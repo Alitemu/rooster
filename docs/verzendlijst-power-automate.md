@@ -441,8 +441,11 @@ de stroom is voor beide diensten hetzelfde.
         `RUIL_INGETROKKEN`, `RUIL_HERINNERING`,
         `RUIL_HERINNERING_BEVESTIGING`, `LINK_AANVRAAG`, `ROOSTER_VOORLOPIG`,
         `ROOSTER_DEFINITIEF`, `RUIL_DOORGEVEN`, `DEADLINE_DEFINITIEF` (aan
-        `Planner`, vanaf 2.9.0), `ROOSTER_INGETROKKEN` (vanaf 2.9.0) of
+        `Planner`, vanaf 2.9.0), `ROOSTER_INGETROKKEN` (vanaf 2.9.0) en
         `ROOSTER_ROOSTERBUREAU` (aan `Roosterbureau`, vanaf 2.10.0).
+        Vanaf 2.30.0 ook `ROOSTER_WIJZIGING`: de planner heeft een dienst in
+        een definitief rooster met de hand gewijzigd. Dat is een gewone mail
+        aan één persoon. Je hoeft er niets voor aan te passen in de stroom.
       - `cc` (bij `RUIL_DOORGEVEN`, anders afwezig): de codenamen die in
         de CC horen, de twee die geruild hebben en `Planner`. Zoek ze op
         zoals `codenaam`, in dezelfde lijst. Kent je stroom dit veld niet,

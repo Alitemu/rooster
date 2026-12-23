@@ -80,7 +80,7 @@ export function mailConfigStatus(): {
 } {
   // Counted here rather than imported from lib/meldingMail.ts, which
   // imports this module.
-  const wachtrij = (db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_mail_queue').get() as { n: number }).n;
+  const wachtrij = (db.prepare(`SELECT COUNT(*) AS n FROM dienstrooster_mail_queue WHERE COALESCE(json_extract(melding_json, '$.wachtTot'), '') <= ?`).get(new Date().toISOString()) as { n: number }).n;
   const stored = getStoredMailSettings();
   return {
     ingesteld: Boolean(stored?.wachtwoord) && !mailSwitchedOff(),

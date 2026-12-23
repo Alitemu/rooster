@@ -14,6 +14,7 @@ import { persistSlotsForPeriod } from '@/lib/slotPersistence';
 import { syncAvailabilityForPeriod } from '@/lib/parttimeSync';
 import { syncAvailabilityForPeriod as syncAbsenceAvailabilityForPeriod } from '@/lib/absenceSync';
 import { applyCarryOverForPeriod } from '@/lib/carryOver';
+import { boekAfspraken } from '@/lib/overnameBoeking';
 import { roundToMonday, roundToSunday, dateToISO, parseISO } from '@/lib/holidays';
 import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-context';
 import { periodDienstDenial } from '@/lib/dienstAccess';
@@ -297,6 +298,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       // entries have to be booked against a period that exists, and when a
       // period is published its successor usually hasn't been created yet.
       const carryOverEntries = applyCarryOverForPeriod(id, auth!.userId);
+      // And what was agreed about diensten taken over in an earlier period (docs/overname-plan.md).
+      boekAfspraken(period.pool_id);
       return { slotResult, carryOverEntries };
     })();
 

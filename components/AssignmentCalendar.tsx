@@ -23,6 +23,7 @@ import { buildMonthGroups } from '@/lib/calendarMonths';
 import { withBasePath } from '@/lib/basePath';
 import { meldRoosterGewijzigd } from '@/lib/roosterGewijzigd';
 import { foutTekst } from '@/lib/foutTekst';
+import { NOG_GEEN_ANTWOORD, OvernameVraag, REDEN_UITLEG, type OvernameAntwoord } from '@/components/OvernameVraag';
 
 interface SlotAssignment {
   id: string;
@@ -158,6 +159,9 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
   const [pendingReason, setPendingReason] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [antwoord, setAntwoord] = useState<OvernameAntwoord>(NOG_GEEN_ANTWOORD);
+  // What was agreed about a dienst taken over, or that an agreement lapsed (2.30.0).
+  const [melding, setMelding] = useState<string | null>(null);
 
   const isPublished = periodStatus === 'GEPUBLICEERD';
 
@@ -222,6 +226,7 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
       setPendingAction(null);
       setPendingReason('');
       setActionError(null);
+      setMelding(null);
       setContextMenu({
         slotId: slot.slot_id,
         datum: slot.datum,
@@ -285,13 +290,14 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
               person_id: action.personId,
               was_person_id: contextMenu.currentAssignment!.person_id,
               reason: reason.trim() || null,
+              keuze: antwoord.keuze,
             }),
           });
         } else {
           res = await fetch(withBasePath(`/api/planner/period/${periodId}/assignments/manual-assign`), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ person_id: action.personId, slot_id: contextMenu.slotId, reason: reason.trim() || null }),
+            body: JSON.stringify({ person_id: action.personId, slot_id: contextMenu.slotId, reason: reason.trim() || null, keuze: antwoord.keuze }),
           });
         }
 
@@ -300,6 +306,7 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
           throw new Error((typeof data?.error === 'string' ? data.error : data?.error?.message) || 'Bijwerken van toewijzing mislukt');
         }
 
+        setMelding(data.data?.afspraak ?? null);
         setContextMenu(null);
         setPendingAction(null);
         setPendingReason('');
@@ -312,13 +319,14 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
         setActionBusy(false);
       }
     },
-    [contextMenu, periodId, loadSlots, onChanged]
+    [contextMenu, periodId, loadSlots, onChanged, antwoord]
   );
 
   const handlePick = useCallback(
     (personId: string, codenaam: string) => {
       const type: 'assign' | 'reassign' = contextMenu?.currentAssignment ? 'reassign' : 'assign';
       if (isPublished) {
+        setAntwoord(NOG_GEEN_ANTWOORD);
         setPendingAction({ type, personId, codenaam });
         return;
       }
@@ -374,6 +382,12 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
         Klik op een dienst om deze handmatig toe te wijzen, te wijzigen of niemand toe te wijzen. Op een
         telefoon tik je erop.
       </p>
+
+      {melding && (
+        <p role="status" className="card p-3 bg-emerald-50 border border-emerald-300 text-sm text-emerald-900" data-testid="overname-melding">
+          {melding}
+        </p>
+      )}
 
       {/* Calendar, one card per calendar month */}
       {monthGroups.map((group) => (
@@ -467,9 +481,11 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
 
       {/* Right-click menu */}
       {contextMenu && (() => {
-        const menuWidth = 240;
-        const left = Math.min(contextMenu.x, window.innerWidth - menuWidth - 8);
-        const top = Math.min(contextMenu.y, window.innerHeight - 320);
+        // Wider and higher when it asks something: the choices are sentences (2.30.0).
+        const vraagt = pendingAction !== null && pendingAction.type !== 'remove';
+        const menuWidth = vraagt ? 320 : 240;
+        const left = Math.max(8, Math.min(contextMenu.x, window.innerWidth - menuWidth - 8));
+        const top = Math.max(8, Math.min(contextMenu.y, window.innerHeight - (vraagt ? 480 : 320)));
 
         return (
           <div
@@ -477,8 +493,9 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
             role="menu"
             onClick={(e) => e.stopPropagation()}
             onContextMenu={(e) => e.stopPropagation()}
-            className="fixed z-50 w-60 max-h-80 overflow-y-auto rounded-lg border border-neutral-200 bg-white shadow-lg py-1"
-            style={{ left, top }}
+            className={`fixed z-50 ${vraagt ? 'w-80 max-h-[min(30rem,calc(100vh-1rem))]' : 'w-60 max-h-80'} overflow-y-auto rounded-lg border border-neutral-200 bg-white shadow-lg py-1`}
+            // The list around it spaces its children (space-y): on this one that is 16px past the bottom of a phone.
+            style={{ left, top, margin: 0 }}
           >
             <div className="px-3 py-1.5 border-b border-neutral-100">
               <div className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wide">
@@ -506,17 +523,28 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
                     ? 'Weet je zeker dat je deze toewijzing wilt verwijderen?'
                     : `Wijs toe aan ${pendingAction.codenaam}?`}
                 </p>
+                {pendingAction.type !== 'remove' && (
+                  <OvernameVraag
+                    key={`${contextMenu.slotId}|${pendingAction.personId}`}
+                    periodId={periodId}
+                    slotId={contextMenu.slotId}
+                    naarId={pendingAction.personId}
+                    onAntwoord={setAntwoord}
+                  />
+                )}
                 <input
                   type="text"
+                  aria-label="Reden voor de wijziging"
                   value={pendingReason}
                   onChange={(e) => setPendingReason(e.target.value)}
-                  placeholder="Reden (verplicht bij gepubliceerd rooster)"
+                  placeholder={vraagt && antwoord.klaar && !antwoord.redenNodig ? 'Reden (optioneel)' : 'Reden (verplicht bij gepubliceerd rooster)'}
                   className="w-full px-2 py-1 border rounded text-xs"
                   autoFocus
                 />
+                <p className="text-[11px] text-neutral-600">{REDEN_UITLEG}</p>
                 <div className="flex gap-2">
                   <button
-                    disabled={actionBusy || !pendingReason.trim()}
+                    disabled={actionBusy || (vraagt && !antwoord.klaar) || ((!vraagt || antwoord.redenNodig) && !pendingReason.trim())}
                     onClick={() =>
                       runAction(
                         pendingAction.type === 'remove'

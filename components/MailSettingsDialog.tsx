@@ -57,6 +57,7 @@ const SOORT_TEKST: Record<string, string> = {
   RUIL_HERINNERING: 'herinnering voor een ruilverzoek',
   RUIL_HERINNERING_BEVESTIGING: 'bericht dat er een herinnering is gestuurd',
   RUIL_DOORGEVEN: 'melding van een ruil',
+  ROOSTER_WIJZIGING: 'bericht over een gewijzigde dienst',
 };
 
 /** What waits for one dienst: how many, and which: kind, for whom, since when. Never an address or a text. */

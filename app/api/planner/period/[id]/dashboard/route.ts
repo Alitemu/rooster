@@ -12,6 +12,7 @@ import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { resolveRulesetConfig } from '@/lib/rosterBands';
 import { dienstenGeweest, INTREKKEN_DICHT } from '@/lib/roosterLoopt';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
+import { tellendeAfspraken } from '@/lib/overname';
 
 interface SubmissionStats {
   not_started: number;
@@ -53,6 +54,8 @@ interface DashboardData {
   // label before the period reaches GEGENEREERD (once it has, status
   // alone already answers that question).
   assignment_count: number;
+  /** Agreements about diensten taken over that count now (lib/overname.ts). */
+  overnames: number;
 }
 
 export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
@@ -199,6 +202,7 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
         total_staff: totalStaff?.count || 0,
         staff_with_parttime: parttimeCount?.count || 0,
         assignment_count: assignmentCount?.count || 0,
+        overnames: tellendeAfspraken(periodId).length,
       },
     };
 

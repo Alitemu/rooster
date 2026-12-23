@@ -67,8 +67,9 @@ test.describe('Keuzemenu’s sluiten na een keuze', () => {
       await page.waitForFunction(() => document.querySelectorAll('table select option').length > 1);
       await select.selectOption((await select.locator('option').nth(1).getAttribute('value'))!);
 
-      // Published: the pick waits for a reason, so the editor is still there.
+      // Definitief: the pick waits for what it means for the saldo and a reason, so the editor is still there.
       await expect(select).toBeVisible();
+      await page.getByRole('radio', { name: /Gewone wijziging/ }).check();
       await page.getByPlaceholder('Reden (verplicht)').fill('Afgestemd met beiden');
       await page.locator('table').getByRole('button', { name: 'Bevestigen' }).click();
       await expect(page.locator('table select')).toHaveCount(0, { timeout: 5000 });
@@ -86,6 +87,7 @@ test.describe('Keuzemenu’s sluiten na een keuze', () => {
       // First candidate person (not "Niemand toewijzen").
       await page.waitForFunction(() => document.querySelectorAll('[role="menu"] button[role="menuitem"]').length > 1);
       await menu.getByRole('menuitem').filter({ hasNotText: 'Niemand toewijzen' }).first().click();
+      await menu.getByRole('radio', { name: /Gewone wijziging/ }).check();
       await menu.getByPlaceholder(/Reden/).fill('Afgestemd met beiden');
       await menu.getByRole('button', { name: 'Bevestigen' }).click();
       await expect(page.getByRole('menu')).toHaveCount(0, { timeout: 5000 });

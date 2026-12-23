@@ -32,6 +32,10 @@ import { periodStatusLabel } from '@/lib/statusLabels';
 import { telwoord } from '@/lib/telwoord';
 import { bereikNaWissel } from '@/lib/wisselBereik';
 import type { Teller } from '@/lib/rosterBands';
+import { isAfspraak, isOvernameKeuze, KEUZE_LABEL, type OvernameKeuze } from '@/lib/overnameKeuze';
+import { isDefinitiefRooster, hadDienstLaatst } from '@/lib/overname';
+import { verwerkWissel, type WisselGevolg } from '@/lib/overnameBoeking';
+import { meldAfspraak, meldWijziging } from '@/lib/wijzigingMelding';
 
 const OVERRIDE_REDEN_FALLBACK: Record<string, string> = {
   BLOCKED_OVERRIDE: 'een geblokkeerde dag is toch ingepland',
@@ -74,6 +78,13 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     if (!optionalText(reason).ok) {
       return NextResponse.json({ success: false, error: 'De reden moet tekst zijn' }, { status: 400 });
     }
+    if (body.keuze !== undefined && body.keuze !== null && !isOvernameKeuze(body.keuze)) {
+      return NextResponse.json({ success: false, error: 'Kies wat de wijziging voor het saldo betekent' }, { status: 400 });
+    }
+    // Only a definitief roster has agreements (lib/overname.ts); the agreement is then the reason itself.
+    const definitief = isDefinitiefRooster(periodId);
+    const keuze: OvernameKeuze | null = definitief ? ((body.keuze as OvernameKeuze | undefined) ?? null) : null;
+    const reden: string | null = (reason as string | undefined)?.trim() || (isAfspraak(keuze) ? KEUZE_LABEL[keuze] : null);
 
     // Verify period exists and is editable
     const period = db
@@ -102,7 +113,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
 
     // Same rule as reassign and delete: a published roster is what staff
     // already see, so an unexplained change to it isn't acceptable.
-    if (period.status === 'GEPUBLICEERD' && !reason) {
+    if (period.status === 'GEPUBLICEERD' && !reden) {
       return NextResponse.json(
         { success: false, error: 'Een reden is verplicht bij het wijzigen van een gepubliceerd rooster' },
         { status: 400 }
@@ -219,6 +230,9 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     // transaction - a crash between the two used to be able to leave an
     // assignment with no audit trail for it.
     const assignmentId = uuid();
+    // Whoever had it before it became empty (lib/overname.ts): with them the agreement is made.
+    const had = hadDienstLaatst(periodId, slot_id);
+    let gevolg: WisselGevolg | null = null;
     db.transaction(() => {
       db.prepare(
         `INSERT INTO dienstrooster_assignment
@@ -243,11 +257,13 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         JSON.stringify({
           person_id,
           slot_id,
-          reason: reason || null,
+          reason: reden,
           override: warning ? { code: warning.code } : null,
+          keuze,
         }),
         now
       );
+      gevolg = verwerkWissel({ periodId, slotId: slot_id, vanId: had, naarId: person_id, keuze, actorId, now });
 
       // Undoing this means removing exactly this new assignment - nothing
       // existed on this slot before it (the existing-assignment check above
@@ -256,13 +272,19 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         scope: 'PERIOD_ASSIGNMENT',
         scopeId: periodId,
         actionType: 'ASSIGN',
-        payload: { assignment_id: assignmentId, slot_id, person_id },
+        payload: { assignment_id: assignmentId, slot_id, person_id, overname_id: gevolg.id },
         label: `${person.codenaam} toegewezen aan ${assignmentSlotLabel(slot.datum, slot.teller)}`,
         actorId,
         // Which heading its "ongedaan maken" belongs under (lib/pendingUndo.ts).
         onderdeel: parseOnderdeel(body.onderdeel),
       });
     })();
+    const uitkomst = gevolg as WisselGevolg | null;
+    if (definitief) {
+      const afspraak = isAfspraak(uitkomst?.soort) ? uitkomst.soort : null;
+      meldWijziging({ periodId, slotId: slot_id, vanId: null, naarId: person_id, keuze: afspraak });
+      if (afspraak && had) meldAfspraak({ periodId, slotId: slot_id, vanId: had, naarId: null, keuze: afspraak });
+    }
 
     // Prepared for when there's a way to reach the participant outside the
     // app - see lib/notifications.ts. A no-op today (NOTIFICATIONS_ENABLED
@@ -293,7 +315,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         message: 'Toewijzing succesvol aangemaakt',
         warning,
         // 2.7.0: whether the one who got it now has more than their own range (warned, never refused).
-        bereik_waarschuwing: bereikNaWissel(periodId, slot.teller as Teller, person_id as string, null),
+        bereik_waarschuwing: isAfspraak(uitkomst?.soort) ? null : bereikNaWissel(periodId, slot.teller as Teller, person_id as string, null),
+        afspraak: uitkomst?.tekst ?? null,
       },
     });
   } catch (error) {

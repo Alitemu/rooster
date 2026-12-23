@@ -49,6 +49,7 @@
  */
 
 import { bereikKort } from '@/lib/streefbereikPerPersoon';
+import { overnameVerschil } from '@/lib/overname';
 import { db } from '@/db/client';
 import {
   TELLERS,
@@ -228,6 +229,8 @@ export function runPublicationCheck(period: PeriodRow): PublicationCheckResult {
 
   const counts = new Map<string, number>();
   for (const row of perPerson) counts.set(`${row.person_id}|${row.teller}`, row.count);
+  // Agreed when it was taken over, in a roster that was definitief before (lib/overname.ts).
+  for (const [key, v] of overnameVerschil(periodId)) counts.set(key, (counts.get(key) ?? 0) + v.telling);
 
   // Everyone in the pool, not just people who already have an assignment -
   // somebody scheduled zero times is exactly what a band's lower bound is for.

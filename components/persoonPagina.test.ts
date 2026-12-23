@@ -46,10 +46,10 @@ describe('through to one person and back', () => {
     const g = lees('components/AssignmentGrid.tsx');
     expect(g).toContain('const waarschuwingen = [data.data?.warning?.message, data.data?.bereik_waarschuwing].filter(Boolean);');
     expect(lees('app/api/planner/period/[id]/assignments/[assignment-id]/reassign/route.ts')).toContain(
-      'bereik_waarschuwing: bereikNaWissel(periodId, slot.teller as Teller, newPersonId as string, assignment.person_id),'
+      'bereik_waarschuwing: isAfspraak(uitkomst?.soort) ? null : bereikNaWissel(periodId, slot.teller as Teller, newPersonId as string, assignment.person_id),'
     );
     expect(lees('app/api/planner/period/[id]/assignments/manual-assign/route.ts')).toContain(
-      'bereik_waarschuwing: bereikNaWissel(periodId, slot.teller as Teller, person_id as string, null),'
+      'bereik_waarschuwing: isAfspraak(uitkomst?.soort) ? null : bereikNaWissel(periodId, slot.teller as Teller, person_id as string, null),'
     );
   });
 });

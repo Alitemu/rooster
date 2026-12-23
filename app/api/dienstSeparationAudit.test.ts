@@ -178,6 +178,7 @@ describe('a person is of the dienst they have anything in', () => {
       'dienstrooster_prior_assignment.aangemaakt_door': 'the planner who wrote it, a staff account',
       'dienstrooster_assignment_edit.bewerkt_door_person_id': 'the planner who made the edit, a staff account',
       'dienstrooster_swap_request.afgehandeld_door_person_id': 'the planner who handled it, a staff account',
+      'dienstrooster_overname.aangemaakt_door': 'the planner who made the change, a staff account',
       'dienstrooster_schedule_period.gepubliceerd_door_person_id': 'the planner who published, a staff account',
       'dienstrooster_schedule_period.definitief_door_person_id': 'the planner who made it final, a staff account',
     };

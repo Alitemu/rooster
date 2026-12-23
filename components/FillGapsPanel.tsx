@@ -30,6 +30,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { withBasePath } from '@/lib/basePath';
+import { NOG_GEEN_ANTWOORD, OvernameVraag, type OvernameAntwoord } from '@/components/OvernameVraag';
 import { meldRoosterGewijzigd } from '@/lib/roosterGewijzigd';
 import { foutTekst } from '@/lib/foutTekst';
 import { botsingenInRonde, sorteerOpRuimte } from '@/lib/vooraf';
@@ -82,6 +83,8 @@ interface UnfilledSlot {
 
 interface Props {
   periodId: string;
+  /** A published roster: filling in an empty dienst can be a takeover, and the panel then asks (2.30.0). */
+  gepubliceerd?: boolean;
   onAllFilled?: () => void;
   /**
    * Called after handleApplyAll successfully applies at least one staged
@@ -165,10 +168,12 @@ export function hasUnappliedFillGapsDraft(periodId: string): boolean {
   }
 }
 
-export function FillGapsPanel({ periodId, onAllFilled, onAssignmentsChanged }: Props) {
+export function FillGapsPanel({ periodId, gepubliceerd = false, onAllFilled, onAssignmentsChanged }: Props) {
   const [slots, setSlots] = useState<UnfilledSlot[] | null>(null);
   // slot_id -> staged (not yet applied) person_id.
   const [selection, setSelection] = useState<Record<string, string>>({});
+  // In a definitief roster: what filling each dienst in means for who had it (2.30.0). By slot_id.
+  const [antwoorden, setAntwoorden] = useState<Record<string, OvernameAntwoord>>({});
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -322,13 +327,14 @@ export function FillGapsPanel({ periodId, onAllFilled, onAssignmentsChanged }: P
   ) : null;
 
   const stagedCount = Object.keys(selection).length;
+  const keuzeOntbreekt = gepubliceerd && Object.keys(selection).some((slotId) => !antwoorden[slotId]?.klaar);
   // The other picks of this round for that person within the window (lib/vooraf.ts, audit 1.2.2).
   const rondeBotsing = (slot: UnfilledSlot, personId: string): string[] =>
     slots ? botsingenInRonde(slot, personId, selection, slots, slot.venster) : [];
 
   const handleApplyAll = async () => {
     const entries = Object.entries(selection);
-    if (entries.length === 0) return;
+    if (entries.length === 0 || keuzeOntbreekt) return;
 
     setApplying(true);
     setError(null);
@@ -342,7 +348,7 @@ export function FillGapsPanel({ periodId, onAllFilled, onAssignmentsChanged }: P
         const res = await fetch(withBasePath(`/api/planner/period/${periodId}/assignments/manual-assign`), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ person_id: personId, slot_id: slotId, reason: 'Handmatig aangevuld', onderdeel: 'VOORAF' }),
+          body: JSON.stringify({ person_id: personId, slot_id: slotId, reason: 'Handmatig aangevuld', onderdeel: 'VOORAF', keuze: antwoorden[slotId]?.keuze ?? null }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error((typeof data.error === 'string' ? data.error : data.error?.message) || 'Toewijzen mislukt');
@@ -484,6 +490,17 @@ export function FillGapsPanel({ periodId, onAllFilled, onAssignmentsChanged }: P
                     {rondeBotsing(slot, selectedPerson.id).map(dagKort).join(' en ')}: twee diensten binnen het venster.
                   </p>
                 )}
+                {gepubliceerd && selectedPerson && (
+                  <div className="mt-2">
+                    <OvernameVraag
+                      key={`${slot.slot_id}|${selectedPerson.id}`}
+                      periodId={periodId}
+                      slotId={slot.slot_id}
+                      naarId={selectedPerson.id}
+                      onAntwoord={(a) => setAntwoorden((was) => ({ ...was, [slot.slot_id]: a }))}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-2 min-w-0 sm:shrink-0">
@@ -503,6 +520,8 @@ export function FillGapsPanel({ periodId, onAllFilled, onAssignmentsChanged }: P
                       value={selection[slot.slot_id] || ''}
                       disabled={applying}
                       onChange={(e) =>
+                        {
+                        setAntwoorden((was) => ({ ...was, [slot.slot_id]: NOG_GEEN_ANTWOORD }));
                         setSelection((prev) => {
                           if (!e.target.value) {
                             const next = { ...prev };
@@ -510,8 +529,8 @@ export function FillGapsPanel({ periodId, onAllFilled, onAssignmentsChanged }: P
                             return next;
                           }
                           return { ...prev, [slot.slot_id]: e.target.value };
-                        })
-                      }
+                        });
+                      }}
                     >
                       <option value="">Kies iemand…</option>
                       {groups.map(([category, people]) => (
@@ -543,11 +562,13 @@ export function FillGapsPanel({ periodId, onAllFilled, onAssignmentsChanged }: P
         <p className="text-xs text-amber-800">
           {stagedCount === 0
             ? 'Nog geen keuzes gemaakt.'
-            : `${stagedCount} van de ${slots.length} klaar om toe te passen.`}
+            : keuzeOntbreekt
+              ? 'Kies eerst bij elke dienst wat het voor het saldo betekent.'
+              : `${stagedCount} van de ${slots.length} klaar om toe te passen.`}
         </p>
         <button
           onClick={handleApplyAll}
-          disabled={stagedCount === 0 || applying}
+          disabled={stagedCount === 0 || applying || keuzeOntbreekt}
           className="px-4 py-2 rounded font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:bg-neutral-300 transition-colors"
         >
           {applying ? 'Bezig…' : `Alle toewijzingen toepassen${stagedCount > 0 ? ` (${stagedCount})` : ''}`}

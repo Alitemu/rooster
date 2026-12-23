@@ -24,6 +24,7 @@ import path from 'path';
 import { db, dbFilePath } from '@/db/client';
 import { overlapMessage, overlappingPeriod } from './periodOverlap';
 import { isAiosPool } from './aiosPeriod';
+import { boekAfspraken, verwijderAfspraken } from '@/lib/overnameBoeking';
 
 export const RETENTION_DAYS = 30;
 
@@ -97,6 +98,8 @@ export function softDeletePeriod(periodId: string, actorId: string): void {
 
   const now = new Date().toISOString();
   db.prepare('UPDATE dienstrooster_schedule_period SET verwijderd_op = ? WHERE id = ?').run(now, periodId);
+  // Agreements about diensten taken over: those of this period no longer count, those booked in it go to the next (lib/overnameBoeking.ts).
+  boekAfspraken(period.pool_id);
   logAudit(actorId, periodId, 'DELETE', { verwijderd_op: null }, { verwijderd_op: now, type: 'SOFT_DELETE' });
 }
 
@@ -119,6 +122,7 @@ export function restorePeriod(periodId: string, actorId: string): void {
   }
 
   db.prepare('UPDATE dienstrooster_schedule_period SET verwijderd_op = NULL WHERE id = ?').run(periodId);
+  boekAfspraken(period.pool_id);
   logAudit(actorId, periodId, 'UPDATE', { verwijderd_op: period.verwijderd_op }, { verwijderd_op: null, type: 'RESTORE' });
 }
 
@@ -133,6 +137,10 @@ function cascadeDeletePeriod(periodId: string): void {
   // owning row belongs to a different period that isn't being touched.
   db.prepare('UPDATE dienstrooster_period_excluded_day SET bron_period_id = NULL WHERE bron_period_id = ?').run(periodId);
   db.prepare('UPDATE dienstrooster_prior_assignment SET bron_period_id = NULL WHERE bron_period_id = ?').run(periodId);
+
+  // Agreements about its diensten, and the mark on earlier ones that its roster counted them.
+  verwijderAfspraken(periodId);
+  db.prepare('UPDATE dienstrooster_overname SET verrekend_in_periode_id = NULL WHERE verrekend_in_periode_id = ?').run(periodId);
 
   // Children of shift_slot - must go before the slots themselves.
   db.prepare(

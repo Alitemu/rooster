@@ -8,23 +8,26 @@
 
 import { useEffect, useState } from 'react';
 import { withBasePath } from '@/lib/basePath';
-import { voorafGevolgen, voorafVerandertIets } from '@/lib/voorafTekst';
+import { overnamesVervallen, voorafGevolgen, voorafVerandertIets } from '@/lib/voorafTekst';
 import type { VoorafOverzicht } from '@/lib/voorafAfspraken';
 
 export function VoorafGevolgen({
   periodId,
   refreshKey,
   alleenBijVerschil = false,
+  alleenOvernames = false,
   kop,
   testId = 'vooraf-gevolgen',
 }: {
   periodId: string;
   refreshKey?: unknown;
   alleenBijVerschil?: boolean;
+  /** Only what happens to the agreements about diensten taken over: the hand work goes anyway. */
+  alleenOvernames?: boolean;
   kop?: string;
   testId?: string;
 }) {
-  const [overzicht, setOverzicht] = useState<VoorafOverzicht | null>(null);
+  const [overzicht, setOverzicht] = useState<(VoorafOverzicht & { overnames: number }) | null>(null);
   useEffect(() => {
     let actueel = true;
     fetch(withBasePath(`/api/planner/period/${periodId}/vooraf`))
@@ -35,11 +38,15 @@ export function VoorafGevolgen({
       actueel = false;
     };
   }, [periodId, refreshKey]);
-  if (!overzicht || (alleenBijVerschil && !voorafVerandertIets(overzicht))) return null;
+  if (!overzicht) return null;
+  const vervallen = overnamesVervallen(overzicht.overnames);
+  const vooraf = alleenOvernames || (alleenBijVerschil && !voorafVerandertIets(overzicht)) ? [] : voorafGevolgen(overzicht);
+  const zinnen = vervallen ? [...vooraf, vervallen] : vooraf;
+  if (zinnen.length === 0) return null;
   return (
     <div className="space-y-1 text-sm text-neutral-800" data-testid={testId}>
       {kop && <p className="font-medium">{kop}</p>}
-      {voorafGevolgen(overzicht).map((zin) => (
+      {zinnen.map((zin) => (
         <p key={zin}>{zin}</p>
       ))}
     </div>

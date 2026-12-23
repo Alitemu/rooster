@@ -18,6 +18,9 @@ import { optionalText } from '@/lib/requestFields';
 import { setPendingUndo, assignmentSlotLabel } from '@/lib/pendingUndo';
 import { periodStatusLabel } from '@/lib/statusLabels';
 import { andersDanGetoond } from '@/lib/toewijzingStand';
+import { isDefinitiefRooster } from '@/lib/overname';
+import { verwerkWissel, type WisselGevolg } from '@/lib/overnameBoeking';
+import { meldWijziging } from '@/lib/wijzigingMelding';
 
 export async function DELETE(
   request: NextRequest,
@@ -125,6 +128,7 @@ export async function DELETE(
     // matching how reassign/route.ts already handles its analogous
     // multi-step edit.
     const swapMeldingen: Array<{ send: () => void }> = [];
+    let gevolg: WisselGevolg | null = null;
     db.transaction(() => {
       // Log edit entry before deletion
       db.prepare(
@@ -162,6 +166,8 @@ export async function DELETE(
         null,
         now
       );
+      // Who had it stays known: the one who gets it next may take it over from them (lib/overname.ts).
+      gevolg = verwerkWissel({ periodId, slotId: assignment.slot_id, vanId: assignment.person_id, naarId: null, keuze: null, actorId, now });
 
       // Undoing this means re-creating an assignment for this exact
       // person/slot - the staleness check in undo-last/route.ts refuses
@@ -172,7 +178,7 @@ export async function DELETE(
           scope: 'PERIOD_ASSIGNMENT',
           scopeId: periodId,
           actionType: 'REMOVE',
-          payload: { slot_id: assignment.slot_id, person_id: assignment.person_id, bron: assignment.bron },
+          payload: { slot_id: assignment.slot_id, person_id: assignment.person_id, bron: assignment.bron, overname_id: gevolg.id },
           label: `${removedPerson.codenaam} verwijderd van ${assignmentSlotLabel(removedSlot.datum, removedSlot.teller)}`,
           actorId,
         });
@@ -180,12 +186,14 @@ export async function DELETE(
       swapMeldingen.push(...closeSwapsAfterRosterChange(periodId, now).meldingen);
     })();
     swapMeldingen.forEach((m) => m.send());
+    if (isDefinitiefRooster(periodId)) meldWijziging({ periodId, slotId: assignment.slot_id, vanId: assignment.person_id, naarId: null, keuze: null });
 
     return NextResponse.json({
       success: true,
       data: {
         assignment_id: assignmentId,
         message: 'Toewijzing verwijderd',
+        afspraak: (gevolg as WisselGevolg | null)?.tekst ?? null,
       },
     });
   } catch (error) {

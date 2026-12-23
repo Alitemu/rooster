@@ -50,7 +50,9 @@ export type VerzendlijstSoort =
   | 'DEADLINE_DEFINITIEF'
   | 'ROOSTER_INGETROKKEN'
   // 2.10.0: the definitieve roster to the codenaam Roosterbureau, as text with a line per dienst since 2.11.0.
-  | 'ROOSTER_ROOSTERBUREAU';
+  | 'ROOSTER_ROOSTERBUREAU'
+  // 2.30.0: to the two people of a change by hand in a definitief roster (lib/wijzigingMelding.ts).
+  | 'ROOSTER_WIJZIGING';
 
 export interface VerzendlijstBericht {
   soort: VerzendlijstSoort;

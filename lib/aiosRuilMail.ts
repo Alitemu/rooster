@@ -23,7 +23,8 @@ import { buildVerzendlijst, verzendlijstPersonen, type VerzendlijstSoort } from 
 
 export interface AiosRuilMail {
   periodId: string;
-  ruilId: string;
+  /** Null: not about a swap (lib/aiosWijzigingMelding.ts). */
+  ruilId: string | null;
   soort: VerzendlijstSoort;
   /** A participant (their page link goes under the text) or a fixed codenaam such as Roosterbureau (no link). */
   aan: { personId: string } | { codenaam: string };
@@ -34,6 +35,10 @@ export interface AiosRuilMail {
   anderen?: string[];
   /** Codenamen the flow puts in the CC (the app never holds an address). */
   cc?: string[];
+  /** Not before this moment: a change the planner may still take back (lib/aiosWijzigingMelding.ts). ISO. */
+  wachtTot?: string;
+  /** The diensten a change by hand is about, and the melding that goes with it. */
+  wijziging?: { erbij: string[]; eraf: string[]; meldingId: string };
 }
 
 /** How long a queued mail is still worth sending. */
@@ -84,7 +89,7 @@ async function lever(mail: AiosRuilMail): Promise<Aflevering> {
     console.error(`[aios-ruilmail] ${mail.soort} niet verstuurd: ${resultaat.message}`);
     return 'MISLUKT';
   }
-  if (mail.soort === 'RUIL_DOORGEVEN') legRuilBijRoosterbureauVast(mail.periodId, mail.ruilId);
+  if (mail.soort === 'RUIL_DOORGEVEN' && mail.ruilId) legRuilBijRoosterbureauVast(mail.periodId, mail.ruilId);
   return 'VERSTUURD';
 }
 
@@ -134,10 +139,11 @@ const verzoekenOnderweg = new Map<string, Promise<void>>();
 /** Resolves once the mail is sent, queued or skipped. Never rejects. */
 export function mailAiosRuil(mail: AiosRuilMail): Promise<void> {
   const run = verstuurOfWacht(mail);
-  if (mail.soort === 'RUILVERZOEK') {
-    verzoekenOnderweg.set(mail.ruilId, run);
+  const ruilId = mail.ruilId;
+  if (mail.soort === 'RUILVERZOEK' && ruilId) {
+    verzoekenOnderweg.set(ruilId, run);
     void run.then(() => {
-      if (verzoekenOnderweg.get(mail.ruilId) === run) verzoekenOnderweg.delete(mail.ruilId);
+      if (verzoekenOnderweg.get(ruilId) === run) verzoekenOnderweg.delete(ruilId);
     });
   }
   return run;
@@ -145,7 +151,7 @@ export function mailAiosRuil(mail: AiosRuilMail): Promise<void> {
 
 async function verstuurOfWacht(mail: AiosRuilMail): Promise<void> {
   try {
-    if (mail.soort === 'RUIL_INGETROKKEN') {
+    if (mail.soort === 'RUIL_INGETROKKEN' && mail.ruilId) {
       await verzoekenOnderweg.get(mail.ruilId);
       if (laatVerzoekMailsVallen(mail.ruilId)) return;
     }
@@ -169,15 +175,37 @@ function nogRelevant(soort: string, ruilId: string | null): boolean {
   return ruil?.status === 'IN_BEHANDELING';
 }
 
-export function aiosMailWachtrijAantal(): number {
-  return (db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_aios_mail_queue').get() as { n: number }).n;
+/** Mails that wait on purpose are no backlog. */
+const KLAAR = `COALESCE(json_extract(melding_json, '$.wachtTot'), '') <= ?`;
+
+export function aiosMailWachtrijAantal(now: Date = new Date()): number {
+  return (db.prepare(`SELECT COUNT(*) AS n FROM dienstrooster_aios_mail_queue WHERE ${KLAAR}`).get(now.toISOString()) as { n: number }).n;
+}
+
+/** Puts a mail in the queue that may go out from `wachtTot` on. The hourly run sends it when the app was restarted meanwhile. */
+export function planAiosMail(mail: AiosRuilMail & { wachtTot: string }): void {
+  zetInWachtrij(mail);
+  setTimeout(() => void flushAiosMailWachtrij(), Math.max(0, Date.parse(mail.wachtTot) - Date.now()) + 500).unref();
+}
+
+/** The message about a change by hand that still waits for this AIOS, taken out of the queue. Null when there is none. */
+export function neemWachtendeWijziging(periodId: string, personId: string, now: Date = new Date()): NonNullable<AiosRuilMail['wijziging']> | null {
+  const r = db
+    .prepare(
+      `DELETE FROM dienstrooster_aios_mail_queue
+       WHERE period_id = ? AND soort = 'ROOSTER_WIJZIGING' AND json_extract(melding_json, '$.wachtTot') > ?
+         AND json_extract(melding_json, '$.aan.personId') = ?
+       RETURNING melding_json`
+    )
+    .get(periodId, now.toISOString(), personId) as { melding_json: string } | undefined;
+  return r ? ((JSON.parse(r.melding_json) as AiosRuilMail).wijziging ?? null) : null;
 }
 
 /** What waits, for the beheerder: which kind, for whom, since when. No addresses and no texts. */
 export function aiosMailWachtrij(): Array<{ soort: string; codenaam: string; sinds: string; pogingen: number; laatste_poging_op: string | null }> {
   const rijen = db
-    .prepare('SELECT soort, melding_json, aangemaakt_op, pogingen, laatste_poging_op FROM dienstrooster_aios_mail_queue ORDER BY aangemaakt_op, rowid')
-    .all() as Array<{ soort: string; melding_json: string; aangemaakt_op: string; pogingen: number; laatste_poging_op: string | null }>;
+    .prepare(`SELECT soort, melding_json, aangemaakt_op, pogingen, laatste_poging_op FROM dienstrooster_aios_mail_queue WHERE ${KLAAR} ORDER BY aangemaakt_op, rowid`)
+    .all(new Date().toISOString()) as Array<{ soort: string; melding_json: string; aangemaakt_op: string; pogingen: number; laatste_poging_op: string | null }>;
   return rijen.map((r) => {
     const mail = JSON.parse(r.melding_json) as AiosRuilMail;
     const codenaam = 'personId' in mail.aan ? (codenaamVan(mail.aan.personId) ?? '') : mail.aan.codenaam;
@@ -232,8 +260,8 @@ async function voerFlushUit(now: Date): Promise<{ verstuurd: number; vervallen: 
     uitkomst.vervallen = ruimOp(now);
     if (!aiosMailIngesteld()) return uitkomst;
     const rijen = db
-      .prepare('SELECT id, melding_json FROM dienstrooster_aios_mail_queue ORDER BY aangemaakt_op, rowid')
-      .all() as Array<{ id: string; melding_json: string }>;
+      .prepare(`SELECT id, melding_json FROM dienstrooster_aios_mail_queue WHERE ${KLAAR} ORDER BY aangemaakt_op, rowid`)
+      .all(now.toISOString()) as Array<{ id: string; melding_json: string }>;
     const weg = db.prepare('DELETE FROM dienstrooster_aios_mail_queue WHERE id = ?');
     for (const r of rijen) {
       // Checked again per mail: an answer given while this run was sending the ones before makes a request mail pointless.

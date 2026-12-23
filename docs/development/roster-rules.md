@@ -467,6 +467,31 @@ Audit 0.94.0 on top of that:
   not search. scripts/scenario-check.mjs keeps 120 s for a first run: a
   stricter test than the app's, and a full run would take hours longer.
 
+## Diensten taken over without a swap (2.30.0)
+
+The achterwacht's rules, with the reasons, are in docs/overname-plan.md. In the code:
+
+- **What counts** is worked out in one place, `telt` in lib/overname.ts, from the steps of one dienst. An
+  agreement is between two people and not about the dienst, so a swap writes no step and changes nothing, and
+  a chain is followed only while the last agreement led to the person the dienst leaves.
+- **Read** through `overnameVerschil(periodId)`: `telling` puts the numbers back to before the takeover (the
+  carry-over, the feestdagdiensten over the years, the warning after a change, the check before publishing,
+  Uitkomst in Dienstdoende), `saldo` is what was agreed (the feestdag history only: the rest gets it from the
+  ledger). The window, Eerdere toewijzingen, the mails and the exports follow who does the dienst.
+- **Booked** by `boekAfspraken` (lib/overnameBoeking.ts), as a CORRECTIE in the first later period without a
+  roster. It compares and repairs, so it can run at any moment: at a change, opening, generating, removing a
+  roster, the prullenbak. `werkBij` refreshes the carry-over of the open next period with it: otherwise the
+  same dienst shows twice until that period is generated.
+- **Definitief only** (`isDefinitiefRooster`, on definitief_op: a voorlopig roster has the same status). The
+  screens ask through components/OvernameVraag.tsx, in the list, the calendar and when filling in an empty
+  dienst; without a choice the server makes it an ordinary change. The tab Overgenomen
+  (components/OvernameLijst.tsx) changes the choice until a later roster counted it, and shows the changes by
+  hand of before 2.30.0 so an agreement can still be made.
+- **The hand correction for it is gone** from lib/correctieRedenen.ts ("Last minute ... overgenomen"): typed
+  there as well it counted twice.
+- lib/overname.test.ts goes through the real routes, with a series of random changes against a model of its
+  own.
+
 ## Absences and part-time over what someone marked by hand
 
 One availability row per person per slot, so a sync meets what is there:
