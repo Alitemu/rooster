@@ -194,6 +194,14 @@ describe('a change by hand in a definitief roster', () => {
     expect([stand(), meldingen(a), meldingen(c)]).toEqual([...een, []]);
   });
 
+  it('put back by hand before the mail went: neither hears of it', async () => {
+    const slot = dienst().slot_id;
+    await v.lukt(v.wijzig(periode, dienst(), a, 'OVERLEG'));
+    await v.lukt(v.wijzig(periode, v.rooster(periode).find((r) => r.slot_id === slot)!, b));
+    expect([meldingen(a), meldingen(b)]).toEqual([[], []]);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_mail_queue WHERE period_id = ?').get(periode)).toEqual({ n: 0 });
+  });
+
   it('undoing leaves a message alone that went out in between', async () => {
     const slot = dienst().slot_id;
     await v.lukt(v.wijzig(periode, dienst(), a, 'OVERLEG'));
