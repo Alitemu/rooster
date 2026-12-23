@@ -2160,16 +2160,10 @@ const MUTATIONS = [
     tests: ['app/dienstImports'],
   },
   {
-    name: 'aios: a new AIOS in the pool without their part-time days',
+    // Both lines: since 2.27.0 the second one alone reaches an open quarter too.
+    name: 'aios: a new AIOS in the pool, or a Geldig tot extended, without the part-time days',
     file: 'lib/poolLeden.ts',
-    find: '  syncAiosPersoon(personId);',
-    replace: '  void personId;',
-    tests: ['app/api/aios/aiosApart'],
-  },
-  {
-    name: 'aios: Geldig tot extended without the part-time days',
-    file: 'lib/poolLeden.ts',
-    find: '  syncAiosPersoon(personId);\n',
+    find: '  syncAiosPersoon(personId);\n  zetAiosVerlofOpNieuweDagen(personId, poolId, nieuweDagen);\n',
     replace: '',
     tests: ['app/api/aios/aiosApart'],
   },

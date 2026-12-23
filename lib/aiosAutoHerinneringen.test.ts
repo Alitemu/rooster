@@ -276,6 +276,8 @@ describe("the AIOS's automatic reminders", () => {
     mailAan();
     const aios = wereld('AIOS');
     const staf = wereld('ACHTERWACHT');
+    // Even with a row of the AIOS's own, invited and switched on: the kind of pool decides.
+    db.prepare(`INSERT INTO dienstrooster_aios_periode (period_id, uitgenodigd_op, basis_url) VALUES (?, datetime('now'), 'https://rooster.test')`).run(staf.periodId);
     await run(moment(7));
     expect(sink.received).toHaveLength(1);
     expect(sink.received[0].to).toEqual([AAN_AIOS]);
