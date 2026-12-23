@@ -294,6 +294,11 @@ Coming back, the wizard starts from the previous period's settings again
 (lib/vorigeInstellingen.ts); step 7 shows what it opens with (option A, the
 user's choice; keeping a draft in the browser or on the server were B and C).
 
+Since 2.27.0 the wizard makes no personal links: it made one for everyone at opening, nobody got them, and it
+said the invitations had gone out. They come with the invitations on the period page. When a beginsaldo or a
+correction could not be saved after opening, the wizard stays and names it (`wizard-niet-gelukt`): it moved on
+to the period page at once, so the message flashed by.
+
 ## The period page and its roster (1.7.0)
 
 From the functional audit and the audit per role (all of section 2 of the overview, the user's choice):
@@ -328,6 +333,10 @@ dashboard route now returns, `uitgenodigd_op` and `gepubliceerd_op`. The order i
 remind until the deadline, close, generate, fill what stayed empty, voorlopig, definitief. Nothing for a
 concept (the wizard's) or a status it does not know, and no button where nothing can be done (mail not
 set up, a definitief roster).
+
+Since 2.27.0 a published roster with an empty dienst asks for that first ("Niemand toewijzen" or someone
+leaving can empty one): voorlopig counts all of them, since one holds up definitief, definitief those from
+today on (`komend` of unfilled-slots/count, `lege_diensten` of /api/periods). It said "Klaar" before.
 
 The button is a signpost, never an action: STAP_PLEK in components/PlannerDashboard.tsx opens the section
 the step is in and gives the existing button the focus (knop-uitnodigingen, knop-periode-sluiten in the
@@ -593,6 +602,11 @@ status, the deadline and whether the invitations went out: /api/periods gives `u
 period from dienstrooster_aios_periode (its own column), never from schedule_period
 (app/api/periods/lijstVolgendeStap.test.ts). The full sentence with its counts stays on the period page
 (lib/volgendeStap.ts).
+
+Days between two periods of a pool that belong to neither get a warning there, and in the form for a new
+period before it is made (2.27.0, lib/periodeGaten.ts): nobody is on duty then and nothing said so. A draft of
+the achterwacht counts in whole weeks, as opening rounds it. The member count is who is in the pool now or
+will be: every membership there ever was counted before.
 
 The account and the beheerder's settings are behind one button (components/GebruikersMenu.tsx): Account
 for a planner (Wachtwoord wijzigen, Uitloggen), Account en beheer for the beheerder (also Accounts beheren,

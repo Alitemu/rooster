@@ -10,11 +10,11 @@ import { aiosQuarter } from '@/lib/aiosQuarter';
 import { syncAiosPersoon } from '@/lib/aiosSync';
 import {
   blokkadeTellers,
+  LEGE_WENS,
   loadAiosPeriode,
   loadAiosVoorkeurDagen,
   loadAiosVoorkeurDagenVoor,
   loadAiosWens,
-  markeerNietInDienst,
   saveAiosWens,
   setAiosVoorkeur,
 } from './aiosPreferences';
@@ -178,10 +178,10 @@ describe('marking an AIOS dienst', () => {
     expect(setAiosVoorkeur(d, ids.period, slot('2034-04-16', 'ADW'), null)).toEqual({ ok: true });
     expect(marks(d, '2034-04-17')).toMatchObject({ AD: 'LIEVER_NIET/PARTTIME' });
     // Blocking it is theirs too, and counts for the 50% rule.
-    const voor = blokkadeTellers(loadAiosVoorkeurDagen(d, ids.period)).find((t) => t.groep === 'AVONDBLOKKEN')!.geblokkeerd;
+    const voor = blokkadeTellers(loadAiosVoorkeurDagen(d, ids.period), LEGE_WENS).find((t) => t.groep === 'AVONDBLOKKEN')!.geblokkeerd;
     expect(setAiosVoorkeur(d, ids.period, slot('2034-04-16', 'ADW'), 'ABSOLUUT')).toEqual({ ok: true });
     expect(marks(d, '2034-04-17')).toMatchObject({ AD: 'ABSOLUUT/MANUAL' });
-    expect(blokkadeTellers(loadAiosVoorkeurDagen(d, ids.period)).find((t) => t.groep === 'AVONDBLOKKEN')!.geblokkeerd).toBe(voor + 1);
+    expect(blokkadeTellers(loadAiosVoorkeurDagen(d, ids.period), LEGE_WENS).find((t) => t.groep === 'AVONDBLOKKEN')!.geblokkeerd).toBe(voor + 1);
     syncAiosPersoon(d);
     expect(marks(d, '2034-04-17')).toMatchObject({ AD: 'ABSOLUUT/MANUAL' });
     // The night is the AIOS's alone: cleared, nothing comes back.
@@ -222,7 +222,7 @@ describe('a day outside Geldig vanaf/tot (1.1.4)', () => {
     const g = person('g');
     // Leaves on Monday 17 April 2034: the block zo 16 t/m di 18 reaches past it.
     db.prepare('UPDATE dienstrooster_pool_membership SET geldig_tot = ? WHERE person_id = ?').run('2034-04-17', g);
-    const dagen = markeerNietInDienst(g, ids.period, loadAiosVoorkeurDagen(g, ids.period));
+    const dagen = loadAiosVoorkeurDagen(g, ids.period);
     const op = (datum: string) => dagen.find((d) => d.datum === datum)!.diensten.map((x) => x.niet_in_dienst);
     expect(op('2034-04-17').every((x) => x === false)).toBe(true);
     expect(op('2034-04-18').every((x) => x === true)).toBe(true);
@@ -249,7 +249,7 @@ describe('the 50% counters', () => {
     const e = person('e');
     insert('dienstrooster_absence', { person_id: e, van_datum: '2034-05-01', tot_datum: '2034-05-31', soort: 'VAKANTIE', aangemaakt_door: e, aangemaakt_op: new Date().toISOString() });
     syncAiosPersoon(e);
-    const nul = blokkadeTellers(loadAiosVoorkeurDagen(e, ids.period));
+    const nul = blokkadeTellers(loadAiosVoorkeurDagen(e, ids.period), LEGE_WENS);
     // A month of leave counts for nothing.
     expect(nul.every((t) => t.geblokkeerd === 0)).toBe(true);
 
@@ -257,7 +257,7 @@ describe('the 50% counters', () => {
     setAiosVoorkeur(e, ids.period, slot('2034-04-15', 'ND'), 'ABSOLUUT'); // a Saturday night
     setAiosVoorkeur(e, ids.period, slot('2034-04-15', 'DD'), 'ABSOLUUT'); // a Saturday day shift
     setAiosVoorkeur(e, ids.period, slot('2034-04-18', 'UD'), 'ABSOLUUT'); // an uitloopdienst
-    const t = Object.fromEntries(blokkadeTellers(loadAiosVoorkeurDagen(e, ids.period)).map((x) => [x.groep, x]));
+    const t = Object.fromEntries(blokkadeTellers(loadAiosVoorkeurDagen(e, ids.period), LEGE_WENS).map((x) => [x.groep, x]));
     expect(t.AVONDBLOKKEN).toMatchObject({ geblokkeerd: 1, totaal: blokTotaal('AVOND', ['ZO_DI', 'WO_VR']), boven_helft: false });
     // Half per dienst: the Saturday night and evening count apart.
     expect(t.ZATERDAG_NACHT).toMatchObject({ geblokkeerd: 1, totaal: blokTotaal('NACHT', ['ZA']) });
@@ -291,8 +291,30 @@ describe('the 50% counters', () => {
     const blokken = new Map<string, string>();
     for (const dag of dagen) for (const d of dag.diensten) if (d.blok && d.blok.soort === 'AVOND' && d.blok.vorm !== 'ZA') blokken.set(d.blok.id, d.slot_id);
     for (const slotId of blokken.values()) setAiosVoorkeur(e, ids.period, slotId, 'ABSOLUUT');
-    const na = blokkadeTellers(loadAiosVoorkeurDagen(e, ids.period)).find((x) => x.groep === 'AVONDBLOKKEN')!;
+    const na = blokkadeTellers(loadAiosVoorkeurDagen(e, ids.period), LEGE_WENS).find((x) => x.groep === 'AVONDBLOKKEN')!;
     expect(na.boven_helft).toBe(true);
+  });
+
+  it('count only the diensten the AIOS can get: half of the weeks they are here (2.27.0)', () => {
+    const h = person('halverwege');
+    // Leaves on Sunday 14 May 2034: six of the thirteen weeks.
+    db.prepare('UPDATE dienstrooster_pool_membership SET geldig_tot = ? WHERE person_id = ?').run('2034-05-14', h);
+    const uitloop = () =>
+      blokkadeTellers(loadAiosVoorkeurDagen(h, ids.period), loadAiosWens(h, ids.period)).find((t) => t.groep === 'UITLOOPDIENSTEN')!;
+    const alle = loadAiosVoorkeurDagen(h, ids.period).flatMap((dag) =>
+      dag.dag_soort === 'FEESTDAG' ? [] : dag.diensten.filter((d) => d.code === 'UD' && !d.niet_in_dienst).map((d) => ({ ...d, datum: dag.datum }))
+    );
+    expect(uitloop()).toMatchObject({ geblokkeerd: 0, totaal: alle.length });
+    // Every uitloopdienst they could get, blocked: all but half of them are above half. It was no warning at all.
+    for (const d of alle) expect(setAiosVoorkeur(h, ids.period, d.slot_id, 'ABSOLUUT')).toEqual({ ok: true });
+    expect(uitloop()).toMatchObject({ geblokkeerd: alle.length, boven_helft: true, erboven: alle.length - Math.floor(alle.length / 2) });
+    // The two weeks of an onderbreking with it: out of both sides of the count.
+    db.prepare(
+      `INSERT INTO dienstrooster_aios_wens (id, period_id, person_id, onderbreking_van, onderbreking_tot, gewijzigd_op) VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(crypto.randomUUID(), ids.period, h, '2034-05-01', '2034-05-14', new Date().toISOString());
+    const over = alle.filter((d) => d.datum < '2034-05-01').length;
+    expect(over).toBeLessThan(alle.length);
+    expect(uitloop()).toMatchObject({ geblokkeerd: over, totaal: over });
   });
 
   it('give the Saturday night a half of its own: every Saturday night blocked warns there, not for the evening', () => {
@@ -301,7 +323,7 @@ describe('the 50% counters', () => {
       dag.diensten.filter((d) => d.blok?.vorm === 'ZA' && d.blok.soort === 'NACHT' && dag.dag_soort !== 'FEESTDAG')
     );
     for (const d of zaterdagen) expect(setAiosVoorkeur(f, ids.period, d.slot_id, 'ABSOLUUT')).toEqual({ ok: true });
-    const t = Object.fromEntries(blokkadeTellers(loadAiosVoorkeurDagen(f, ids.period)).map((x) => [x.groep, x]));
+    const t = Object.fromEntries(blokkadeTellers(loadAiosVoorkeurDagen(f, ids.period), LEGE_WENS).map((x) => [x.groep, x]));
     const totaal = blokTotaal('NACHT', ['ZA']);
     expect(t.ZATERDAG_NACHT).toMatchObject({ geblokkeerd: zaterdagen.length, totaal, boven_helft: true });
     expect(t.ZATERDAG_NACHT.erboven).toBe(zaterdagen.length - Math.floor(totaal / 2));
@@ -405,10 +427,12 @@ describe('the routes', () => {
 
 
 describe('the days of several people at once', () => {
-  it('gives each exactly what the call for one gives, and reads the period twice for all of them', () => {
+  it('gives each exactly what the call for one gives, and reads the period three times for all of them', () => {
     const p1 = person('veel1');
     const p2 = person('veel2');
     const p3 = person('veel3');
+    // Leaves halfway: which days they are not in dienst is each one's own as well.
+    db.prepare('UPDATE dienstrooster_pool_membership SET geldig_tot = ? WHERE person_id = ?').run('2034-05-14', p3);
     expect(setAiosVoorkeur(p1, ids.period, slot('2034-05-02', 'AD'), 'ABSOLUUT')).toEqual({ ok: true });
     expect(setAiosVoorkeur(p2, ids.period, slot('2034-05-04', 'UD'), 'VOORKEUR')).toEqual({ ok: true });
     const alle = [ids.a, p1, p2, p3];
@@ -417,8 +441,8 @@ describe('the days of several people at once', () => {
     const veel = loadAiosVoorkeurDagenVoor(alle, ids.period);
     const lezingen = spy.mock.calls.length;
     spy.mockRestore();
-    // The diensten once, the marks once: not once per person (72 AIOS took 817 queries).
-    expect(lezingen).toBe(2);
+    // The diensten, the marks and the memberships once each: not once per person (72 AIOS took 817 queries).
+    expect(lezingen).toBe(3);
 
     for (const id of alle) expect(veel.get(id), id).toEqual(loadAiosVoorkeurDagen(id, ids.period));
     const niveaus = (id: string) => veel.get(id)!.flatMap((d) => d.diensten).filter((d) => d.level).map((d) => d.level);
@@ -427,6 +451,9 @@ describe('the days of several people at once', () => {
     expect(new Set(niveaus(p1))).toEqual(new Set(['ABSOLUUT']));
     expect(new Set(niveaus(p2))).toEqual(new Set(['VOORKEUR']));
     expect(niveaus(p3)).toEqual([]);
+    const weg = (id: string) => veel.get(id)!.filter((dag) => dag.diensten.some((d) => d.niet_in_dienst)).map((dag) => dag.datum);
+    expect(weg(p1)).toEqual([]);
+    expect(weg(p3)[0]).toBe('2034-05-15');
   });
 
   it('gives an empty roster of days for nobody and knows only the people it was asked for', () => {

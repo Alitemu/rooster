@@ -4,6 +4,7 @@ import fc from 'fast-check';
 import http from 'http';
 import type { AddressInfo } from 'net';
 import { db } from '@/db/client';
+import { localIsoDate } from '@/lib/localDate';
 import { getRosterGenerationJob } from '@/lib/rosterGenerationJobs';
 import { POST as openen } from './[id]/open/route';
 import { POST as sluiten } from './[id]/close/route';
@@ -161,7 +162,7 @@ const STAPPEN: Stap[] = [
         ctx(id)
       ),
   },
-  { naam: 'publiceren', doe: (id) => publiceren(vraag(`planner/period/${id}/publish`, 'POST', { confirmOverrides: true, definitief_deadline: '2099-12-31' }), ctx(id)) },
+  { naam: 'publiceren', doe: (id) => publiceren(vraag(`planner/period/${id}/publish`, 'POST', { confirmOverrides: true, definitief_deadline: localIsoDate() }), ctx(id)) },
   { naam: 'intrekken', doe: (id) => intrekken(vraag(`planner/period/${id}/unpublish`, 'POST', {}), ctx(id)) },
   { naam: 'definitief', doe: (id) => definitief(vraag(`planner/period/${id}/finalize`, 'POST', { confirmOverrides: true }), ctx(id)) },
   { naam: 'prullenbak', doe: (id) => prullenbak(vraag(`periods/${id}`, 'DELETE'), ctx(id)) },

@@ -34,6 +34,7 @@ describe('seed.ts on an existing database', () => {
         ALTER TABLE dienstrooster_schedule_period DROP COLUMN definitief_door_person_id;
         ALTER TABLE dienstrooster_schedule_period DROP COLUMN definitief_op;
         ALTER TABLE dienstrooster_submission DROP COLUMN deeltijd_gecontroleerd_op;
+        ALTER TABLE dienstrooster_aios_generatie DROP COLUMN opgeknipt_json;
       `);
       // A template text as an earlier version wrote it.
       db.prepare(
@@ -51,11 +52,37 @@ describe('seed.ts on an existing database', () => {
            (id, pool_id, naam, start_datum, eind_datum, deadline, status, gepubliceerd_op, gepubliceerd_door_person_id, row_version, aangemaakt_op)
          VALUES ('oud', ?, 'Oud', '2026-01-05', '2026-03-01', '2025-12-01', 'GEPUBLICEERD', '2025-12-10', ?, 1, '2025-11-01')`
       ).run(pool, admin);
+      // A roster of the AIOS made before 2.27.0, with one block cut up and one whole.
+      const blok = db.prepare(
+        `INSERT INTO dienstrooster_shift_block (id, period_id, soort, vorm, start_datum, eind_datum) VALUES (?, 'oud', 'NACHT', 'ZO_DI', ?, ?)`
+      );
+      blok.run('geknipt', '2026-01-11', '2026-01-13');
+      blok.run('heel', '2026-01-18', '2026-01-20');
+      const keuze = db.prepare(
+        `INSERT INTO dienstrooster_aios_blokkeuze (id, period_id, blok_id, opknippen, gekozen_op) VALUES (?, 'oud', ?, ?, '2025-12-01')`
+      );
+      keuze.run('k1', 'geknipt', 1);
+      keuze.run('k2', 'heel', 0);
+      db.prepare(
+        `INSERT INTO dienstrooster_aios_generatie (period_id, gemaakt_op, solver_status, gevuld, tijd_seconden, leeg_json)
+         VALUES ('oud', '2025-12-02', 'OPTIMAAL', 1, 1, '[]')`
+      ).run();
+      const opgeknipt = (d: Database.Database) =>
+        (d.prepare(`SELECT opgeknipt_json FROM dienstrooster_aios_generatie WHERE period_id = 'oud'`).get() as { opgeknipt_json: string }).opgeknipt_json;
+      // The migration of a database made by the migrations fills it in the same way.
+      const migratie = fs.readFileSync(path.resolve(__dirname, '..', 'db/migrations/0044_aios_generatie_opgeknipt.sql'), 'utf8');
+      db.exec('BEGIN');
+      for (const deel of migratie.split('--> statement-breakpoint')) db.exec(deel);
+      expect(JSON.parse(opgeknipt(db))).toEqual(['geknipt']);
+      db.exec('ROLLBACK');
+      expect(columns(db, 'dienstrooster_aios_generatie')).not.toContain('opgeknipt_json');
       db.close();
 
       seed('--schema-only'); // throws on a non-zero exit
 
       const after = new Database(file, { readonly: true });
+      // What was cut up when the roster was made, as far as known: the choices of then.
+      expect(JSON.parse(opgeknipt(after))).toEqual(['geknipt']);
       expect(columns(after, 'dienstrooster_schedule_period')).toEqual(
         expect.arrayContaining(['definitief_op', 'definitief_door_person_id', 'voorlopig_rooster_json'])
       );

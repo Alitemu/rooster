@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import fc from 'fast-check';
 import crypto from 'crypto';
 import { db } from '@/db/client';
+import { localIsoDate } from '@/lib/localDate';
 import { createSessionToken, SESSION_COOKIE_NAME, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { getSessionVersion } from '@/lib/sessionVersion';
 import { POST as close } from './[id]/close/route';
@@ -160,7 +161,7 @@ describe('period lifecycle, random sequences through the real routes', () => {
               break;
             case 'publish':
               allowed = model.status === 'GEGENEREERD';
-              status = await call(publish, periodId, { confirmOverrides: true, definitief_deadline: '2099-12-31' });
+              status = await call(publish, periodId, { confirmOverrides: true, definitief_deadline: localIsoDate() });
               if (allowed) {
                 model.status = 'GEPUBLICEERD';
                 model.definitief = false;

@@ -5,7 +5,7 @@ import { ensureAiosShiftTypes } from '@/lib/aiosPool';
 import { aiosShiftTypes, persistAiosSlots } from '@/lib/aiosSlots';
 import { bewaarAiosStroomAdres } from '@/lib/aiosMail';
 import { aiosPersoonlijkeLink, aiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
-import { aiosRuilHerinneringMoment, stuurAutomatischeAiosRuilHerinneringen, vraagAiosRuilAan, keurAiosRuilGoed, wijsAiosRuilAf, trekAiosRuilIn } from '@/lib/aiosRuilen';
+import { aiosRuilHerinneringMoment, stuurAutomatischeAiosRuilHerinneringen, trekVoorbijeAiosRuilenIn, vraagAiosRuilAan, keurAiosRuilGoed, wijsAiosRuilAf, trekAiosRuilIn } from '@/lib/aiosRuilen';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, waitForMails, type SmtpSink } from '@/tests/smtpSink';
 import { POST as herinnerDeelnemer } from './deelnemer/[id]/periode/[periodId]/ruilen/[ruilId]/herinneren/route';
 import { POST as herinnerPlanner } from './periode/[id]/ruilen/[ruilId]/herinneren/route';
@@ -22,6 +22,10 @@ import { buildWorld, deleteRowsAfter, insert, now, personCookie, rowidSnapshot, 
  * - by hand, for the requester and the planner: only after the yes, not
  *   within 24 hours of the last one, the answer says when the last one went;
  *   nobody else's request, nothing across the two diensten.
+ *
+ * And what happens when nobody answers at all (trekVoorbijeAiosRuilenIn,
+ * 2.27.0): once one of the diensten has been the request is withdrawn, not
+ * left "in behandeling", and both are told.
  */
 
 const AAN_AIOS = 'stroom-aios-herinnering@example.test';
@@ -223,6 +227,70 @@ describe('automatic', () => {
     }
     expect(laatste(handmatig).op).toBeNull();
     trekAiosRuilIn(periode(), w.x, handmatig, plus(begin, 1));
+  });
+});
+
+describe('nobody answered in time (2.27.0)', () => {
+  const rij = (id: string) =>
+    db.prepare('SELECT status, reden_afwijzing AS reden, beantwoord_op AS op FROM dienstrooster_aios_ruil WHERE id = ?').get(id) as { status: string; reden: string | null; op: string | null };
+  const middag = (datum: string, dagenErna = 0) => {
+    const [j, m, d] = datum.split('-').map(Number);
+    return new Date(j, m - 1, d + dagenErna, 12, 0, 0);
+  };
+
+  it('open through the day of the first dienst, withdrawn the day after, and both are told why, without a name', async () => {
+    // x offers a dienst of 24 augustus for one of y's of 15 september: the first of the two decides.
+    const id = verzoek(w.x, w.y, x(2), y(2), vrijdagMiddag());
+    await waitForMails(sink, 2);
+    sink.received.length = 0;
+    expect(trekVoorbijeAiosRuilenIn(middag(XD[2]))).toBe(0);
+    expect(rij(id).status).toBe('IN_BEHANDELING');
+
+    const erna = middag(XD[2], 1);
+    expect(trekVoorbijeAiosRuilenIn(erna)).toBe(1);
+    expect(rij(id)).toEqual({ status: 'INGETROKKEN', reden: 'Een van de diensten is al geweest.', op: erna.toISOString() });
+    await waitForMails(sink, 2);
+    const berichten = sink.received.map((m) => verzendlijstPayload(m.raw).berichten[0]);
+    const aanvrager = berichten.find((b) => b.soort === 'RUIL_UITKOMST')!;
+    expect([aanvrager.codenaam, aanvrager.personen]).toEqual([cn('x'), [cn('x')]]);
+    expect(aanvrager.tekst).toContain('Je ruilverzoek is ingetrokken. Een van de diensten is al geweest.');
+    const collega = berichten.find((b) => b.soort === 'RUIL_INGETROKKEN')!;
+    expect([collega.codenaam, collega.personen]).toEqual([cn('y'), [cn('y')]]);
+    expect(collega.tekst).toContain('Een van de diensten is al geweest. Je hoeft niets meer te doen.');
+    expect(db.prepare(`SELECT COUNT(*) AS n FROM dienstrooster_audit_log WHERE entiteit = 'aios_ruil' AND entiteit_id = ? AND actie = 'CANCEL' AND nieuw_json LIKE '%"automatisch":true%'`).get(id)).toEqual({ n: 1 });
+
+    // Once: the next hour finds nothing.
+    sink.received.length = 0;
+    expect(trekVoorbijeAiosRuilenIn(erna)).toBe(0);
+    await stil();
+    expect(sink.received).toHaveLength(0);
+  });
+
+  it('one that has been over for more than a week is withdrawn without a word', async () => {
+    const id = verzoek(w.x, w.y, x(2), y(2), vrijdagMiddag());
+    await waitForMails(sink, 2);
+    sink.received.length = 0;
+    expect(trekVoorbijeAiosRuilenIn(middag(XD[2], 8))).toBe(1);
+    expect(rij(id).status).toBe('INGETROKKEN');
+    await stil();
+    expect(sink.received).toHaveLength(0);
+  });
+
+  it('answered ones stay as they were, and a quarter in the prullenbak is left alone', async () => {
+    const begin = vrijdagMiddag();
+    const klaar = verzoek(w.x, w.y, x(2), y(2), begin);
+    expect(wijsAiosRuilAf(periode(), w.y, klaar, 'nee', plus(begin, 24)).ok).toBe(true);
+    expect(trekVoorbijeAiosRuilenIn(middag(XD[2], 1))).toBe(0);
+    expect(rij(klaar).status).toBe('AFGEWEZEN');
+    const weg = verzoek(w.x, w.y, x(2), y(2), begin);
+    db.prepare(`UPDATE dienstrooster_schedule_period SET verwijderd_op = ? WHERE id = ?`).run(now, w.period);
+    try {
+      expect(trekVoorbijeAiosRuilenIn(middag(XD[2], 1))).toBe(0);
+    } finally {
+      db.prepare(`UPDATE dienstrooster_schedule_period SET verwijderd_op = NULL WHERE id = ?`).run(w.period);
+    }
+    expect(rij(weg).status).toBe('IN_BEHANDELING');
+    expect(trekAiosRuilIn(periode(), w.x, weg, plus(begin, 1)).ok).toBe(true);
   });
 });
 

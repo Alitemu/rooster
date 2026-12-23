@@ -27,6 +27,25 @@ describe('the wizard before a period opens', () => {
     expect(bron).toContain('setStaffGeladenVoor(`${periodData.pool_id}|${periodData.start_datum}|${periodData.eind_datum}`);');
   });
 
+  it('after opening it promises no invitations that did not go out, and points to where a failed import still can (2.27.0)', () => {
+    // It made a link for everyone, showed them to nobody and said "15 uitnodigingen verstuurd".
+    expect(bron).not.toMatch(/method: 'POST'[^}]*person_id: member\.person_id/);
+    expect(bron).not.toMatch(/uitnodigingen'\)\} verstuurd/);
+    // The wizard's own steps are over once the period is open.
+    expect(bron).not.toMatch(/opnieuw bij stap Saldi/);
+    expect(bron).toContain("const ALSNOG_IMPORTEREN = 'Importeer het bestand alsnog op de pagina van de periode, onder Import en correcties.';");
+    expect(bron.match(/\$\{ALSNOG_IMPORTEREN\}/g)).toHaveLength(2);
+    expect(bron.match(/\$\{ALSNOG_CORRIGEREN\}/g)).toHaveLength(1);
+    // The section is called that, and takes both until the roster is made.
+    expect(fs.readFileSync(path.resolve(__dirname, '../lib/periodeIndeling.ts'), 'utf-8')).toMatch(/importcorrecties: \{\s+titel: 'Import en correcties',\s+hint: kanSaldoWijzigen\(i\.status\) \? 'kan tot het genereren'/);
+  });
+
+  it('stays when the beginsaldo or a correction did not get in, instead of going on to the period page (2.27.0)', () => {
+    expect(bron).toMatch(/if \(mislukt\.length > 0\) setNietGelukt\(mislukt\);\s+else onComplete\?\.\(\);/);
+    // The corrections by name and in words: the wizard's own list is gone on the next page.
+    expect(bron).toContain('corrections.map((c) => `${c.codenaam}: ${saldoInWoorden(c.type, c.aantal)} (${c.reden})`)');
+  });
+
   it('opens on the checks, and shows the streefbereik in words', () => {
     expect(bron).toContain('disabled={loading || !magOpenen}');
     expect(bron).toContain('const magOpenen = kanOpenen(controles);');

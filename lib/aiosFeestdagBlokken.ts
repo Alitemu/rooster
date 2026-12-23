@@ -18,7 +18,10 @@
  * .oudjaar_aantal), so the next generation has them filled in, and only a
  * generation uses them: the solver gets a cut block as vorm LOS
  * (lib/aiosSolverInvoer.ts), and the second night is made or taken away
- * when a generation starts (zorgVoorOudjaar). The blocks themselves stay as
+ * when a generation starts (zorgVoorOudjaar). A made roster keeps the
+ * blocks it was made with cut up (opgeknipteBlokken, 2.27.0): a choice
+ * changed since counted at once for the checks, the swaps and the points of
+ * the roster that was there. The blocks themselves stay as
  * they were made. The second night exists only from a generation on: the
  * AIOS mark the block, and reopening the period takes it away again
  * (haalTweedeNachtWeg), so their screen never shows it.
@@ -147,8 +150,18 @@ export function aiosFeestdagVragen(period: Periode): FeestdagVragen {
   };
 }
 
-/** The blocks the solver gets cut up (vorm LOS). */
-export function opgeknipteBlokken(periodId: string): Set<string> {
+/**
+ * The blocks cut up (vorm LOS) in the quarter's roster: those it was made with, however the planner chose since
+ * (kept with the generation, gone with the roster), and before there is one the choices as they are. `vers`: the
+ * choices as they are, for the generation itself.
+ */
+export function opgeknipteBlokken(periodId: string, vers = false): Set<string> {
+  const gemaakt = vers
+    ? undefined
+    : (db.prepare('SELECT opgeknipt_json FROM dienstrooster_aios_generatie WHERE period_id = ?').get(periodId) as
+        | { opgeknipt_json: string | null }
+        | undefined);
+  if (gemaakt?.opgeknipt_json) return new Set(JSON.parse(gemaakt.opgeknipt_json) as string[]);
   return new Set(
     (
       db.prepare('SELECT blok_id FROM dienstrooster_aios_blokkeuze WHERE period_id = ? AND opknippen = 1').all(periodId) as Array<{

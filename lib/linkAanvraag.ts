@@ -33,7 +33,10 @@ import { deadlineTekst, naamInMail, verzendlijstPersonen, type VerzendlijstBeric
 /** What the link opens, in the period's current state. */
 export function periodeUitleg(period: ActivePeriod, now: Date = new Date()): string {
   if (period.status === 'GEPUBLICEERD') {
-    return `Het rooster voor ${period.naam} is gepubliceerd. Via deze link bekijk je je diensten en kun je ruilen.`;
+    // Swapping only once it is definitief (lib/swapEligibility.ts); until 2.27.0 this promised it for a voorlopig roster too.
+    return period.definitief_op
+      ? `Het rooster voor ${period.naam} is definitief. Via deze link bekijk je je diensten en kun je ruilen.`
+      : `Het voorlopige rooster voor ${period.naam} staat klaar. Via deze link bekijk je je diensten. Ruilen kan als het rooster definitief is.`;
   }
   if (period.status === 'OPEN' && !deadlinePassed(period.deadline, now)) {
     return `Via deze link geef je je voorkeuren voor ${period.naam} door. Dat kan tot ${deadlineTekst(period.deadline)}.`;

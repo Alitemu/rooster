@@ -6,6 +6,8 @@ import { createSessionToken, SESSION_COOKIE_NAME, PERSON_SESSION_MAX_AGE_SECONDS
 import { getSessionVersion } from '@/lib/sessionVersion';
 import { GET, POST } from './route';
 import { POST as approve } from './[swap-id]/approve/route';
+import { POST as reject } from './[swap-id]/reject/route';
+import { GET as candidates } from './candidates/route';
 
 /**
  * The rule: two shifts close together is the participants' own call.
@@ -223,5 +225,76 @@ describe('swap requests and the window between shifts', () => {
       ).map((r) => [r.slot_id, r.person_id])
     );
     expect(owners).toEqual({ [f.offered]: derde, [f.requested]: f.collega });
+  });
+});
+
+/**
+ * 2.27.0, the user's choice: the requester picks from the same shifts in the
+ * same groups, without a codenaam. The groups say what a colleague marked for
+ * a day, so the name comes with the approval and not before it.
+ */
+describe('the requester sees who the colleague is once the swap is approved', () => {
+  const vraag = (id: string, pad: string, init: { method?: string; body?: string } = {}) =>
+    new NextRequest(`http://localhost/api/person/${id}/swap-requests${pad}`, {
+      ...init,
+      headers: { Cookie: cookie(id), 'Content-Type': 'application/json' },
+    });
+  const codenaam = (id: string) => (db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(id) as { codenaam: string }).codenaam;
+  const lijst = async (id: string) => {
+    const res = await GET(vraag(id, ''), { params: Promise.resolve({ id }) });
+    return (await res.json()).data.swap_requests as Array<Record<string, unknown>>;
+  };
+  const dienIn = async (f: ReturnType<typeof createFixture>) => {
+    const res = await POST(
+      vraag(f.aanvrager, '', { method: 'POST', body: JSON.stringify({ period_id: f.periodId, offered_slot_id: f.offered, requested_slot_id: f.requested }) }),
+      { params: Promise.resolve({ id: f.aanvrager }) }
+    );
+    const tekst = await res.text();
+    expect(res.status).toBe(200);
+    return { tekst, swapId: JSON.parse(tekst).data.swap_request_id as string };
+  };
+
+  it('the options, the answer to the request and the open request name nobody; the colleague sees who asks', async () => {
+    const f = createFixture();
+    const res = await candidates(vraag(f.aanvrager, `/candidates?period_id=${f.periodId}&offered_slot_id=${f.offered}`), {
+      params: Promise.resolve({ id: f.aanvrager }),
+    });
+    const opties = await res.text();
+    expect(JSON.parse(opties).data.candidates.map((c: { slot_id: string }) => c.slot_id)).toContain(f.requested);
+    const { tekst, swapId } = await dienIn(f);
+    const vanAanvrager = await lijst(f.aanvrager);
+    expect(vanAanvrager).toHaveLength(1);
+    expect(vanAanvrager[0]).toMatchObject({ id: swapId, respondent_person_id: null, respondent_codenaam: null, gevraagde_datum: '2099-04-13' });
+    for (const gelezen of [opties, tekst, JSON.stringify(vanAanvrager)]) {
+      expect(gelezen).not.toContain(f.collega);
+      expect(gelezen).not.toContain(codenaam(f.collega));
+    }
+    expect((await lijst(f.collega))[0]).toMatchObject({ aanvrager_codenaam: codenaam(f.aanvrager), respondent_person_id: f.collega, respondent_te_dichtbij: true });
+
+    const goed = await approve(vraag(f.collega, `/${swapId}/approve`, { method: 'POST' }), { params: Promise.resolve({ id: f.collega, 'swap-id': swapId }) });
+    expect(goed.status).toBe(200);
+    expect((await lijst(f.aanvrager))[0]).toMatchObject({ status: 'GOEDGEKEURD', respondent_codenaam: codenaam(f.collega) });
+  });
+
+  it('a request that did not go through stays without a name, in the list and in the notice', async () => {
+    const f = createFixture();
+    const { swapId } = await dienIn(f);
+    // The notice comes from the seed's template; a test database has none.
+    const eigenSjabloon = !db.prepare(`SELECT 1 FROM dienstrooster_notification_template WHERE sleutel = 'SWAP_RESULT'`).get();
+    if (eigenSjabloon) {
+      db.prepare(
+        `INSERT INTO dienstrooster_notification_template (id, sleutel, onderwerp, body_md)
+         VALUES ('swap-result-zonder-naam', 'SWAP_RESULT', 'Je ruilverzoek is {{uitkomst}}', 'Beste {{codenaam}}, je ruilverzoek is {{uitkomst}}. {{details}}')`
+      ).run();
+    }
+    const res = await reject(vraag(f.collega, `/${swapId}/reject`, { method: 'POST', body: JSON.stringify({ reason: 'Ik kan die dag niet' }) }), {
+      params: Promise.resolve({ id: f.collega, 'swap-id': swapId }),
+    });
+    if (eigenSjabloon) db.prepare(`DELETE FROM dienstrooster_notification_template WHERE id = 'swap-result-zonder-naam'`).run();
+    expect(res.status).toBe(200);
+    expect((await lijst(f.aanvrager))[0]).toMatchObject({ status: 'AFGEWEZEN', respondent_person_id: null, respondent_codenaam: null });
+    const meldingen = db.prepare('SELECT onderwerp, inhoud FROM dienstrooster_notification WHERE person_id = ?').all(f.aanvrager);
+    expect(meldingen).toHaveLength(1);
+    expect(JSON.stringify(meldingen)).not.toContain(codenaam(f.collega));
   });
 });

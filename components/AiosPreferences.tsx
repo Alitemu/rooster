@@ -399,7 +399,9 @@ function Tellers({ tellers }: { tellers: BlokkadeTeller[] }) {
         Per soort mag je hoogstens de helft blokkeren. Blokkeer je meer, dan kan het rooster het deel boven de
         helft alsnog bij jou inplannen. Je verlof en de uitloopdienst op je parttimedag tellen niet mee. Een avond op je
         parttimedag die je zelf blokkeert, telt wel mee. De feestdagen en de blokken
-        met een feestdag erin ook niet, want die kun je niet blokkeren.
+        met een feestdag erin tellen niet mee, want die kun je niet blokkeren. Diensten die je niet kunt krijgen ook
+        niet. Dat zijn de dagen waarop je niet in dienst bent of waarop je opleiding is onderbroken en de avonden en
+        nachten tijdens je inwerken.
       </p>
       <ul className="space-y-1 text-sm">
         {tellers.map((t) => (
@@ -607,7 +609,7 @@ export function AiosVoorkeuren({
       ...dag,
       diensten: dag.diensten.map((d) => (ids.has(d.slot_id) ? { ...d, level: nieuw, bron: nieuw ? ('MANUAL' as const) : null } : d)),
     }));
-    setScherm({ ...scherm, dagen, tellers: blokkadeTellers(dagen) });
+    setScherm({ ...scherm, dagen, tellers: blokkadeTellers(dagen, scherm.wens) });
     try {
       const res = await fetch(withBasePath(`/api/aios/deelnemer/${personId}/periode/${periodId}/slot/${eigen[0].slot_id}`), {
         method: 'PATCH',

@@ -12,7 +12,12 @@ describe('the date for definitief on the screens', () => {
   it('the publish dialog asks for it before a voorlopig roster goes out, and sends it', () => {
     const d = lees('components/RosterPublicationDialog.tsx');
     expect(d).toContain('Datum waarop je het rooster definitief maakt');
-    expect(d).toContain('<DatumVeld id="definitief-deadline" value={definitiefDeadline} onChange={setDefinitiefDeadline} min={localIsoDate()} className="w-44" />');
+    expect(d).toMatch(
+      /<DatumVeld\s+id="definitief-deadline"\s+value=\{definitiefDeadline\}\s+onChange=\{setDefinitiefDeadline\}\s+min=\{localIsoDate\(\)\}\s+max=\{checkResult\.definitief_deadline\.laatste\}/
+    );
+    // 2.27.0: until when it can be, in words under the field; the button waits for a date within it.
+    expect(d).toContain('{checkResult.definitief_deadline.uitleg}');
+    expect(d).toContain("definitiefDeadline <= (checkResult?.definitief_deadline.laatste ?? '')");
     expect(d).toMatch(/const canPublish =\s*!!checkResult && !hasIssues && \(!needsConfirmation \|\| overridesConfirmed\) && deadlineOk;/);
     expect(d).toContain('...(definitief ? {} : { definitief_deadline: definitiefDeadline }),');
     // Making it definitief asks no date: that is the step the date pointed to.

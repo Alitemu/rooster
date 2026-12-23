@@ -10,7 +10,7 @@ import { reminderMoment } from '@/lib/aiosAutoHerinneringen';
 import { linkAanvraagKandidaten } from '@/lib/linkAanvraag';
 import { purgePeriodNow, softDeletePeriod } from '@/lib/periodTrash';
 import { zetAiosDeadline } from '@/lib/aiosStatus';
-import { aiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
+import { aiosPeriodeUitleg, aiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, waitForMails, type SmtpSink } from '@/tests/smtpSink';
 import { POST as achterwachtOpen } from '../periods/[id]/open/route';
 import { POST as achterwachtAfwezigheid } from '../person/[id]/absences/route';
@@ -311,6 +311,35 @@ describe("the AIOS's mail goes to their own flow", () => {
     expect((await opnieuw.json()).data.aantal).toBe(1);
   });
 
+  it('says who was added after the invitations and never got one, until a reminder brings the link (2.27.0)', async () => {
+    const laat = insert('dienstrooster_person', { codenaam: `aiosapart-laat-${tag}`, rol: 'DEELNEMER', actief: 1, aangemaakt_op: now });
+    const lid = insert('dienstrooster_pool_membership', { person_id: laat, pool_id: aios.pool, deelnamefactor: 1, geldig_vanaf: '2097-01-01', geldig_tot: '2097-12-31' });
+    const stand = async () => {
+      const kop = await (await bij(periode, '', 'GET')).json();
+      const lijst = await (await bij(voorkeuren, 'voorkeuren', 'GET')).json();
+      const wie = (lijst.data.deelnemers as Array<{ codenaam: string; geen_uitnodiging: boolean }>).filter((d) => d.geen_uitnodiging);
+      return [kop.data.zonder_uitnodiging, wie.map((d) => d.codenaam)];
+    };
+    try {
+      expect(await stand()).toEqual([1, [`aiosapart-laat-${tag}`]]);
+      expect((await bij(herinneringen, 'herinneringen', 'POST', { person_id: laat })).status).toBe(200);
+      expect(await stand()).toEqual([0, []]);
+      // Without invitations nobody was passed over: they are still to come.
+      db.prepare('DELETE FROM dienstrooster_person_access_link WHERE person_id = ?').run(laat);
+      const op = db.prepare('SELECT uitgenodigd_op FROM dienstrooster_aios_periode WHERE period_id = ?').get(aios.period) as { uitgenodigd_op: string };
+      db.prepare('UPDATE dienstrooster_aios_periode SET uitgenodigd_op = NULL WHERE period_id = ?').run(aios.period);
+      expect(await stand()).toEqual([0, []]);
+      db.prepare('UPDATE dienstrooster_aios_periode SET uitgenodigd_op = ? WHERE period_id = ?').run(op.uitgenodigd_op, aios.period);
+      expect(await stand()).toEqual([1, [`aiosapart-laat-${tag}`]]);
+      // Closed: their preferences are not asked any more.
+      db.prepare("UPDATE dienstrooster_schedule_period SET status = 'GESLOTEN' WHERE id = ?").run(aios.period);
+      expect(await stand()).toEqual([0, []]);
+    } finally {
+      db.prepare("UPDATE dienstrooster_schedule_period SET status = 'OPEN' WHERE id = ?").run(aios.period);
+      db.prepare('DELETE FROM dienstrooster_pool_membership WHERE id = ?').run(lid);
+    }
+  });
+
   it.each([
     ['herinneringen', herinneringen, { opnieuw: true }],
     ['uitnodigingen', uitnodigingen, {}],
@@ -351,6 +380,29 @@ describe("the AIOS's mail goes to their own flow", () => {
     expect(lijst).toContain(aios.codenaam);
     expect(lijst).not.toContain(staf.xCodenaam);
     expect(JSON.stringify(linkAanvraagKandidaten())).not.toContain(aios.codenaam);
+  });
+
+  it('"Link kwijt?" says what the link opens now: the roster once it is there, swapping once it is definitief (2.27.0)', () => {
+    const periode = () => aiosUitnodigPeriode(aios.period)!;
+    const { status, definitief_op, deadline: dl } = db
+      .prepare('SELECT status, definitief_op, deadline FROM dienstrooster_schedule_period WHERE id = ?')
+      .get(aios.period) as { status: string; definitief_op: string | null; deadline: string };
+    const zet = (s: string, d: string | null) => db.prepare('UPDATE dienstrooster_schedule_period SET status = ?, definitief_op = ? WHERE id = ?').run(s, d, aios.period);
+    const naam = periode().naam;
+    const erna = new Date(new Date(dl).getTime() + 60_000);
+    try {
+      zet('OPEN', null);
+      expect(aiosPeriodeUitleg(periode(), new Date(new Date(dl).getTime() - 60_000))).toMatch(/^Via deze link geef je je voorkeuren voor .* door\. Dat kan tot /);
+      expect(aiosPeriodeUitleg(periode(), erna)).toBe(`De deadline voor ${naam} is verstreken. Via deze link kun je je voorkeuren nog bekijken.`);
+      zet('GEPUBLICEERD', null);
+      expect(aiosPeriodeUitleg(periode(), erna)).toBe(
+        `Het voorlopige rooster voor ${naam} staat klaar. Via deze link bekijk je je diensten. Ruilen kan als het rooster definitief is.`
+      );
+      zet('GEPUBLICEERD', '2097-03-01T09:00:00Z');
+      expect(aiosPeriodeUitleg(periode(), erna)).toBe(`Het rooster voor ${naam} is definitief. Via deze link bekijk je je diensten en kun je ruilen.`);
+    } finally {
+      zet(status, definitief_op);
+    }
   });
 
   it("is never sent by the achterwacht's automatic reminders, though a reminder moment is due", async () => {

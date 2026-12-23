@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { createTestPeriod, getBaseUrl, cleanupTestData, loginAsPlanner, openSecties, openOnderdeel } from './setup';
 import { db } from '@/db/client';
+import { isoNaarInvoer } from '@/lib/datumInvoer';
+import { localIsoDate } from '@/lib/localDate';
 
 /**
  * Roster publication, end to end through the real UI.
@@ -134,7 +136,7 @@ test.describe('Roster Publication Workflow - E2E', () => {
     // 2.9.0: not before the date for definitief is filled in, the deadline for remarks in the mail.
     const publishNow = page.getByRole('button', { name: /^Voorlopig publiceren/ });
     await expect(publishNow).toBeDisabled();
-    await page.getByLabel('Datum waarop je het rooster definitief maakt').fill('31-12-2099');
+    await page.getByLabel('Datum waarop je het rooster definitief maakt').fill(isoNaarInvoer(localIsoDate()));
     await expect(publishNow).toBeEnabled();
     await publishNow.click();
 

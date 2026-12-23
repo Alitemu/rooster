@@ -23,6 +23,16 @@ import { swapWindowConflicts } from '@/lib/swapWindowRule';
 import { swapQuotaReached, RUILVERZOEK_LIMIET_MELDING } from '@/lib/swapQuota';
 import { swapMembershipProblem } from '@/lib/membershipWindow';
 
+/**
+ * The requester learns who the colleague is once the swap is approved
+ * (2.27.0): the dialog shows what each colleague marked for a day without a
+ * name (lib/swapCandidates.ts), and one request would otherwise give the
+ * name with it. The colleague does see who asks.
+ */
+function zonderCollega(row: any, lezerId: string): any {
+  if (row.aanvrager_person_id !== lezerId || row.status === 'GOEDGEKEURD') return row;
+  return { ...row, respondent_person_id: null, respondent_codenaam: null };
+}
 
 export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -101,12 +111,13 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     // For a request still waiting: would it leave either of them with two
     // shifts close together? Not a reason to refuse (their own call), but
     // both should see it before the swap happens - see lib/swapWindowRule.ts.
-    const swapRequests = rows.map((row) => {
+    const swapRequests = rows.map((volledig) => {
+      const row = zonderCollega(volledig, personId);
       if (row.status !== 'PENDING') return { ...row, aanvrager_te_dichtbij: false, respondent_te_dichtbij: false };
       const conflicts = swapWindowConflicts({
         periodId: row.periode_id,
-        requesterPersonId: row.aanvrager_person_id,
-        respondentPersonId: row.respondent_person_id,
+        requesterPersonId: volledig.aanvrager_person_id,
+        respondentPersonId: volledig.respondent_person_id,
         offeredSlotId: row.aangeboden_slot_id,
         requestedSlotId: row.gevraagde_slot_id,
       });
@@ -401,7 +412,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       success: true,
       data: {
         swap_request_id: swapId,
-        respondent_person_id: respondentAssignment.person_id,
         mail_vertraagd: mailVertraagd,
       },
     });

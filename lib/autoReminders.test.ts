@@ -23,7 +23,8 @@ import { claimVerzending } from './inFlight';
  * - a moment goes out once. Not twice, not after a restart, not late by
  *   more than the catch-up window, and never together with an older one.
  * - moving the deadline gives it its own moments.
- * - paused, not set up to mail, or reminded by hand within the day: nothing.
+ * - paused, not set up to mail, not invited yet, or reminded by hand within
+ *   the day: nothing.
  * - the verzendlijst carries the summary: the kind of reminder and the counts.
  */
 
@@ -54,8 +55,8 @@ function createFixture(deadline = DEADLINE) {
   const periodId = crypto.randomUUID();
   db.prepare(
     `INSERT INTO dienstrooster_schedule_period
-       (id, pool_id, naam, start_datum, eind_datum, deadline, status, basis_url, aangemaakt_op)
-     VALUES (?, ?, 'Voorjaar 2099', '2099-03-16', '2099-05-10', ?, 'OPEN', 'https://rooster.test', datetime('now'))`
+       (id, pool_id, naam, start_datum, eind_datum, deadline, status, basis_url, uitgenodigd_op, aangemaakt_op)
+     VALUES (?, ?, 'Voorjaar 2099', '2099-03-16', '2099-05-10', ?, 'OPEN', 'https://rooster.test', '2099-02-01T09:00:00.000Z', datetime('now'))`
   ).run(periodId, poolId, deadline);
   created.periods.push(periodId);
 
@@ -299,6 +300,34 @@ describe('runAutoReminders', () => {
     expect(runs(f.periodId)).toHaveLength(0);
   });
 
+  const uitgenodigd = (periodId: string, op: Date | null) =>
+    db.prepare('UPDATE dienstrooster_schedule_period SET uitgenodigd_op = ? WHERE id = ?').run(op?.toISOString() ?? null, periodId);
+
+  it('sends nothing while nobody has been invited (2.27.0): they know of no period', async () => {
+    configureSmtp(sink);
+    const f = createFixture();
+    uitgenodigd(f.periodId, null);
+    await run(moment(7));
+    await run(moment(1));
+    expect(sink.received).toHaveLength(0);
+    expect(runs(f.periodId)).toHaveLength(0);
+    expect(autoReminderStatus(f.periodId, moment(1))).toMatchObject({ aan: true, periodeOpen: true, uitgenodigd: false });
+  });
+
+  it('skips a moment of before the invitations and sends the next', async () => {
+    configureSmtp(sink);
+    const f = createFixture();
+    // Invited an hour after the moment of seven days: everyone just read the deadline.
+    uitgenodigd(f.periodId, new Date(moment(7).getTime() + HOUR));
+    const straks = new Date(moment(7).getTime() + 2 * HOUR);
+    expect(autoReminderStatus(f.periodId, straks)!.volgende).toMatchObject({ moment: moment(1).toISOString(), laatste: true });
+    await run(straks);
+    expect(sink.received).toHaveLength(0);
+    expect(runs(f.periodId)).toEqual([{ dagen_voor_deadline: 7, uitkomst: 'OVERGESLAGEN' }]);
+    await run(moment(1));
+    expect(sink.received).toHaveLength(1);
+  });
+
   it('does nothing, and claims nothing, while mail is not set up', async () => {
     const f = createFixture();
     await run(moment(7));
@@ -345,7 +374,7 @@ describe('runAutoReminders', () => {
     configureSmtp(sink);
     const f = createFixture();
     const status = autoReminderStatus(f.periodId, new Date(moment(7).getTime() - HOUR))!;
-    expect(status).toMatchObject({ aan: true, mailIngesteld: true, adresBekend: true, periodeOpen: true });
+    expect(status).toMatchObject({ aan: true, mailIngesteld: true, uitgenodigd: true, periodeOpen: true });
     expect(status.volgende).toMatchObject({
       moment: moment(7).toISOString(),
       laatste: false,

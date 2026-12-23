@@ -18,6 +18,8 @@ import { terugzettenBezig, zetTerugzettenBezig } from './terugzetBezig';
  * - a wrong password, a backup from a newer version, a file that is not a
  *   Dienstrooster database, a damaged one, or one in which no beheerder can
  *   log in is refused, and then nothing changes and nothing is left behind;
+ * - withdrawn links, passwords and switched off accounts stay as they are now
+ *   (lib/terugzetToegang.ts), and a beheerder can still log in with that;
  * - not while a roster is being made (the achterwacht's or the AIOS's);
  * - a backup from an older version is brought up to date afterwards.
  */
@@ -108,10 +110,11 @@ describe('restoring a backup', () => {
     }
   });
 
-  async function weigertZonderIetsTeVeranderen(bestand: Buffer, wachtwoord = WACHTWOORD, appVersie = '0.900.0') {
+  async function weigertZonderIetsTeVeranderen(bestand: Buffer, wachtwoord = WACHTWOORD, appVersie = '0.900.0', vooraf?: (nu: Database.Database) => void) {
     const doelPad = database('zoals-nu');
     const doel = new Database(doelPad);
     try {
+      vooraf?.(doel);
       const fout = await weigering(zetBackupTerug(bestand, wachtwoord, { doelDb: doel, doelPad, kopieMap, statusPad, appVersie }));
       expect(marker(doel)).toBe('zoals-nu');
       expect(fs.existsSync(kopieMap) ? fs.readdirSync(kopieMap) : []).toEqual([]);
@@ -171,6 +174,49 @@ describe('restoring a backup', () => {
   it('refuses a backup in which no beheerder can log in', async () => {
     const fout = await weigertZonderIetsTeVeranderen(backupVan(database('b', { beheerder: false })));
     expect(fout).toEqual({ status: 400, message: 'In deze back-up kan geen beheerder inloggen. Na het terugzetten zou niemand meer bij de app kunnen.' });
+  });
+
+  describe('with the passwords, accounts and links of now (2.27.0)', () => {
+    const A = crypto.randomUUID();
+    const zetA = (d: Database.Database, actief: 0 | 1, hash: string) =>
+      d
+        .prepare(`INSERT INTO dienstrooster_person (id, codenaam, rol, actief, wachtwoord_hash, sessie_versie, aangemaakt_op) VALUES (?, 'Terugzet-A', 'ADMIN', ?, ?, 1, ?)`)
+        .run(A, actief, hash, new Date().toISOString());
+    /** A backup in which A is the only beheerder. */
+    function vanA(): Buffer {
+      const pad = database('van-a', { beheerder: false });
+      const d = new Database(pad);
+      zetA(d, 1, 'gelekt');
+      d.close();
+      return backupVan(pad);
+    }
+
+    it('puts them in before the backup goes live, and tells how many doors stayed closed', async () => {
+      const doelPad = database('zoals-nu');
+      const doel = new Database(doelPad);
+      try {
+        zetA(doel, 1, 'nieuw');
+        const uit = await zetBackupTerug(vanA(), WACHTWOORD, { doelDb: doel, doelPad, kopieMap, statusPad, appVersie: '0.900.0' });
+        expect(marker(doel)).toBe('van-a');
+        expect(doel.prepare('SELECT wachtwoord_hash, sessie_versie FROM dienstrooster_person WHERE id = ?').get(A)).toEqual({ wachtwoord_hash: 'nieuw', sessie_versie: 2 });
+        expect(uit.dichtGebleven).toEqual({ links: 0, accounts: 0 });
+        // The copy of how it was holds the database of before, not the one with the doors in it.
+        const vorige = new Database(uit.veiligheidskopie, { readonly: true });
+        expect(vorige.prepare('SELECT sessie_versie FROM dienstrooster_person WHERE id = ?').get(A)).toEqual({ sessie_versie: 1 });
+        vorige.close();
+      } finally {
+        doel.close();
+      }
+    });
+
+    it('refuses when no beheerder could log in with those, and says what to do first', async () => {
+      const fout = await weigertZonderIetsTeVeranderen(vanA(), WACHTWOORD, '0.900.0', (nu) => zetA(nu, 0, 'gelekt'));
+      expect(fout).toEqual({
+        status: 409,
+        message:
+          'Na het terugzetten zou niemand meer als beheerder kunnen inloggen. De beheerder uit deze back-up is nu uitgeschakeld. Wie nu beheerder is, staat niet in de back-up. Schakel bij Accounts beheren eerst een beheerder in die er toen al was.',
+      });
+    });
   });
 
   it("waits while a roster is being made, the achterwacht's or the AIOS's", async () => {

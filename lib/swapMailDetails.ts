@@ -12,8 +12,9 @@ import { naamInMail } from './verzendlijst';
  * the planner's flow turns every codenaam it is told about into a real name
  * (lib/verzendlijst.ts `personen`), and a request is anonymous by mail
  * until it is approved, so the colleague can say no without knowing to
- * whom. In the app both sides keep seeing each other's codenaam, which is a
- * pseudonym. Once approved (`goedgekeurd`) the mail names both, and the
+ * whom. In the app the colleague sees the requester's codenaam; the requester
+ * sees the colleague's once the swap is approved (2.27.0,
+ * lib/swapCandidates.ts). Once approved (`goedgekeurd`) the mail names both, and the
  * planner and the roster office get the swap with both names
  * (swapDoorgevenBericht).
  */

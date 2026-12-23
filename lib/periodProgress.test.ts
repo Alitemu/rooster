@@ -153,6 +153,7 @@ interface ProgressRow {
   has_parttime_patterns: number;
   deeltijd_gecontroleerd_op: string | null;
   is_fellow: number;
+  geen_uitnodiging: number;
 }
 
 async function progress(): Promise<ProgressRow[]> {
@@ -210,6 +211,32 @@ describe('Status voorkeuren and the statusrapport', () => {
       r.is_fellow ? 'Ja' : 'Nee',
     ]);
     expect(rows.map((r) => [r[0], r[1], r[3], r[4], r[5] ? 'ja' : '', r[6]])).toEqual(expected);
+  });
+
+  it('says who was added after the invitations and never got one (2.27.0)', async () => {
+    const zonder = async () => (await progress()).filter((r) => r.geen_uitnodiging).map((r) => r.codenaam);
+    const zet = (kolom: string, waarde: string | null) => db.prepare(`UPDATE dienstrooster_schedule_period SET ${kolom} = ? WHERE id = ?`).run(waarde, ids.period);
+    const link = insert('dienstrooster_person_access_link', { person_id: ids.fellow, geldt_voor_periode_id: ids.period, token_hash: `voortgang-${tag}`, aangemaakt_op: now });
+    try {
+      // Nobody was invited: then it is nobody's in particular.
+      expect(await zonder()).toEqual([]);
+      zet('uitgenodigd_op', now);
+      // Laatste handed in already, the fellow has a link.
+      expect(await zonder()).toEqual([`Voor-${tag}`]);
+      // A link that was withdrawn was given once: someone's choice, no omission.
+      db.prepare('UPDATE dienstrooster_person_access_link SET ingetrokken_op = ? WHERE id = ?').run(now, link);
+      expect(await zonder()).toEqual([`Voor-${tag}`]);
+      // Another period's link is none for this one.
+      db.prepare('UPDATE dienstrooster_person_access_link SET geldt_voor_periode_id = NULL WHERE id = ?').run(link);
+      expect(await zonder()).toEqual([`Voor-${tag}`, `Aa-fellow-${tag}`]);
+      // Closed: no preferences and no reminder any more, the roster's mail has a link for everyone.
+      zet('status', 'GESLOTEN');
+      expect(await zonder()).toEqual([]);
+    } finally {
+      zet('status', 'OPEN');
+      zet('uitgenodigd_op', null);
+      db.prepare('DELETE FROM dienstrooster_person_access_link WHERE id = ?').run(link);
+    }
   });
 
   it('answers 404 for a period that does not exist', async () => {

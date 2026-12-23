@@ -138,10 +138,10 @@ describe('what can be swapped for what', () => {
 
   it('a whole block one eenheid, the Saturday single, a block another has a day of single diensten', () => {
     const slots = [
-      { id: 'n1', datum: '2094-07-14', code: 'ND', blok_id: 'B', soort: 'NACHT', vorm: 'WO_VR', opgeknipt: null },
-      { id: 'n2', datum: '2094-07-15', code: 'ND', blok_id: 'B', soort: 'NACHT', vorm: 'WO_VR', opgeknipt: null },
-      { id: 'za', datum: '2094-07-17', code: 'ADW', blok_id: 'Z', soort: 'AVOND', vorm: 'ZA', opgeknipt: null },
-      { id: 'k1', datum: '2094-07-18', code: 'ND', blok_id: 'K', soort: 'NACHT', vorm: 'ZO_DI', opgeknipt: 1 },
+      { id: 'n1', datum: '2094-07-14', code: 'ND', blok_id: 'B', soort: 'NACHT', vorm: 'WO_VR', opgeknipt: false },
+      { id: 'n2', datum: '2094-07-15', code: 'ND', blok_id: 'B', soort: 'NACHT', vorm: 'WO_VR', opgeknipt: false },
+      { id: 'za', datum: '2094-07-17', code: 'ADW', blok_id: 'Z', soort: 'AVOND', vorm: 'ZA', opgeknipt: false },
+      { id: 'k1', datum: '2094-07-18', code: 'ND', blok_id: 'K', soort: 'NACHT', vorm: 'ZO_DI', opgeknipt: true },
     ] as const;
     const heel = aiosEenheden([...slots], new Map([['n1', 'a'], ['n2', 'a'], ['za', 'b'], ['k1', 'c']]));
     expect(heel.map((e) => [e.id, e.sleutel])).toEqual([

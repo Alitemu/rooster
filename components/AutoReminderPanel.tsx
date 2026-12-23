@@ -13,7 +13,7 @@ import { foutTekst } from '@/lib/foutTekst';
 interface Status {
   aan: boolean;
   mailIngesteld: boolean;
-  adresBekend: boolean;
+  uitgenodigd: boolean;
   periodeOpen: boolean;
   volgende: {
     moment: string;
@@ -98,6 +98,8 @@ export function AutoReminderPanel({ periodId, refreshKey }: Props) {
     regel = 'Alleen zolang de periode open staat en de deadline nog niet voorbij is.';
   } else if (!status.aan) {
     regel = 'Gepauzeerd voor deze periode. Handmatige herinneringen werken gewoon.';
+  } else if (!status.uitgenodigd) {
+    regel = 'Beginnen pas als de uitnodigingen zijn verstuurd. Tot dan weet niemand dat de periode open is.';
   } else if (!status.volgende) {
     regel = 'Er staan voor deze deadline geen automatische herinneringen meer gepland.';
   } else {
@@ -119,11 +121,6 @@ export function AutoReminderPanel({ periodId, refreshKey }: Props) {
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-neutral-900">⏰ Automatische herinneringen</p>
           <p className="text-sm text-neutral-700 mt-1">{regel}</p>
-          {status.mailIngesteld && status.periodeOpen && status.aan && !status.adresBekend && (
-            <p className="text-sm text-amber-800 mt-1">
-              Verstuur eerst de uitnodigingen. Daarmee weet de server welk adres in de links hoort.
-            </p>
-          )}
         </div>
         {status.mailIngesteld && status.periodeOpen && (
           <button

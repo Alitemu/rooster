@@ -17,6 +17,7 @@ import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-cont
 import { periodDienstDenial } from '@/lib/dienstAccess';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { countUnfilledSlots } from '@/lib/rosterGaps';
+import { localIsoDate } from '@/lib/localDate';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 
 export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
@@ -43,9 +44,10 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
       return NextResponse.json(response, { status: 404 });
     }
 
-    const response: ApiSuccessResponse<{ count: number }> = {
+    // `komend`: from today on, what a definitief roster still asks for (lib/volgendeStap.ts, 2.27.0).
+    const response: ApiSuccessResponse<{ count: number; komend: number }> = {
       success: true,
-      data: { count: countUnfilledSlots(periodId) },
+      data: { count: countUnfilledSlots(periodId), komend: countUnfilledSlots(periodId, localIsoDate()) },
     };
     return NextResponse.json(response);
   } catch (error) {

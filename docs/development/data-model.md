@@ -21,6 +21,8 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   and clears the others, a withdrawal clears all three. 2.9.1 (migration 0041): `rooster_ontvangers_json`,
   the person ids the roster of this publication was mailed to (voorlopig and definitief together), whom a
   withdrawal mails; cleared with the others
+- `aios_generatie` - the last roster made for a quarter. `opgeknipt_json` (2.27.0, migration 0044): the blocks
+  it was made with cut up, so a choice changed later is for the next roster only
 - `shift_type` - shift definitions (evening, weekend, holiday). An AIOS
   pool's have `code` (UD, DD, AD, ADW, ND), `soort` (UITLOOP, DAG, AVOND,
   NACHT), times and `punten`; their `teller` only fills the NOT NULL

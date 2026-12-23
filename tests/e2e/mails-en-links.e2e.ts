@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import crypto from 'crypto';
 import { db } from '@/db/client';
+import { isoNaarInvoer } from '@/lib/datumInvoer';
+import { addDays } from '@/lib/holidays';
 import { createTestPeriod, cleanupTestData, getBaseUrl, getPersonalLinkUrl, loginAsBeheerder, loginAsPlanner, openOnderdeel } from './setup';
 
 /**
@@ -34,12 +36,18 @@ test('the publish dialog does not publish without the date for definitief, and k
   // A date in the past is not taken.
   await page.getByLabel('Datum waarop je het rooster definitief maakt').fill('01-01-2020');
   await expect(knop).toBeDisabled();
-  await page.getByLabel('Datum waarop je het rooster definitief maakt').fill('31-12-2099');
+  // Nor one after the period has begun (2.27.0): the dialog says until when it can be.
+  const { start } = db.prepare('SELECT start_datum AS start FROM dienstrooster_schedule_period WHERE id = ?').get(testData.period.id) as { start: string };
+  const ervoor = addDays(start, -1);
+  await expect(page.getByTestId('definitief-deadline')).toContainText(`Kies uiterlijk ${isoNaarInvoer(ervoor)}, de dag voordat de periode begint.`);
+  await page.getByLabel('Datum waarop je het rooster definitief maakt').fill(isoNaarInvoer(start));
+  await expect(knop).toBeDisabled();
+  await page.getByLabel('Datum waarop je het rooster definitief maakt').fill(isoNaarInvoer(ervoor));
   await expect(knop).toBeEnabled();
   await knop.click();
   await expect(page.getByText('Het rooster is voorlopig gepubliceerd.')).toBeVisible({ timeout: 10000 });
   const rij = db.prepare('SELECT status, definitief_deadline FROM dienstrooster_schedule_period WHERE id = ?').get(testData.period.id) as { status: string; definitief_deadline: string };
-  expect(rij).toEqual({ status: 'GEPUBLICEERD', definitief_deadline: '2099-12-31' });
+  expect(rij).toEqual({ status: 'GEPUBLICEERD', definitief_deadline: ervoor });
 });
 
 test('the participant reads the date as the deadline for remarks; the planner sees it, and that it passed', async ({ page, browser }) => {

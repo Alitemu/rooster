@@ -8,6 +8,7 @@ import http from 'http';
 import type { AddressInfo } from 'net';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
+import { localIsoDate } from '@/lib/localDate';
 import { refreshDerivedPriorAssignments } from '@/lib/previousPeriod';
 import { getRosterGenerationJob } from '@/lib/rosterGenerationJobs';
 import { POST as openen } from '@/app/api/periods/[id]/open/route';
@@ -152,7 +153,7 @@ export async function startVerloop() {
         params: Promise.resolve({ id, 'assignment-id': dienst.id }),
       }),
     publiceer: (id: string) =>
-      publiceren(vraag(`planner/period/${id}/publish`, 'POST', { confirmOverrides: true, definitief_deadline: '2099-12-31' }), ctx(id)),
+      publiceren(vraag(`planner/period/${id}/publish`, 'POST', { confirmOverrides: true, definitief_deadline: localIsoDate() }), ctx(id)),
     trekIn: (id: string) => intrekken(vraag(`planner/period/${id}/unpublish`, 'POST', {}), ctx(id)),
     diensten: (id: string, teller?: string) =>
       (

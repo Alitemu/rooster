@@ -30,7 +30,8 @@ eigen dienst, de beheerder ziet beide.
 - **Publiceren:** eerst voorlopig, zodat iedereen kan nakijken, daarna
   definitief. Intrekken kan tot de eerste dienst is geweest.
 - **Ruilen:** deelnemers ruilen onderling bij een definitief rooster. De
-  collega keurt goed of wijst af.
+  collega keurt goed of wijst af. Bij de achterwacht ziet de aanvrager pas na
+  de goedkeuring met wie.
 - **Mail:** de app bewaart geen e-mailadressen van deelnemers en mailt hen
   niet zelf. Uitnodigingen, herinneringen en ruilmails gaan als verzendlijst
   naar een Power Automate-stroom van de beheerder.
@@ -657,6 +658,25 @@ achterwacht. Alle onderdelen staan eerst dicht. Klik op een titel om het
 te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
+
+**Vanaf versie 2.27.0** zijn de punten uit een audit op de werking en de beveiliging van de app opgelost.
+- *Ruilen zonder namen (achterwacht):* bij *Dienst ruilen* kies je uit dezelfde diensten in dezelfde groepen als eerst, maar zonder codenaam. De groepen laten zien wat een collega voor die dag heeft aangegeven, en dat hoort niet naast een naam te staan. Met wie je ruilt zie je zodra het verzoek is goedgekeurd. De collega ziet wel van wie het verzoek komt. De datum blijft zichtbaar: wie het rooster kent, kan nog steeds opzoeken wie die dag dienst heeft.
+- *Publicatie intrekken* kan tot de eerste dienst is geweest, bij de achterwacht en de AIOS.
+- *Definitief maken op:* de datum die je bij *Voorlopig publiceren* invult, ligt uiterlijk op de dag voordat de periode begint. Is de periode al begonnen, dan uiterlijk op de laatste dag.
+- *Instellingen en opnieuw genereren (achterwacht):* een ander venster of streefbereik wordt pas bewaard samen met het rooster dat ermee gemaakt is. Mislukt het genereren, dan blijven het oude rooster en de oude instellingen staan.
+- *Afwezigheid en parttimedagen na de deadline:* wie ze dan nog invoert, wijzigt of weghaalt, leest meteen wat dat voor die periode betekent en op welke van die dagen al een dienst staat. Vóór het publiceren noemt de controle diensten op zulke dagen.
+- *Later erbij:* wie in de pool komt nadat het rooster gemaakt is, bouwt daar geen schuld op. Wie een periode niet meedoet, houdt het saldo. Gaat de vorige periode naar de prullenbak en is er geen andere vóór, dan vervalt het saldo dat eruit kwam zodra je het rooster opnieuw genereert. Wie na de uitnodigingen is toegevoegd en er geen heeft gehad, staat bij *Status voorkeuren* gemarkeerd. In een herinnering staat de persoonlijke link.
+- *Automatische herinneringen* beginnen pas als de uitnodigingen via de app zijn verstuurd. Heb je alleen het Excel-bestand met de links gedownload en zelf verstuurd, dan komen er geen automatische herinneringen.
+- *Ruilverzoeken zonder antwoord* trekt de app in op de dag nadat een van de diensten is geweest. De aanvrager en de collega krijgen daar bericht van.
+- *Lege diensten na publiceren:* de startpagina en de pagina van de periode zeggen niet meer dat alles klaar is zolang een dienst niemand heeft.
+- *Dagen tussen twee periodes:* de startpagina waarschuwt voor dagen die bij geen enkele periode horen.
+- *Verouderd scherm (achterwacht):* is een dienst intussen door iemand anders gewijzigd, dan vraagt de app je om eerst te verversen.
+- *Wizard:* de wizard maakt geen persoonlijke links meer die niemand krijgt en zegt niet meer dat de uitnodigingen zijn verstuurd. Lukte het bewaren van een beginsaldo of een correctie niet, dan blijft dat op het scherm staan.
+- *AIOS, volgorde:* een kwartaal kan pas gemaakt en gepubliceerd worden als het kwartaal ervoor gepubliceerd is.
+- *AIOS, 50%-regel:* diensten die iemand nooit kan krijgen tellen niet mee: buiten *Geldig vanaf* en *Geldig tot*, tijdens een onderbreking van de opleiding, en avonden en nachten tijdens het inwerken. De waarschuwing kan daardoor eerder komen.
+- *AIOS, blokken rond feestdagen:* een andere keuze geldt voor het volgende rooster dat je maakt. Het rooster dat er al is, verandert er niet door.
+- *Back-up terugzetten:* gewijzigde wachtwoorden, uitgeschakelde accounts en ingetrokken links blijven zoals ze nu zijn. Iedereen behalve de beheerder die terugzet, logt daarna opnieuw in. Zie *Back-up*, stap 4.
+- *Codenaam wijzigen (achterwacht):* de reservekopie met voorkeuren krijgt de nieuwe codenaam mee.
 
 **Vanaf versie 2.26.0** doet de app geen *Voorstellen voor herverdeling* meer als het rooster definitief is, bij de achterwacht en bij de AIOS. Neemt iemand in een definitief rooster een dienst over en valt die persoon daardoor buiten het bereik, dan blijft het rooster zoals het is. Het verschil telt mee in de volgende periode. Zolang het rooster voorlopig is, zie je de voorstellen nog wel.
 
@@ -1359,6 +1379,12 @@ image, zodat een installatie niets van GitHub nodig heeft behalve de image.
    terug. Die kopie verdwijnt na 30 dagen vanzelf. Alles wat sinds de back-up is veranderd, is dan weg, voor de
    achterwacht en de AIOS samen. Een back-up van een nieuwere versie van de
    app weigert hij: werk de app dan eerst bij.
+   **Wat dicht was, blijft dicht (vanaf 2.27.0).** Wachtwoorden, uitgeschakelde of
+   verwijderde accounts en ingetrokken links blijven zoals ze op het moment van
+   terugzetten zijn. Iedereen moet daarna opnieuw inloggen, behalve de beheerder
+   die de back-up terugzet. Een link die na de back-up verstuurd is, staat niet in
+   de back-up en werkt dan niet meer. De link van daarvoor werkt weer. Op een
+   nieuwe server gelden de accounts en wachtwoorden uit de back-up.
    **Terugzetten zonder de app** (de app start niet meer, of een nieuwe
    server): open de back-up met
    `npx tsx scripts/back-up-openen.ts <bestand.drbackup> <uit.db>` (vraagt
@@ -1366,7 +1392,10 @@ image, zodat een installatie niets van GitHub nodig heeft behalve de image.
    `data/backups/database/` terug. Dan `docker compose down`, verwijder
    `data/rooster.db`, `data/rooster.db-wal` en `data/rooster.db-shm`,
    kopieer de database naar `data/rooster.db` en start weer met
-   `docker compose up -d`. Op een nieuwe server zet je eerst ook
+   `docker compose up -d`. Let op: op deze manier komen ook de wachtwoorden,
+   accounts en links van toen terug. Trek daarna opnieuw in wat je sinds de
+   back-up had ingetrokken, schakel accounts opnieuw uit en wijzig wachtwoorden
+   die gelekt waren. Op een nieuwe server zet je eerst ook
    `data/.session_secret` terug; zonder die sleutel vul je het
    Gmail-app-wachtwoord en het back-upwachtwoord opnieuw in.
    Probeer het terugzetten één keer uit voordat de installatie echt in

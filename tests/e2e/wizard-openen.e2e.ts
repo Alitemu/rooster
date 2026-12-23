@@ -18,6 +18,11 @@ import { getBaseUrl, loginAsPlanner } from './setup';
  * all, or once the period is moved to dates the staff is there for. The
  * period then opens with them in it.
  *
+ * Opening invites nobody (2.27.0): the wizard made a personal link for
+ * everyone that nobody ever saw and said the invitations were sent. And
+ * what did not get in while opening is on screen until the planner goes
+ * on; it went by in a flash, the period page took over.
+ *
  * A pool of its own: twenty members from 1 June 2096, the achterwacht's
  * kinds of shift, and one period per test.
  */
@@ -64,6 +69,14 @@ async function voorstel(page: Page, id: string, vak: { start: string; eind: stri
   );
   return (await res.json()).data.suggested_band as Record<'AVOND' | 'WEEKEND' | 'FEESTDAG', [number, number]>;
 }
+
+/** Who takes part in the period, and how many personal links there are for it. */
+async function inPeriode(page: Page, id: string): Promise<string[]> {
+  const res = await page.request.get(`${getBaseUrl()}/api/planner/period/${id}/progress`);
+  return ((await res.json()).data as Array<{ codenaam: string }>).map((p) => p.codenaam);
+}
+const links = (id: string) =>
+  (db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_person_access_link WHERE geldt_voor_periode_id = ?').get(id) as { n: number }).n;
 
 const openKnop = (page: Page) => page.getByRole('button', { name: 'Periode openen' });
 const controles = (page: Page) => page.getByTestId('stap7-controles');
@@ -164,17 +177,44 @@ test('nobody active: the button is off and says why; someone added after all tur
 
   await openKnop(page).click();
   await expect.poll(() => opgeslagen(id).status).toBe('OPEN');
-  // In the period: the new member gets a personal link for it (the wizard makes the links right after opening).
-  const links = () =>
-    (
-      db
-        .prepare(
-          `SELECT COUNT(*) AS n FROM dienstrooster_person_access_link l JOIN dienstrooster_person p ON p.id = l.person_id
-           WHERE l.geldt_voor_periode_id = ? AND p.codenaam = ?`
-        )
-        .get(id, nieuw) as { n: number }
-    ).n;
-  await expect.poll(links, { timeout: 15000 }).toBe(1);
+  // On to the period page, with the new member in the period and nobody invited yet.
+  await page.waitForURL(new RegExp(`/planner/period/${id}`));
+  expect(await inPeriode(page, id)).toEqual([nieuw]);
+  expect(links(id)).toBe(0);
+  await expect(page.getByTestId('volgende-stap')).toContainText(/uitnodigingen/);
+});
+
+test('a beginsaldo or correction that does not get in stays on screen, with where it still can (2.27.0)', async ({ page }) => {
+  await loginAsPlanner(page);
+  const id = periode('Mislukt', { start: '2097-04-08', eind: '2097-06-30' });
+  await page.goto(`${getBaseUrl()}/planner/setup/${id}`);
+  await page.getByRole('button', { name: '6. Correcties' }).click();
+  await page.getByRole('button', { name: 'Correctie toepassen' }).click();
+  const wie = `Open-01-${tag}`;
+  await page.getByLabel('Persoon').selectOption({ label: wie });
+  await page.getByRole('button', { name: 'Toevoegen' }).click();
+  await expect(page.getByRole('cell', { name: wie })).toBeVisible();
+  // The period opens, only the corrections are refused.
+  await page.route('**/ledger-corrections', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Er ging iets mis.' } }) })
+      : route.continue()
+  );
+
+  await page.getByRole('button', { name: '7. Bevestigen' }).click();
+  await expect(openKnop(page)).toBeEnabled();
+  await openKnop(page).click();
+  const vak = page.getByTestId('wizard-niet-gelukt');
+  await expect(vak).toContainText('De periode is open, maar niet alles is opgeslagen.');
+  await expect(vak).toContainText('Voer ze alsnog in op de pagina van de periode, onder Import en correcties.');
+  await expect(vak).toContainText(new RegExp(`Het gaat om ${wie}: 1 avonddienst (minder|extra)`));
+  expect(opgeslagen(id).status).toBe('OPEN');
+  expect(page.url()).toContain('/planner/setup/');
+  await expect(openKnop(page)).toBeHidden();
+
+  await vak.getByRole('button', { name: 'Naar de pagina van de periode' }).click();
+  await page.waitForURL(new RegExp(`/planner/period/${id}`));
+  await expect(page.getByRole('link', { name: /Import en correcties/ }).or(page.getByRole('button', { name: /Import en correcties/ })).first()).toBeAttached();
 });
 
 test('nobody active: the period moved to dates the staff is there for turns the button on, and it opens on those dates', async ({ page }) => {
@@ -210,8 +250,7 @@ test('nobody active: the period moved to dates the staff is there for turns the 
   expect([nu.start_datum, nu.eind_datum]).toEqual([MET_DE_LEDEN.start, MET_DE_LEDEN.eind]);
   // On the proposal of the new dates, not of the dates the wizard opened with.
   expect(JSON.parse(nu.bevroren_ruleset_json!).bandAvond).toEqual((await voorstel(page, id, MET_DE_LEDEN)).AVOND);
-  // Everyone active on the new dates is in it: each gets a personal link (made right after opening).
-  const uitgenodigd = () =>
-    (db.prepare('SELECT COUNT(DISTINCT person_id) AS n FROM dienstrooster_person_access_link WHERE geldt_voor_periode_id = ?').get(id) as { n: number }).n;
-  await expect.poll(uitgenodigd, { timeout: 30000 }).toBe(actief);
+  // Everyone active on the new dates is in it.
+  expect(await inPeriode(page, id)).toHaveLength(actief);
+  expect(links(id)).toBe(0);
 });

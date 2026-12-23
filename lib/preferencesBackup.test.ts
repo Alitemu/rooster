@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'fs';
 import { db } from '@/db/client';
 import { generateSlotsForPeriod } from '@/lib/slotGeneration';
-import { writePreferencesBackup, BACKUP_DIR } from '@/lib/preferencesBackup';
+import { writePreferencesBackup, zetHuidigeCodenaamInKopieen, BACKUP_DIR } from '@/lib/preferencesBackup';
 
 interface Fixture {
   poolId: string;
@@ -255,6 +255,42 @@ describe('writePreferencesBackup', () => {
 
   it('returns null for an unknown person or period instead of throwing', () => {
     expect(writePreferencesBackup('does-not-exist', 'also-does-not-exist')).toBeNull();
+  });
+
+  /** Every copy of this person, whatever codenaam is in front. */
+  const kopieenVan = (personId: string) => fs.readdirSync(BACKUP_DIR).filter((f) => f.includes(`__${personId}__`));
+
+  it('replaces the copy under the codenaam of before at the next save (2.27.0)', () => {
+    const fixture = trackFixture(createFixture());
+    writtenFiles.push(writePreferencesBackup(fixture.personId, fixture.periodId)!);
+    db.prepare('UPDATE dienstrooster_person SET codenaam = ? WHERE id = ?').run(`Merel-${fixture.personId.slice(0, 8)}`, fixture.personId);
+    const nieuw = writePreferencesBackup(fixture.personId, fixture.periodId)!;
+    writtenFiles.push(nieuw);
+    expect(kopieenVan(fixture.personId).map((f) => `${BACKUP_DIR}/${f}`)).toEqual([nieuw]);
+  });
+
+  it('puts every copy that still carries an older codenaam under the one of now, and leaves the rest alone (2.27.0)', () => {
+    const fixture = trackFixture(createFixture());
+    const tweede = trackFixture(createFixture({ personId: fixture.personId, codenaam: fixture.codenaam }));
+    const ander = trackFixture(createFixture());
+    setBlockingLevel(fixture.personId, fixture.slotIds['2027-01-04'], 'ABSOLUUT');
+    for (const f of [fixture, tweede, ander]) writtenFiles.push(writePreferencesBackup(f.personId, f.periodId)!);
+    const vanAnder = kopieenVan(ander.personId);
+    const nieuw = `Merel-${fixture.personId.slice(0, 8)}`;
+    db.prepare('UPDATE dienstrooster_person SET codenaam = ? WHERE id = ?').run(nieuw, fixture.personId);
+
+    expect(zetHuidigeCodenaamInKopieen()).toBe(2);
+    const na = kopieenVan(fixture.personId);
+    writtenFiles.push(...na.map((f) => `${BACKUP_DIR}/${f}`));
+    expect(na).toHaveLength(2);
+    for (const f of na) {
+      expect(f.startsWith(`${nieuw}__`), f).toBe(true);
+      expect(fs.readFileSync(`${BACKUP_DIR}/${f}`, 'utf-8')).not.toContain(fixture.codenaam);
+    }
+    expect(na.map((f) => fs.readFileSync(`${BACKUP_DIR}/${f}`, 'utf-8')).join('')).toContain(`${nieuw}`);
+    expect(kopieenVan(ander.personId)).toEqual(vanAnder);
+    // Done: the next hour finds nothing.
+    expect(zetHuidigeCodenaamInKopieen()).toBe(0);
   });
 
   it('neutralises a codenaam or period name that would run as a spreadsheet formula', () => {

@@ -150,7 +150,16 @@ test.describe('Swap Request Workflow - E2E', () => {
       await expect(requestedOption).toHaveCount(1);
       const requestedValue = await requestedOption.getAttribute('value');
       expect(requestedValue).toBeTruthy();
+      // The same shifts in the same groups, without who they belong to (2.27.0).
+      const anderen = testData.users.filter((u) => u.id !== requester.id).map((u) => u.codenaam);
+      const opties = (await requested.locator('option:not([value=""])').allTextContents()).join(' ');
+      expect(opties).toMatch(/\d{2}-\d{2}-\d{4} - /);
+      expect(anderen.filter((naam) => opties.includes(naam))).toEqual([]);
       await requested.selectOption(requestedValue!);
+      await expect(page.getByTestId('zonder-namen')).toContainText('Je ziet geen namen');
+      const venster = await page.getByRole('dialog', { name: 'Ruilverzoek indienen' }).innerText();
+      expect(venster).toContain('Voorbeeld van de ruil');
+      expect(anderen.filter((naam) => venster.includes(naam))).toEqual([]);
       await page.fill('textarea[name="notes"]', 'Family event that weekend');
 
       await page.getByRole('button', { name: 'Verzoek versturen' }).click();
@@ -170,6 +179,7 @@ test.describe('Swap Request Workflow - E2E', () => {
       // stays mounted behind the tab Jouw rooster).
       await kiesDeelnemerTab(page, 'ruilen');
       await expect(page.getByText('Family event that weekend')).toBeVisible({ timeout: 5000 });
+      await expect(page.getByTestId('swap-verzonden')).toContainText('Jij → een collega');
     } finally {
       await context.close();
     }

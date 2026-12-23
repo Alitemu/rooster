@@ -78,6 +78,8 @@ test('the beheerder restores a backup of more than 10 MB in the browser, and a w
     await expect(dialoog.getByRole('heading', { name: 'Back-up terugzetten' })).toBeVisible();
     // 0.905.1: the restored database holds the mail queue and reminder runs of its own moment.
     await expect(dialoog.getByText('Een ruilmail of herinnering die na de back-up al verstuurd is, kan nog een keer uitgaan.')).toBeVisible();
+    // 2.27.0: what was closed since stays closed (lib/terugzetToegang.ts).
+    await expect(dialoog.getByText('Wachtwoorden, uitgeschakelde accounts en ingetrokken links blijven zoals ze nu zijn.')).toBeVisible();
     await dialoog.getByLabel('Back-upbestand (.drbackup)').setInputFiles({ name: 'dienstrooster-backup.drbackup', mimeType: 'application/octet-stream', buffer: bestand });
 
     // The button waits for the typed word.
@@ -118,7 +120,7 @@ test('the beheerder restores a backup of more than 10 MB in the browser, and a w
 
     await dialoog.getByLabel('Back-upwachtwoord van dat bestand').fill(WACHTWOORD);
     await knop.click();
-    await expect(dialoog.getByRole('status')).toContainText('is teruggezet.', { timeout: 60_000 });
+    await expect(dialoog.getByRole('status')).toContainText('is teruggezet. Jij blijft ingelogd. Alle anderen moeten opnieuw inloggen.', { timeout: 60_000 });
     expect(markerWaarde(sleutel)).toBe('in-de-backup');
     expect(markerWaarde(later)).toBeUndefined();
     expect(db.prepare(`SELECT COUNT(*) AS n FROM e2e_opvulling`).get()).toEqual({ n: 12 });

@@ -217,6 +217,11 @@ Je hebt dan twee keuzes:
 
   Ook deze weg is getest, van 2.0.2 naar 1.4.0.
 
+  Let op: zo komen ook de wachtwoorden, accounts en links uit de back-up terug.
+  Vraag de beheerder om daarna opnieuw in te trekken en uit te schakelen wat
+  sinds de back-up was ingetrokken of uitgeschakeld. Terugzetten in de app doet
+  dat vanaf 2.27.0 zelf.
+
 ## Andere webtoepassingen op dezelfde servernaam
 
 Zet geen andere webtoepassing op dezelfde servernaam als het dienstrooster, ook

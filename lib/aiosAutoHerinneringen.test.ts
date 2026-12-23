@@ -76,9 +76,9 @@ function wereld(type: 'AIOS' | 'ACHTERWACHT') {
   // The achterwacht's period with its own switch on, the AIOS's off as opening leaves it (lib/aiosOpen.ts).
   db.prepare(
     `INSERT INTO dienstrooster_schedule_period
-       (id, pool_id, naam, start_datum, eind_datum, deadline, status, basis_url, auto_herinneren, aangemaakt_op)
-     VALUES (?, ?, 'Kwartaal 2099', '2099-04-01', '2099-06-30', ?, 'OPEN', 'https://rooster.test', ?, datetime('now'))`
-  ).run(periodId, poolId, DEADLINE, type === 'AIOS' ? 0 : 1);
+       (id, pool_id, naam, start_datum, eind_datum, deadline, status, basis_url, auto_herinneren, uitgenodigd_op, aangemaakt_op)
+     VALUES (?, ?, 'Kwartaal 2099', '2099-04-01', '2099-06-30', ?, 'OPEN', 'https://rooster.test', ?, ?, datetime('now'))`
+  ).run(periodId, poolId, DEADLINE, type === 'AIOS' ? 0 : 1, type === 'AIOS' ? null : new Date().toISOString());
   if (type === 'AIOS') {
     db.prepare(`INSERT INTO dienstrooster_aios_periode (period_id, uitgenodigd_op, basis_url) VALUES (?, datetime('now'), 'https://rooster.test')`).run(periodId);
   }
@@ -205,6 +205,39 @@ describe("the AIOS's automatic reminders", () => {
     expect(sink.received).toHaveLength(1);
   });
 
+  const uitgenodigd = (periodId: string, op: Date | null) =>
+    db.prepare('UPDATE dienstrooster_aios_periode SET uitgenodigd_op = ? WHERE period_id = ?').run(op?.toISOString() ?? null, periodId);
+
+  it('send nothing while no AIOS has been invited (2.27.0), also without a row of the quarter', async () => {
+    mailAan();
+    const w = wereld('AIOS');
+    uitgenodigd(w.periodId, null);
+    await run(moment(7));
+    db.prepare('DELETE FROM dienstrooster_aios_periode WHERE period_id = ?').run(w.periodId);
+    process.env.BASE_URL = 'https://rooster.test';
+    try {
+      await run(moment(1));
+    } finally {
+      delete process.env.BASE_URL;
+    }
+    expect(sink.received).toHaveLength(0);
+    expect(claims(w.periodId)).toHaveLength(0);
+    expect(aiosAutoHerinnerStatus(w.periodId, moment(1))).toMatchObject({ aan: true, periodeOpen: true, uitgenodigd: false });
+  });
+
+  it('skip a moment of before the invitations and send the next', async () => {
+    mailAan();
+    const w = wereld('AIOS');
+    uitgenodigd(w.periodId, new Date(moment(7).getTime() + HOUR));
+    const straks = new Date(moment(7).getTime() + 2 * HOUR);
+    expect(aiosAutoHerinnerStatus(w.periodId, straks)!.volgende).toMatchObject({ moment: moment(1).toISOString(), laatste: true });
+    await run(straks);
+    expect(sink.received).toHaveLength(0);
+    expect(claims(w.periodId)).toEqual([{ dagen_voor_deadline: 7, uitkomst: 'OVERGESLAGEN' }]);
+    await run(moment(1));
+    expect(sink.received).toHaveLength(1);
+  });
+
   it("do nothing, and claim nothing, while the AIOS's flow has no address", async () => {
     configureSmtp(sink, { aan: AAN });
     const w = wereld('AIOS');
@@ -260,7 +293,7 @@ describe("the AIOS's automatic reminders", () => {
     mailAan();
     const w = wereld('AIOS');
     const status = aiosAutoHerinnerStatus(w.periodId, new Date(moment(7).getTime() - HOUR))!;
-    expect(status).toMatchObject({ aan: true, mailIngesteld: true, adresBekend: true, periodeOpen: true });
+    expect(status).toMatchObject({ aan: true, mailIngesteld: true, uitgenodigd: true, periodeOpen: true });
     expect(status.volgende).toMatchObject({ laatste: false, nogNietsIngevuld: 1, nogNietIngediend: 1 });
 
     const ctx = { params: Promise.resolve({ id: w.periodId }) };

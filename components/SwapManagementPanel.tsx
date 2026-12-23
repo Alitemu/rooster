@@ -31,8 +31,9 @@ interface SwapRequest {
   aangemaakt_op: string;
   aanvrager_person_id: string;
   aanvrager_codenaam: string;
-  respondent_person_id: string;
-  respondent_codenaam: string;
+  /** Null for the requester until the swap is approved: who it is stays out until then. */
+  respondent_person_id: string | null;
+  respondent_codenaam: string | null;
   aangeboden_datum: string;
   aangeboden_type: string;
   gevraagde_datum: string;
@@ -131,7 +132,7 @@ function Categorie({
  * (audit 1.2.2: an empty "In afwachting" while the list held approved and rejected requests).
  */
 export function beginFilters(
-  verzoeken: Array<{ status: string; aanvrager_person_id: string; respondent_person_id: string }>,
+  verzoeken: Array<{ status: string; aanvrager_person_id: string; respondent_person_id: string | null }>,
   personId: string
 ): { verzonden: string; ontvangen: string } {
   const open = (wie: 'aanvrager_person_id' | 'respondent_person_id') => verzoeken.some((v) => v[wie] === personId && v.status === 'PENDING');
@@ -407,7 +408,7 @@ export function SwapManagementPanel({ personId, periodId, refreshKey = 0, onSwap
                   <div className="text-sm mb-2">
                     <p className="font-semibold text-neutral-900">
                       {isRequester
-                        ? `Jij → ${swap.respondent_codenaam}`
+                        ? `Jij → ${swap.respondent_codenaam ?? 'een collega'}`
                         : `${swap.aanvrager_codenaam} → Jij`}
                     </p>
                   </div>

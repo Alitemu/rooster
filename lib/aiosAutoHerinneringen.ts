@@ -23,7 +23,9 @@
  * Every moment is dealt with once, claimed in dienstrooster_reminder_run
  * (period, milestone, deadline) before sending, the claim given back when
  * the send fails; a moment more than CATCH_UP_MS late is skipped, and so
- * is every moment due together with a more urgent one.
+ * is every moment due together with a more urgent one. Only once the
+ * invitations went out (2.27.0): until then no AIOS knows the quarter is
+ * open. A moment of before them is skipped: they just named the deadline.
  */
 
 import { db } from '@/db/client';
@@ -35,6 +37,7 @@ import {
   aiosHerinnering,
   aiosMailBasisUrl,
   aiosNogNietIngediend,
+  aiosPeriodeStand,
   aiosPersoonlijkeLink,
   aiosRecentHerinnerd,
   aiosUitnodigPeriode,
@@ -92,6 +95,12 @@ export function zetAiosAutoHerinneren(periodId: string, aan: boolean): void {
   ).run(periodId, aan ? 1 : 0);
 }
 
+/** A moment that fell before the invitations: every AIOS has just read the deadline in them. */
+function voorUitnodiging(periodId: string, moment: Date): boolean {
+  const { uitgenodigd_op } = aiosPeriodeStand(periodId);
+  return uitgenodigd_op !== null && moment.getTime() < new Date(uitgenodigd_op).getTime();
+}
+
 const claim = () =>
   db.prepare(
     `INSERT OR IGNORE INTO dienstrooster_reminder_run
@@ -124,9 +133,9 @@ export async function runAiosAutoHerinneringen(
       `SELECT sp.id, sp.naam, sp.status, sp.deadline, sp.pool_id, sp.start_datum, sp.eind_datum
        FROM dienstrooster_schedule_period sp
        JOIN dienstrooster_pool pl ON pl.id = sp.pool_id
-       LEFT JOIN dienstrooster_aios_periode ap ON ap.period_id = sp.id
+       JOIN dienstrooster_aios_periode ap ON ap.period_id = sp.id
        WHERE pl.type = 'AIOS' AND sp.status = 'OPEN' AND sp.verwijderd_op IS NULL
-         AND COALESCE(ap.auto_herinneren, 1) = 1`
+         AND ap.uitgenodigd_op IS NOT NULL AND ap.auto_herinneren = 1`
     )
     .all() as AiosUitnodigPeriode[];
 
@@ -158,11 +167,11 @@ export async function runAiosAutoHerinneringen(
       uitkomsten.push({ periodId: period.id, dagen: m.dagen, uitkomst: 'OVERGESLAGEN' });
     };
     ouder.forEach(overslaan);
-    if (now.getTime() - versturen.moment.getTime() > CATCH_UP_MS) {
+    if (now.getTime() - versturen.moment.getTime() > CATCH_UP_MS || voorUitnodiging(period.id, versturen.moment)) {
       overslaan(versturen);
       continue;
     }
-    // No address for the links yet (no invitations, no BASE_URL): left
+    // No address for the links known (no BASE_URL, none kept with the invitations): left
     // unclaimed, so it still goes once one is known, within the window.
     const basisUrl = aiosMailBasisUrl(period.id);
     if (!basisUrl) {
@@ -259,14 +268,14 @@ export function aiosAutoHerinnerStatus(periodId: string, now: Date = new Date())
     .filter((dagen) => !gehad.has(dagen))
     .map((dagen) => ({ dagen, moment: reminderMoment(deadline, dagen) }))
     // Still ahead, or due but inside the catch-up window.
-    .filter((m) => now.getTime() - m.moment.getTime() <= CATCH_UP_MS)
+    .filter((m) => now.getTime() - m.moment.getTime() <= CATCH_UP_MS && !voorUitnodiging(periodId, m.moment))
     .sort((a, b) => a.moment.getTime() - b.moment.getTime())[0];
   const open = period.status === 'OPEN' && !deadlinePassed(period.deadline, now);
   const naar = open ? ontvangers(period, now) : [];
   return {
     aan: aiosAutoHerinnerenAan(periodId),
     mailIngesteld: aiosMailIngesteld(),
-    adresBekend: Boolean(aiosMailBasisUrl(periodId)),
+    uitgenodigd: aiosPeriodeStand(periodId).uitgenodigd_op !== null,
     periodeOpen: open,
     volgende: volgende
       ? {

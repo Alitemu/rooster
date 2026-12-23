@@ -33,6 +33,9 @@ Codenamen: aios01, aios02 enzovoort.
 - Het eerste kwartaal uit de app begint op woensdag 6 januari 2027 (O1). Er is
   geen proefperiode naast het oude rooster (O5). De planner en een AIOS testen
   vooraf (O6).
+- Een kwartaal wordt pas gemaakt en gepubliceerd als het kwartaal ervoor
+  gepubliceerd is (2.27.0, zoals bij de achterwacht): anders klopt het saldo
+  niet.
 - De voorkeuren moeten 8 weken voor de start binnen zijn (I8), het rooster is
   een maand voor de start gepubliceerd (K2). Voor 6 januari 2027 is dat 11
   november en 6 december 2026.
@@ -131,7 +134,9 @@ De tijden van de vragenlijst (C1), die vorig jaar zijn gewijzigd (C9):
   *Rooster*, boven *Rooster maken*. Dat kan pas als elk blok bij
   aaneengesloten feestdagen een keuze heeft en de keuzes bewaard zijn. Een
   zaterdag is al een losse dienst en komt er niet in. Een andere keuze geldt
-  bij de volgende keer dat het rooster gemaakt wordt. Een opgeknipt blok
+  bij de volgende keer dat het rooster gemaakt wordt. Het rooster dat er al
+  is houdt tot dan de blokken waarmee het gemaakt is, ook voor de controles,
+  de punten en het ruilen (2.27.0: `opgeknipt_json` bij de generatie). Een opgeknipt blok
   staat in het rooster per dag.
 - Een opgeknipte nacht uit het blok zondag tot en met dinsdag is een losse
   nacht met één compensatiedag. Die mag ook wie 0,9 fte of meer heeft doen: harde regel
@@ -209,6 +214,11 @@ De tijden van de vragenlijst (C1), die vorig jaar zijn gewijzigd (C9):
   - Wat niet geblokkeerd kan worden, telt ook niet mee in het totaal: geen
     dienst op een feestdag en geen blok met een feestdag erin (de keuze van
     de planner in oktober 2026). Anders lag de helft te hoog.
+  - Wat deze AIOS nooit kan krijgen, telt om dezelfde reden niet mee (2.27.0):
+    een dienst buiten Geldig vanaf/tot of in een onderbreking van de
+    opleiding, een avond of nacht tijdens het inwerken en een blok dat daarin
+    doorloopt. Wie vier van de dertien weken in dienst is, kon die anders
+    allemaal blokkeren zonder dat er een waarschuwing kwam.
 - Bovenaan het scherm: de parttimedagen (deeltijdpatronen, zoals bij de staf; zie
   harde regel 4 voor wat ze betekenen; per weekdag één tegelijk, want twee
   patronen die een dag delen telden voor de fte dubbel, 0.85.0),
@@ -485,8 +495,8 @@ met de compensatiedagen; de app kent de uren overdag niet (F9).
   collega keurt goed of wijst af, met een reden als die wil. De aanvrager kan
   intrekken. Een verzoek wordt ingetrokken (er is geen status vervallen meer,
   0.102.0) als een van de diensten intussen bij iemand anders is, als de
-  planner een dienst met de hand wijzigt of als de publicatie wordt
-  ingetrokken. Ruilen kan alleen bij een definitief rooster. De mail over een
+  planner een dienst met de hand wijzigt, als de publicatie wordt
+  ingetrokken of als een van de diensten al is geweest (2.27.0). Ruilen kan alleen bij een definitief rooster. De mail over een
   verzoek noemt de aanvrager niet, zoals bij de achterwacht. Gaat de ruil door,
   dan krijgen de aanvrager en de collega een bevestiging en het Roosterbureau
   één mail met de twee en de planner in de CC. Na 6 tot 7 dagen (09:00 naar

@@ -88,6 +88,8 @@ interface AiosStand {
   mail_ingesteld: boolean;
   aantal_deelnemers: number;
   definitief: boolean;
+  /** Added after the invitations and never invited (2.27.0, lib/aiosUitnodigen.ts aiosZonderUitnodiging). */
+  zonder_uitnodiging: number;
 }
 
 /** Open, invite, remind, close: the steps up to the preferences, on the AIOS's own routes. */
@@ -171,6 +173,14 @@ function Stappen({ period, stand, onChanged }: { period: Period; stand: AiosStan
             {stand?.uitgenodigd_op && ` De uitnodigingen zijn verstuurd op ${deadlineTekst(stand.uitgenodigd_op)}.`} Uitnodigingen en
             herinneringen verstuur je bij Versturen.
           </p>
+          {(stand?.zonder_uitnodiging ?? 0) > 0 && (
+            <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" data-testid="aios-zonder-uitnodiging">
+              {stand!.zonder_uitnodiging === 1
+                ? '1 AIOS is na de uitnodigingen toegevoegd en heeft er geen gehad. Stuur die bij Versturen een herinnering, daar staat de persoonlijke link in.'
+                : `${stand!.zonder_uitnodiging} AIOS zijn na de uitnodigingen toegevoegd en hebben er geen gehad. Stuur ze bij Versturen een herinnering, daar staat de persoonlijke link in.`}{' '}
+              Bij Status voorkeuren zie je wie het {stand!.zonder_uitnodiging === 1 ? 'is' : 'zijn'}.
+            </p>
+          )}
           <div className="flex flex-wrap items-end gap-2">
             <div>
               <label htmlFor="aios-deadline-wijzigen" className="block text-xs font-medium text-neutral-600 mb-1">
@@ -232,6 +242,7 @@ interface Deelnemer {
   codenaam: string;
   status: 'NIET_BEGONNEN' | 'BEZIG' | 'INGEDIEND';
   ingediend_op: string | null;
+  geen_uitnodiging: boolean;
   markeringen: MarkeringTelling;
   tellers: BlokkadeTeller[];
   wens: AiosWens;
@@ -318,6 +329,11 @@ function StatusLijst({ deelnemers, ingediend, laad }: { deelnemers: Deelnemer[];
                 voorkeur
                 {wens.length > 0 && ` · ${wens.join(', ')}`}
               </p>
+              {d.geen_uitnodiging && (
+                <p className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-950" data-testid="aios-geen-uitnodiging">
+                  ⚠ Heeft geen uitnodiging gehad. In een herinnering staat de persoonlijke link.
+                </p>
+              )}
               {teVeel.map((t) => (
                 <p key={t.groep} className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-950">
                   ⚠ {bovenHelftPlanner(t)}
@@ -572,7 +588,7 @@ function Pagina({
       .then((res) => antwoord(res, 'Laden van de periode is mislukt'))
       .then((data) => {
         setPeriod((p) => ({ ...p, ...data.period }));
-        setStand({ uitgenodigd_op: data.uitgenodigd_op, mail_ingesteld: data.mail_ingesteld, aantal_deelnemers: data.aantal_deelnemers, definitief: data.definitief === true });
+        setStand({ uitgenodigd_op: data.uitgenodigd_op, mail_ingesteld: data.mail_ingesteld, aantal_deelnemers: data.aantal_deelnemers, definitief: data.definitief === true, zonder_uitnodiging: data.zonder_uitnodiging ?? 0 });
       })
       .catch((err) => setError(foutTekst(err, 'Laden van de periode is mislukt')));
   }, [begin.id]);

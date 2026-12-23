@@ -11,14 +11,20 @@
  *
  * The audit row goes into the restored database, so it says who restored
  * what; it can only be written when the beheerder is in that database too.
+ *
+ * Every session ends with a restore (lib/terugzetToegang.ts). The beheerder
+ * who did it gets a fresh cookie and stays in, when the backup knows them;
+ * `ingelogd` false tells the dialog to say that they log in with an account
+ * of then (a new server).
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/db/client';
 import { getAuthContextFromRequest, requireAdminAccess, requirePlannerAccess } from '@/lib/auth-context';
 import { forbiddenResponse, internalErrorResponse, MAX_BACKUP_UPLOAD_BYTES, parseJsonBody, unauthorizedResponse } from '@/lib/api-errors';
 import { writeAuditLog } from '@/lib/auditLog';
 import { BEVESTIGING, TerugzetFout, zetBackupTerug } from '@/lib/dbBackupTerugzetten';
+import { setSessionCookie, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
+import { getSessionVersion } from '@/lib/sessionVersion';
 
 const fail = (status: number, message: string) => NextResponse.json({ success: false, error: { code: 'INVALID_INPUT', message } }, { status });
 
@@ -44,22 +50,31 @@ export async function POST(req: NextRequest) {
       throw error;
     }
 
-    const bekend = db.prepare('SELECT 1 FROM dienstrooster_person WHERE id = ?').get(auth!.userId);
-    if (bekend) {
+    const sessieVersie = getSessionVersion(auth!.userId);
+    if (sessieVersie !== null) {
       writeAuditLog({
         actorId: auth!.userId,
         entiteit: 'database',
         entiteitId: 'backup',
         actie: 'IMPORT',
-        nieuw: { gemaakt_op: uit.kop.gemaakt_op, app_versie: uit.kop.app_versie },
+        nieuw: { gemaakt_op: uit.kop.gemaakt_op, app_versie: uit.kop.app_versie, dicht_gebleven: uit.dichtGebleven },
       });
     } else {
       console.warn(`[terugzetten] back-up van ${uit.kop.gemaakt_op} teruggezet door een beheerder die daarin niet bestaat: geen auditregel`);
     }
-    return NextResponse.json({
+    const antwoord = NextResponse.json({
       success: true,
-      data: { gemaakt_op: uit.kop.gemaakt_op, app_versie: uit.kop.app_versie, schema_bijgewerkt: uit.schemaBijgewerkt },
+      data: {
+        gemaakt_op: uit.kop.gemaakt_op,
+        app_versie: uit.kop.app_versie,
+        schema_bijgewerkt: uit.schemaBijgewerkt,
+        ingelogd: sessieVersie !== null,
+      },
     });
+    if (sessieVersie !== null) {
+      setSessionCookie(antwoord, { kind: 'staff', personId: auth!.userId, sessionVersion: sessieVersie }, STAFF_SESSION_MAX_AGE_SECONDS);
+    }
+    return antwoord;
   } catch (error) {
     return internalErrorResponse('backup-terugzetten', error);
   }

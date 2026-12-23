@@ -164,6 +164,23 @@ describe('POST /api/exports/reminders/[period-id]', () => {
     expect(live.c).toBe(2);
   });
 
+  it('gives someone with two memberships in the period one reminder with one link (2.27.0)', async () => {
+    const poolId = createPool();
+    const planner = createPerson('PLANNER');
+    const participant = createPerson();
+    const membership = db.prepare(
+      `INSERT INTO dienstrooster_pool_membership (id, person_id, pool_id, deelnamefactor, geldig_vanaf, geldig_tot) VALUES (?, ?, ?, 1, ?, ?)`
+    );
+    membership.run(crypto.randomUUID(), participant, poolId, '2000-01-01', '2027-01-08');
+    membership.run(crypto.randomUUID(), participant, poolId, '2027-01-12', '2100-01-01');
+    const periodId = createPeriod(poolId);
+
+    const res = await POST(plannerRequest(periodId, planner), { params: Promise.resolve({ 'period-id': periodId }) });
+    expect((await res.json()).data.map((r: { person_id: string }) => r.person_id)).toEqual([participant]);
+    const links = db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_person_access_link WHERE person_id = ?').get(participant);
+    expect(links).toEqual({ n: 1 });
+  });
+
   it('generating reminders twice does not retire the first batch either', async () => {
     const poolId = createPool();
     const planner = createPerson('PLANNER');

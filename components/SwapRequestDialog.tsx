@@ -26,8 +26,6 @@ type CandidateCategory = 'VOORKEUR' | 'BESCHIKBAAR' | 'LIEVER_NIET' | 'KORT_OP_E
 
 interface Candidate {
   slot_id: string;
-  person_id: string;
-  codenaam: string;
   datum: string;
   teller: string;
   category: CandidateCategory;
@@ -40,7 +38,7 @@ interface Candidate {
 
 // Most promising first. The colleague would get the shift you offer, so
 // each group says how they stand towards THAT day - see
-// lib/swapCandidates.ts.
+// lib/swapCandidates.ts. Never who it is: that comes with the approval.
 const CATEGORY_ORDER: CandidateCategory[] = [
   'VOORKEUR',
   'BESCHIKBAAR',
@@ -329,7 +327,7 @@ function SwapRequestForm({ personId, periodId, onClose, onSuccess, voorgekozen }
                     <optgroup key={category} label={`${CATEGORY_LABELS[category]} (${list.length})`}>
                       {list.map((c) => (
                         <option key={c.slot_id} value={c.slot_id} disabled={c.al_gevraagd}>
-                          {c.codenaam}: {formatDatum(c.datum)} - {shiftTypeNames[c.teller]}
+                          {formatDatum(c.datum)} - {shiftTypeNames[c.teller]}
                           {c.al_gevraagd
                             ? ' (al gevraagd, wacht op antwoord)'
                             : c.requester_geblokkeerd
@@ -346,6 +344,10 @@ function SwapRequestForm({ personId, periodId, onClose, onSuccess, voorgekozen }
                   {offeredSlotId
                     ? `Je collega krijgt jouw dienst op ${formatDatum(getOfferedSlot()?.datum ?? '')}. De groepen laten zien hoe collega's tegenover die dag staan: bovenaan staan wie de meeste kans geven op een "ja". Je kunt alleen ruilen met hetzelfde diensttype (${shiftTypeNames[offeredTeller ?? '']}).`
                     : 'Kies eerst een dienst die je aanbiedt'}
+                </p>
+                <p className="text-xs text-neutral-500 mt-1" data-testid="zonder-namen">
+                  Je ziet geen namen, omdat de groepen laten zien wat een collega voor die dag heeft aangegeven. Met
+                  wie je ruilt zie je zodra het verzoek is goedgekeurd.
                 </p>
                 {offeredSlotId && (
                   <p className="text-xs text-neutral-500 mt-1">
@@ -366,9 +368,6 @@ function SwapRequestForm({ personId, periodId, onClose, onSuccess, voorgekozen }
                     <p>
                       Je ontvangt: <span className="font-semibold">{getRequestedSlot() && formatDatum(getRequestedSlot()!.datum)}</span>
                     </p>
-                    <p>
-                      Van: <span className="font-semibold">{getRequestedSlot()!.codenaam}</span>
-                    </p>
                   </div>
                   {getRequestedSlot()!.requester_geblokkeerd && (
                     <p className="text-sm text-amber-800 mt-2" data-testid="eigen-blokkade">
@@ -382,7 +381,7 @@ function SwapRequestForm({ personId, periodId, onClose, onSuccess, voorgekozen }
                   )}
                   {['GEBLOKKEERD', 'LIEVER_NIET', 'KORT_OP_ELKAAR'].includes(getRequestedSlot()!.category) && (
                     <p className="text-sm text-amber-800 mt-2">
-                      ⚠️ {getRequestedSlot()!.codenaam}{' '}
+                      ⚠️ Je collega{' '}
                       {getRequestedSlot()!.category === 'GEBLOKKEERD'
                         ? 'heeft die dag geblokkeerd'
                         : getRequestedSlot()!.category === 'LIEVER_NIET'

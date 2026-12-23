@@ -4,6 +4,7 @@ import http from 'http';
 import type { AddressInfo } from 'net';
 import crypto from 'crypto';
 import { db } from '@/db/client';
+import { localIsoDate } from '@/lib/localDate';
 import { createSessionToken, SESSION_COOKIE_NAME, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { getSessionVersion } from '@/lib/sessionVersion';
 import { getRosterGenerationJob } from '@/lib/rosterGenerationJobs';
@@ -183,7 +184,7 @@ describe('the roster stays as it is while a generation runs', () => {
     // Audit 11: publishing the roster being replaced mails everyone the
     // old one - and the generation then dies on the changed row_version.
     const published = await publish(
-      request(`/api/planner/period/${ids.period}/publish`, 'POST', { confirmOverrides: true, definitief_deadline: '2099-12-31' }),
+      request(`/api/planner/period/${ids.period}/publish`, 'POST', { confirmOverrides: true, definitief_deadline: localIsoDate() }),
       period
     );
     expect(published.status).toBe(409);

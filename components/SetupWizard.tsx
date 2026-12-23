@@ -32,12 +32,11 @@ import { parseISO } from '@/lib/holidays';
 import { validateRulesetFields } from '@/lib/rulesetValidation';
 import { foutTekst } from '@/lib/foutTekst';
 import { telwoord } from '@/lib/telwoord';
-import { beginsaldoInWoorden } from '@/lib/saldoWijzigen';
+import { beginsaldoInWoorden, saldoInWoorden } from '@/lib/saldoWijzigen';
 import { CorrectieFormulier } from '@/components/CorrectieFormulier';
 import { CORRECTION_TYPE_LABELS, type Correction } from '@/lib/correctieRedenen';
 import { DatumTijdVeld, DatumVeld, DatumTekst } from '@/components/DatumVeld';
 import { BestandKiezer } from '@/components/BestandKiezer';
-import { isoNaarInvoer } from '@/lib/datumInvoer';
 import type { VorigeInstellingen } from '@/lib/vorigeInstellingen';
 import { budgetTekst, verschilMelding } from '@/lib/vorigeInstellingenTekst';
 import { kanOpenen, streefbereikInWoorden, wizardControles, type Bereik } from './wizardControles';
@@ -60,6 +59,14 @@ const STEP_IDS: Step[] = [
 function isStep(value: string | null): value is Step {
   return !!value && (STEP_IDS as string[]).includes(value);
 }
+
+/**
+ * What the planner does when the beginsaldo or a correction did not get in while opening (2.27.0). The period is
+ * open by then and the wizard's own steps are over, but the period page takes both until the roster is made
+ * (components/ImportEnCorrecties.tsx). It used to point to the step Saldi, which was over.
+ */
+const ALSNOG_IMPORTEREN = 'Importeer het bestand alsnog op de pagina van de periode, onder Import en correcties.';
+const ALSNOG_CORRIGEREN = 'Voer ze alsnog in op de pagina van de periode, onder Import en correcties.';
 
 interface CapacityCheckResult {
   valid: boolean;
@@ -238,7 +245,8 @@ export function SetupWizard({ period, onComplete }: Props) {
   const [corrections, setCorrections] = useState<Correction[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [openResult, setOpenResult] = useState<string | null>(null);
+  // What did not get in while opening, or null (2.27.0). With something in it the wizard stays, see handleOpenPeriod.
+  const [nietGelukt, setNietGelukt] = useState<string[] | null>(null);
   const [capacityCheck, setCapacityCheck] = useState<CapacityCheckResult | null>(null);
   const [capacityLoading, setCapacityLoading] = useState(false);
   // Whether the planner has hand-edited a Streefbereik field. Until they
@@ -660,7 +668,7 @@ export function SetupWizard({ period, onComplete }: Props) {
   const handleOpenPeriod = async () => {
     setLoading(true);
     setError(null);
-    setOpenResult(null);
+    setNietGelukt(null);
 
     try {
       const openRes = await fetch(withBasePath(`/api/periods/${period.id}/open`), {
@@ -677,28 +685,9 @@ export function SetupWizard({ period, onComplete }: Props) {
       const openData = await openRes.json();
       if (!openRes.ok) throw new Error(openData.error?.message || 'Openen van periode mislukt');
 
-      // Invite everyone whose pool membership actually covers this period -
-      // that's the same list the solver and capacity check already use, so
-      // an invitation never goes to (or skips) someone differently than who
-      // actually ends up eligible for the roster.
-      const toLink = staffMembers.filter((m) => m.is_active && !m.access_link);
-      let linksSent = 0;
-      for (const member of toLink) {
-        const linkRes = await fetch(withBasePath(`/api/planner/period/${period.id}/staff-links`), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ person_id: member.person_id }),
-        }).catch(() => null);
-        if (linkRes && linkRes.ok) linksSent++;
-      }
-
-      const importWarnings: string[] = [];
-      if (linksSent < toLink.length) {
-        importWarnings.push(
-          `Slechts ${linksSent} van ${telwoord(toLink.length, 'uitnodiging', 'uitnodigingen')} ${toLink.length === 1 ? 'is' : 'zijn'} daadwerkelijk aangemaakt.`
-        );
-      }
-
+      // No personal links here (2.27.0): a link was made for everyone and shown to nobody, and the wizard said
+      // "15 uitnodigingen verstuurd" while not one had gone out. Sending them is the next step, on the period page.
+      const mislukt: string[] = [];
       if (balanceRows.length > 0) {
         const balancesRes = await fetch(withBasePath(`/api/planner/period/${period.id}/import-balances`), {
           method: 'POST',
@@ -707,23 +696,20 @@ export function SetupWizard({ period, onComplete }: Props) {
         }).catch(() => null);
         if (balancesRes && balancesRes.status === 409) {
           const conflict = await balancesRes.json().catch(() => null);
-          importWarnings.push(
-            `Het beginsaldo is niet geïmporteerd. ${conflict?.error?.message ?? ''} Kies het bestand opnieuw bij stap Saldi en bevestig het overschrijven.`.replace('  ', ' ')
-          );
+          mislukt.push(`Het beginsaldo is niet geïmporteerd. ${conflict?.error?.message ?? ''} ${ALSNOG_IMPORTEREN}`.replace('  ', ' '));
         } else if (!balancesRes || !balancesRes.ok) {
-          importWarnings.push('Importeren van beginsaldi is volledig mislukt.');
+          mislukt.push(`Het beginsaldo is niet geïmporteerd. ${ALSNOG_IMPORTEREN}`);
         } else {
           const balancesData = await balancesRes.json().catch(() => null);
           const rowErrors: string[] = balancesData?.data?.errors || [];
           if (rowErrors.length > 0) {
-            importWarnings.push(
+            mislukt.push(
               `${rowErrors.length === 1 ? '1 rij in de beginsaldi is' : `${rowErrors.length} rijen in de beginsaldi zijn`} overgeslagen: ${rowErrors.join('; ')}`
             );
           }
         }
       }
 
-      let correctionsFailed = false;
       if (corrections.length > 0) {
         const correctionsRes = await fetch(withBasePath(`/api/planner/period/${period.id}/ledger-corrections`), {
           method: 'POST',
@@ -737,18 +723,17 @@ export function SetupWizard({ period, onComplete }: Props) {
             })),
           }),
         }).catch(() => null);
-        correctionsFailed = !correctionsRes || !correctionsRes.ok;
+        if (!correctionsRes || !correctionsRes.ok) {
+          // Named, for the planner to put in again: the wizard's own list is gone on the next page.
+          const welke = corrections.map((c) => `${c.codenaam}: ${saldoInWoorden(c.type, c.aantal)} (${c.reden})`).join('; ');
+          mislukt.push(`De handmatige correcties zijn niet opgeslagen. ${ALSNOG_CORRIGEREN} Het gaat om ${welke}.`);
+        }
       }
 
-      setOpenResult(
-        `Periode geopend (${isoNaarInvoer(openData.data.start_datum)} t/m ${isoNaarInvoer(openData.data.eind_datum)}): ` +
-          `${telwoord(openData.data.slots_generated, 'dienst', 'diensten')} gegenereerd, ${telwoord(linksSent, 'uitnodiging', 'uitnodigingen')} verstuurd.` +
-          (correctionsFailed
-            ? ' Let op: de handmatige correcties zijn niet opgeslagen. Noteer ze en laat de beheerder ze alsnog verwerken.'
-            : '') +
-          (importWarnings.length > 0 ? ` Let op: ${importWarnings.join(' ')}` : '')
-      );
-      onComplete?.();
+      // Everything in: on to the period page, where the next step is sending the invitations. Until 2.27.0 it went
+      // there right away as well when something had failed, and nobody ever read what.
+      if (mislukt.length > 0) setNietGelukt(mislukt);
+      else onComplete?.();
     } catch (err) {
       setError(foutTekst(err, 'Openen van periode mislukt'));
     } finally {
@@ -1073,7 +1058,7 @@ export function SetupWizard({ period, onComplete }: Props) {
                             {member.access_link ? (
                               <span className="text-green-600 font-medium">✓ Heeft al toegang</span>
                             ) : member.is_active ? (
-                              <span className="text-blue-600">Krijgt de uitnodiging na het openen</span>
+                              <span className="text-blue-600">Krijgt de uitnodiging als je die na het openen verstuurt</span>
                             ) : (
                               <span className="text-neutral-500">-</span>
                             )}
@@ -1760,14 +1745,22 @@ export function SetupWizard({ period, onComplete }: Props) {
           <div className="bg-red-50 border border-red-200 rounded p-3 text-sm text-red-700">{error}</div>
         )}
 
-        {openResult && (
-          <div className="bg-green-50 border border-green-200 rounded p-3 text-sm text-green-800">
-            {openResult}
+        {nietGelukt && (
+          <div role="alert" data-testid="wizard-niet-gelukt" className="mt-8 bg-amber-50 border border-amber-300 rounded p-4 text-sm text-amber-900 space-y-3">
+            <p className="font-semibold">De periode is open, maar niet alles is opgeslagen.</p>
+            <ul className="list-disc pl-5 space-y-1">
+              {nietGelukt.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+            <button type="button" className="btn-primary" onClick={() => onComplete?.()}>
+              Naar de pagina van de periode
+            </button>
           </div>
         )}
 
-        {/* Navigation buttons */}
-        <div className="flex gap-3 mt-8">
+        {/* Navigation buttons: gone once the period is open, its steps are over */}
+        <div className={nietGelukt ? 'hidden' : 'flex gap-3 mt-8'}>
           <button
             onClick={handleBack}
             disabled={currentStep === 'period'}

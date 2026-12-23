@@ -110,12 +110,13 @@ describe('a period in the trash is not the previous period', () => {
     refreshCarryOverForPeriod(p1, ids.planner);
     expect(carry(p1)).toEqual({ A: -1, B: 1 });
 
-    // Thrown away after it was booked, with no other period before it:
-    // what was booked stays, as for a roster unpublished for the moment
-    // (lib/carryOver.ts) - nothing else to book in its place.
+    // Thrown away after it was booked, with no other period before it: what
+    // was booked goes with it (2.27.0). It stayed until then, so a roster
+    // that no longer exists went on deciding this one. Only a roster
+    // unpublished for the moment keeps it (lib/carryOver.test.ts).
     softDeletePeriod(p0, ids.planner);
     refreshCarryOverForPeriod(p1, ids.planner);
-    expect(carry(p1)).toEqual({ A: -1, B: 1 });
+    expect(carry(p1)).toEqual({});
   });
 
   it('books from the period before it instead, as if it never existed', () => {

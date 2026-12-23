@@ -756,6 +756,9 @@ export const aiosGeneratie = sqliteTable('dienstrooster_aios_generatie', {
   gevuld: integer('gevuld').notNull(),
   tijd_seconden: real('tijd_seconden').notNull(),
   leeg_json: text('leeg_json').notNull(), // [{ dienst_id, datum, code, redenen }]
+  // The ids of the blocks this roster was made with cut up (2.27.0, lib/aiosFeestdagBlokken.ts): a choice changed
+  // since is for the next generation. NULL only for a row without it: then the choices as they are.
+  opgeknipt_json: text('opgeknipt_json'),
 });
 
 /**

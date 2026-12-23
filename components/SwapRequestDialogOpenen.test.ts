@@ -29,3 +29,20 @@ describe('the swap dialog at every opening', () => {
     expect(bron).toMatch(/if \(!offeredSlotId\) \{[^}]*setCandidates\(null\);\s*setCandidatesLoading\(false\);\s*return;\s*\}/);
   });
 });
+
+/** 2.27.0: the same shifts in the same groups, without who it is. */
+describe('the swap dialog without names', () => {
+  const lees = (naam: string) => fs.readFileSync(path.join(__dirname, naam), 'utf8');
+
+  it('shows a colleague by the date and the group only, and says why', () => {
+    const bron = lees('SwapRequestDialog.tsx');
+    expect(bron).not.toMatch(/codenaam/);
+    expect(bron).toContain('{formatDatum(c.datum)} - {shiftTypeNames[c.teller]}');
+    expect(bron).toContain('label={`${CATEGORY_LABELS[category]} (${list.length})`}');
+    expect(bron).toMatch(/data-testid="zonder-namen">\s*Je ziet geen namen/);
+  });
+
+  it('calls the colleague "een collega" in the list until the server gives the codenaam', () => {
+    expect(lees('SwapManagementPanel.tsx')).toContain("`Jij → ${swap.respondent_codenaam ?? 'een collega'}`");
+  });
+});

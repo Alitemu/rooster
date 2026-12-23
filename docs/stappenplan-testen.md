@@ -153,7 +153,8 @@ dus er gaat niets echt weg.
 - [ ] **C9.** Publiceren: de publicatiecontrole noemt wat niet klopt. Publiceer,
   maak definitief, trek de publicatie in en publiceer weer.
 - [ ] **C9a1.** *Voorlopig publiceren* blijft uit tot je de datum invult waarop je
-  het rooster definitief maakt. Een datum in het verleden kan niet. Na publiceren
+  het rooster definitief maakt. Een datum in het verleden kan niet, een datum
+  vanaf de eerste dag van de periode ook niet (2.27.0). Na publiceren
   staat de datum in de mail ("uiterlijk ...") en bovenaan ieders rooster, en in het
   onderdeel *Periode*. Zet de datum in een testinstallatie op gisteren: *Volgende
   stap* zegt dat de deadline voorbij is en de planner krijgt één herinnering per
@@ -213,6 +214,10 @@ dus er gaat niets echt weg.
   aanbiedt*. Dien het verzoek in. Je ziet: de bevestiging staat in de regel
   van die dienst, niet bovenaan. In die regel staat *Ruilverzoek loopt*. Bij
   een voorlopig rooster staat er geen knop.
+- [ ] **D1e.** Kijk in dat venster bij *Dienst die je wilt* (2.27.0). Je ziet: de
+  datums in groepen, zoals *Niets aangegeven voor die dag*, zonder codenaam. In
+  *Ruilverzoeken bekijken* staat *Jij → een collega*. Na de goedkeuring in D2
+  staat daar de codenaam.
 - [ ] **D1d.** Op een breed scherm staat *Dienst ruilen* dicht bij de dienst,
   niet helemaal rechts. Bij *Afdrukken* staat *Ruilverzoeken bekijken* niet
   op papier, ook de kop niet.
@@ -229,6 +234,7 @@ dus er gaat niets echt weg.
   rooster van beiden.
 - [ ] **D3.** Een ruil afwijzen en een ruil laten intrekken door het rooster
   (bijvoorbeeld na een wijziging). De uitkomst is in woorden en "ingetrokken".
+  Bij een afwijzing ziet de aanvrager geen codenaam (2.27.0).
 - [ ] **D4.** Afwezigheid opgeven en weer weghalen. De datums zijn eerst leeg. Na
   een begindatum staat de einddatum op de dag erna. Parttimedagen kloppen met
   de factor in *Personeel beheren*.
@@ -414,6 +420,9 @@ testinstallatie.
 - [ ] **J4.** Zet een back-up van de nieuwere versie terug in de oudere. Je ziet:
   *Deze back-up is gemaakt door versie ..., nieuwer dan deze app*. Er is niets
   veranderd.
+- [ ] **J4b.** Trek een link in en wijzig het wachtwoord van een testaccount. Zet
+  daarna een back-up van daarvoor terug (2.27.0). Je ziet: jij blijft ingelogd. De
+  link blijft dicht en het testaccount logt in met het nieuwe wachtwoord.
 - [ ] **J5.** Open die nieuwere back-up op de server met `scripts/back-up-openen.ts` van
   de oudere versie en vervang de database volgens het hoofdstuk. Je ziet: de
   oudere versie start en de gegevens van het moment van de back-up staan er.

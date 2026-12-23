@@ -8,11 +8,15 @@
  * Only a staff member of the achterwacht (a DEELNEMER), never a login, and never to a codenaam someone else
  * has, also not in other capitals (lib/poolLeden.ts reuses a person by codenaam without regard to
  * capitals), or to Planner or Roosterbureau, the flow's own rows (lib/codenaam.ts GERESERVEERDE_CODENAMEN).
+ *
+ * The copies of their preferences on the disk go under the new one at once (2.27.0). The logboek and the
+ * daily copies of the database still know the old one: who changed what must stay readable.
  */
 import { db } from '@/db/client';
 import { gereserveerdeCodenaamMelding, validateCodenaam } from './codenaam';
 import { writeAuditLog } from './auditLog';
 import { isUniqueViolation } from './api-errors';
+import { zetHuidigeCodenaamInKopieen } from './preferencesBackup';
 
 export type CodenaamWijziging =
   | { ok: true; oud: string; nieuw: string; gewijzigd: boolean }
@@ -49,6 +53,12 @@ export function wijzigCodenaam(personId: string, ruw: unknown, actorId: string):
     // Two planners at the same moment: the UNIQUE of the schema decides.
     if (isUniqueViolation(error)) return fout(409, 'CODENAAM_BESTAAT', `De codenaam ${nieuw} is al in gebruik. Kies een andere codenaam.`);
     throw error;
+  }
+  try {
+    zetHuidigeCodenaamInKopieen(personId);
+  } catch (error) {
+    // The codenaam has changed; the hourly check tries the copies again.
+    console.error('[codenaam] reservekopieën van de voorkeuren niet bijgewerkt', error);
   }
   return { ok: true, oud: persoon.codenaam, nieuw, gewijzigd: true };
 }

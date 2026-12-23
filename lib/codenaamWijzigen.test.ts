@@ -1,8 +1,11 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
 import { codenaamExcelZin, wijzigCodenaam } from '@/lib/codenaamWijzigen';
+import { BACKUP_DIR, writePreferencesBackup } from '@/lib/preferencesBackup';
 import { deleteRowsAfter, insert, now, rowidSnapshot, staff, staffCookie, tag } from '@/tests/fixtures/dienstWorlds';
 import { PATCH as codenaamRoute } from '@/app/api/planner/pool/[id]/members/[membershipId]/codenaam/route';
 import { POST as toevoegenRoute } from '@/app/api/planner/pool/[id]/members/route';
@@ -85,6 +88,33 @@ describe('een codenaam wijzigen', () => {
     expect(db.prepare('SELECT person_id FROM dienstrooster_absence WHERE id = ?').get(afw)).toEqual({ person_id: y.id });
     expect(db.prepare('SELECT person_id FROM dienstrooster_pool_membership WHERE id = ?').get(y.lid)).toEqual({ person_id: y.id });
     expect(db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_person WHERE codenaam = ?').get(`Specht-${tag}`)).toEqual({ n: 1 });
+  });
+
+  it('puts the copy of the preferences on the disk under the new one at once, also when both look the same as a file name (2.27.0)', async () => {
+    const kopieen = () => fs.readdirSync(BACKUP_DIR).filter((f) => f.includes(`__${y.id}__`));
+    const slot = insert('dienstrooster_shift_slot', {
+      period_id: periode,
+      shift_type_id: insert('dienstrooster_shift_type', { pool_id: pool, naam: 'Avond', teller: 'AVOND' }),
+      datum: '2097-03-05',
+      iso_jaar: 2097,
+      iso_week: 10,
+    });
+    insert('dienstrooster_availability', { person_id: y.id, slot_id: slot, blocking_level: 'ABSOLUUT', source: 'MANUAL', aangemaakt_op: now });
+    try {
+      for (const naam of [`Zoë-${tag}`, `Zoé-${tag}`]) {
+        const oud = codenaam(y.id);
+        writePreferencesBackup(y.id, periode);
+        expect((await route(pool, y.lid, { codenaam: naam })).status).toBe(200);
+        expect(kopieen()).toHaveLength(1);
+        const inhoud = fs.readFileSync(path.join(BACKUP_DIR, kopieen()[0]), 'utf-8');
+        expect(inhoud).toContain(naam);
+        expect(inhoud).not.toContain(oud);
+        expect(kopieen()[0].startsWith(`Zo_-${tag}__`)).toBe(true);
+      }
+    } finally {
+      await route(pool, y.lid, { codenaam: `Specht-${tag}` });
+      for (const f of kopieen()) fs.rmSync(path.join(BACKUP_DIR, f), { force: true });
+    }
   });
 
   it('refuses a codenaam someone else has, also in other capitals, and leaves both as they were', async () => {

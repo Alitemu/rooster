@@ -25,6 +25,10 @@
  *   urgent one: people get the most urgent, not three at once.
  * - moving the deadline changes the key, so the new deadline gets its own
  *   moments. Those already behind it are skipped, not fired all at once.
+ * - only once the invitations went out (2.27.0): until then nobody knows the
+ *   period is open, and a reminder of something never asked is no reminder.
+ *   A moment of before the invitations is skipped: they just named the
+ *   deadline.
  *
  * The verzendlijst itself carries the summary (soort, counts per group),
  * so the flow can report back to the planner; see lib/verzendlijst.ts.
@@ -77,6 +81,7 @@ interface AutoPeriod {
   start_datum: string;
   eind_datum: string;
   basis_url: string | null;
+  uitgenodigd_op: string | null;
 }
 
 /** Everyone taking part who hasn't handed in, minus anyone reminded in the last day. */
@@ -211,6 +216,11 @@ export type RunResult =
   | { periodId: string; dagen: number; uitkomst: 'OVERGESLAGEN' }
   | { periodId: string; dagen: number; uitkomst: 'MISLUKT'; message: string };
 
+/** A moment that fell before the invitations: everyone has just read the deadline in them. */
+function voorUitnodiging(period: AutoPeriod, moment: Date): boolean {
+  return period.uitgenodigd_op !== null && moment.getTime() < new Date(period.uitgenodigd_op).getTime();
+}
+
 function baseUrlFor(period: AutoPeriod): string | null {
   return process.env.BASE_URL || period.basis_url;
 }
@@ -238,11 +248,11 @@ export async function runAutoReminders(
 
   const periods = db
     .prepare(
-      `SELECT sp.id, sp.naam, sp.deadline, sp.pool_id, sp.start_datum, sp.eind_datum, sp.basis_url
+      `SELECT sp.id, sp.naam, sp.deadline, sp.pool_id, sp.start_datum, sp.eind_datum, sp.basis_url, sp.uitgenodigd_op
        FROM dienstrooster_schedule_period sp
        JOIN dienstrooster_pool pl ON pl.id = sp.pool_id
        WHERE sp.status = 'OPEN' AND sp.auto_herinneren = 1 AND sp.verwijderd_op IS NULL
-         AND pl.type = 'ACHTERWACHT'`
+         AND sp.uitgenodigd_op IS NOT NULL AND pl.type = 'ACHTERWACHT'`
     )
     .all() as AutoPeriod[];
 
@@ -283,11 +293,11 @@ export async function runAutoReminders(
     };
     older.forEach(skip);
 
-    if (now.getTime() - send.moment.getTime() > CATCH_UP_MS) {
+    if (now.getTime() - send.moment.getTime() > CATCH_UP_MS || voorUitnodiging(period, send.moment)) {
       skip(send);
       continue;
     }
-    // No address for the links yet (no invitations went out, no BASE_URL):
+    // No address for the links known (no BASE_URL, none kept with the invitations):
     // left unclaimed, so it still goes once one is known, within the window.
     const baseUrl = baseUrlFor(period);
     if (!baseUrl) {
@@ -369,7 +379,7 @@ export async function runAutoReminders(
 export function autoReminderStatus(periodId: string, now: Date = new Date()) {
   const period = db
     .prepare(
-      `SELECT id, naam, status, deadline, pool_id, start_datum, eind_datum, basis_url, auto_herinneren
+      `SELECT id, naam, status, deadline, pool_id, start_datum, eind_datum, basis_url, uitgenodigd_op, auto_herinneren
        FROM dienstrooster_schedule_period WHERE id = ?`
     )
     .get(periodId) as (AutoPeriod & { status: string; auto_herinneren: number }) | undefined;
@@ -395,7 +405,7 @@ export function autoReminderStatus(periodId: string, now: Date = new Date()) {
     .filter((dagen) => !handled.has(dagen))
     .map((dagen) => ({ dagen, moment: reminderMoment(deadline, dagen) }))
     // Still ahead, or due but inside the catch-up window.
-    .filter((m) => now.getTime() - m.moment.getTime() <= CATCH_UP_MS)
+    .filter((m) => now.getTime() - m.moment.getTime() <= CATCH_UP_MS && !voorUitnodiging(period, m.moment))
     .sort((a, b) => a.moment.getTime() - b.moment.getTime())[0];
 
   const ontvangers =
@@ -404,7 +414,7 @@ export function autoReminderStatus(periodId: string, now: Date = new Date()) {
   return {
     aan: period.auto_herinneren === 1,
     mailIngesteld: verzendlijstMailConfigured(),
-    adresBekend: Boolean(baseUrlFor(period)),
+    uitgenodigd: period.uitgenodigd_op !== null,
     periodeOpen: period.status === 'OPEN' && !deadlinePassed(period.deadline, now),
     volgende: next
       ? {

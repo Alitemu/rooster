@@ -154,9 +154,12 @@ export function BackupDialog({ isOpen, onClose }: { isOpen: boolean; onClose: ()
         bestand: await leesAlsBase64(bestand),
         wachtwoord: terugWachtwoord,
         bevestiging,
-      })) as unknown as { gemaakt_op: string; schema_bijgewerkt: boolean };
+      })) as unknown as { gemaakt_op: string; schema_bijgewerkt: boolean; ingelogd: boolean };
       setTeruggezet(
-        `De back-up van ${moment(uit.gemaakt_op)} is teruggezet.` +
+        `De back-up van ${moment(uit.gemaakt_op)} is teruggezet. ` +
+          (uit.ingelogd
+            ? 'Jij blijft ingelogd. Alle anderen moeten opnieuw inloggen.'
+            : 'Jouw account staat niet in deze back-up. Log in met een account en wachtwoord van toen.') +
           (uit.schema_bijgewerkt ? '' : ' Start de app opnieuw, zodat de database bij deze versie past.')
       );
       setBestand(null);
@@ -189,7 +192,7 @@ export function BackupDialog({ isOpen, onClose }: { isOpen: boolean; onClose: ()
           {teruggezet ? (
             <div role="status" className="rounded-lg border border-green-200 bg-green-50 p-4 space-y-3 text-sm text-green-900">
               <p>{teruggezet}</p>
-              <p>Laad de pagina opnieuw. Misschien moet je opnieuw inloggen.</p>
+              <p>Laad de pagina opnieuw om verder te gaan.</p>
               <button type="button" onClick={() => window.location.reload()} className="btn-primary">
                 Pagina opnieuw laden
               </button>
@@ -280,10 +283,16 @@ export function BackupDialog({ isOpen, onClose }: { isOpen: boolean; onClose: ()
                 <h3 id="backup-terugzetten" className="text-sm font-bold text-neutral-900 border-b pb-1">
                   Back-up terugzetten
                 </h3>
-                <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                  Alles wat sinds de back-up veranderd is, gaat verloren. Dat geldt voor de achterwacht en de AIOS samen. De
-                  gegevens zoals ze nu zijn, bewaart de app eerst apart op de server. Een ruilmail of herinnering die na de
-                  back-up al verstuurd is, kan nog een keer uitgaan.
+                <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-2">
+                  <p>
+                    Alles wat sinds de back-up veranderd is, gaat verloren. Dat geldt voor de achterwacht en de AIOS samen. De
+                    gegevens zoals ze nu zijn, bewaart de app eerst apart op de server. Een ruilmail of herinnering die na de
+                    back-up al verstuurd is, kan nog een keer uitgaan.
+                  </p>
+                  <p>
+                    Wachtwoorden, uitgeschakelde accounts en ingetrokken links blijven zoals ze nu zijn. Een link die na de back-up
+                    verstuurd is, werkt niet meer. De link van daarvoor werkt dan weer.
+                  </p>
                 </div>
                 <div>
                   <label htmlFor="backup-bestand" className="block text-sm font-semibold text-neutral-900 mb-1">

@@ -30,7 +30,7 @@ interface Slot {
   blok_id: string | null;
   soort: 'AVOND' | 'NACHT' | null;
   vorm: 'ZO_DI' | 'WO_VR' | 'ZA' | null;
-  opgeknipt: number | null;
+  opgeknipt: boolean;
 }
 
 let snapshot: Map<string, number>;
@@ -56,7 +56,7 @@ beforeAll(() => {
   // As lib/aiosRuilen.ts reads them, without the cut-up choice: the property sets that.
   slots = db
     .prepare(
-      `SELECT sl.id, sl.datum, st.code, b.id AS blok_id, b.soort, b.vorm, NULL AS opgeknipt
+      `SELECT sl.id, sl.datum, st.code, b.id AS blok_id, b.soort, b.vorm
        FROM dienstrooster_shift_slot sl
        JOIN dienstrooster_shift_type st ON st.id = sl.shift_type_id
        LEFT JOIN dienstrooster_shift_block b ON b.id = sl.shift_block_id
@@ -97,7 +97,7 @@ const roosters = () => {
     });
     const deze = slots
       .filter((s) => !weg.has(s.id))
-      .map((s) => ({ ...s, opgeknipt: s.blok_id && keuze.get(s.blok_id) === 'opgeknipt' ? 1 : null }));
+      .map((s) => ({ ...s, opgeknipt: !!s.blok_id && keuze.get(s.blok_id) === 'opgeknipt' }));
     return { rooster, slots: deze };
   });
 };

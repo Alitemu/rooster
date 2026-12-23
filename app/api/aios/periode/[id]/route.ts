@@ -10,7 +10,7 @@ import { periodDienstDenial } from '@/lib/dienstAccess';
 import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { laadAiosPeriode } from '@/lib/aiosRoute';
-import { aiosDeelnemers, aiosPeriodeStand } from '@/lib/aiosUitnodigen';
+import { aiosDeelnemers, aiosPeriodeStand, aiosZonderUitnodiging } from '@/lib/aiosUitnodigen';
 import { aiosMailStatus } from '@/lib/aiosMail';
 
 export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
@@ -30,6 +30,8 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
         uitgenodigd_op: aiosPeriodeStand(id).uitgenodigd_op,
         mail_ingesteld: mail.ingesteld,
         aantal_deelnemers: aiosDeelnemers(period).length,
+        // Added after the invitations and never invited (2.27.0).
+        zonder_uitnodiging: aiosZonderUitnodiging(period).size,
         // Published as voorlopig or as definitief: the status bar says which.
         definitief: aiosIsDefinitief(id),
       },

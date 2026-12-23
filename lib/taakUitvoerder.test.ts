@@ -42,9 +42,16 @@ describe('draaiTaken', () => {
 describe('the hourly work of the server', () => {
   it('runs the achterwacht\'s and the AIOS\'s swap work as tasks of their own', () => {
     const bron = readFileSync('instrumentation-node.ts', 'utf8');
-    for (const naam of ['ruilherinneringen', 'aios-ruilherinneringen', 'aios-ruilmails', 'ruilmails', 'auto-herinneringen', 'aios-herinneringen']) {
+    for (const naam of ['ruilen-voorbij', 'aios-ruilen-voorbij', 'ruilherinneringen', 'aios-ruilherinneringen', 'aios-ruilmails', 'ruilmails', 'auto-herinneringen', 'aios-herinneringen']) {
       expect(bron, naam).toContain(`naam: '${naam}'`);
     }
+    // A task that calls nothing does nothing (2.27.0): the requests of past diensten are withdrawn, before the reminders.
+    expect(bron).toMatch(/naam: 'ruilen-voorbij',\s+doe: async \(\) => \{[^}]*\}[^}]*closePastSwaps\(\)/);
+    expect(bron).toMatch(/naam: 'aios-ruilen-voorbij',\s+doe: async \(\) => \{[^}]*\}[^}]*trekVoorbijeAiosRuilenIn\(\)/);
+    expect(bron.indexOf("naam: 'ruilen-voorbij'")).toBeLessThan(bron.indexOf("naam: 'ruilherinneringen'"));
+    expect(bron.indexOf("naam: 'aios-ruilen-voorbij'")).toBeLessThan(bron.indexOf("naam: 'aios-ruilherinneringen'"));
+    // The names changed before 2.27.0 have no other moment.
+    expect(bron).toMatch(/naam: 'voorkeurkopieen',\s+doe: async \(\) => \{[^}]*\}[^}]*zetHuidigeCodenaamInKopieen\(\)/);
     // The tasks of both diensten in one try is what held the AIOS's up.
     expect(bron).not.toMatch(/try \{[^}]*stuurAutomatischeRuilHerinneringen[^}]*stuurAutomatischeAiosRuilHerinneringen/s);
   });

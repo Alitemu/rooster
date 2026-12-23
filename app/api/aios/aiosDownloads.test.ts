@@ -53,12 +53,13 @@ async function blad(route: typeof voorkeuren, periodId: string, cookie = staffCo
 }
 
 /** The slots of one block, and the block's first night dienst. */
+/** The first night block after x's inwerken: one during it never counts (2.27.0, lib/aiosVoorkeur.ts blokkadeTellers). */
 function nachtblok(): { blok: string; slots: string[] } {
   const rows = db
     .prepare(
       `SELECT s.id, s.shift_block_id AS blok FROM dienstrooster_shift_slot s
        JOIN dienstrooster_shift_block b ON b.id = s.shift_block_id
-       WHERE s.period_id = ? AND b.soort = 'NACHT' AND b.vorm = 'WO_VR' AND s.is_feestdag = 0
+       WHERE s.period_id = ? AND b.soort = 'NACHT' AND b.vorm = 'WO_VR' AND s.is_feestdag = 0 AND s.datum > '2097-04-30'
        ORDER BY s.datum`
     )
     .all(w.period) as Array<{ id: string; blok: string }>;

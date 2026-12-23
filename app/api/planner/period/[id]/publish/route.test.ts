@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
+import { localIsoDate } from '@/lib/localDate';
 import { generateSlotsForPeriod } from '@/lib/slotGeneration';
 import { createSessionToken, SESSION_COOKIE_NAME, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { getSessionVersion } from '@/lib/sessionVersion';
@@ -134,7 +135,7 @@ function post(periodId: string, plannerId: string, body?: Record<string, unknown
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: `${SESSION_COOKIE_NAME}=${token}` },
       // 2.9.0: publishing takes the date for definitief; a test about that date passes its own.
-      body: JSON.stringify({ definitief_deadline: '2099-12-31', ...(body ?? {}) }),
+      body: JSON.stringify({ definitief_deadline: localIsoDate(), ...(body ?? {}) }),
     }),
     { params: Promise.resolve({ id: periodId }) }
   );

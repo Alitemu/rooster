@@ -97,31 +97,46 @@ export const TELLER_LABELS: Record<TellerGroep, string> = {
  * counts, also in the total: nothing on a feestdag and no block with a
  * feestdag in it (vakKeuzes; the planner's choice in October 2026, the
  * totals counted them and so set the half too high).
+ *
+ * Nor what this AIOS can never get (2.27.0, hard rules 1 and 6): a dienst
+ * outside their Geldig vanaf/tot or in an onderbreking van de opleiding, an
+ * evening or night while inwerken, or a block reaching into one of these.
+ * Someone here for four of the thirteen weeks could block all of them and
+ * stay under half of the quarter; and whoever blocked their onderbreking as
+ * well came above half by it, and the solver might then pass over a block
+ * that did count.
  */
-export function blokkadeTellers(dagen: ReadonlyArray<Pick<AiosVoorkeurDag, 'diensten' | 'dag_soort'>>): BlokkadeTeller[] {
+export function blokkadeTellers(
+  dagen: ReadonlyArray<Pick<AiosVoorkeurDag, 'datum' | 'diensten' | 'dag_soort'>>,
+  wens: Pick<AiosWens, 'inwerken_van' | 'inwerken_tot' | 'onderbreking_van' | 'onderbreking_tot'>
+): BlokkadeTeller[] {
   const handmatig = (d: Pick<AiosVoorkeurDienst, 'level' | 'bron'>) => d.level === 'ABSOLUUT' && d.bron === 'MANUAL';
   // Single diensten: the uitloopdiensten (a counter of their own since
   // October 2026; the old form left them out) and the dagdiensten.
   const los = { UD: { totaal: 0, geblokkeerd: 0 }, DD: { totaal: 0, geblokkeerd: 0 } };
-  // Per block: whether any of its diensten is blocked by hand, or on a feestdag.
-  const blokken = new Map<string, { soort: BlokSoort; vorm: BlokVorm; geblokkeerd: boolean; feestdag: boolean }>();
+  // Per block: whether any of its diensten is blocked by hand, and whether all of them count.
+  const blokken = new Map<string, { soort: BlokSoort; vorm: BlokVorm; geblokkeerd: boolean; telt: boolean }>();
   for (const dag of dagen) {
+    const binnen = (van: string | null, tot: string | null) => Boolean(van && tot && dag.datum >= van && dag.datum <= tot);
     const feestdag = dag.dag_soort === 'FEESTDAG';
+    const onderbroken = binnen(wens.onderbreking_van, wens.onderbreking_tot);
+    const inwerken = binnen(wens.inwerken_van, wens.inwerken_tot);
     for (const d of dag.diensten) {
-      if ((d.code === 'UD' || d.code === 'DD') && !feestdag) {
+      const telt = !feestdag && !onderbroken && !d.niet_in_dienst;
+      if ((d.code === 'UD' || d.code === 'DD') && telt) {
         los[d.code].totaal++;
         if (handmatig(d)) los[d.code].geblokkeerd++;
       }
       if (d.blok) {
-        const b = blokken.get(d.blok.id) ?? { soort: d.blok.soort, vorm: d.blok.vorm, geblokkeerd: false, feestdag: false };
+        const b = blokken.get(d.blok.id) ?? { soort: d.blok.soort, vorm: d.blok.vorm, geblokkeerd: false, telt: true };
         b.geblokkeerd ||= handmatig(d);
-        b.feestdag ||= feestdag;
+        b.telt &&= telt && !inwerken;
         blokken.set(d.blok.id, b);
       }
     }
   }
   const tel = (filter: (b: { soort: BlokSoort; vorm: BlokVorm }) => boolean) => {
-    const lijst = [...blokken.values()].filter((b) => !b.feestdag && filter(b));
+    const lijst = [...blokken.values()].filter((b) => b.telt && filter(b));
     return { totaal: lijst.length, geblokkeerd: lijst.filter((b) => b.geblokkeerd).length };
   };
   const groepen: Array<[TellerGroep, { totaal: number; geblokkeerd: number }]> = [

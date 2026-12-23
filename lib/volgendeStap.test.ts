@@ -37,6 +37,18 @@ describe('volgendeStap', () => {
     expect(met({ uitgenodigd_op: 'x', submission_stats: { not_started: 0, in_progress: 1, confirmed: 30 } })?.tekst).toMatch(/^1 van de 31 deelnemers heeft de voorkeuren nog niet bevestigd\./);
   });
 
+  it('invited, and someone added since who was not (2.27.0): that first', () => {
+    const open = { uitgenodigd_op: '2026-12-01T09:00:00.000Z', submission_stats: { not_started: 2, in_progress: 0, confirmed: 3 } };
+    expect(met({ ...open, zonder_uitnodiging: 1 })).toMatchObject({
+      tekst: '1 deelnemer is na de uitnodigingen toegevoegd en heeft er geen gehad. Stuur die een herinnering, daar staat de persoonlijke link in.',
+      doel: 'herinneringen',
+    });
+    expect(met({ ...open, zonder_uitnodiging: 2 })!.tekst).toMatch(/^2 deelnemers zijn na de uitnodigingen toegevoegd en hebben er geen gehad\./);
+    // Without mail there is nothing to send, after the deadline nothing to fill in.
+    expect(met({ ...open, zonder_uitnodiging: 1, mail_ingesteld: false })!.doel).toBeNull();
+    expect(met({ ...open, zonder_uitnodiging: 1, deadline: '2026-12-02T17:00' })!.doel).toBe('sluiten');
+  });
+
   it('invited without mail: no reminder to point to, and it says why', () => {
     const s = met({ uitgenodigd_op: 'x', mail_ingesteld: false, submission_stats: { not_started: 3, in_progress: 0, confirmed: 28 } });
     expect(s).toMatchObject({ doel: null, knop: null, tekst: expect.stringMatching(/Herinneringen kunnen pas weg als de beheerder de mail heeft ingesteld\.$/) });
@@ -80,8 +92,33 @@ describe('volgendeStap', () => {
     });
   });
 
+  it('voorlopig with an empty dienst (2.27.0): fill it first, making it definitief refuses it', () => {
+    const voorlopig = { status: 'GEPUBLICEERD', gepubliceerd_op: '2027-02-02T10:00:00', definitief_deadline: '2027-02-20' };
+    expect(met({ ...voorlopig, lege_diensten: 1 })).toMatchObject({
+      doel: 'lege-diensten',
+      tekst: '1 dienst is leeg. Vul die eerst aan. Definitief maken kan pas als elke dienst is ingevuld.',
+    });
+    expect(met({ ...voorlopig, lege_diensten: 3 })!.tekst).toMatch(/^3 diensten zijn leeg\. Vul ze eerst aan\./);
+    expect(met({ ...voorlopig, lege_diensten: 0 })!.doel).toBe('definitief');
+  });
+
   it('definitief: done, with nowhere to go', () => {
-    expect(met({ status: 'GEPUBLICEERD', gepubliceerd_op: 'x', definitief_op: '2027-02-20T10:00:00' })).toMatchObject({ doel: null, tekst: expect.stringMatching(/^Klaar: er is niets meer te doen\./) });
+    expect(met({ status: 'GEPUBLICEERD', gepubliceerd_op: 'x', definitief_op: '2027-02-20T10:00:00', lege_diensten: 0, lege_diensten_komend: 0 })).toMatchObject({
+      doel: null,
+      tekst: expect.stringMatching(/^Klaar: er is niets meer te doen\./),
+    });
+  });
+
+  it('definitief with a dienst still to come that nobody has (2.27.0): not done, and not "Klaar" before that is known', () => {
+    const definitief = { status: 'GEPUBLICEERD', gepubliceerd_op: 'x', definitief_op: '2027-02-20T10:00:00' };
+    expect(met({ ...definitief, lege_diensten: 1, lege_diensten_komend: 1 })).toMatchObject({
+      doel: 'lege-diensten',
+      tekst: 'Het rooster is definitief, maar 1 dienst heeft niemand. Vul die in.',
+    });
+    expect(met({ ...definitief, lege_diensten: 4, lege_diensten_komend: 2 })!.tekst).toBe('Het rooster is definitief, maar 2 diensten hebben niemand. Vul ze in.');
+    expect(met({ ...definitief, lege_diensten: null, lege_diensten_komend: null })!.tekst).not.toMatch(/Klaar/);
+    // One that has been is history: nothing to do about it any more.
+    expect(met({ ...definitief, lege_diensten: 1, lege_diensten_komend: 0 })!.tekst).toMatch(/^Klaar/);
   });
 
   it('a concept is the wizard\'s: no line', () => {
@@ -96,7 +133,9 @@ describe('on the period page', () => {
   it('stands above everything, always, with what the dashboard knows', () => {
     expect(dashboard).toContain('const stapNu = volgendeStap({');
     expect(dashboard).toContain('lege_diensten: fillGapsCount,');
+    expect(dashboard).toContain('lege_diensten_komend: fillGapsKomend,');
     expect(dashboard).toContain('mail_ingesteld: mailIngesteld,');
+    expect(dashboard).toContain('zonder_uitnodiging: progress.filter((p) => p.geen_uitnodiging).length,');
     // Above the sections, the notices among them in "Periode" (1.12.0; the accordion that had them above
     // the sections is gone since 2.7.0).
     const stap = dashboard.indexOf('data-testid="volgende-stap"');

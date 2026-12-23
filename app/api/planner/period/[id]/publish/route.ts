@@ -136,7 +136,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
 
     // Before the mail goes out: the date it becomes definitief, the staff's deadline for remarks (2.9.0).
     // After the checks of the roster itself, so what is wrong with the roster is said first.
-    const deadline = leesDefinitiefDeadline(body.definitief_deadline, localIsoDate());
+    const deadline = leesDefinitiefDeadline(body.definitief_deadline, localIsoDate(), period);
     if (!deadline.ok) {
       return NextResponse.json({ success: false, error: { code: 'DEFINITIEF_DEADLINE', message: deadline.melding } }, { status: 400 });
     }

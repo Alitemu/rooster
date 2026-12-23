@@ -4,6 +4,7 @@ import {
   blokkadeTellers,
   bovenHelftPlanner,
   bovenHelftUitleg,
+  LEGE_WENS,
   vakKeuzes,
   vakStand,
   volgendeVakStand,
@@ -86,6 +87,7 @@ describe('tapping a box', () => {
 describe('the part above half', () => {
   const dagdiensten = (totaal: number, geblokkeerd: number) => [
     {
+      datum: '2097-04-13',
       dag_soort: 'WEEKEND' as const,
       diensten: Array.from({ length: totaal }, (_, i) => ({
         slot_id: `s${i}`,
@@ -99,7 +101,7 @@ describe('the part above half', () => {
     },
   ];
   const dd = (totaal: number, geblokkeerd: number) =>
-    blokkadeTellers(dagdiensten(totaal, geblokkeerd)).find((t) => t.groep === 'DAGDIENSTEN')!;
+    blokkadeTellers(dagdiensten(totaal, geblokkeerd), LEGE_WENS).find((t) => t.groep === 'DAGDIENSTEN')!;
 
   it('is 0 at half and the count above it after', () => {
     expect(dd(8, 4)).toMatchObject({ boven_helft: false, erboven: 0 });
@@ -142,7 +144,7 @@ describe('the part above half', () => {
  */
 describe('the counters leave out the feestdagen', () => {
   type Dag = Parameters<typeof blokkadeTellers>[0][number];
-  const dag = (dag_soort: 'WERKDAG' | 'WEEKEND' | 'FEESTDAG', diensten: Dag['diensten']): Dag => ({ dag_soort, diensten });
+  const dag = (dag_soort: 'WERKDAG' | 'WEEKEND' | 'FEESTDAG', diensten: Dag['diensten'], datum = '2097-04-13'): Dag => ({ datum, dag_soort, diensten });
   const los = (code: 'UD' | 'DD', id: string, level: Niveau | null = null) => ({
     slot_id: id,
     code,
@@ -161,7 +163,7 @@ describe('the counters leave out the feestdagen', () => {
     blok: { id, soort: 'AVOND' as const, vorm: 'ZO_DI' as const, start_datum: '2097-04-25', eind_datum: '2097-04-27' },
     ...dienst(level),
   });
-  const tellers = (dagen: Dag[]) => Object.fromEntries(blokkadeTellers(dagen).map((t) => [t.groep, t]));
+  const tellers = (dagen: Dag[], wens = LEGE_WENS) => Object.fromEntries(blokkadeTellers(dagen, wens).map((t) => [t.groep, t]));
 
   it('counts a dagdienst on a feestdag in neither the blocked nor the total', () => {
     const t = tellers([
@@ -190,6 +192,44 @@ describe('the counters leave out the feestdagen', () => {
     // Blocks a and c count, b has a feestdag in it.
     expect(t.AVONDBLOKKEN).toMatchObject({ geblokkeerd: 1, totaal: 2, boven_helft: false });
   });
+
+  // 2.27.0, hard rule 1: nothing outside Geldig vanaf/tot, nothing in an onderbreking van de opleiding.
+  it('leaves out what this AIOS can never get: not in service, a block reaching past it, an onderbreking', () => {
+    const uit = <D extends object>(d: D) => ({ ...d, niet_in_dienst: true });
+    const t = tellers([
+      dag('WERKDAG', [los('UD', 'u1', 'ABSOLUUT')]),
+      dag('WERKDAG', [uit(los('UD', 'u2'))]),
+      dag('WERKDAG', [uit(los('UD', 'u3'))]),
+      dag('WEEKEND', [blok('a', 'a1', 'ABSOLUUT')]),
+      dag('WERKDAG', [blok('a', 'a2', 'ABSOLUUT')]),
+      dag('WEEKEND', [blok('b', 'b1')]),
+      dag('WERKDAG', [uit(blok('b', 'b2'))]),
+    ]);
+    // One of the one they are here for, not one of three: that is above half.
+    expect(t.UITLOOPDIENSTEN).toMatchObject({ geblokkeerd: 1, totaal: 1, erboven: 1 });
+    expect(t.AVONDBLOKKEN).toMatchObject({ geblokkeerd: 1, totaal: 1, erboven: 1 });
+
+    const kwartaal = [
+      dag('WERKDAG', [los('UD', 'v1', 'ABSOLUUT')], '2097-04-08'),
+      dag('WERKDAG', [los('UD', 'v2', 'ABSOLUUT')], '2097-04-09'),
+      dag('WERKDAG', [los('UD', 'v3', 'ABSOLUUT')], '2097-04-10'),
+      dag('WERKDAG', [los('UD', 'v4')], '2097-04-11'),
+      dag('WERKDAG', [los('UD', 'v5')], '2097-04-12'),
+      dag('WERKDAG', [blok('c', 'c1', 'ABSOLUUT')], '2097-04-10'),
+      dag('WERKDAG', [blok('c', 'c2', 'ABSOLUUT')], '2097-04-11'),
+      dag('WERKDAG', [blok('d', 'd1')], '2097-04-12'),
+    ];
+    const weg = { ...LEGE_WENS, onderbreking_van: '2097-04-09', onderbreking_tot: '2097-04-10' };
+    // Blocked in the onderbreking as well: it takes nothing from the half of the rest.
+    expect(tellers(kwartaal).UITLOOPDIENSTEN).toMatchObject({ geblokkeerd: 3, totaal: 5, erboven: 1 });
+    expect(tellers(kwartaal, weg).UITLOOPDIENSTEN).toMatchObject({ geblokkeerd: 1, totaal: 3, erboven: 0 });
+    expect(tellers(kwartaal, weg).AVONDBLOKKEN).toMatchObject({ geblokkeerd: 0, totaal: 1, erboven: 0 });
+
+    // Inwerken: no evenings and nights, also not a block it reaches into. The uitloopdiensten stay (hard rule 6).
+    const inwerken = { ...LEGE_WENS, inwerken_van: '2097-04-01', inwerken_tot: '2097-04-10' };
+    expect(tellers(kwartaal, inwerken).AVONDBLOKKEN).toMatchObject({ geblokkeerd: 0, totaal: 1, erboven: 0 });
+    expect(tellers(kwartaal, inwerken).UITLOOPDIENSTEN).toMatchObject({ geblokkeerd: 3, totaal: 5, erboven: 1 });
+  });
 });
 
 describe('the 50% counters, for any marks', () => {
@@ -217,7 +257,7 @@ describe('the 50% counters, for any marks', () => {
   it('count only what was blocked by hand, outside the feestdagen, a block once; above half has an erboven and the rest fits in half', () => {
     fc.assert(
       fc.property(dagen, (d) => {
-        const t = Object.fromEntries(blokkadeTellers(d as never).map((x) => [x.groep, x]));
+        const t = Object.fromEntries(blokkadeTellers(d as never, LEGE_WENS).map((x) => [x.groep, x]));
         const uitloop = d.filter((x) => x.dag_soort !== 'FEESTDAG').map((x) => x.diensten[0]);
         expect(t.UITLOOPDIENSTEN.totaal).toBe(uitloop.length);
         expect(t.UITLOOPDIENSTEN.geblokkeerd).toBe(uitloop.filter((x) => x.level === 'ABSOLUUT' && x.bron === 'MANUAL').length);

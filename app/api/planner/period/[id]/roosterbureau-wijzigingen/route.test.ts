@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
+import { localIsoDate } from '@/lib/localDate';
 import { createSessionToken, SESSION_COOKIE_NAME, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { getSessionVersion } from '@/lib/sessionVersion';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, type SmtpSink } from '@/tests/smtpSink';
@@ -97,7 +98,7 @@ function call(
   route: typeof finalize | typeof versturen,
   periodId: string,
   plannerId: string,
-  body: Record<string, unknown> = { confirmOverrides: true, definitief_deadline: '2099-12-31' }
+  body: Record<string, unknown> = { confirmOverrides: true, definitief_deadline: localIsoDate() }
 ) {
   const token = createSessionToken(
     { kind: 'staff', personId: plannerId, sessionVersion: getSessionVersion(plannerId)! } as never,

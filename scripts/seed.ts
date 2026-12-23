@@ -538,7 +538,8 @@ async function createTables() {
       solver_status TEXT NOT NULL,
       gevuld INTEGER NOT NULL,
       tijd_seconden REAL NOT NULL,
-      leeg_json TEXT NOT NULL
+      leeg_json TEXT NOT NULL,
+      opgeknipt_json TEXT
     );
 
     CREATE TABLE IF NOT EXISTS dienstrooster_period_factor (
@@ -778,6 +779,9 @@ const LATER_COLUMNS: Record<string, Record<string, string>> = {
     doel_weekavonden: 'REAL',
     doel_uitloopdiensten: 'REAL',
   },
+  dienstrooster_aios_generatie: {
+    opgeknipt_json: 'TEXT',
+  },
   dienstrooster_aios_ruil: {
     gezien_op: 'TEXT',
     laatste_herinnering_op: 'TEXT',
@@ -846,6 +850,12 @@ const LATER_COLUMN_BACKFILL: Record<string, string> = {
     UPDATE dienstrooster_schedule_period
     SET definitief_op = gepubliceerd_op, definitief_door_person_id = gepubliceerd_door_person_id
     WHERE status = 'GEPUBLICEERD'`,
+  // A roster made before 2.27.0: the choices as they are now are the best known of what it was made with.
+  'dienstrooster_aios_generatie.opgeknipt_json': `
+    UPDATE dienstrooster_aios_generatie SET opgeknipt_json = (
+      SELECT json_group_array(k.blok_id) FROM dienstrooster_aios_blokkeuze k
+      WHERE k.period_id = dienstrooster_aios_generatie.period_id AND k.opknippen = 1
+    )`,
 };
 
 function applyMissingColumns() {

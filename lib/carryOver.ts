@@ -211,6 +211,15 @@ export function applyCarryOverForPeriod(periodId: string, actorId: string): numb
   return refreshCarryOverForPeriod(periodId, actorId).entries;
 }
 
+/** Whether the pool has a period before this one outside the prullenbak, published or not. */
+function heeftEerderePeriode(period: PeriodRow): boolean {
+  return Boolean(
+    db
+      .prepare('SELECT 1 FROM dienstrooster_schedule_period WHERE pool_id = ? AND verwijderd_op IS NULL AND eind_datum < ? LIMIT 1')
+      .get(period.pool_id, period.start_datum)
+  );
+}
+
 /**
  * The same, saying whether the booked CARRY_OVER rows changed. Rows that
  * already say the same are left as they are, with their date and author:
@@ -228,12 +237,14 @@ export function refreshCarryOverForPeriod(periodId: string, actorId: string): { 
   if (!period) return { entries: 0, changed: false };
 
   const previous = findPreviousPublishedPeriod(period.pool_id, period.start_datum);
-  // First period for this pool - nothing to carry. Also a previous period
-  // unpublished for the moment: what was booked from it stays until it is
-  // published again.
-  if (!previous) return { entries: 0, changed: false };
+  // A previous period unpublished for the moment: what was booked from it
+  // stays until it is published again.
+  if (!previous && heeftEerderePeriode(period)) return { entries: 0, changed: false };
 
-  const entries = computeCarryOver(previous);
+  // None at all: this is the pool's first period, or the one before it went
+  // to the prullenbak. Then nothing carries, and what was booked from it goes
+  // (2.27.0): it went on deciding this period's saldo.
+  const entries = previous ? computeCarryOver(previous) : [];
 
   const key = (e: { person_id: string; teller: string; delta: number }) => `${e.person_id}|${e.teller}|${e.delta}`;
   const booked = (

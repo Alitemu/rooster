@@ -253,9 +253,18 @@ async function voerUit(job: Job, period: AiosUitnodigPeriode & { row_version: nu
       // What the planner is told about the empty diensten stays with the roster.
       db.prepare('DELETE FROM dienstrooster_aios_generatie WHERE period_id = ?').run(period.id);
       db.prepare(
-        `INSERT INTO dienstrooster_aios_generatie (period_id, gemaakt_op, solver_status, gevuld, tijd_seconden, leeg_json)
-         VALUES (?, ?, ?, ?, ?, ?)`
-      ).run(period.id, op, uitkomst.status, uitkomst.gevuld, uitkomst.tijd_seconden, JSON.stringify(uitkomst.leeg));
+        `INSERT INTO dienstrooster_aios_generatie (period_id, gemaakt_op, solver_status, gevuld, tijd_seconden, leeg_json, opgeknipt_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        period.id,
+        op,
+        uitkomst.status,
+        uitkomst.gevuld,
+        uitkomst.tijd_seconden,
+        JSON.stringify(uitkomst.leeg),
+        // The blocks the solver got cut up: a choice changed from here on is for the next roster (2.27.0).
+        JSON.stringify(invoer.blokken.filter((b) => b.vorm === 'LOS').map((b) => b.id))
+      );
       db.prepare(`UPDATE dienstrooster_schedule_period SET status = 'GEGENEREERD', row_version = row_version + 1 WHERE id = ?`).run(
         period.id
       );

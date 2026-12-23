@@ -312,7 +312,9 @@ Audit 0.94.0 on top of that:
   Someone who takes no part in a period keeps their saldo (2.27.0): it is
   booked on as it was, worded "van een eerdere periode", until the period
   they are back. Only members were looked at before, so it was gone after
-  one period away.
+  one period away. When the previous period goes to the prullenbak and there
+  is no other before it, the CARRY_OVER rows booked from it go at the next
+  refresh (2.27.0); a previous period that is only unpublished keeps them.
 - **"Eerdere toewijzingen"** (dienstrooster_prior_assignment, the previous
   roster's last weeks for the window rule across the boundary, read by the
   solver and lib/windowRule.ts; the whole window back since the window
@@ -596,6 +598,17 @@ estimate rather than the exact maximum.
   EIGEN_BLOKKADE_WAARSCHUWING (lib/eigenBlokkadeWaarschuwing.ts) before the
   request goes out; the create route takes it. A liever niet is not marked.
   The AIOS's swap does not offer such swaps at all (its own rules).
+- **The swap options name nobody (2.27.0, the user's choice).** The groups in
+  the dialog say what each colleague marked for the offered day (voorkeur,
+  liever niet, geblokkeerd, leave included). Next to a codenaam that was
+  their preference handed to every colleague, against the rule that nobody
+  sees another's. lib/swapCandidates.ts now gives the shift and the group,
+  no codenaam and no person_id; GET swap-requests leaves the colleague out
+  for the requester until GOEDGEKEURD (zonderCollega), and the POST answer
+  does not carry the id. The colleague does see who asks. The unused route
+  roster/[period-id]/others, which gave every codenaam with every date, is
+  gone. What stays: the date, so whoever has the roster can look it up. The
+  AIOS's dialog names the colleague but shows no preferences.
 - **Rooster vooraf invullen checks one round against itself.** The
   categories come from the server and know only what is already in the
   roster, so one round could put the same person on 14 and 15 January
@@ -712,7 +725,9 @@ regard to capitals (lib/poolLeden.ts reuses a person that way); never Planner, t
 planner's mails. Written to the audit log with the old and the new codenaam. Everything the app keeps hangs on
 the person's id, so links, sessions, preferences, rosters and saldo stay. The mail flow's Excel list maps
 codenaam to address: the screen tells the planner to change it there too. Files already downloaded or
-mailed keep the old codenaam.
+mailed keep the old codenaam. The CSV copies of the preferences on the server follow (2.27.0,
+zetHuidigeCodenaamInKopieen in lib/preferencesBackup.ts, at the rename and hourly): the old codenaam stayed
+beside the new one there, which tied the two together.
 
 ## Niet in dienst the whole period: 0 and 0 (2.9.1)
 

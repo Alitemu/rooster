@@ -26,7 +26,8 @@ import { voorafNaam } from '@/lib/vooraf';
 
 interface Props {
   periodId: string;
-  onCountChange?: (count: number) => void;
+  /** `komend`: those of today and later. */
+  onCountChange?: (count: number, komend: number) => void;
   /**
    * Bumped by the parent after anything that can open or close a gap.
    * A refetch in place, not a remount (it used to be the element's `key`):
@@ -50,11 +51,11 @@ export function FillGapsSummary({ periodId, onCountChange, refreshKey, status }:
       if (!res.ok) throw new Error((typeof data.error === 'string' ? data.error : data.error?.message) || 'Laden van openstaande diensten mislukt');
       setLoadError(null);
       setCount(data.data.count);
-      onCountChange?.(data.data.count);
+      onCountChange?.(data.data.count, data.data.komend);
     } catch (err) {
       setLoadError(foutTekst(err, 'Laden van openstaande diensten mislukt'));
     }
-    // onCountChange is PlannerDashboard's stable setState setter (see
+    // onCountChange is stable in PlannerDashboard (a useCallback on two setters; see
     // RebalanceSuggestions' identical reasoning for its own onCountChange).
   }, [periodId, onCountChange]);
 

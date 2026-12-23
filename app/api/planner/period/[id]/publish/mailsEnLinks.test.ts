@@ -72,7 +72,7 @@ const req = (pad: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-async function publiceer(periodId: string, body: Record<string, unknown> = { definitief_deadline: '2099-12-31' }) {
+async function publiceer(periodId: string, body: Record<string, unknown> = { definitief_deadline: '2031-03-02' }) {
   const res = await publish(req(`planner/period/${periodId}/publish`, { confirmOverrides: true, ...body }), { params: Promise.resolve({ id: periodId }) });
   return { status: res.status, body: (await res.json()) as { error?: { code?: string; message?: string } | string; data?: { mail?: { verstuurd: boolean } } } };
 }
@@ -138,6 +138,9 @@ describe('the date for definitief before the voorlopig roster goes out', () => {
       [{ definitief_deadline: '31-12-2099' }, 'Die datum bestaat niet'],
       [{ definitief_deadline: '2099-02-30' }, 'Die datum bestaat niet'],
       [{ definitief_deadline: '2020-01-01' }, 'in het verleden'],
+      // 2.27.0: not after the period has begun (3 March 2031).
+      [{ definitief_deadline: '2031-03-03' }, 'te laat. Kies uiterlijk 02-03-2031, de dag voordat de periode begint.'],
+      [{ definitief_deadline: '2099-12-31' }, 'te laat'],
     ] as const) {
       const r = await publiceer(p, body);
       expect(r.status, JSON.stringify(body)).toBe(400);
@@ -152,13 +155,13 @@ describe('the date for definitief before the voorlopig roster goes out', () => {
   it('is kept, and the mail names it as the deadline for remarks, without the old "two weeks"', async () => {
     configureSmtp(sink);
     const p = periode();
-    const r = await publiceer(p, { definitief_deadline: '2099-12-31' });
+    const r = await publiceer(p, { definitief_deadline: '2031-03-02' });
     expect(r.status).toBe(200);
-    expect(veld(p).definitief_deadline).toBe('2099-12-31');
+    expect(veld(p).definitief_deadline).toBe('2031-03-02');
     const lijst = verzendlijstPayload(sink.received[0].raw);
     expect(lijst.soort).toBe('ROOSTER_VOORLOPIG');
     for (const b of lijst.berichten) {
-      expect(b.tekst).toContain('Laat het de planner uiterlijk 31-12-2099 weten');
+      expect(b.tekst).toContain('Laat het de planner uiterlijk 02-03-2031 weten');
       expect(b.tekst).toContain('Daarna wordt het rooster definitief gemaakt.');
       expect(b.tekst).not.toContain('ongeveer twee weken');
       expect(b.tekst).toContain(LINK_VERVANGT.ROOSTER);

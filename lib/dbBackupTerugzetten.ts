@@ -10,9 +10,11 @@
  * 3. the database inside is whole (integrity_check), is a Dienstrooster
  *    database, and has a beheerder who can log in: otherwise the restore
  *    would lock everyone out;
- * 4. a copy of the database as it is now goes next to the daily backups
+ * 4. the passwords, accounts and withdrawn links of now go into it
+ *    (lib/terugzetToegang.ts, 2.27.0), and a beheerder can still log in;
+ * 5. a copy of the database as it is now goes next to the daily backups
  *    (voor-terugzetten-...), so a wrong choice can be undone;
- * 5. SQLite's own backup API copies the file into the live database. It
+ * 6. SQLite's own backup API copies the file into the live database. It
  *    takes the write lock for the whole copy, so a save in the meantime
  *    waits and then sees the restored database; WAL mode stays.
  *
@@ -34,6 +36,7 @@ import { localIsoMinute } from './localDate';
 import { hasAnyRunningJob } from './rosterGenerationJobs';
 import { aiosGeneratieLooptErgens } from './aiosGenereren';
 import { terugzettenBezig, zetTerugzettenBezig, TERUGZETTEN_BEZIG } from './terugzetBezig';
+import { leesToegang, zetToegang } from './terugzetToegang';
 
 /** The word the beheerder types to confirm (the route and the dialog). */
 export const BEVESTIGING = 'TERUGZETTEN';
@@ -58,6 +61,10 @@ export function vergelijkVersies(a: string, b: string): number {
   return 0;
 }
 
+/** Whether a beheerder can log in to this database. */
+const beheerderKanInloggen = (d: Database.Database): boolean =>
+  Boolean(d.prepare(`SELECT 1 FROM dienstrooster_person WHERE rol = 'ADMIN' AND actief = 1 AND wachtwoord_hash IS NOT NULL LIMIT 1`).get());
+
 /** Why a database can't be restored, or null when it can. */
 function controleer(pad: string): string | null {
   let kandidaat: Database.Database;
@@ -70,10 +77,7 @@ function controleer(pad: string): string | null {
     if (kandidaat.pragma('integrity_check', { simple: true }) !== 'ok') return 'De database in de back-up is beschadigd.';
     const tabel = (naam: string) => kandidaat.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`).get(naam);
     if (!tabel('dienstrooster_person') || !tabel('dienstrooster_app_setting')) return 'De back-up bevat geen database van Dienstrooster.';
-    const beheerder = kandidaat
-      .prepare(`SELECT 1 FROM dienstrooster_person WHERE rol = 'ADMIN' AND actief = 1 AND wachtwoord_hash IS NOT NULL LIMIT 1`)
-      .get();
-    if (!beheerder) return 'In deze back-up kan geen beheerder inloggen. Na het terugzetten zou niemand meer bij de app kunnen.';
+    if (!beheerderKanInloggen(kandidaat)) return 'In deze back-up kan geen beheerder inloggen. Na het terugzetten zou niemand meer bij de app kunnen.';
     return null;
   } catch {
     return 'De back-up bevat geen database van Dienstrooster.';
@@ -101,6 +105,27 @@ export interface TerugzetUitkomst {
   veiligheidskopie: string;
   /** false when a backup from an older version could not be brought up to date: the next start does it. */
   schemaBijgewerkt: boolean;
+  /** What was open in the backup and is closed now, so it stayed closed. */
+  dichtGebleven: { links: number; accounts: number };
+}
+
+/** The doors as they are now, on the database out of the backup. */
+function neemToegangMee(pad: string, doelDb: Database.Database): TerugzetUitkomst['dichtGebleven'] {
+  const kandidaat = new Database(pad);
+  try {
+    // One file, whatever the backup was made with: a -wal next to it would not be copied.
+    kandidaat.pragma('journal_mode = DELETE');
+    const dicht = zetToegang(kandidaat, leesToegang(doelDb));
+    if (!beheerderKanInloggen(kandidaat)) {
+      throw new TerugzetFout(
+        'Na het terugzetten zou niemand meer als beheerder kunnen inloggen. De beheerder uit deze back-up is nu uitgeschakeld. Wie nu beheerder is, staat niet in de back-up. Schakel bij Accounts beheren eerst een beheerder in die er toen al was.',
+        409
+      );
+    }
+    return dicht;
+  } finally {
+    kandidaat.close();
+  }
 }
 
 export async function zetBackupTerug(
@@ -168,6 +193,8 @@ async function zetTerug(
     fs.writeFileSync(kandidaat, database);
     const bezwaar = controleer(kandidaat);
     if (bezwaar) throw new TerugzetFout(bezwaar, 400);
+    // Nothing awaits between reading the doors of now and the copy below: one closed meanwhile would open again.
+    const dichtGebleven = neemToegangMee(kandidaat, doelDb);
 
     const veiligheidskopie = path.join(kopieMap, `voor-terugzetten-${localIsoMinute().replace('T', '-').replace(':', '')}-${crypto.randomUUID().slice(0, 8)}.db`);
     doelDb.prepare('VACUUM INTO ?').run(veiligheidskopie);
@@ -183,7 +210,7 @@ async function zetTerug(
     const schemaBijgewerkt =
       vergelijkVersies(kop.app_versie, appVersie) === 0 ? true : await (opties.schemaBijwerken ?? werkSchemaBij)();
     vergeetLaatsteBackup(opties.statusPad ?? BACKUP_MAIL_STATUS_PAD);
-    return { kop, veiligheidskopie, schemaBijgewerkt };
+    return { kop, veiligheidskopie, schemaBijgewerkt, dichtGebleven };
   } finally {
     fs.rmSync(kandidaat, { force: true });
   }

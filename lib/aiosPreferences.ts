@@ -84,8 +84,16 @@ const DIENST_KOLOMMEN = `sl.id AS slot_id, sl.datum, sl.iso_week, sl.weekend_id,
               st.code, st.naam, st.start_tijd, st.eind_tijd,
               b.id AS blok_id, b.soort AS blok_soort, b.vorm AS blok_vorm, b.start_datum AS blok_start, b.eind_datum AS blok_eind`;
 
-/** The rows of the diensten (one per dienst, in order) as days, each dienst with the mark `markVan` gives it. */
-function dagenUit(rows: DienstRij[], markVan: (slotId: string) => { level: Niveau | null; bron: Bron | null } | undefined): AiosVoorkeurDag[] {
+/**
+ * The rows of the diensten (one per dienst, in order) as days, each dienst with the mark `markVan` gives it and,
+ * outside the AIOS's Geldig vanaf/tot, as niet in dienst (1.1.4): the solver never gives one there (hard rule 1).
+ * Their own screen shows it so instead of open, and the 50% counters leave it out (2.27.0).
+ */
+function dagenUit(
+  rows: DienstRij[],
+  markVan: (slotId: string) => { level: Niveau | null; bron: Bron | null } | undefined,
+  lid: ReadonlyArray<{ geldig_vanaf: string; geldig_tot: string }>
+): AiosVoorkeurDag[] {
   const dagen: AiosVoorkeurDag[] = [];
   for (const r of rows) {
     let dag = dagen[dagen.length - 1];
@@ -101,6 +109,7 @@ function dagenUit(rows: DienstRij[], markVan: (slotId: string) => { level: Nivea
     }
     const mark = markVan(r.slot_id);
     dag.diensten.push({
+      niet_in_dienst: !lid.some((l) => l.geldig_vanaf <= r.datum && l.geldig_tot >= r.datum),
       slot_id: r.slot_id,
       code: r.code,
       naam: r.naam,
@@ -133,19 +142,21 @@ export function loadAiosVoorkeurDagen(personId: string, periodId: string): AiosV
     )
     .all(personId, periodId) as Array<DienstRij & { level: Niveau | null; bron: Bron | null }>;
   const perDienst = new Map(rows.map((r) => [r.slot_id, { level: r.level, bron: r.bron }]));
-  return dagenUit(rows, (id) => perDienst.get(id));
+  return dagenUit(rows, (id) => perDienst.get(id), lidmaatschappen(periodId).get(personId) ?? []);
 }
 
-/**
- * Marks the diensten outside the AIOS's Geldig vanaf/tot (1.1.4): the solver never gives one there (hard rule 1),
- * so the AIOS's own screen shows them as niet in dienst instead of open. For that screen only.
- */
-export function markeerNietInDienst(personId: string, periodId: string, dagen: AiosVoorkeurDag[]): AiosVoorkeurDag[] {
-  for (const dag of dagen) {
-    const lid = isAiosLidOp(personId, periodId, dag.datum);
-    for (const d of dag.diensten) d.niet_in_dienst = !lid;
+/** Everyone's memberships of the period's pool. */
+function lidmaatschappen(periodId: string): Map<string, Array<{ geldig_vanaf: string; geldig_tot: string }>> {
+  const per = new Map<string, Array<{ geldig_vanaf: string; geldig_tot: string }>>();
+  for (const r of db
+    .prepare(
+      `SELECT pm.person_id, pm.geldig_vanaf, pm.geldig_tot FROM dienstrooster_pool_membership pm
+       JOIN dienstrooster_schedule_period sp ON sp.pool_id = pm.pool_id WHERE sp.id = ?`
+    )
+    .all(periodId) as Array<{ person_id: string; geldig_vanaf: string; geldig_tot: string }>) {
+    per.set(r.person_id, [...(per.get(r.person_id) ?? []), r]);
   }
-  return dagen;
+  return per;
 }
 
 /** Whether the AIOS's membership of the period's pool holds `datum` (both ends inclusive). */
@@ -162,8 +173,9 @@ export function isAiosLidOp(personId: string, periodId: string, datum: string): 
 }
 
 /**
- * The same days for several people at once: the diensten of the period are read once and their marks in one
- * more query, instead of the whole period once per person (72 AIOS took 817 queries to build the solver's input).
+ * The same days for several people at once: the diensten of the period are read once and their marks and
+ * memberships in one more query each, instead of the whole period once per person (72 AIOS took 817 queries to
+ * build the solver's input).
  * Gives each person exactly what loadAiosVoorkeurDagen(person, period) gives.
  */
 export function loadAiosVoorkeurDagenVoor(personIds: string[], periodId: string): Map<string, AiosVoorkeurDag[]> {
@@ -191,7 +203,8 @@ export function loadAiosVoorkeurDagenVoor(personIds: string[], periodId: string)
     if (!eigen) marks.set(r.person_id, (eigen = new Map()));
     eigen.set(r.slot_id, { level: r.level, bron: r.bron });
   }
-  return new Map(personIds.map((id) => [id, dagenUit(rows, (slot) => marks.get(id)?.get(slot))]));
+  const leden = lidmaatschappen(periodId);
+  return new Map(personIds.map((id) => [id, dagenUit(rows, (slot) => marks.get(id)?.get(slot), leden.get(id) ?? [])]));
 }
 
 export function loadAiosWens(personId: string, periodId: string): AiosWens {

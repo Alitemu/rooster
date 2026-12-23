@@ -13,6 +13,8 @@ import { getSwapCandidates } from './swapCandidates';
  *   week, or within the window) is labelled KORT_OP_ELKAAR - allowed, not
  *   refused - and the requester's own proximity is flagged separately.
  * - past shifts and other shift types are not offered at all.
+ * - who the colleague is never comes along (2.27.0): what they marked for a
+ *   day is shown, so not next to a codenaam or an id.
  */
 
 const created = { pools: [] as string[], people: [] as string[] };
@@ -238,5 +240,18 @@ describe('getSwapCandidates', () => {
     if (!result.ok) throw new Error(result.message);
     expect(result.candidates.find((c) => c.slot_id === hunDienst)!.al_gevraagd).toBe(true);
     expect(result.candidates.find((c) => c.slot_id === andereDienst)!.al_gevraagd).toBe(false);
+  });
+
+  it('gives the shift and the group it is in, never who it is', () => {
+    const f = createFixture(2);
+    const ander = f.person('Ander');
+    f.shift(ander, '2099-04-06', 15);
+    f.mark(ander, f.offered, 'ABSOLUUT');
+    const result = getSwapCandidates(f.requester, f.periodId, f.offered);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.candidates.map((c) => Object.keys(c).sort())).toEqual([
+      ['al_gevraagd', 'category', 'datum', 'requester_geblokkeerd', 'requester_te_dichtbij', 'slot_id', 'teller'],
+    ]);
+    expect(JSON.stringify(result)).not.toContain(ander);
   });
 });

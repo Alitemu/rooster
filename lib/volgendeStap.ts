@@ -24,10 +24,14 @@ export interface PeriodeStand {
   submission_stats: { not_started: number; in_progress: number; confirmed: number };
   /** Empty diensten, null while not known yet. */
   lege_diensten: number | null;
+  /** 2.27.0: those from today on. On a definitief roster only they still ask for something. */
+  lege_diensten_komend?: number | null;
   /** Whether the mail is set up, null while not known yet. */
   mail_ingesteld: boolean | null;
   /** 2.9.0: the date the planner means to make it definitief, the staff's deadline for remarks. */
   definitief_deadline?: string | null;
+  /** 2.27.0: how many were added after the invitations and never got one (lib/periodProgress.ts). */
+  zonder_uitnodiging?: number;
 }
 
 export interface VolgendeStap {
@@ -64,6 +68,15 @@ export function volgendeStap(p: PeriodeStand, nu: Date = new Date()): VolgendeSt
       if (totaal > 0 && open === 0) {
         return stap(`Iedereen heeft bevestigd. Sluit de periode nu of wacht tot de deadline van ${deadline}.`, 'sluiten');
       }
+      const nieuw = p.zonder_uitnodiging ?? 0;
+      if (nieuw > 0 && p.mail_ingesteld !== false) {
+        return stap(
+          nieuw === 1
+            ? '1 deelnemer is na de uitnodigingen toegevoegd en heeft er geen gehad. Stuur die een herinnering, daar staat de persoonlijke link in.'
+            : `${nieuw} deelnemers zijn na de uitnodigingen toegevoegd en hebben er geen gehad. Stuur ze een herinnering, daar staat de persoonlijke link in.`,
+          'herinneringen'
+        );
+      }
       const wie =
         open === 1 ? `1 van de ${totaal} deelnemers heeft de voorkeuren nog niet bevestigd.` : `${open} van de ${totaal} deelnemers hebben hun voorkeuren nog niet bevestigd.`;
       // Without mail no reminder can go out (its button is off): the line says so instead of pointing there.
@@ -82,7 +95,22 @@ export function volgendeStap(p: PeriodeStand, nu: Date = new Date()): VolgendeSt
       }
       return stap('Het rooster is klaar. Publiceer het voorlopig, zodat iedereen het kan nakijken.', 'publiceren');
     case 'GEPUBLICEERD':
-      if (p.definitief_op) return stap('Klaar: er is niets meer te doen. Ruilen regelen de deelnemers zelf in de app.');
+      // 2.27.0: a dienst can lose its person after publishing ("Niemand toewijzen", someone leaving), and this said "Klaar".
+      if (p.definitief_op) {
+        const leeg = p.lege_diensten_komend ?? null;
+        if (leeg === null) return stap('Het rooster is definitief. Ruilen regelen de deelnemers zelf in de app.');
+        if (leeg > 0) {
+          return stap(
+            leeg === 1 ? 'Het rooster is definitief, maar 1 dienst heeft niemand. Vul die in.' : `Het rooster is definitief, maar ${leeg} diensten hebben niemand. Vul ze in.`,
+            'lege-diensten'
+          );
+        }
+        return stap('Klaar: er is niets meer te doen. Ruilen regelen de deelnemers zelf in de app.');
+      }
+      if (p.lege_diensten !== null && p.lege_diensten > 0) {
+        const leeg = p.lege_diensten === 1 ? '1 dienst is leeg. Vul die eerst aan.' : `${p.lege_diensten} diensten zijn leeg. Vul ze eerst aan.`;
+        return stap(`${leeg} Definitief maken kan pas als elke dienst is ingevuld.`, 'lege-diensten');
+      }
       // 2.9.0: the date given when publishing. Passed: the planner makes it definitief, by hand; before it,
       // the date remarks are welcome until. The roster never becomes definitief by itself.
       if (p.definitief_deadline) {

@@ -35,6 +35,7 @@ import { DatumTijdVeld, DatumVeld, DatumTekst } from '@/components/DatumVeld';
 import { GebruikersMenu } from '@/components/GebruikersMenu';
 import { periodeKortStap } from '@/lib/periodeKortStap';
 import { aiosKortStap } from '@/lib/aiosKortStap';
+import { gatenDoorNieuwePeriode, gatenTussenPerioden, type Gat } from '@/lib/periodeGaten';
 
 interface Period {
   id: string;
@@ -48,6 +49,8 @@ interface Period {
   definitief_op?: string | null;
   /** Whether the invitations went out (the AIOS's from its own table): for the next step. */
   uitgenodigd_op?: string | null;
+  /** The empty diensten of a published roster (2.27.0): for the next step. */
+  lege_diensten?: number;
   // The period whose invitations went out last (lib/activePeriod.ts).
   actief?: boolean;
 }
@@ -86,7 +89,13 @@ function statusLabel(p: { status: string; definitief_op?: string | null }): stri
 
 /** The next step in a few words, each dienst in its own words (2.13.0). */
 function kortStap(p: Period): string | null {
-  const invoer = { status: p.status, deadline: p.deadline, uitgenodigd_op: p.uitgenodigd_op ?? null, definitief_op: p.definitief_op ?? null };
+  const invoer = {
+    status: p.status,
+    deadline: p.deadline,
+    uitgenodigd_op: p.uitgenodigd_op ?? null,
+    definitief_op: p.definitief_op ?? null,
+    lege_diensten: p.lege_diensten ?? 0,
+  };
   return p.pool_type === 'AIOS' ? aiosKortStap(invoer) : periodeKortStap(invoer);
 }
 
@@ -99,6 +108,21 @@ function perDienst(pools: Pool[], periods: Period[]): Array<{ pool: Pool | null;
   const rest = periods.filter((p) => !pools.some((pool) => pool.id === p.pool_id));
   if (rest.length > 0) groepen.push({ pool: null, periodes: rest });
   return groepen;
+}
+
+/** "29-03-2027 tot en met 04-04-2027": the days of a gap (lib/periodeGaten.ts). */
+function GatTekst({ gat }: { gat: Gat }) {
+  return (
+    <>
+      <DatumTekst iso={gat.van} />
+      {gat.tot !== gat.van && (
+        <>
+          {' '}
+          tot en met <DatumTekst iso={gat.tot} />
+        </>
+      )}
+    </>
+  );
 }
 
 const datumLang = (datum: string) =>
@@ -172,6 +196,8 @@ export default function PlannerHomePage() {
       return ingevuld ? nieuw : { ...nieuw, naam: f.naam };
     });
   const gekozenKwartaal = kwartalen.find((q) => q.start_datum === form.start_datum && q.eind_datum === form.eind_datum);
+  // The days the new period would leave to no period at all (2.27.0): said before it is made.
+  const nieuweGaten = gatenDoorNieuwePeriode(form, periods.filter((p) => p.pool_id === form.pool_id), localIsoDate(), !aiosGekozen);
 
   const [deletingPeriod, setDeletingPeriod] = useState<Period | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -545,6 +571,19 @@ export default function PlannerHomePage() {
             </div>
           )}
 
+          {nieuweGaten.length > 0 && (
+            <div role="status" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-testid="gat-nieuwe-periode">
+              <p>Met deze datums blijven er dagen over die bij geen enkele periode horen. Voor die dagen wordt niemand ingedeeld:</p>
+              <ul className="list-disc pl-5">
+                {nieuweGaten.map((g) => (
+                  <li key={g.van}>
+                    <GatTekst gat={g} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="form-group">
             <label className="label">Deadline voorkeuren</label>
             {/* Same value format as the wizard's deadline step (YYYY-MM-DDTHH:MM),
@@ -596,6 +635,18 @@ export default function PlannerHomePage() {
                 </Link>
               )}
             </div>
+            {/* Days between two periods that belong to none (2.27.0): nothing else says so, and nobody is on duty then. */}
+            {groep.pool &&
+              gatenTussenPerioden(groep.periodes, localIsoDate(), groep.pool.type !== 'AIOS').map((g) => (
+                <p key={g.van} role="status" className="px-4 py-3 text-sm text-amber-900 bg-amber-50 border-b border-amber-200" data-testid="gat-tussen-periodes">
+                  <span className="font-semibold">Let op: </span>
+                  {g.van === g.tot ? '' : 'De dagen van '}
+                  <GatTekst gat={g} />{' '}
+                  {g.van === g.tot
+                    ? 'hoort bij geen enkele periode. Voor die dag wordt niemand ingedeeld.'
+                    : 'horen bij geen enkele periode. Voor die dagen wordt niemand ingedeeld.'}
+                </p>
+              ))}
             {groep.periodes.length === 0 ? (
               <p className="px-4 py-4 text-sm text-neutral-600">Nog geen periodes. Maak er een aan om te beginnen.</p>
             ) : (

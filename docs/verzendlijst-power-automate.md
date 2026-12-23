@@ -59,8 +59,9 @@ mail. Daar hoef je niets voor te doen, want het gaat via dezelfde stroom:
 geen enkele mail de ander. De collega leest "Er is een ruilverzoek voor je
 ingediend met het volgende voorstel", de aanvrager krijgt de bevestiging en
 een afwijzing zonder naam. Zo kan de collega nee zeggen zonder te weten
-tegen wie. In de app zien beide wel elkaars codenaam: dat is een
-pseudoniem. In `personen` staat dan alleen de lezer zelf, dus de stroom kan
+tegen wie. In de app ziet de collega wel de codenaam van de aanvrager. De
+aanvrager ziet die van de collega pas als de ruil is goedgekeurd (vanaf
+2.27.0). In `personen` staat dan alleen de lezer zelf, dus de stroom kan
 er ook geen echte naam van maken.
 
 Gaat de ruil door, dan noemt de mail aan de aanvrager de collega, en de mail

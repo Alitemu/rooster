@@ -9,6 +9,10 @@ import { aiosQuarter } from '@/lib/aiosQuarter';
 import { setAiosVoorkeur } from '@/lib/aiosPreferences';
 import { aiosGeneratieJob } from '@/lib/aiosGenereren';
 import { laadAiosRooster } from '@/lib/aiosRooster';
+import { opgeknipteBlokken } from '@/lib/aiosFeestdagBlokken';
+import { aiosSolverInvoer } from '@/lib/aiosSolverInvoer';
+import { kiesDiensten } from '@/lib/aiosHandmatig';
+import { aiosRuilOverzicht } from '@/lib/aiosRuilen';
 import { aiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { purgePeriodNow } from '@/lib/periodTrash';
 import { GET as vragen, PUT as bewaren } from './periode/[id]/feestdagblokken/route';
@@ -25,7 +29,8 @@ import { buildWorld, deleteRowsAfter, insert, now, rowidSnapshot, staff, staffCo
  *   with no default: no roster before each is answered;
  * - a block with a single feestdag stays whole unless cut up;
  * - a cut block goes to the solver as vorm LOS, and the roster shows it per day;
- * - the choices stay with the period and count from the next generation;
+ * - the choices stay with the period and count from the next generation: the
+ *   roster that is there keeps the blocks it was made with (2.27.0);
  * - 31 December in the quarter: two AIOS unless the planner says one; with two
  *   a second night without a block, made when a generation starts, with the
  *   block's night's marks, and taken away on one or on reopening the period;
@@ -227,6 +232,67 @@ describe('blocks around feestdagen', () => {
       .prepare(`SELECT nieuw_json FROM dienstrooster_audit_log WHERE entiteit_id = ? AND nieuw_json LIKE '%blokken rond feestdagen%' ORDER BY tijdstip DESC, rowid DESC`)
       .get(w.q2) as { nieuw_json: string };
     expect(JSON.parse(audit.nieuw_json).blokken[pinksterNacht.blok_id]).toBe('HEEL');
+  });
+
+  it('a choice changed after the roster was made is for the next one: the roster that is there keeps its blocks', async () => {
+    // Made with the night block of Pinksteren and the one of Koningsdag cut up; whole since the test before this one.
+    const v = await haal(w.q2);
+    const pinksteren = v.groepen[1].blokken.find((b: any) => b.soort === 'NACHT');
+    const pasen = v.groepen[0].blokken.find((b: any) => b.soort === 'NACHT');
+    const koningsdag = v.losse.find((b: any) => b.start_datum === '2096-04-25' && b.soort === 'NACHT');
+    expect(status(w.q2)).toBe('GEGENEREERD');
+    expect(pinksteren.keuze).toBe('HEEL');
+    // And the other way round: Pasen whole when it was made, cut up now.
+    expect((await zet(w.q2, { keuzes: [{ blok_id: pasen.blok_id, keuze: 'OPKNIPPEN' }] })).status).toBe(200);
+
+    const period = () => aiosUitnodigPeriode(w.q2)!;
+    const slots = (blok: string) =>
+      (db.prepare('SELECT id FROM dienstrooster_shift_slot WHERE shift_block_id = ? ORDER BY datum').all(blok) as Array<{ id: string }>).map((r) => r.id);
+    const vormInvoer = (blok: string, vers = false) => aiosSolverInvoer(period(), 60, { vers }).blokken.find((b) => b.id === blok)!.vorm;
+    const vormRooster = (blok: string) =>
+      laadAiosRooster(period()).dagen.flatMap((d) => d.diensten).find((d) => d.blok?.id === blok)!.blok!.vorm;
+    const metDeHand = (blok: string) => {
+      const keuze = kiesDiensten(period(), slots(blok)[0], true);
+      return keuze.ok ? keuze.diensten.length : 0;
+    };
+    // x has both night blocks. A swap offers a whole block as one, a cut up one per night.
+    const gegeven = [...slots(pasen.blok_id), ...slots(pinksteren.blok_id)].map((slot_id) =>
+      insert('dienstrooster_assignment', { schedule_version_id: w.q2, person_id: w.x, slot_id, bron: 'MANUAL', row_version: 1, aangemaakt_op: now })
+    );
+    const ruilen = () => {
+      zetStatus(w.q2, 'GEPUBLICEERD');
+      db.prepare('UPDATE dienstrooster_schedule_period SET definitief_op = ? WHERE id = ?').run(now, w.q2);
+      const eigen = aiosRuilOverzicht(period(), w.x, new Date('2096-04-01T12:00:00')).eenheden.map((e) => e.diensten.length).sort();
+      zetStatus(w.q2, 'GEGENEREERD');
+      db.prepare('UPDATE dienstrooster_schedule_period SET definitief_op = NULL WHERE id = ?').run(w.q2);
+      return eigen;
+    };
+    const kijk = () => ({
+      opgeknipt: [...opgeknipteBlokken(w.q2)].sort(),
+      controle: [vormInvoer(pasen.blok_id), vormInvoer(pinksteren.blok_id)],
+      rooster: [vormRooster(pasen.blok_id), vormRooster(pinksteren.blok_id)],
+      hand: [metDeHand(pasen.blok_id), metDeHand(pinksteren.blok_id)],
+      ruilen: ruilen(),
+    });
+    expect(kijk()).toEqual({
+      opgeknipt: [pinksteren.blok_id, koningsdag.blok_id].sort(),
+      controle: ['ZO_DI', 'LOS'],
+      rooster: ['ZO_DI', 'LOS'],
+      hand: [3, 1],
+      ruilen: [1, 1, 1, 3],
+    });
+    // The next generation takes the choices as they are.
+    expect([vormInvoer(pasen.blok_id, true), vormInvoer(pinksteren.blok_id, true)]).toEqual(['LOS', 'ZO_DI']);
+    for (const id of gegeven) db.prepare('DELETE FROM dienstrooster_assignment WHERE id = ?').run(id);
+    expect((await maak(w.q2)).status).toBe(202);
+    expect(opgevangen[0].blokken.filter((b: any) => b.vorm === 'LOS').map((b: any) => b.id).sort()).toEqual([pasen.blok_id, koningsdag.blok_id].sort());
+    expect([...opgeknipteBlokken(w.q2)].sort()).toEqual([pasen.blok_id, koningsdag.blok_id].sort());
+    expect((await zet(w.q2, { keuzes: [{ blok_id: pasen.blok_id, keuze: 'HEEL' }] })).status).toBe(200);
+    expect(vormRooster(pasen.blok_id)).toBe('LOS');
+    // Without a roster the choices count as they are again.
+    expect((await roosterVerwijderen(req(`${w.q2}/rooster-verwijderen`, staffCookie(w.planner), 'POST', {}), ctx(w.q2))).status).toBe(200);
+    expect([...opgeknipteBlokken(w.q2)]).toEqual([koningsdag.blok_id]);
+    expect((await maak(w.q2)).status).toBe(202);
   });
 
   it('refuses what is not a question of this period', async () => {

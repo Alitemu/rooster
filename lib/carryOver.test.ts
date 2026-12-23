@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { db } from '@/db/client';
 import { generateSlotsForPeriod } from '@/lib/slotGeneration';
-import { computeCarryOver, applyCarryOverForPeriod, findPreviousPublishedPeriod } from '@/lib/carryOver';
+import { computeCarryOver, applyCarryOverForPeriod, findPreviousPublishedPeriod, refreshCarryOverForPeriod } from '@/lib/carryOver';
 import { halveDeelname, deeltijdOpruimen } from '@/tests/fixtures/deeltijd';
 
 /**
@@ -258,6 +258,39 @@ describe('carryOver', () => {
 
     expect(findPreviousPublishedPeriod(ctx.poolId, '2027-01-04')).toBeUndefined();
     expect(applyCarryOverForPeriod(first.periodId, ctx.personIds[0])).toBe(0);
+  });
+
+  it('lets go of the saldo of a previous period in the prullenbak, and of nothing else (2.27.0)', () => {
+    const ctx = createPool(2, [2, 2]);
+    const p1 = createPeriod(ctx, '2026-06-01', '2026-06-14', 'GEPUBLICEERD', [2, 2]);
+    // One shift under target: one to make up.
+    assign(p1.periodId, ctx.personIds[0], p1.slotIds[0]);
+    const p2 = createPeriod(ctx, '2026-06-15', '2026-06-28', 'GESLOTEN', [2, 2]);
+    refreshCarryOverForPeriod(p2.periodId, ctx.personIds[0]);
+    expect(ledgerFor(p2.periodId, ctx.personIds[0])).toBe(1);
+    db.prepare(
+      `INSERT INTO dienstrooster_ledger_entry (id, person_id, pool_id, teller, geldt_voor_periode_id, delta, reden, categorie, aangemaakt_door, aangemaakt_op)
+       VALUES (?, ?, ?, 'AVOND', ?, -2, 'van voor de app', 'BEGINSALDO', ?, datetime('now'))`
+    ).run(crypto.randomUUID(), ctx.personIds[0], ctx.poolId, p2.periodId, ctx.personIds[0]);
+    const zet = (kolom: string, waarde: string | null) => db.prepare(`UPDATE dienstrooster_schedule_period SET ${kolom} = ? WHERE id = ?`).run(waarde, p1.periodId);
+
+    // Unpublished for the moment, to correct it: the saldo waits.
+    zet('status', 'GEGENEREERD');
+    expect(refreshCarryOverForPeriod(p2.periodId, ctx.personIds[0])).toEqual({ entries: 0, changed: false });
+    expect(ledgerFor(p2.periodId, ctx.personIds[0])).toBe(-1);
+    zet('status', 'GEPUBLICEERD');
+
+    // Thrown away: it never was, and its saldo with it. The planner's own booking stays.
+    zet('verwijderd_op', new Date().toISOString());
+    expect(refreshCarryOverForPeriod(p2.periodId, ctx.personIds[0])).toEqual({ entries: 0, changed: true });
+    expect(ledgerFor(p2.periodId, ctx.personIds[0])).toBe(-2);
+    // Once, not a new booking at every generation.
+    expect(refreshCarryOverForPeriod(p2.periodId, ctx.personIds[0])).toEqual({ entries: 0, changed: false });
+
+    // Back from the prullenbak: there again.
+    zet('verwijderd_op', null);
+    expect(refreshCarryOverForPeriod(p2.periodId, ctx.personIds[0]).changed).toBe(true);
+    expect(ledgerFor(p2.periodId, ctx.personIds[0])).toBe(-1);
   });
 
   it('ignores an unpublished previous period', () => {

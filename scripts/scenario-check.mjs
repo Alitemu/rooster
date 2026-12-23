@@ -346,8 +346,11 @@ rec('…and generating after it works', again.ok && again.result.unfilled_slots.
 // release, --kort included.
 const check = await req('GET', `/api/planner/period/${periodId}/publication-check`, { jar: planner });
 // The scenario's roster may hold a few people just outside their bereik: the
-// planner confirms those, as the dialog does.
-const published = await req('POST', `/api/planner/period/${periodId}/publish`, { jar: planner, body: { confirmOverrides: true, definitief_deadline: '2099-12-31' } });
+// planner confirms those, as the dialog does. The date for definitief is the last one it can be (2.27.0).
+const published = await req('POST', `/api/planner/period/${periodId}/publish`, {
+  jar: planner,
+  body: { confirmOverrides: true, definitief_deadline: check.json?.data?.definitief_deadline?.laatste },
+});
 rec('The full roster is published', published.status === 200, `status=${published.status} ${JSON.stringify(published.json?.error ?? '').slice(0, 200)}`);
 
 // Everyone but the fellow has the period's own bereik (verdeling GELIJK, a

@@ -9,6 +9,7 @@ import { db } from '@/db/client';
 import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-context';
 import { visibleDienst } from '@/lib/dienstAccess';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
+import { localIsoDate } from '@/lib/localDate';
 import type { ApiSuccessResponse } from '@/types';
 
 interface Pool {
@@ -38,9 +39,12 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         p.naam,
         p.type,
         p.actief,
-        COUNT(pm.person_id) as member_count
+        -- Who is in it now or will be (2.27.0): it counted every membership there ever was, so who had left
+        -- stayed a member and who came back counted twice.
+        COUNT(DISTINCT pe.id) as member_count
       FROM dienstrooster_pool p
-      LEFT JOIN dienstrooster_pool_membership pm ON p.id = pm.pool_id
+      LEFT JOIN dienstrooster_pool_membership pm ON p.id = pm.pool_id AND pm.geldig_tot >= ?
+      LEFT JOIN dienstrooster_person pe ON pe.id = pm.person_id AND pe.actief = 1
       WHERE (? IS NULL OR p.type = ?) ${includeInactive ? '' : 'AND p.actief = 1'}
       GROUP BY p.id
       -- Without NOCASE "AIOS" sorts before "Achterwacht", and the first pool
@@ -50,7 +54,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
     // The planner's own dienst only, every dienst for a beheerder (lib/dienstAccess.ts).
     const dienst = visibleDienst(auth!);
-    const pools = poolsStmt.all(dienst, dienst) as Pool[];
+    const pools = poolsStmt.all(localIsoDate(), dienst, dienst) as Pool[];
 
     const response: ApiSuccessResponse<Pool[]> = {
       success: true,

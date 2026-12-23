@@ -127,7 +127,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
     // someone whose membership already ended (or hasn't started yet) still
     // got a reminder and a freshly issued personal link.
     const outstandingStmt = db.prepare(`
-      SELECT p.id as person_id, p.codenaam
+      SELECT DISTINCT p.id as person_id, p.codenaam -- once, also with two memberships in the period (2.27.0)
       FROM dienstrooster_person p
       JOIN dienstrooster_pool_membership pm ON pm.person_id = p.id
       JOIN dienstrooster_schedule_period sp ON sp.pool_id = pm.pool_id AND sp.id = ?

@@ -30,6 +30,7 @@ import { aiosDeelnemers, type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { loadAlleAiosRedenen } from '@/lib/aiosReden';
 import {
   blokkadeTellers,
+  LEGE_WENS,
   loadAiosVoorkeurDagen,
   loadAiosVoorkeurDagenVoor,
   loadAiosWens,
@@ -265,7 +266,7 @@ export function aiosVerzoekenPerAios(period: AiosUitnodigPeriode): XlsxSheet {
       tot_datum: string;
       soort: string;
     }>;
-    const tellers = blokkadeTellers(dagen).flatMap((t) => [
+    const tellers = blokkadeTellers(dagen, wens).flatMap((t) => [
       `${t.geblokkeerd} van de ${t.totaal}`,
       t.erboven > 0 ? `meer dan de helft, hoogstens ${t.erboven} alsnog in te plannen` : null,
     ]);
@@ -287,7 +288,7 @@ export function aiosVerzoekenPerAios(period: AiosUitnodigPeriode): XlsxSheet {
     ];
   });
 
-  const tellerKoppen = blokkadeTellers([]).flatMap((t) => [
+  const tellerKoppen = blokkadeTellers([], LEGE_WENS).flatMap((t) => [
     { header: `Geblokkeerd: ${TELLER_LABELS[t.groep]}` },
     { header: `Boven de helft: ${TELLER_LABELS[t.groep]}` },
   ]);

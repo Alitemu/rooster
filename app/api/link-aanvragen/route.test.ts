@@ -167,17 +167,20 @@ describe('POST /api/link-aanvragen', () => {
     expect(tekst).toContain('Je kunt je voorkeuren niet meer wijzigen.');
   });
 
-  it('points to the roster once it is published', async () => {
+  it('points to the roster once it is published, and to swapping only once it is definitief (2.27.0)', async () => {
     configureSmtp(sink);
     const poolId = createPool();
-    createPeriod(poolId, 'Gepubliceerd', 'GEPUBLICEERD', '2098-06-01T10:00:00.000Z');
+    const id = createPeriod(poolId, 'Voorjaar', 'GEPUBLICEERD', '2098-06-01T10:00:00.000Z');
     createPerson(poolId);
 
     await request('iemand@werk.example');
+    db.prepare('UPDATE dienstrooster_schedule_period SET definitief_op = ? WHERE id = ?').run('2098-07-01T10:00:00.000Z', id);
+    await request('iemand@werk.example');
 
-    expect(verzendlijstPayload(sink.received[0].raw).kandidaten![0].tekst).toContain(
-      'Het rooster voor Gepubliceerd is gepubliceerd.'
-    );
+    const [voorlopig, definitief] = sink.received.map((m) => verzendlijstPayload(m.raw).kandidaten![0].tekst);
+    expect(voorlopig).toContain('Het voorlopige rooster voor Voorjaar staat klaar. Via deze link bekijk je je diensten. Ruilen kan als het rooster definitief is.');
+    expect(voorlopig).not.toContain('kun je ruilen');
+    expect(definitief).toContain('Het rooster voor Voorjaar is definitief. Via deze link bekijk je je diensten en kun je ruilen.');
   });
 
   it('sends nothing while no period is active, or no address for links is known', async () => {

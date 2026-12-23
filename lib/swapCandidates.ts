@@ -15,6 +15,11 @@
  * likely to get a yes. Whether the REQUESTER would end up that way is
  * reported separately (requester_te_dichtbij): it is the requester's own
  * choice, so it doesn't say anything about the colleague.
+ *
+ * Without who it is (2.27.0, the user's choice): how a colleague stands
+ * towards a day is their preference, so it never goes out next to their
+ * codenaam or id. The requester sees the shift and the group it is in, and
+ * learns who it was once the swap is approved.
  */
 
 import { db } from '@/db/client';
@@ -43,8 +48,6 @@ export interface SwapCandidate {
   slot_id: string;
   datum: string;
   teller: string;
-  person_id: string;
-  codenaam: string;
   category: SwapCandidateCategory;
   /** The requester would end up with two shifts close together. */
   requester_te_dichtbij: boolean;
@@ -92,17 +95,14 @@ export function getSwapCandidates(
 
   const others = db
     .prepare(
-      `SELECT a.slot_id, s.datum, st.teller, a.person_id, p.codenaam
+      `SELECT a.slot_id, s.datum, st.teller, a.person_id
        FROM dienstrooster_assignment a
        JOIN dienstrooster_shift_slot s ON s.id = a.slot_id
        JOIN dienstrooster_shift_type st ON st.id = s.shift_type_id
-       JOIN dienstrooster_person p ON p.id = a.person_id
        WHERE a.schedule_version_id = ? AND a.person_id != ? AND st.teller = ?
-       ORDER BY s.datum`
+       ORDER BY s.datum, a.slot_id`
     )
-    .all(periodId, requesterId, offered.teller) as Array<
-    Omit<SwapCandidate, 'category' | 'requester_te_dichtbij' | 'requester_geblokkeerd' | 'al_gevraagd'>
-  >;
+    .all(periodId, requesterId, offered.teller) as Array<{ slot_id: string; datum: string; teller: string; person_id: string }>;
 
   const alGevraagd = new Set(
     (
@@ -158,7 +158,10 @@ export function getSwapCandidates(
               ? 'VOORKEUR'
               : 'BESCHIKBAAR';
     candidates.push({
-      ...other,
+      // Field by field: person_id stays here (see the top of this file).
+      slot_id: other.slot_id,
+      datum: other.datum,
+      teller: other.teller,
       category,
       requester_te_dichtbij: conflicts.requesterTooClose,
       // A day the requester blocked stays in the list, marked: the dialog warns (lib/swapEigenBlokkade.ts).

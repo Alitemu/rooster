@@ -25,6 +25,7 @@ import { objectRows, optionalText } from '@/lib/requestFields';
 import { aiosSolverInvoer, type AiosSolverAios, type AiosSolverInvoer } from '@/lib/aiosSolverInvoer';
 import { aiosWerkdagen, dienstpercentage, PERCENTAGE_GRENS } from '@/lib/aiosFte';
 import { aiosDienstType, type AiosCode } from '@/lib/aiosDiensten';
+import { opgeknipteBlokken } from '@/lib/aiosFeestdagBlokken';
 import { controleerAiosRooster, regelZin, type Overtreding, type Regel } from '@/lib/aiosRegels';
 import { aiosDeelnemers, type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { AIOS_GENERATIE_LOOPT, aiosGeneratieLoopt } from '@/lib/aiosGenereren';
@@ -177,10 +178,7 @@ export function kiesDiensten(period: AiosUitnodigPeriode, dienstId: unknown, hee
     .get(dienstId, period.id) as { id: string; shift_block_id: string | null } | undefined;
   if (!slot) return { ok: false, message: 'Die dienst hoort niet bij deze periode.' };
   if (!heel || !slot.shift_block_id) return { ok: true, diensten: [slot.id] };
-  const opgeknipt = db
-    .prepare('SELECT 1 FROM dienstrooster_aios_blokkeuze WHERE period_id = ? AND blok_id = ? AND opknippen = 1')
-    .get(period.id, slot.shift_block_id);
-  if (opgeknipt) return { ok: true, diensten: [slot.id] };
+  if (opgeknipteBlokken(period.id).has(slot.shift_block_id)) return { ok: true, diensten: [slot.id] };
   const ids = (
     db
       .prepare(

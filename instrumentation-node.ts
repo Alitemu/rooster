@@ -217,6 +217,24 @@ export function startAutoReminderScheduler(): void {
         },
       },
       {
+        // Swap requests nobody answered before one of the diensten had been (2.27.0): withdrawn, before the reminders.
+        naam: 'ruilen-voorbij',
+        doe: async () => {
+          const { closePastSwaps } = await import('./lib/swapLifecycle');
+          const aantal = closePastSwaps();
+          if (aantal > 0) console.warn(`[ruilen-voorbij] ingetrokken: ${aantal}`);
+        },
+      },
+      {
+        // The AIOS's own (lib/aiosRuilen.ts), a copy apart from the achterwacht's above.
+        naam: 'aios-ruilen-voorbij',
+        doe: async () => {
+          const { trekVoorbijeAiosRuilenIn } = await import('./lib/aiosRuilen');
+          const aantal = trekVoorbijeAiosRuilenIn();
+          if (aantal > 0) console.warn(`[aios-ruilen-voorbij] ingetrokken: ${aantal}`);
+        },
+      },
+      {
         // The reminders for swap requests that open 6 to 7 days.
         naam: 'ruilherinneringen',
         doe: async () => {
@@ -240,6 +258,16 @@ export function startAutoReminderScheduler(): void {
           const { flushAiosMailWachtrij } = await import('./lib/aiosRuilMail');
           const { verstuurd, over } = await flushAiosMailWachtrij();
           if (verstuurd > 0 || over > 0) console.warn(`[aios-ruilmails] alsnog verstuurd: ${verstuurd}, wachten nog: ${over}`);
+        },
+      },
+      {
+        // Copies of preferences under a codenaam someone no longer has (2.27.0, lib/preferencesBackup.ts). Only the
+        // achterwacht's: an AIOS's codenaam does not change.
+        naam: 'voorkeurkopieen',
+        doe: async () => {
+          const { zetHuidigeCodenaamInKopieen } = await import('./lib/preferencesBackup');
+          const aantal = zetHuidigeCodenaamInKopieen();
+          if (aantal > 0) console.warn(`[voorkeurkopieen] onder de huidige codenaam gezet: ${aantal}`);
         },
       },
       {

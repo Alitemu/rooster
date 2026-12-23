@@ -100,8 +100,9 @@ export interface AiosSolverInvoer {
 const periodeVan = (van: string | null, tot: string | null) => (van && tot ? { van, tot } : null);
 
 /**
- * `vers`: the generation itself, which makes a new roster and so takes the fte of the part-time days as
- * they are. Every other reading of a made roster takes the fte it was made with (lib/aiosFteVast.ts).
+ * `vers`: the generation itself, which makes a new roster and so takes the fte of the part-time days and the
+ * choices about the blocks as they are. Every other reading of a made roster takes the fte (lib/aiosFteVast.ts)
+ * and the cut up blocks (opgeknipteBlokken) it was made with.
  */
 export function aiosSolverInvoer(
   period: AiosUitnodigPeriode,
@@ -117,7 +118,7 @@ export function aiosSolverInvoer(
        ORDER BY sl.datum, st.start_tijd`
     )
     .all(period.id) as AiosSolverDienst[];
-  const opgeknipt = opgeknipteBlokken(period.id);
+  const opgeknipt = opgeknipteBlokken(period.id, opties.vers);
   const blokken = (
     db
       .prepare('SELECT id, soort, vorm FROM dienstrooster_shift_block WHERE period_id = ? ORDER BY start_datum, soort')
@@ -222,7 +223,7 @@ export function aiosSolverInvoer(
       geldig_tot: string;
     }>;
     const erboven: AiosSolverAios['erboven'] = {};
-    for (const t of blokkadeTellers(voorkeurDagen.get(p.id)!)) {
+    for (const t of blokkadeTellers(voorkeurDagen.get(p.id)!, wens)) {
       if (t.erboven > 0) erboven[t.groep] = t.erboven;
     }
     return {

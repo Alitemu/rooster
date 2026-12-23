@@ -14,6 +14,7 @@
 import { roosterVan } from '@/lib/aiosRoosterVan';
 import { db } from '@/db/client';
 import { generateAccessToken, hashToken } from '@/lib/auth';
+import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
 import { deadlinePassed } from '@/lib/aiosInvoer';
 import { aiosNaamInMail, deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
 
@@ -130,6 +131,16 @@ Heb je vragen? Neem dan contact op met de planner.`,
   };
 }
 
+/**
+ * Who takes part in an open quarter and was added after its invitations went out (2.27.0): no link for this
+ * quarter was ever made for them, so they were never invited. Nothing said so. A reminder carries a link.
+ */
+export function aiosZonderUitnodiging(period: AiosUitnodigPeriode): Set<string> {
+  if (period.status !== 'OPEN' || !aiosPeriodeStand(period.id).uitgenodigd_op) return new Set();
+  const heeftLink = db.prepare('SELECT 1 FROM dienstrooster_person_access_link WHERE person_id = ? AND geldt_voor_periode_id = ?');
+  return new Set(aiosNogNietIngediend(period).filter((o) => !heeftLink.get(o.id, period.id)).map((o) => o.id));
+}
+
 export type AiosHerinnerGroep = 'NIET_BEGONNEN' | 'BEZIG';
 
 /** Who has not handed in yet, with where they are. */
@@ -222,6 +233,22 @@ export function actieveAiosPeriodes(): AiosUitnodigPeriode[] {
          )`
     )
     .all() as AiosUitnodigPeriode[];
+}
+
+/**
+ * "Link kwijt?": what the link opens now. A copy of the achterwacht's periodeUitleg (lib/linkAanvraag.ts). Until
+ * 2.27.0 it said for a published quarter that the deadline had passed, and not that the roster was there.
+ */
+export function aiosPeriodeUitleg(period: AiosUitnodigPeriode, now: Date = new Date()): string {
+  if (period.status === 'GEPUBLICEERD') {
+    return aiosIsDefinitief(period.id)
+      ? `Het rooster voor ${period.naam} is definitief. Via deze link bekijk je je diensten en kun je ruilen.`
+      : `Het voorlopige rooster voor ${period.naam} staat klaar. Via deze link bekijk je je diensten. Ruilen kan als het rooster definitief is.`;
+  }
+  if (period.status === 'OPEN' && !deadlinePassed(period.deadline, now)) {
+    return `Via deze link geef je je voorkeuren voor ${period.naam} door. Dat kan tot ${deadlineTekst(period.deadline)}.`;
+  }
+  return `De deadline voor ${period.naam} is verstreken. Via deze link kun je je voorkeuren nog bekijken.`;
 }
 
 const DAG_MS = 24 * 60 * 60 * 1000;

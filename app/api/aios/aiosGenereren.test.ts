@@ -7,7 +7,7 @@ import { ensureAiosShiftTypes } from '@/lib/aiosPool';
 import { aiosShiftTypes, persistAiosSlots } from '@/lib/aiosSlots';
 import { aiosQuarter } from '@/lib/aiosQuarter';
 import { syncAiosPeriode } from '@/lib/aiosSync';
-import { blokkadeTellers, loadAiosPeriode, loadAiosVoorkeurDagen, saveAiosWens, setAiosVoorkeur } from '@/lib/aiosPreferences';
+import { blokkadeTellers, loadAiosPeriode, loadAiosVoorkeurDagen, loadAiosWens, saveAiosWens, setAiosVoorkeur } from '@/lib/aiosPreferences';
 import { aiosGeneratieJob } from '@/lib/aiosGenereren';
 import { aiosFeestdagVragen, bewaarAiosFeestdagKeuzes, verwijderSlot } from '@/lib/aiosFeestdagBlokken';
 import { POST as genereren } from './periode/[id]/genereren/route';
@@ -220,7 +220,7 @@ describe('making the AIOS roster', () => {
     const bronnen = new Set(x.markeringen.map((m: any) => m.bron));
     expect(bronnen).toEqual(new Set(['MANUAL', 'PARTTIME', 'ABSENCE']));
     // The part above half the AIOS's screen promised.
-    const tellers = blokkadeTellers(loadAiosVoorkeurDagen(w.x, w.period));
+    const tellers = blokkadeTellers(loadAiosVoorkeurDagen(w.x, w.period), loadAiosWens(w.x, w.period));
     expect(x.erboven).toEqual(Object.fromEntries(tellers.filter((t) => t.erboven > 0).map((t) => [t.groep, t.erboven])));
     expect(x.erboven.ZATERDAG_NACHT).toBeGreaterThan(0);
   });

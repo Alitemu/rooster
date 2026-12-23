@@ -282,8 +282,10 @@ export function getEligiblePeopleForSlot(
  * freshly opened period has every slot in this state (the solver hasn't
  * run yet), which used to mean computing eligibility for all of them just
  * to render a page a planner hadn't asked to see yet.
+ *
+ * `vanaf` (YYYY-MM-DD): only those from that day on (2.27.0).
  */
-export function countUnfilledSlots(periodId: string): number {
+export function countUnfilledSlots(periodId: string, vanaf = ''): number {
   const row = db
     .prepare(
       `SELECT COUNT(*) as count FROM (
@@ -292,11 +294,11 @@ export function countUnfilledSlots(periodId: string): number {
                 (SELECT COUNT(*) FROM dienstrooster_assignment a
                  WHERE a.schedule_version_id = ? AND a.slot_id = s.id) as assigned_count
          FROM dienstrooster_shift_slot s
-         WHERE s.period_id = ?
+         WHERE s.period_id = ? AND s.datum >= ?
        ) gaps
        WHERE gaps.assigned_count < COALESCE(gaps.benodigd_aantal_personen, 1)`
     )
-    .get(periodId, periodId) as { count: number };
+    .get(periodId, periodId, vanaf) as { count: number };
   return row.count;
 }
 

@@ -13,7 +13,7 @@
  * - Generate roster button
  */
 
-import { createContext, useContext, useState, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useState, useEffect, useRef, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { RoosterbureauVersturen } from '@/components/RoosterbureauVersturen';
@@ -70,6 +70,8 @@ interface PersonProgress {
   streefbereik?: StreefbereikRij | null;
   // The days they said they are not in service (2.9.0, lib/nietInDienst.ts): off their dekking.
   niet_in_dienst?: Array<{ id: string; van_datum: string; tot_datum: string }>;
+  // Added after the invitations went out and never invited (2.27.0, lib/periodProgress.ts).
+  geen_uitnodiging?: number;
 }
 
 interface ImbalanceItem {
@@ -295,6 +297,12 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
   // reported by FillGapsSummary itself (its own dedicated endpoint, not
   // part of the /dashboard payload above).
   const [fillGapsCount, setFillGapsCount] = useState<number | null>(null);
+  // Those of today and later: what a definitief roster still asks for (2.27.0).
+  const [fillGapsKomend, setFillGapsKomend] = useState<number | null>(null);
+  const onFillGapsCount = useCallback((count: number, komend: number) => {
+    setFillGapsCount(count);
+    setFillGapsKomend(komend);
+  }, []);
   // Makes FillGapsSummary refetch in place. Deliberately separate from
   // assignmentsRefreshKey: a single reassign/remove (AssignmentGrid/
   // AssignmentCalendar's onChanged) can open or close a gap and so change
@@ -760,8 +768,10 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
     definitief_op: dashboard.definitief_op,
     submission_stats: dashboard.submission_stats,
     lege_diensten: fillGapsCount,
+    lege_diensten_komend: fillGapsKomend,
     mail_ingesteld: mailIngesteld,
     definitief_deadline: dashboard.definitief_deadline,
+    zonder_uitnodiging: progress.filter((p) => p.geen_uitnodiging).length,
   });
   // The sections, their titles and summaries: lib/periodeIndeling.ts, the same list as on the pages behind
   // the period (2.7.0). "Periode" (1.12.0) names the status, and that a notice waits there (mail not going
@@ -1043,7 +1053,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
           keepMounted
         >
           {undoBanner('VOORAF')}
-          <FillGapsSummary refreshKey={fillGapsRefreshKey} periodId={periodId} status={dashboard.status} onCountChange={setFillGapsCount} />
+          <FillGapsSummary refreshKey={fillGapsRefreshKey} periodId={periodId} status={dashboard.status} onCountChange={onFillGapsCount} />
         </Section>
       )}
 
@@ -1249,6 +1259,11 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
                             {submittingFor === person.person_id ? 'Bezig...' : 'Herinnering sturen'}
                           </button>
                           {verstuurd && <p className="mt-1 text-xs text-green-700">Verstuurd ✓</p>}
+                          {Boolean(person.geen_uitnodiging) && !verstuurd && (
+                            <p className="mt-1 text-xs text-amber-900 max-w-[14rem] mx-auto" data-testid="geen-uitnodiging">
+                              Heeft geen uitnodiging gehad. In de herinnering staat de persoonlijke link.
+                            </p>
+                          )}
                           {person.laatste_herinnering_op && (
                             <p className="mt-1 text-xs text-neutral-600 whitespace-nowrap">
                               Laatst herinnerd: {herinnerdOpTekst(person.laatste_herinnering_op)}

@@ -241,8 +241,13 @@ describe('a period that takes preferences again', () => {
     await verlof.nieuw('2098-03-12', '2098-03-14');
     const vroeg = await verlof.nieuw('2098-03-20', '2098-03-21');
     const laat = await verlof.nieuw('2098-03-22', '2098-03-24');
+    // Two weekends that change places. The order the database gives them in is that of their ids, which are random:
+    // this pair needs the second round in either order.
+    const [dezeWeek, volgendeWeek] = [await verlof.nieuw('2098-03-08', '2098-03-09'), await verlof.nieuw('2098-03-15', '2098-03-16')];
     const [ma, wo, vr] = [await deeltijd.nieuw('MA'), await deeltijd.nieuw('WO'), await deeltijd.nieuw('VR')];
     await v.sluit(id);
+    await verlof.anders(dezeWeek.id, { van_datum: '2098-03-15', tot_datum: '2098-03-16' });
+    await verlof.anders(volgendeWeek.id, { van_datum: '2098-03-08', tot_datum: '2098-03-09' });
     await verlof.anders(eerst.id, { tot_datum: '2098-03-11' });
     await verlof.anders(vroeg.id, { tot_datum: '2098-03-22' });
     await verlof.anders(laat.id, { van_datum: '2098-03-23' });
@@ -254,7 +259,7 @@ describe('a period that takes preferences again', () => {
     await deeltijd.anders(ma.id, { weekdag: 'WO' });
     await v.lukt(v.heropen(id));
     // Monday, Wednesday, Thursday and Friday, and the leave without a hole on the 12th or the 22nd.
-    const vrij = ['03', '05', '06', '07', '10', '11', '12', '13', '14', '17', '19', '20', '21', '22', '23', '24', '26', '27', '28'];
+    const vrij = ['03', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '19', '20', '21', '22', '23', '24', '26', '27', '28'];
     expect(dagen(id).map((d) => d.slice(0, 2))).toEqual(vrij);
   });
 

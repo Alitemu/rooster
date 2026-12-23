@@ -17,7 +17,6 @@ import {
   blokkadeTellers,
   loadAiosPeriode,
   loadAiosVoorkeurDagen,
-  markeerNietInDienst,
   loadAiosWens,
 } from '@/lib/aiosPreferences';
 import { loadAiosRedenen } from '@/lib/aiosReden';
@@ -37,7 +36,8 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
       );
     }
 
-    const dagen = markeerNietInDienst(id, periodId, loadAiosVoorkeurDagen(id, periodId));
+    const dagen = loadAiosVoorkeurDagen(id, periodId);
+    const wens = loadAiosWens(id, periodId);
     const invoer = aiosInvoerToegestaan(period);
     const submission = db
       .prepare('SELECT status, ingediend_op FROM dienstrooster_submission WHERE person_id = ? AND schedule_period_id = ?')
@@ -55,10 +55,10 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
           status: period.status,
         },
         dagen,
-        wens: loadAiosWens(id, periodId),
+        wens,
         // The AIOS's own toelichting per day, optional (lib/aiosReden.ts).
         redenen: loadAiosRedenen(id, periodId),
-        tellers: blokkadeTellers(dagen),
+        tellers: blokkadeTellers(dagen, wens),
         // The night before it is a fellow's: not in the AIOS's quarter (lib/aiosVoortgangstoets.ts).
         voortgangstoets: aiosVoortgangstoets(periodId),
         indiening: submission ?? null,

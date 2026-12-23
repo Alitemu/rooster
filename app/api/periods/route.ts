@@ -12,6 +12,7 @@ import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-cont
 import { visibleDienst } from '@/lib/dienstAccess';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { purgeExpiredPeriods } from '@/lib/periodTrash';
+import { localIsoDate } from '@/lib/localDate';
 import type { ApiSuccessResponse } from '@/types';
 
 interface PeriodSummary {
@@ -24,6 +25,11 @@ interface PeriodSummary {
   pool_id: string;
   /** Whether the invitations went out, for the next step on the start page (2.13.0); the AIOS's from its own table. */
   uitgenodigd_op: string | null;
+  /**
+   * A published roster's diensten without anyone (2.27.0): all of them while it is voorlopig, since one stops it
+   * from becoming definitief, and from today on once it is. 0 for every other status.
+   */
+  lege_diensten: number;
 }
 
 /**
@@ -57,6 +63,14 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         sp.pool_id,
         sp.definitief_op,
         CASE WHEN pl.type = 'AIOS' THEN ap.uitgenodigd_op ELSE sp.uitgenodigd_op END AS uitgenodigd_op,
+        CASE WHEN sp.status = 'GEPUBLICEERD' THEN (
+          SELECT COUNT(*) FROM dienstrooster_shift_slot sl
+          JOIN dienstrooster_shift_type st ON st.id = sl.shift_type_id
+          WHERE sl.period_id = sp.id
+            AND (pl.type != 'AIOS' OR st.code IS NOT NULL)
+            AND (sp.definitief_op IS NULL OR sl.datum >= ?)
+            AND NOT EXISTS (SELECT 1 FROM dienstrooster_assignment a WHERE a.schedule_version_id = sp.id AND a.slot_id = sl.id)
+        ) ELSE 0 END AS lege_diensten,
         -- The list links an AIOS period to its own page (lib/aiosPeriod.ts),
         -- also when its pool is switched off and so missing from the pools.
         pl.type AS pool_type
@@ -68,7 +82,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       LIMIT 100
     `);
 
-    const rows = stmt.all(dienst, dienst) as Array<{
+    const rows = stmt.all(localIsoDate(), dienst, dienst) as Array<{
       id: string;
       naam: string;
       start_datum: string;
@@ -78,6 +92,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       pool_id: string;
       definitief_op: string | null;
       uitgenodigd_op: string | null;
+      lege_diensten: number;
       pool_type: string;
     }>;
 

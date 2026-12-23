@@ -18,9 +18,9 @@
  *
  * Only on a definitief roster: a voorlopig one is for checking, and the
  * planner puts right what is wrong before anyone swaps. A request that can
- * never go through any more (a dienst of it went to someone else, the
- * planner changed the roster, the roster stopped being definitief) is
- * INGETROKKEN: there is no status vervallen.
+ * never go through any more (a dienst of it went to someone else or has
+ * been, the planner changed the roster, the roster stopped being
+ * definitief) is INGETROKKEN: there is no status vervallen.
  *
  * The AIOS's own copy of the achterwacht's swaps (app/api/person/.../
  * swap-requests, lib/swapLifecycle.ts), not a change to it
@@ -46,9 +46,11 @@ import { meldAios } from '@/lib/aiosMeldingen';
 import { type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { aiosSolverInvoer, type AiosSolverInvoer } from '@/lib/aiosSolverInvoer';
 import { nieuweOvertredingen, regelZin, type Regel } from '@/lib/aiosRegels';
+import { opgeknipteBlokken } from '@/lib/aiosFeestdagBlokken';
 import { BLOK_VORM_LABELS, type BlokSoort, type BlokVorm } from '@/lib/aiosDiensten';
 import { writeAuditLog } from '@/lib/auditLog';
 import { localIsoDate } from '@/lib/localDate';
+import { addDays } from '@/lib/holidays';
 
 export const RUIL_MAX_TOELICHTING = 200;
 
@@ -74,21 +76,22 @@ interface Slot {
   blok_id: string | null;
   soort: BlokSoort | null;
   vorm: BlokVorm | null;
-  opgeknipt: number | null;
+  opgeknipt: boolean;
 }
 
 function slotsVan(periodId: string): Slot[] {
-  return db
+  const opgeknipt = opgeknipteBlokken(periodId);
+  const rijen = db
     .prepare(
-      `SELECT sl.id, sl.datum, st.code, b.id AS blok_id, b.soort, b.vorm, bk.opknippen AS opgeknipt
+      `SELECT sl.id, sl.datum, st.code, b.id AS blok_id, b.soort, b.vorm
        FROM dienstrooster_shift_slot sl
        JOIN dienstrooster_shift_type st ON st.id = sl.shift_type_id
        LEFT JOIN dienstrooster_shift_block b ON b.id = sl.shift_block_id
-       LEFT JOIN dienstrooster_aios_blokkeuze bk ON bk.blok_id = b.id AND bk.period_id = sl.period_id
        WHERE sl.period_id = ? AND st.code IS NOT NULL
        ORDER BY sl.datum, st.start_tijd`
     )
-    .all(periodId) as Slot[];
+    .all(periodId) as Array<Omit<Slot, 'opgeknipt'>>;
+  return rijen.map((r) => ({ ...r, opgeknipt: r.blok_id !== null && opgeknipt.has(r.blok_id) }));
 }
 
 function huidigRooster(periodId: string): Rooster {
@@ -260,6 +263,8 @@ const lijstVan = (json: string) => JSON.parse(json) as string[];
 export const ROOSTER_AANGEPAST_REDEN = 'Het rooster is aangepast.';
 /** The publication was taken back: the roster did not change, it is voorlopig again. */
 export const ROOSTER_VOORLOPIG_REDEN = 'Het rooster is weer voorlopig. Ruilen kan weer als het definitief is.';
+/** Why a request nobody answered in time is withdrawn (2.27.0). */
+export const AL_GEWEEST_REDEN = 'Een van de diensten is al geweest.';
 export const AL_GERUILD_REDEN = 'De dienst is al met een andere collega geruild.';
 export const AL_ONDERLING_GERUILD_REDEN = 'Jullie hebben die dienst intussen via een ander ruilverzoek al met elkaar geruild.';
 export const DERDE_REDEN = 'Een van de diensten is intussen al met iemand anders geruild.';
@@ -290,6 +295,50 @@ export function trekOnmogelijkeAiosRuilenIn(
       lijstVan(r.gevraagd_json).some((id) => rooster.get(id) !== r.respondent_id)
   );
   return zetIngetrokken(weg, now, kies);
+}
+
+/** Only told within this many days after the dienst: older ones (a server that was off, the first run) go quietly. */
+const BERICHT_TOT_DAGEN = 7;
+
+/**
+ * Open requests nobody answered before one of their diensten had been (2.27.0): keurAiosRuilGoed refuses them, and
+ * they stood "in behandeling" for good, with the AIOS who asked still waiting. Withdrawn with the reason, and both are
+ * told. A dienst of today has not been yet. Run by the hourly check (instrumentation-node.ts). Returns how many.
+ */
+export function trekVoorbijeAiosRuilenIn(now = new Date()): number {
+  const dag = vandaag(now);
+  const perioden = db
+    .prepare(
+      `SELECT DISTINCT p.id, p.naam, p.pool_id, p.start_datum, p.eind_datum, p.status FROM dienstrooster_schedule_period p
+       JOIN dienstrooster_aios_ruil r ON r.period_id = p.id
+       WHERE r.status = 'IN_BEHANDELING' AND p.verwijderd_op IS NULL`
+    )
+    .all() as AiosUitnodigPeriode[];
+  let aantal = 0;
+  for (const period of perioden) {
+    const datum = new Map(slotsVan(period.id).map((x) => [x.id, x.datum]));
+    // A dienst that is not on the roster has no date and has not been.
+    const eerste = (r: RuilRij) => [...lijstVan(r.aangeboden_json), ...lijstVan(r.gevraagd_json)].map((id) => datum.get(id) ?? '9999').sort()[0];
+    const open = db.prepare(`SELECT * FROM dienstrooster_aios_ruil WHERE period_id = ? AND status = 'IN_BEHANDELING'`).all(period.id) as RuilRij[];
+    const rijen = db.transaction(() => {
+      const weg = zetIngetrokken(open.filter((r) => eerste(r) < dag), now, () => ({ reden: AL_GEWEEST_REDEN, aanvragerOok: true }));
+      // The log needs someone: the AIOS who asked, as with the automatic reminder below.
+      for (const { r, reden } of weg) {
+        writeAuditLog({
+          actorId: r.aanvrager_id,
+          entiteit: 'aios_ruil',
+          entiteitId: r.id,
+          actie: 'CANCEL',
+          oud: { status: 'IN_BEHANDELING' },
+          nieuw: { status: 'INGETROKKEN', automatisch: true, reden },
+        });
+      }
+      return weg;
+    })();
+    meldAiosRuilenIngetrokken(period, rijen.filter((x) => eerste(x.r) >= addDays(dag, -BERICHT_TOT_DAGEN)));
+    aantal += rijen.length;
+  }
+  return aantal;
 }
 
 /** The roster stops being definitief (the publication is taken back): nothing open can go through any more. */

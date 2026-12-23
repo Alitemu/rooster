@@ -22,6 +22,7 @@ import { fellowNacht } from '@/lib/aiosToetsNacht';
 import { aiosJaarPercentages } from '@/lib/aiosJaarPercentage';
 import { eerlijkBereik, type Bereik, type EerlijkSoort } from '@/lib/aiosEerlijk';
 import { aiosDienstenOpLaatVerlof } from '@/lib/aiosVerlofNaSluiten';
+import { opgeknipteBlokken } from '@/lib/aiosFeestdagBlokken';
 
 export interface AiosRoosterDienst {
   slot_id: string;
@@ -100,13 +101,11 @@ export function laadAiosRooster(period: AiosUitnodigPeriode): AiosRooster {
     .prepare(
       `SELECT sl.id AS slot_id, sl.datum, sl.iso_week, sl.weekend_id, sl.is_feestdag, sl.feestdag_naam,
               st.code, st.naam, st.start_tijd, st.eind_tijd, st.punten,
-              b.id AS blok_id, b.soort AS blok_soort,
-              CASE WHEN bk.opknippen = 1 THEN 'LOS' ELSE b.vorm END AS blok_vorm,
+              b.id AS blok_id, b.soort AS blok_soort, b.vorm AS blok_vorm,
               a.person_id, p.codenaam, av.blocking_level AS markering
        FROM dienstrooster_shift_slot sl
        JOIN dienstrooster_shift_type st ON st.id = sl.shift_type_id
        LEFT JOIN dienstrooster_shift_block b ON b.id = sl.shift_block_id
-       LEFT JOIN dienstrooster_aios_blokkeuze bk ON bk.blok_id = b.id AND bk.period_id = sl.period_id
        LEFT JOIN dienstrooster_assignment a ON a.slot_id = sl.id AND a.schedule_version_id = sl.period_id
        LEFT JOIN dienstrooster_person p ON p.id = a.person_id
        LEFT JOIN dienstrooster_availability av ON av.slot_id = sl.id AND av.person_id = a.person_id
@@ -132,6 +131,9 @@ export function laadAiosRooster(period: AiosUitnodigPeriode): AiosRooster {
     codenaam: string | null;
     markering: AiosRoosterDienst['markering'];
   }>;
+
+  const opgeknipt = opgeknipteBlokken(period.id);
+  for (const r of rows) if (r.blok_id && opgeknipt.has(r.blok_id)) r.blok_vorm = 'LOS';
 
   const fellow = fellowNacht(period.id);
   const dagen: AiosRoosterDag[] = [];

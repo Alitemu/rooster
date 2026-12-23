@@ -12,6 +12,7 @@ import { POST as maakAan } from '@/app/api/person/[id]/swap-requests/route';
 import { POST as trekPublicatieIn } from '@/app/api/planner/period/[id]/unpublish/route';
 import { mailQueueSettled } from './meldingMail';
 import { ruilHerinneringMoment, stuurAutomatischeRuilHerinneringen, herinnerRuil } from './ruilHerinnering';
+import { closePastSwaps } from './swapLifecycle';
 import { buildWorld, deleteRowsAfter, insert, now, personCookie, rowidSnapshot, staffCookie, type World } from '../tests/fixtures/dienstWorlds';
 
 /**
@@ -28,6 +29,10 @@ import { buildWorld, deleteRowsAfter, insert, now, personCookie, rowidSnapshot, 
  *   within 24 hours of the last one, the answer says when the last one went;
  *   never someone else's request;
  * - "gelezen" for the planner: opening the list, or answering, is reading.
+ *
+ * And what happens when nobody answers at all (closePastSwaps in
+ * lib/swapLifecycle.ts, 2.27.0): once one of the two diensten has been the
+ * request is withdrawn, not left "in behandeling", and both are told.
  */
 
 let snapshot: Map<string, number>;
@@ -297,6 +302,71 @@ describe('by hand', () => {
     expect((await klaar.json()).code).toBe('HANDLED');
     await stil();
     expect(sink.received).toHaveLength(0);
+  });
+});
+
+describe('nobody answered in time (2.27.0)', () => {
+  /** The two diensten of the world's request, the first of them, and the noon of a day after it. */
+  const eerste = () =>
+    (db.prepare('SELECT MIN(s.datum) AS d FROM dienstrooster_assignment a JOIN dienstrooster_shift_slot s ON s.id = a.slot_id WHERE a.schedule_version_id = ? AND a.person_id IN (?, ?)').get(w.period, w.x, w.y) as { d: string }).d;
+  const middag = (dagenErna: number) => {
+    const [j, m, d] = eerste().split('-').map(Number);
+    return new Date(j, m - 1, d + dagenErna, 12, 0, 0);
+  };
+  const rij = (id: string) =>
+    db.prepare('SELECT status, reden_afwijzing AS reden, beantwoord_op AS op FROM dienstrooster_swap_request WHERE id = ?').get(id) as { status: string; reden: string | null; op: string | null };
+  const meldingen = (personId: string) =>
+    db.prepare(`SELECT onderwerp, inhoud FROM dienstrooster_notification WHERE person_id = ? AND inhoud LIKE '%Een van de diensten is al geweest.%'`).all(personId) as Array<{ onderwerp: string; inhoud: string }>;
+
+  it('open through the day of the first dienst, withdrawn the day after, and both are told why, without a name by mail', async () => {
+    const id = verzoek(vrijdagMiddag());
+    expect(closePastSwaps(middag(0))).toBe(0);
+    expect(rij(id).status).toBe('PENDING');
+
+    expect(closePastSwaps(middag(1))).toBe(1);
+    expect(rij(id)).toEqual({ status: 'INGETROKKEN', reden: 'Een van de diensten is al geweest.', op: middag(1).toISOString() });
+    await waitForMails(sink, 2);
+    const aanvrager = berichten(w.xCodenaam).find((b) => b.soort === 'RUIL_UITKOMST')!;
+    expect(aanvrager.onderwerp).toContain('ingetrokken');
+    expect(aanvrager.tekst).toContain('Een van de diensten is al geweest.');
+    expect(aanvrager.personen).toEqual([w.xCodenaam]);
+    const collega = berichten(w.yCodenaam).find((b) => b.soort === 'RUIL_INGETROKKEN')!;
+    expect(collega.tekst).toContain('Een van de diensten is al geweest.');
+    expect(collega.personen).toEqual([w.yCodenaam]);
+    expect(meldingen(w.x).map((m) => m.onderwerp)).toEqual(['Je ruilverzoek is ingetrokken']);
+    expect(meldingen(w.y)).toHaveLength(1);
+    expect(db.prepare(`SELECT COUNT(*) AS n FROM dienstrooster_audit_log WHERE entiteit = 'swap_request' AND entiteit_id = ? AND actie = 'CANCEL' AND nieuw_json LIKE '%"automatisch":true%'`).get(id)).toEqual({ n: 1 });
+
+    // Once: the next hour finds nothing.
+    sink.received.length = 0;
+    expect(closePastSwaps(middag(1))).toBe(0);
+    await stil();
+    expect(sink.received).toHaveLength(0);
+  });
+
+  it('one that has been over for more than a week is withdrawn without a word', async () => {
+    const id = verzoek(vrijdagMiddag());
+    const eerder = meldingen(w.x).length;
+    expect(closePastSwaps(middag(8))).toBe(1);
+    expect(rij(id).status).toBe('INGETROKKEN');
+    await stil();
+    expect(sink.received).toHaveLength(0);
+    expect(meldingen(w.x)).toHaveLength(eerder);
+  });
+
+  it('answered ones stay as they were, and a period in the prullenbak is left alone', async () => {
+    const klaar = verzoek(vrijdagMiddag());
+    db.prepare(`UPDATE dienstrooster_swap_request SET status = 'AFGEWEZEN' WHERE id = ?`).run(klaar);
+    expect(closePastSwaps(middag(1))).toBe(0);
+    expect(rij(klaar).status).toBe('AFGEWEZEN');
+    const weg = verzoek(vrijdagMiddag());
+    db.prepare(`UPDATE dienstrooster_schedule_period SET verwijderd_op = ? WHERE id = ?`).run(now, w.period);
+    try {
+      expect(closePastSwaps(middag(1))).toBe(0);
+    } finally {
+      db.prepare(`UPDATE dienstrooster_schedule_period SET verwijderd_op = NULL WHERE id = ?`).run(w.period);
+    }
+    expect(rij(weg).status).toBe('PENDING');
   });
 });
 

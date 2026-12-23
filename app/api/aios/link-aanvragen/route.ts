@@ -17,10 +17,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJsonBody, internalErrorResponse } from '@/lib/api-errors';
 import { checkRateLimit, getClientIp, LINK_AANVRAAG_PER_DAG, rateLimitedResponseBody, recordAttempt } from '@/lib/rateLimit';
-import { aiosNaamInMail, buildVerzendlijst, deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
-import { deadlinePassed } from '@/lib/aiosInvoer';
+import { aiosNaamInMail, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
 import { aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
-import { actieveAiosPeriodes, aiosDeelnemers, aiosMailBasisUrl, aiosPersoonlijkeLink } from '@/lib/aiosUitnodigen';
+import { actieveAiosPeriodes, aiosDeelnemers, aiosMailBasisUrl, aiosPeriodeUitleg, aiosPersoonlijkeLink } from '@/lib/aiosUitnodigen';
 import { db } from '@/db/client';
 
 const MAX_PER_CALLER = 3;
@@ -61,10 +60,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         const baseUrl = aiosMailBasisUrl(period.id);
         if (!baseUrl) return [];
         namen.push(period.naam);
-        const uitleg =
-          period.status === 'OPEN' && !deadlinePassed(period.deadline, now)
-            ? `Via deze link geef je je voorkeuren voor ${period.naam} door. Dat kan tot ${deadlineTekst(period.deadline)}.`
-            : `De deadline voor ${period.naam} is verstreken. Via deze link kun je je voorkeuren nog bekijken.`;
+        const uitleg = aiosPeriodeUitleg(period, now);
         return aiosDeelnemers(period).map((d) => ({
           soort: 'LINK_AANVRAAG' as const,
           codenaam: d.codenaam,

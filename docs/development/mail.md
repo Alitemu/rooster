@@ -154,8 +154,9 @@ that hasn't gone through names nobody but its reader (request
 SWAP_REQUESTED_MAIL_TEMPLATE "Nieuw ruilverzoek", confirmation, rejection,
 withdrawal SWAP_WITHDRAWN_MAIL_TEMPLATE, lapse; `personen` holds only the
 reader), so the flow can't put a real name to it: the colleague can say
-no without knowing to whom. The in-app notices and lists keep the
-codenamen, which are pseudonyms. The approval mail (`goedgekeurd`) names
+no without knowing to whom. In the app the colleague sees the requester's
+codenaam; the requester sees the colleague's once the swap is approved
+(2.27.0, roster-rules.md "The swap options name nobody"). The approval mail (`goedgekeurd`) names
 the colleague, and the approval also sends a RUIL_DOORGEVEN verzendlijst
 (DoorgevenMail in lib/meldingMail.ts, queued like any swap mail, built from
 the swap row when sent) with one bericht each for the fixed codenamen
@@ -229,6 +230,14 @@ keyed on (period, milestone, deadline) before sending and released if the
 send fails; a moment more than 12h late, or due together with a more
 urgent one, is recorded as OVERGESLAGEN instead. Links use BASE_URL or the
 period's `basis_url`, remembered from the planner's last export request.
+Only once the invitations went out through the app (`uitgenodigd_op`,
+2.27.0): until then nobody knows the period is open. The Excel download with
+the links does not set it. A moment of before the invitations is recorded as
+OVERGESLAGEN: they just named the deadline. The AIOS's copy reads
+dienstrooster_aios_periode.uitgenodigd_op. Someone added after the
+invitations without a link for the period (`geen_uitnodiging`,
+lib/periodProgress.ts; aiosZonderUitnodiging) is marked in Status
+voorkeuren, and the next step says to remind them.
 There is no separate summary mail: every verzendlijst is an object
 (lib/verzendlijst.ts `Verzendlijst`) whose fields around `berichten` -
 soort, automatisch, periode, deadline, aantal, and for reminders
@@ -281,7 +290,8 @@ bericht for every participant of the active period in `kandidaten`, each
 with a fresh link (mailBaseUrl - never the request's Host header) and a
 line saying what it is good for now (periodeUitleg: preferences until the
 deadline, only looking once it passed or the period closed, the roster
-once published). The active period (lib/activePeriod.ts, one per pool) is the one
+once published, and swapping only once that is definitief, 2.27.0; the
+AIOS's own copy is aiosPeriodeUitleg in lib/aiosUitnodigen.ts). The active period (lib/activePeriod.ts, one per pool) is the one
 whose invitations went out last (`schedule_period.uitgenodigd_op`, set by
 a successful invitation send; a database from before it gets the newest
 non-CONCEPT period with a basis_url, LATER_COLUMN_BACKFILL in the seed and
@@ -379,7 +389,10 @@ The planner's wishes, after a voorlopig roster went round twice:
   Volgende stap says once it has passed (from the day after it). Nothing becomes definitief by itself: the
   hourly task `deadline-definitief` (lib/definitiefHerinnering.ts) mails the codenaam Planner once
   (DEADLINE_DEFINITIEF, the row the flow already has for RUIL_DOORGEVEN's CC), claimed in
-  `deadline_herinnering_op` and given back when the mail fails. A roster published before 2.9.0 has no date
+  `deadline_herinnering_op` and given back when the mail fails. Since 2.27.0 the date is at most the day
+  before the period starts, or its last day once it has begun (laatsteDefinitiefDeadline): a date months into
+  the period kept the roster people were working voorlopig. publication-check gives the last day and the
+  words, the publish route holds to the same. A roster published before 2.9.0 has no date
   and reads as before.
 - **The withdrawal mail.** `voorlopig_gemaild_op` records that the mail with the roster really went out
   (sendRosterMail, voorlopig). A withdrawal reads it before it clears it and then mails whom the roster was
@@ -435,3 +448,10 @@ The planner's wishes, after a voorlopig roster went round twice:
   roster made definitief before 2.12.0 has no stand: the notice says the app does not know what the
   roosterbureau has and offers the whole roster.
 
+## A swap request nobody answered (2.27.0)
+
+A PENDING request of which one dienst has been can't be approved any more, and stood "in behandeling" for
+good. The hourly check withdraws it the day after (closePastSwaps in lib/swapLifecycle.ts,
+trekVoorbijeAiosRuilenIn in lib/aiosRuilen.ts): INGETROKKEN with AL_GEWEEST_REDEN, both told in the app and by
+mail, an audit row in the requester's name. When the dienst was more than 7 days ago (a server that was off,
+the first run after the update) it goes without a message. A dienst of today has not been yet.

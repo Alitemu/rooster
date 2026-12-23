@@ -13,7 +13,7 @@
 
 export interface RuilVerzoekKort {
   status: string;
-  respondent_person_id: string;
+  respondent_person_id: string | null;
 }
 
 /** The requests of colleagues this person has not answered yet. */

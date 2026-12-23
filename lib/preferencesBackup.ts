@@ -120,9 +120,11 @@ export function writePreferencesBackup(personId: string, periodId: string): stri
   const legacyPrefix = `${codenaamSlug}__${periodId}__${periodSlug}__`;
 
   // Remove this person+period's previous backup(s) before writing the new
-  // one, so a change always leaves exactly one, current file behind.
+  // one, so a change always leaves exactly one, current file behind. By the
+  // two ids, not by the codenaam in front of them: after a change of codenaam
+  // the old file stayed for good (2.27.0).
   for (const existing of fs.readdirSync(BACKUP_DIR)) {
-    if ((existing.startsWith(prefix) || existing.startsWith(legacyPrefix)) && existing.endsWith('.csv')) {
+    if ((existing.includes(`__${periodId}__${personId}__`) || existing.startsWith(legacyPrefix)) && existing.endsWith('.csv')) {
       fs.rmSync(path.join(BACKUP_DIR, existing), { force: true });
     }
   }
@@ -131,4 +133,30 @@ export function writePreferencesBackup(personId: string, periodId: string): stri
   fs.writeFileSync(filePath, csvLines.join('\n') + '\n', 'utf-8');
 
   return filePath;
+}
+
+/** The period's and the person's id in a file name, whatever codenaam is in front of them. */
+const IDS = /__([0-9a-f]{8}-[0-9a-f-]{27})__([0-9a-f]{8}-[0-9a-f-]{27})__/;
+
+/**
+ * Writes the copies again that still carry an older codenaam, and says how many (2.27.0). A copy is replaced at
+ * the next change of its preferences, so for a closed period the old codenaam stayed on the disk, in the
+ * name and in every line, next to the id that says who it is now. For one person right after a change
+ * of codenaam (lib/codenaamWijzigen.ts), and for everyone once an hour (instrumentation-node.ts): the names
+ * changed before 2.27.0, and one that could not be written at once.
+ */
+export function zetHuidigeCodenaamInKopieen(personId?: string): number {
+  if (!fs.existsSync(BACKUP_DIR)) return 0;
+  const persoonVan = db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?');
+  let opnieuw = 0;
+  for (const bestand of fs.readdirSync(BACKUP_DIR)) {
+    const [, periodeVan, eigenaar] = IDS.exec(bestand) ?? [];
+    if (!eigenaar || (personId !== undefined && eigenaar !== personId)) continue;
+    const persoon = persoonVan.get(eigenaar) as { codenaam: string } | undefined;
+    if (!persoon) continue;
+    // Of one person all of them: two codenamen can look the same in a file name ("Zoë" and "Zoé").
+    if (personId === undefined && bestand.startsWith(`${slugify(persoon.codenaam)}__${periodeVan}__`)) continue;
+    if (writePreferencesBackup(eigenaar, periodeVan)) opnieuw++;
+  }
+  return opnieuw;
 }

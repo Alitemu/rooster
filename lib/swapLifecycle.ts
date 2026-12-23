@@ -7,13 +7,15 @@
  *   than finding out by pressing approve.
  *
  * None of these mails names the other side: the swap did not go through
- * (lib/swapMailDetails.ts). The in-app notices may, codenamen being
- * pseudonyms.
+ * (lib/swapMailDetails.ts). In the app only the colleague's notice names the
+ * requester; the requester's never names the colleague (2.27.0).
  * - Another swap already moved one of its two shifts, or the planner changed
  *   the roster. It can never be approved any more (the approve route checks
  *   who holds the shifts), so it is withdrawn instead of sitting "in
  *   behandeling" forever; see closeLapsedSwaps and closeSwapsAfterRosterChange
  *   for who is told what. There is no status "vervallen": it is INGETROKKEN.
+ * - One of its two diensten has been: the same, by the hourly check
+ *   (closePastSwaps, 2.27.0).
  *
  * Status changes and in-app notices are written inside the caller's
  * transaction; mails go out after the commit, like every swap mail
@@ -23,13 +25,18 @@
 import { db } from '@/db/client';
 import { insertNotification, renderTemplate } from './notifications';
 import { mailMelding } from './meldingMail';
+import { writeAuditLog } from './auditLog';
 import { swapMailDetails, type SwapShift } from './swapMailDetails';
+import { localIsoDate } from './localDate';
+import { addDays } from './holidays';
 
 export const VERVALLEN_REDEN = 'Een van de diensten is intussen al met iemand anders geruild.';
 /** Why a request is withdrawn when the planner changed the roster by hand. */
 export const ROOSTER_AANGEPAST_REDEN = 'Het rooster is aangepast.';
 /** Why a request is withdrawn when the planner took the publication back: nothing changed in the roster, it is voorlopig again. */
 export const ROOSTER_VOORLOPIG_REDEN = 'Het rooster is weer voorlopig. Ruilen kan weer als het definitief is.';
+/** Why a request nobody answered in time is withdrawn (2.27.0). */
+export const AL_GEWEEST_REDEN = 'Een van de diensten is al geweest.';
 
 interface SwapRow {
   id: string;
@@ -277,4 +284,54 @@ export function closeSwapsAfterRosterChange(periodId: string, now: string, optie
     meldingen.push(noticeToColleague(swap, 'ingetrokken', reden));
   }
   return { meldingen, aantal: weg.length };
+}
+
+/** Only told within this many days after the dienst: older ones (a server that was off, the first run) go quietly. */
+const BERICHT_TOT_DAGEN = 7;
+
+/**
+ * Open requests nobody answered before one of the two diensten had been:
+ * they can't be approved any more (lib/swapEligibility.ts), and stood "in
+ * behandeling" for good, with the requester still waiting. Withdrawn with
+ * the reason, and both are told. A dienst of today has not been yet.
+ *
+ * Run by the hourly check (instrumentation-node.ts). Returns how many.
+ */
+export function closePastSwaps(now: Date = new Date()): number {
+  const vandaag = localIsoDate(now);
+  const rijen = db
+    .prepare(
+      `SELECT sr.id, sr.periode_id, sr.aanvrager_person_id, sr.respondent_person_id, sr.aangeboden_slot_id, sr.gevraagde_slot_id,
+              MIN(a.datum, g.datum) AS eerste
+       FROM dienstrooster_swap_request sr
+       JOIN dienstrooster_schedule_period p ON p.id = sr.periode_id
+       JOIN dienstrooster_shift_slot a ON a.id = sr.aangeboden_slot_id
+       JOIN dienstrooster_shift_slot g ON g.id = sr.gevraagde_slot_id
+       WHERE sr.status = 'PENDING' AND p.verwijderd_op IS NULL AND MIN(a.datum, g.datum) < ?`
+    )
+    .all(vandaag) as Array<SwapRow & { eerste: string }>;
+  const trekIn = db.prepare(
+    `UPDATE dienstrooster_swap_request
+     SET status = 'INGETROKKEN', beantwoord_op = ?, reden_afwijzing = ?
+     WHERE id = ? AND status = 'PENDING'`
+  );
+  const meldingen: Melding[] = [];
+  db.transaction(() => {
+    for (const swap of rijen) {
+      trekIn.run(now.toISOString(), AL_GEWEEST_REDEN, swap.id);
+      // The log needs someone: the requester, as with the automatic reminder (lib/ruilHerinnering.ts).
+      writeAuditLog({
+        actorId: swap.aanvrager_person_id,
+        entiteit: 'swap_request',
+        entiteitId: swap.id,
+        actie: 'CANCEL',
+        oud: { status: 'PENDING' },
+        nieuw: { status: 'INGETROKKEN', automatisch: true, reden: AL_GEWEEST_REDEN },
+      });
+      if (swap.eerste < addDays(vandaag, -BERICHT_TOT_DAGEN)) continue;
+      meldingen.push(noticeToRequester(swap, AL_GEWEEST_REDEN), noticeToColleague(swap, 'ingetrokken', AL_GEWEEST_REDEN));
+    }
+  })();
+  for (const m of meldingen) m.send();
+  return rijen.length;
 }

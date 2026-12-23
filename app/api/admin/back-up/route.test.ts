@@ -4,13 +4,17 @@ import os from 'os';
 import path from 'path';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
-import { hashPassword } from '@/lib/auth';
+import { generateAccessToken, hashPassword, hashToken, verifyPassword } from '@/lib/auth';
+import { getAuthContextFromRequest } from '@/lib/auth-context';
 import { createSessionToken, SESSION_COOKIE_NAME, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
-import { getSessionVersion } from '@/lib/sessionVersion';
+import { getSessionVersion, revokeAllSessions } from '@/lib/sessionVersion';
+import { updateStaffAccount } from '@/lib/staffAccounts';
 import { maakBackupBestand } from '@/lib/dbBackupBestand';
 import { deleteBackupInstellingen, getBackupInstellingen } from '@/lib/dbBackupMail';
 import { MAX_BACKUP_UPLOAD_BYTES } from '@/lib/api-errors';
+import { buildWorld, deleteRowsAfter, insert, now, personCookie, rowidSnapshot, staffCookie } from '@/tests/fixtures/dienstWorlds';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, type SmtpSink } from '@/tests/smtpSink';
+import { GET as verifyLink } from '@/app/api/auth/verify-link/route';
 import packageJson from '@/package.json';
 import { GET, PUT, DELETE } from './route';
 import { POST as versturen } from './versturen/route';
@@ -21,6 +25,8 @@ import { POST as terugzetten } from './terugzetten/route';
  * planner gets 403, a stranger 401); the password is never sent back and
  * never in the audit log; a restore needs the backup's password and the
  * typed word, and is written in the audit log of the restored database.
+ * After a restore everyone logs in again but the beheerder who did it, and
+ * what was closed since the backup stays closed (2.27.0).
  */
 
 const WACHTWOORD = 'route back-up wachtwoord';
@@ -176,5 +182,53 @@ describe('/api/admin/back-up/terugzetten', () => {
     expect((await res.json()).data).toMatchObject({ gemaakt_op: '2027-03-01T03:00:00.000Z', schema_bijgewerkt: true });
     expect(db.prepare('SELECT 1 FROM dienstrooster_person WHERE id = ?').get(later)).toBeUndefined();
     expect(auditRijen(admin)).toEqual([expect.objectContaining({ entiteit: 'database', entiteit_id: 'backup', actie: 'IMPORT' })]);
+  });
+
+  it('opens no door that was closed since: a link, a session, an account and a password (2.27.0)', async () => {
+    const snapshot = rowidSnapshot();
+    try {
+      const admin = await account('ADMIN');
+      const planner = await account('PLANNER');
+      const w = buildWorld('ACHTERWACHT');
+      const token = generateAccessToken();
+      insert('dienstrooster_person_access_link', { person_id: w.x, geldt_voor_periode_id: w.period, token_hash: hashToken(token), aangemaakt_op: now });
+      const opent = async () =>
+        (await verifyLink(new NextRequest(`http://localhost/api/auth/verify-link?token=${token}`, { headers: { 'sec-fetch-site': 'same-origin' } }))).status;
+      const binnen = (cookie: string) => getAuthContextFromRequest(new NextRequest('http://localhost/api/x', { headers: { cookie } })) !== null;
+      const cookies = { x: personCookie(w.x), y: personCookie(w.y), planner: staffCookie(planner), admin: staffCookie(admin) };
+      const past = (wachtwoord: string) =>
+        verifyPassword(wachtwoord, (db.prepare('SELECT wachtwoord_hash FROM dienstrooster_person WHERE id = ?').get(admin) as { wachtwoord_hash: string }).wachtwoord_hash);
+      expect(await opent()).toBe(200);
+      const b64 = await bestand();
+
+      db.prepare('UPDATE dienstrooster_person_access_link SET ingetrokken_op = ? WHERE person_id = ?').run(now, w.x);
+      revokeAllSessions(w.x);
+      expect(updateStaffAccount(admin, planner, { actief: false }).ok).toBe(true);
+      db.prepare('UPDATE dienstrooster_person SET wachtwoord_hash = ? WHERE id = ?').run(await hashPassword('Nieuw-Wachtwoord-2!'), admin);
+
+      const res = await terugzetten(req('/api/admin/back-up/terugzetten', admin, 'POST', { bestand: b64, wachtwoord: WACHTWOORD, bevestiging: 'TERUGZETTEN' }));
+      expect(res.status, await res.clone().text()).toBe(200);
+      expect((await res.json()).data.ingelogd).toBe(true);
+      expect(await opent()).toBe(401);
+      expect(Object.fromEntries(Object.entries(cookies).map(([wie, c]) => [wie, binnen(c)]))).toEqual({ x: false, y: false, planner: false, admin: false });
+      expect(db.prepare('SELECT actief FROM dienstrooster_person WHERE id = ?').get(planner)).toEqual({ actief: 0 });
+      expect([await past('Wachtwoord-Lang-1!'), await past('Nieuw-Wachtwoord-2!')]).toEqual([false, true]);
+      // The beheerder who did it goes on, with a cookie of the restored database.
+      expect(binnen(res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; '))).toBe(true);
+      expect(JSON.parse(auditRijen(admin).at(-1)!.nieuw_json!).dicht_gebleven).toEqual({ links: 3, accounts: 1 });
+    } finally {
+      deleteRowsAfter(snapshot);
+    }
+  });
+
+  it('says so when the beheerder is not in the backup, and hands out no cookie', async () => {
+    const eerste = await account('ADMIN');
+    const b64 = await bestand();
+    const admin = await account('ADMIN');
+    const res = await terugzetten(req('/api/admin/back-up/terugzetten', admin, 'POST', { bestand: b64, wachtwoord: WACHTWOORD, bevestiging: 'TERUGZETTEN' }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.ingelogd).toBe(false);
+    expect(res.headers.getSetCookie()).toEqual([]);
+    expect(getSessionVersion(eerste)).toBe(2);
   });
 });

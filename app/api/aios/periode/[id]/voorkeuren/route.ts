@@ -11,6 +11,7 @@ import { db } from '@/db/client';
 import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-context';
 import { periodDienstDenial } from '@/lib/dienstAccess';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
+import { aiosUitnodigPeriode, aiosZonderUitnodiging } from '@/lib/aiosUitnodigen';
 import { blokkadeTellers, loadAiosPeriode, loadAiosVoorkeurDagenVoor, loadAiosWens, telMarkeringen } from '@/lib/aiosPreferences';
 
 export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
@@ -46,17 +47,22 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
       ingediend_op: string | null;
     }>;
 
+    // Added after the invitations and never invited (2.27.0); a quarter in the prullenbak invites nobody.
+    const uitnodigPeriode = aiosUitnodigPeriode(id);
+    const zonderUitnodiging = uitnodigPeriode ? aiosZonderUitnodiging(uitnodigPeriode) : new Set<string>();
     const voorkeurDagen = loadAiosVoorkeurDagenVoor(leden.map((l) => l.id), id);
     const deelnemers = leden.map((l) => {
       const dagen = voorkeurDagen.get(l.id)!;
+      const wens = loadAiosWens(l.id, id);
       return {
         person_id: l.id,
         codenaam: l.codenaam,
         status: l.status === 'BEVESTIGD' ? 'INGEDIEND' : l.status === 'BEZIG' ? 'BEZIG' : 'NIET_BEGONNEN',
         ingediend_op: l.ingediend_op,
+        geen_uitnodiging: zonderUitnodiging.has(l.id),
         markeringen: telMarkeringen(dagen),
-        tellers: blokkadeTellers(dagen),
-        wens: loadAiosWens(l.id, id),
+        tellers: blokkadeTellers(dagen, wens),
+        wens,
       };
     });
 

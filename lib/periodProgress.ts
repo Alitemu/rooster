@@ -24,6 +24,9 @@ export interface PeriodProgressRow {
   blocked_days_count: number;
   has_absences: number;
   is_fellow: number;
+  // Added after the invitations went out, so never invited (2.27.0): no link for this period was ever made
+  // for them, and until then nothing said so. A reminder carries one. Only while it can still be sent something.
+  geen_uitnodiging: number;
 }
 
 /** The period's participants as loadPeriodMembers counts them, fellows last. */
@@ -53,7 +56,13 @@ export function loadPeriodProgress(periodId: string): PeriodProgressRow[] {
         EXISTS (
           SELECT 1 FROM dienstrooster_absence a
           WHERE a.person_id = p.id AND a.van_datum <= sp.eind_datum AND a.tot_datum >= sp.start_datum
-        ) as has_absences
+        ) as has_absences,
+        (
+          sp.status = 'OPEN' AND sp.uitgenodigd_op IS NOT NULL AND COALESCE(s.status, '') <> 'BEVESTIGD'
+          AND NOT EXISTS (
+            SELECT 1 FROM dienstrooster_person_access_link l WHERE l.person_id = p.id AND l.geldt_voor_periode_id = sp.id
+          )
+        ) as geen_uitnodiging
       FROM dienstrooster_schedule_period sp
       JOIN dienstrooster_person p ON p.actief = 1
       LEFT JOIN dienstrooster_submission s ON s.person_id = p.id AND s.schedule_period_id = sp.id

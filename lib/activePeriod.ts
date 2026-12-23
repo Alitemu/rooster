@@ -28,10 +28,11 @@ export interface ActivePeriod {
   pool_id: string;
   start_datum: string;
   eind_datum: string;
+  definitief_op: string | null;
 }
 
 const LATEST_INVITED = `
-  SELECT id, naam, status, deadline, pool_id, start_datum, eind_datum
+  SELECT id, naam, status, deadline, pool_id, start_datum, eind_datum, definitief_op
   FROM dienstrooster_schedule_period
   WHERE pool_id = ? AND uitgenodigd_op IS NOT NULL AND verwijderd_op IS NULL
   ORDER BY uitgenodigd_op DESC, aangemaakt_op DESC

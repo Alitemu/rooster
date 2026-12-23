@@ -59,6 +59,8 @@ interface CheckResult {
   issues: string[];
   warnings: string[];
   checks: ValidationCheck;
+  /** Until when the date for definitief can be, and that in words (lib/definitiefDeadline.ts). */
+  definitief_deadline: { laatste: string; uitleg: string };
   totals: {
     total_slots: number;
     assigned_slots: number;
@@ -182,8 +184,12 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
 
   const hasIssues = !checkResult?.valid;
   const needsConfirmation = !!checkResult?.requiresConfirmation;
-  // Voorlopig: not without the date for definitief, today or later (the route says the same).
-  const deadlineOk = definitief || (/^\d{4}-\d{2}-\d{2}$/.test(definitiefDeadline) && definitiefDeadline >= localIsoDate());
+  // Voorlopig: not without the date for definitief, from today up to the period's start (the route says the same).
+  const deadlineOk =
+    definitief ||
+    (/^\d{4}-\d{2}-\d{2}$/.test(definitiefDeadline) &&
+      definitiefDeadline >= localIsoDate() &&
+      definitiefDeadline <= (checkResult?.definitief_deadline.laatste ?? ''));
   const canPublish =
     !!checkResult && !hasIssues && (!needsConfirmation || overridesConfirmed) && deadlineOk;
 
@@ -379,8 +385,16 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
               <label htmlFor="definitief-deadline" className="block text-sm font-semibold text-neutral-900">
                 Datum waarop je het rooster definitief maakt
               </label>
-              <DatumVeld id="definitief-deadline" value={definitiefDeadline} onChange={setDefinitiefDeadline} min={localIsoDate()} className="w-44" />
+              <DatumVeld
+                id="definitief-deadline"
+                value={definitiefDeadline}
+                onChange={setDefinitiefDeadline}
+                min={localIsoDate()}
+                max={checkResult.definitief_deadline.laatste}
+                className="w-44"
+              />
               <p className="text-xs text-neutral-600">
+                {checkResult.definitief_deadline.uitleg}{' '}
                 Tot en met die dag kan iedereen opmerkingen en fouten doorgeven. Dat staat in de mail en in ieders rooster.
                 Het rooster wordt niet vanzelf definitief: dat doe je zelf.
               </p>

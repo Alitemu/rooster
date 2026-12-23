@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deadlineVoorbij, deadlineZinVoorlopig, leesDefinitiefDeadline } from './definitiefDeadline';
+import { deadlineVoorbij, deadlineZinVoorlopig, laatsteDefinitiefDeadline, leesDefinitiefDeadline, uiterlijkZin } from './definitiefDeadline';
 import { volgendeStap, type PeriodeStand } from './volgendeStap';
 
 /**
@@ -7,14 +7,40 @@ import { volgendeStap, type PeriodeStand } from './volgendeStap';
  * staff's deadline for remarks up to and including that day, and never acted on by the app itself.
  */
 describe('the date for definitief', () => {
+  const periode = { start_datum: '2027-03-29', eind_datum: '2027-06-27' };
+
   it('is required, a real date in YYYY-MM-DD, today or later', () => {
-    expect(leesDefinitiefDeadline(undefined, '2027-01-10')).toMatchObject({ ok: false });
-    expect(leesDefinitiefDeadline('  ', '2027-01-10')).toMatchObject({ ok: false });
-    expect(leesDefinitiefDeadline(20270201, '2027-01-10')).toMatchObject({ ok: false });
-    expect(leesDefinitiefDeadline('2027-02-29', '2027-01-10')).toMatchObject({ ok: false });
-    expect(leesDefinitiefDeadline('2027-01-09', '2027-01-10')).toMatchObject({ ok: false });
-    expect(leesDefinitiefDeadline('2027-01-10', '2027-01-10')).toEqual({ ok: true, datum: '2027-01-10' });
-    expect(leesDefinitiefDeadline(' 2027-03-01 ', '2027-01-10')).toEqual({ ok: true, datum: '2027-03-01' });
+    for (const fout of [undefined, '  ', 20270201, '2027-02-29', '2027-01-09']) {
+      expect(leesDefinitiefDeadline(fout, '2027-01-10', periode), String(fout)).toMatchObject({ ok: false });
+    }
+    expect(leesDefinitiefDeadline('2027-01-10', '2027-01-10', periode)).toEqual({ ok: true, datum: '2027-01-10' });
+    expect(leesDefinitiefDeadline(' 2027-03-01 ', '2027-01-10', periode)).toEqual({ ok: true, datum: '2027-03-01' });
+  });
+
+  it('is before the period starts, and at most its last day once it has begun (2.27.0)', () => {
+    const lees = (datum: string, vandaag: string) => leesDefinitiefDeadline(datum, vandaag, periode);
+    expect(lees('2027-03-28', '2027-01-10')).toEqual({ ok: true, datum: '2027-03-28' });
+    expect(lees('2027-03-29', '2027-01-10')).toEqual({
+      ok: false,
+      melding: 'De datum voor definitief is te laat. Kies uiterlijk 28-03-2027, de dag voordat de periode begint.',
+    });
+    expect(lees('2031-01-01', '2027-01-10')).toMatchObject({ ok: false });
+    // The day before the start: that day itself still.
+    expect(lees('2027-03-28', '2027-03-28')).toEqual({ ok: true, datum: '2027-03-28' });
+    // Published late: the start day and later, up to the last day.
+    expect(lees('2027-06-27', '2027-03-29')).toEqual({ ok: true, datum: '2027-06-27' });
+    expect(lees('2027-06-28', '2027-03-29')).toEqual({
+      ok: false,
+      melding: 'De datum voor definitief is te laat. Kies uiterlijk 27-06-2027, de laatste dag van de periode.',
+    });
+    // After the period: today, so the roster can still be published.
+    expect(laatsteDefinitiefDeadline('2027-07-05', periode)).toBe('2027-07-05');
+    expect(lees('2027-07-05', '2027-07-05')).toEqual({ ok: true, datum: '2027-07-05' });
+    expect(uiterlijkZin('2027-07-05', periode)).toBe('De periode is al voorbij. Kies vandaag.');
+    // Today is always a choice, whenever it is.
+    for (const vandaag of ['2027-01-01', '2027-03-28', '2027-03-29', '2027-06-27', '2027-06-28', '2028-01-01']) {
+      expect(lees(vandaag, vandaag), vandaag).toEqual({ ok: true, datum: vandaag });
+    }
   });
 
   it('has passed from the day after it, not on the day itself', () => {
@@ -58,6 +84,6 @@ describe('Volgende stap with the date', () => {
 
   it('a roster published before 2.9.0, without a date, reads as before', () => {
     expect(volgendeStap(stand({}), new Date('2027-02-02T12:00:00Z'))!.tekst).toContain('Komen er geen reacties meer, maak het rooster dan definitief.');
-    expect(volgendeStap(stand({ definitief_deadline: '2027-02-01', definitief_op: '2027-02-03T10:00:00Z' }))!.tekst).toContain('Klaar');
+    expect(volgendeStap(stand({ definitief_deadline: '2027-02-01', definitief_op: '2027-02-03T10:00:00Z', lege_diensten_komend: 0 }))!.tekst).toContain('Klaar');
   });
 });

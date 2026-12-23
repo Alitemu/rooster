@@ -14,6 +14,8 @@ import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-cont
 import { periodDienstDenial } from '@/lib/dienstAccess';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { runPublicationCheck } from '@/lib/publicationCheck';
+import { laatsteDefinitiefDeadline, uiterlijkZin } from '@/lib/definitiefDeadline';
+import { localIsoDate } from '@/lib/localDate';
 
 export async function GET(_request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -47,7 +49,12 @@ export async function GET(_request: NextRequest, props: { params: Promise<{ id: 
       );
     }
 
-    return NextResponse.json({ success: true, data: runPublicationCheck(period) });
+    // Until when the date for definitief can be (2.27.0), for the dialog: the publish route holds it to the same.
+    const laatste = laatsteDefinitiefDeadline(localIsoDate(), period);
+    return NextResponse.json({
+      success: true,
+      data: { ...runPublicationCheck(period), definitief_deadline: { laatste, uitleg: uiterlijkZin(laatste, period) } },
+    });
   } catch (error) {
     return internalErrorResponse('publication-check', error);
   }
