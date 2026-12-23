@@ -209,6 +209,9 @@ dus er gaat niets echt weg.
   mensen krijgen na twee minuten een mail zonder de naam van de ander.
 - [ ] **C10b.** Doe hetzelfde en klik binnen twee minuten op *Ongedaan maken*. Je
   ziet: de afspraak is weg uit *Overgenomen* en niemand krijgt een mail.
+- [ ] **C10c.** Zet een overgenomen dienst terug op wie hem had, na de eerste mail. Je
+  ziet: de app zegt vooraf dat de afspraak vervalt. Beide mensen lezen dat ook in
+  hun mail.
 - [ ] **C11.** *Rooster verwijderen* en de periode naar de *Prullenbak*. Je ziet:
   hij is er terug te zetten. Terugzetten werkt.
 

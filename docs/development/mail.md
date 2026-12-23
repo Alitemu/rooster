@@ -464,6 +464,10 @@ their saldo, no reason and nobody else's name. lib/wijzigingMelding.ts, and the 
 lib/aiosWijzigingMelding.ts, which puts everything changed within the wait in one message.
 
 The mail waits in the queue for two minutes (`wachtTot` in melding_json), as long as Ongedaan maken is there.
-The opposite change within that time takes both the mail and the notice away. A timer sends it after that, the
+The opposite change within that time takes both the mail and the notice away. Undoing puts the waiting messages
+about that dienst back as they were before the change (`berichten` in the pending undo: what waited, and what the
+change made), whoever they were for: filling in an empty dienst also says something to who had it. When an
+agreement lapses, everyone it left with a saldo hears so (`kwijt` from verwerkWissel), also who the dienst has
+passed; not when a later roster was made with it, as that saldo stays. A timer sends it after that, the
 hourly run when the app was restarted meanwhile. Mails that wait on purpose are left out of every count of
 what waits (`KLAAR`, mailConfigStatus, aiosMailStatus): otherwise each change said that mail could not be sent.

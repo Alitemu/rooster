@@ -63,7 +63,7 @@ test('the list asks, the tab Overgenomen shows it and changes it, giving it back
   const terug = rooster.locator('tbody tr').filter({ hasText: naar.codenaam }).first();
   await terug.getByRole('button', { name: 'Wijzigen' }).click();
   await rooster.getByLabel('Kies iemand voor deze dienst').selectOption(van.id);
-  await expect(rooster.getByTestId('overname-terug')).toContainText(`${van.codenaam} krijgt de dienst terug.`);
+  await expect(rooster.getByTestId('overname-terug')).toHaveText(`${van.codenaam} krijgt de dienst terug. De eerdere afspraak over deze dienst vervalt.`);
   await rooster.getByLabel('Reden voor het wijzigen').fill('toch niet');
   await bevestig.click();
   await expect(rooster.getByTestId('overname-melding')).toHaveText('De eerdere afspraak over deze dienst is vervallen.');

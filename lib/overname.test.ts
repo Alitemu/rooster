@@ -5,7 +5,10 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
+import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
+import { GET as eigenRooster } from '@/app/api/person/[id]/roster/[period-id]/route';
+import { insert, now, personCookie } from '@/tests/fixtures/dienstWorlds';
 import { startVerloop, type Dienst, type Verloop } from '@/tests/fixtures/achterwachtVerloop';
 import { softDeletePeriod, restorePeriod } from '@/lib/periodTrash';
 import { computeMemberTargets } from '@/lib/rosterBands';
@@ -132,6 +135,19 @@ describe('what was agreed is what both get', () => {
     expect(gewoon.afspraak).toBeNull();
   });
 
+  it('the one who took it over reads on their own page that it is settled', async () => {
+    const eerste = await definitief();
+    await v.lukt(v.wijzig(eerste, dienstVan(eerste, b), a, 'OVERLEG'));
+    const eigen = async (p: string) => {
+      insert('dienstrooster_person_access_link', { person_id: p, token_hash: `overname-${p}`, aangemaakt_op: now });
+      const req = new NextRequest(`http://localhost/api/person/${p}/roster/${eerste}`, { headers: { cookie: personCookie(p) } });
+      return (await (await v.lukt(eigenRooster(req, { params: Promise.resolve({ id: p, 'period-id': eerste }) }))).json()).data.summary.overnames;
+    };
+    expect(await eigen(a)).toEqual({ AVOND: '1 overgenomen, het saldo is afgesproken', WEEKEND: null, FEESTDAG: null });
+    expect((await eigen(b)).AVOND).toBe('1 afgegeven, het saldo is afgesproken');
+    expect((await eigen(c)).AVOND).toBeNull();
+  });
+
   it('an ordinary change still needs a reason, an agreement is one', async () => {
     const eerste = await definitief();
     const dienst = dienstVan(eerste, b);
@@ -245,6 +261,24 @@ describe('booked once, in the first period without a roster', () => {
     expect(boekingen(tweede)).toEqual([]);
   });
 
+  it('an ordinary change after the next roster was made reaches no saldo, and says so', async () => {
+    const eerste = await definitief([6, 5, 5, 4]);
+    await v.lukt(v.wijzig(eerste, dienstVan(eerste, c), d, 'GEWOON'));
+    const tweede = await rooster(START2, EIND2, undefined, true);
+    await v.definitief(tweede);
+    const voor = saldi(tweede);
+    await v.lukt(v.wijzig(eerste, dienstVan(eerste, b), a, 'GEWOON'));
+    const derde = await v.open(START3, EIND3, REGELS);
+    expect(saldi(tweede)).toEqual(voor);
+    // a has 7 of 5 or 6 in the first, b 4.
+    expect([avond(derde, a), avond(derde, b)]).toEqual([0, 0]);
+    // The one of before it did count.
+    expect(overnameLijst(eerste).map((r) => [r.te_laat, r.naar.includes('-a-')]).sort()).toEqual([[false, false], [true, true]]);
+    expect(saldoZin('GEWOON', 'AVOND', 'staf01', 'staf12', true)).toContain('telt deze wijziging daarom niet mee');
+    // A feestdagdienst still counts, over the years.
+    expect(saldoZin('GEWOON', 'FEESTDAG', 'staf01', 'staf12', true)).toContain('telt gewoon mee');
+  });
+
   it('counted in a roster it can change no more, and it can again when that roster goes', async () => {
     const eerste = await definitief();
     const volgende = await v.open(START2, EIND2, REGELS);
@@ -256,8 +290,10 @@ describe('booked once, in the first period without a roster', () => {
     await maak(volgende, undefined, true);
     expect(regel().open).toBe(false);
     expect(kies('ONDERLING')).toMatchObject({ ok: false, status: 409 });
-    // Taken back in the roster itself: what the next one was made with stays.
-    await v.lukt(v.wijzig(eerste, v.rooster(eerste).find((r) => r.slot_id === regel().slot_id)!, b));
+    // Taken back in the roster itself: what the next one was made with stays, and the planner reads that.
+    const terug = await data(await v.wijzig(eerste, v.rooster(eerste).find((r) => r.slot_id === regel().slot_id)!, b));
+    expect(terug.afspraak).toMatch(/is vervallen, maar het saldo is al verwerkt in het rooster van Verloop .*\. Herstel dat zo nodig met een correctie/);
+    expect(regel()).toMatchObject({ vervallen: true, verwerkt_in: expect.stringContaining('Verloop') });
     expect(saldi(volgende)).toEqual([-2, 0, 0, 0]);
     await v.lukt(v.ongedaan(eerste));
     await v.lukt(v.roosterWeg(volgende));

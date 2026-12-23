@@ -38,7 +38,8 @@ import { andersDanGetoond } from '@/lib/toewijzingStand';
 import { isAfspraak, isOvernameKeuze, KEUZE_LABEL, type OvernameKeuze } from '@/lib/overnameKeuze';
 import { isDefinitiefRooster } from '@/lib/overname';
 import { verwerkWissel, type WisselGevolg } from '@/lib/overnameBoeking';
-import { meldWijziging } from '@/lib/wijzigingMelding';
+import { bewaarBerichten, meldWijziging } from '@/lib/wijzigingMelding';
+import { wachtendeBerichten } from '@/lib/meldingMail';
 
 const OVERRIDE_REDEN_FALLBACK: Record<string, string> = {
   BLOCKED_OVERRIDE: 'een geblokkeerde dag is toch ingepland',
@@ -320,7 +321,9 @@ export async function POST(
     swapMeldingen.forEach((m) => m.send());
     const uitkomst = gevolg as WisselGevolg | null;
     if (definitief) {
-      meldWijziging({ periodId, slotId: assignment.slot_id, vanId: assignment.person_id, naarId: newPersonId, keuze: uitkomst?.soort === 'TERUG' ? null : keuze });
+      const wachtte = wachtendeBerichten(assignment.slot_id);
+      meldWijziging({ periodId, slotId: assignment.slot_id, vanId: assignment.person_id, naarId: newPersonId, keuze: uitkomst?.soort === 'TERUG' ? null : keuze, kwijt: uitkomst?.kwijt });
+      bewaarBerichten(periodId, assignment.slot_id, wachtte);
     }
 
     // Prepared for when there's a way to reach the participant outside the

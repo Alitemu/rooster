@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { withBasePath } from '@/lib/basePath';
 import { foutTekst } from '@/lib/foutTekst';
 import type { Teller } from '@/lib/rosterBands';
-import { KEUZE_LABEL, OVERNAME_KEUZES, isAfspraak, saldoZin, type OvernameKeuze } from '@/lib/overnameKeuze';
+import { KEUZE_LABEL, OVERNAME_KEUZES, isAfspraak, saldoZin, vervaltSlot, type OvernameKeuze } from '@/lib/overnameKeuze';
 
 export interface OvernameAntwoord {
   /** False while it loads and while a choice is asked and not made. */
@@ -31,6 +31,11 @@ interface Stand {
   van: string | null;
   naar: string;
   terug: boolean;
+  /** An earlier agreement lapses when it goes back, or with an ordinary change. */
+  vervalt: boolean;
+  /** A later roster was made with the saldo of that agreement: this one. */
+  verwerkt_in: string | null;
+  volgende_gemaakt: boolean;
 }
 
 export function OvernameVraag({
@@ -73,11 +78,12 @@ export function OvernameVraag({
 
   if (fout) return <p className="text-xs text-red-700">{fout}</p>;
   if (!stand) return <p className="text-xs text-neutral-500">Laden…</p>;
+  const vervalt = stand.vervalt ? ` De eerdere afspraak over deze dienst vervalt${vervaltSlot(stand.verwerkt_in)}` : '';
   if (stand.definitief && stand.terug) {
     return (
       <p className="text-xs text-neutral-700" data-testid="overname-terug">
         {stand.naar} krijgt de dienst terug.
-        {stand.van !== stand.naar && ` De afspraak met ${stand.van} over deze dienst vervalt.`}
+        {vervalt}
       </p>
     );
   }
@@ -92,7 +98,10 @@ export function OvernameVraag({
           <input type="radio" name={`overname-${slotId}`} value={k} checked={keuze === k} onChange={() => setKeuze(k)} className="mt-0.5" />
           <span>
             <span className="font-medium">{KEUZE_LABEL[k]}</span>
-            <span className="block text-neutral-600">{saldoZin(k, stand.teller, stand.naar, stand.van!)}</span>
+            <span className="block text-neutral-600">
+              {saldoZin(k, stand.teller, stand.naar, stand.van!, stand.volgende_gemaakt)}
+              {k === 'GEWOON' && vervalt}
+            </span>
           </span>
         </label>
       ))}

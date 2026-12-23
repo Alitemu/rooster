@@ -45,6 +45,19 @@ describe('what is asked', () => {
     expect((await vraag(slot, b)).data).toMatchObject({ van: expect.stringContaining('verloop-a'), terug: true });
   });
 
+  it('says beforehand what lapses, and that the next roster is made already', async () => {
+    definitief();
+    const c = v.lid('c');
+    const slot = dienst().slot_id;
+    expect((await vraag(slot, a)).data).toMatchObject({ vervalt: false, verwerkt_in: null, volgende_gemaakt: false });
+    await v.lukt(v.wijzig(periode, dienst(), a, 'OVERLEG'));
+    for (const naar of [b, c]) expect((await vraag(slot, naar)).data).toMatchObject({ terug: naar === b, vervalt: true, verwerkt_in: null });
+    const volgende = await v.open('2097-04-01', '2097-04-28');
+    boekAfspraken(v.pool, volgende);
+    db.prepare("UPDATE dienstrooster_schedule_period SET status = 'GEGENEREERD', naam = 'Lente' WHERE id = ?").run(volgende);
+    expect((await vraag(slot, b)).data).toMatchObject({ vervalt: true, verwerkt_in: 'Lente', volgende_gemaakt: true });
+  });
+
   it('a voorlopig roster asks nothing, an unknown dienst or person is not found', async () => {
     expect((await vraag(dienst().slot_id, a)).data.definitief).toBe(false);
     expect((await vraag('bestaat-niet', a)).status).toBe(404);

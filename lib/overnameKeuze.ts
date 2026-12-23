@@ -49,8 +49,16 @@ function gevolg(teller: Teller, delta: number): string {
   return `${n} ${dienstWoord(teller, n)} ${delta < 0 ? 'minder' : 'extra'}`;
 }
 
-/** "staf01 krijgt later 1 avonddienst minder, staf12 1 avonddienst extra." */
-export function saldoZin(keuze: OvernameKeuze, teller: Teller, naar: string, van: string): string {
+/**
+ * "staf01 krijgt later 1 avonddienst minder, staf12 1 avonddienst extra."
+ *
+ * `volgendeGemaakt`: the roster of the next period is there already. It was made with the carry-over of before
+ * an ordinary change, so that one no longer reaches a saldo. Only a feestdagdienst still counts, over the years.
+ */
+export function saldoZin(keuze: OvernameKeuze, teller: Teller, naar: string, van: string, volgendeGemaakt = false): string {
+  if (keuze === 'GEWOON' && volgendeGemaakt && teller !== 'FEESTDAG') {
+    return `Het rooster van de volgende periode is al gemaakt. Voor het saldo van ${naar} en ${van} telt deze wijziging daarom niet mee.`;
+  }
   if (keuze === 'GEWOON') return `De dienst telt gewoon mee voor ${naar} en niet meer voor ${van}.`;
   const v = VERSCHIL[keuze];
   if (v.naar === 0 && v.van === 0) return `Voor het saldo van ${naar} en ${van} verandert er niets.`;
@@ -63,8 +71,15 @@ export function saldoVoorJou(keuze: OvernameKeuze, teller: Teller, kant: 'van' |
   if (!isAfspraak(keuze)) return null;
   const delta = VERSCHIL[keuze][kant];
   return delta === 0
-    ? 'Voor het aantal diensten dat je later krijgt, verandert er niets.'
+    ? 'Je krijgt hierdoor later geen dienst extra of minder.'
     : `Je krijgt in een volgende periode ${gevolg(teller, delta)}.`;
+}
+
+/** After "De eerdere afspraak over deze dienst vervalt": a saldo a later roster was made with does not go with it. */
+export function vervaltSlot(verwerktIn: string | null): string {
+  return verwerktIn === null
+    ? '.'
+    : `, maar het saldo is al verwerkt in het rooster van ${verwerktIn}. Herstel dat zo nodig met een correctie in de periode daarna.`;
 }
 
 /**

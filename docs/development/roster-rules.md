@@ -487,6 +487,9 @@ The achterwacht's rules, with the reasons, are in docs/overname-plan.md. In the 
   dienst; without a choice the server makes it an ordinary change. The tab Overgenomen
   (components/OvernameLijst.tsx) changes the choice until a later roster counted it, and shows the changes by
   hand of before 2.30.0 so an agreement can still be made.
+- **What lapses** with a step is `vervaltDoor` (lib/overname.ts), asked before the change (`watVervalt`) and at it.
+  A saldo a later roster was made with stays (`verwerkt_in`): the planner is sent to a correction. An ordinary
+  change of after the next roster was made reaches no saldo (`te_laat`), and the texts say so.
 - **The hand correction for it is gone** from lib/correctieRedenen.ts ("Last minute ... overgenomen"): typed
   there as well it counted twice.
 - lib/overname.test.ts goes through the real routes, with a series of random changes against a model of its

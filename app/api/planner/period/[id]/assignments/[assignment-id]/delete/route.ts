@@ -20,7 +20,8 @@ import { periodStatusLabel } from '@/lib/statusLabels';
 import { andersDanGetoond } from '@/lib/toewijzingStand';
 import { isDefinitiefRooster } from '@/lib/overname';
 import { verwerkWissel, type WisselGevolg } from '@/lib/overnameBoeking';
-import { meldWijziging } from '@/lib/wijzigingMelding';
+import { bewaarBerichten, meldWijziging } from '@/lib/wijzigingMelding';
+import { wachtendeBerichten } from '@/lib/meldingMail';
 
 export async function DELETE(
   request: NextRequest,
@@ -186,7 +187,11 @@ export async function DELETE(
       swapMeldingen.push(...closeSwapsAfterRosterChange(periodId, now).meldingen);
     })();
     swapMeldingen.forEach((m) => m.send());
-    if (isDefinitiefRooster(periodId)) meldWijziging({ periodId, slotId: assignment.slot_id, vanId: assignment.person_id, naarId: null, keuze: null });
+    if (isDefinitiefRooster(periodId)) {
+      const wachtte = wachtendeBerichten(assignment.slot_id);
+      meldWijziging({ periodId, slotId: assignment.slot_id, vanId: assignment.person_id, naarId: null, keuze: null, wacht: (gevolg as WisselGevolg | null)?.wacht });
+      bewaarBerichten(periodId, assignment.slot_id, wachtte);
+    }
 
     return NextResponse.json({
       success: true,

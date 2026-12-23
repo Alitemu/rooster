@@ -87,7 +87,15 @@ tweede geval telde hij dan dubbel.
   vervalt de eerste afspraak. De app zegt dat erbij.
 - **De dienst wordt daarna geruild.** De afspraak blijft staan. Een ruil is dienst
   voor dienst en verandert niets aan wat de eerste twee hebben afgesproken.
-- **Ongedaan maken** haalt de afspraak ook weg.
+- **Een afspraak vervalt.** De planner leest dat vóór de keuze. Wie een dienst minder of
+  extra was beloofd, krijgt daar bericht van.
+- **De afspraak is al verrekend.** Is het volgende rooster al met de afspraak gemaakt en
+  gaat de dienst daarna terug, dan blijft het saldo staan. De app zegt dat en
+  verwijst naar een correctie in de periode daarna.
+- **Een gewone wijziging als het volgende rooster al is gemaakt** telt niet meer mee voor
+  het saldo. De app zegt dat bij de keuze. Alleen een feestdagdienst telt nog, over de
+  jaren.
+- **Ongedaan maken** haalt de afspraak ook weg, met de berichten erover.
 - **Achteraf vastleggen.** Voor een overname die al in het rooster staat, kan de
   planner de keuze alsnog maken, zolang de volgende periode geen rooster heeft.
 - **Het rooster wordt ingetrokken.** De afspraken blijven staan. Wordt het opnieuw

@@ -16,7 +16,7 @@ import { trashedPeriodDenial } from '@/lib/periodTrash';
 import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
 import { writeAuditLog } from '@/lib/auditLog';
 import { gaatTerug, hadDienstLaatst, isDefinitiefRooster } from '@/lib/overname';
-import { overnameLijst, wijzigKeuze } from '@/lib/overnameBoeking';
+import { overnameLijst, volgendeHeeftRooster, watVervalt, wijzigKeuze } from '@/lib/overnameBoeking';
 import { isOvernameKeuze } from '@/lib/overnameKeuze';
 import { meldAfspraak } from '@/lib/wijzigingMelding';
 
@@ -49,6 +49,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     const ontvanger = codenaam(naar);
     if (!dienst || !ontvanger) return NextResponse.json({ success: false, error: 'Dienst of persoon niet gevonden' }, { status: 404 });
     const vanId = dienst.person_id ?? hadDienstLaatst(id, slotId);
+    const terug = vanId !== null && gaatTerug(id, slotId, vanId, naar);
     return NextResponse.json({
       success: true,
       data: {
@@ -57,7 +58,10 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
         van: codenaam(vanId),
         naar: ontvanger,
         // Back to who had it: nothing to choose, the agreement lapses.
-        terug: vanId !== null && gaatTerug(id, slotId, vanId, naar),
+        terug,
+        // What lapses when it goes back, or with an ordinary change.
+        ...(vanId === null ? { vervalt: false, verwerkt_in: null } : watVervalt(id, slotId, vanId, naar, terug)),
+        volgende_gemaakt: volgendeHeeftRooster(id),
       },
     });
   } catch (error) {
@@ -96,7 +100,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
         oud: { keuze: uitkomst.was },
         nieuw: { wijziging: 'keuze bij een overgenomen dienst', periode_id: id, keuze },
       });
-      meldAfspraak({ periodId: id, slotId, vanId: uitkomst.vanId, naarId: uitkomst.naarId, keuze });
+      meldAfspraak({ periodId: id, slotId, vanId: uitkomst.vanId, naarId: uitkomst.naarId, keuze, was: uitkomst.was });
     }
     return NextResponse.json({ success: true, data: { tekst: uitkomst.tekst, regels: overnameLijst(id) } });
   } catch (error) {

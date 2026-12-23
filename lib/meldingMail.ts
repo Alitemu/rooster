@@ -46,7 +46,7 @@ export interface MeldingMail {
   /** Not before this moment: a change the planner can still undo (lib/wijzigingMelding.ts). ISO. */
   wachtTot?: string;
   /** The change it is about, so the opposite one drops it. */
-  wijziging?: { slotId: string; richting: 'ERBIJ' | 'ERAF' | 'AFSPRAAK'; meldingId: string };
+  wijziging?: { slotId: string; richting: 'ERBIJ' | 'ERAF' | 'AFSPRAAK' | 'VERVALLEN'; meldingId: string };
 }
 
 /**
@@ -293,7 +293,7 @@ export function queuedMailCount(now: Date = new Date()): number {
 /** Puts a mail in the queue that may go out from `wachtTot` on. The hourly run sends it when the app was restarted meanwhile. */
 export function planMelding(melding: MeldingMail & { wachtTot: string }): void {
   enqueue(melding);
-  setTimeout(() => void flushMailQueue(), Math.max(0, Date.parse(melding.wachtTot) - Date.now()) + 500).unref();
+  verstuurOp(melding.wachtTot);
 }
 
 /** Takes the mails and in-app notices away that still wait about this dienst for this person, of these kinds. Returns how many. */
@@ -309,6 +309,45 @@ export function schrapWachtende(personId: string, slotId: string, richtingen: st
     .all(now.toISOString(), personId, slotId, JSON.stringify(richtingen)) as Array<{ melding: string }>;
   for (const w of weg) db.prepare('DELETE FROM dienstrooster_notification WHERE id = ?').run(w.melding);
   return weg.length;
+}
+
+/** A message about a dienst that has not gone out yet, whole: its mail and what it says in the app. */
+export interface WachtendBericht {
+  mail: { id: string; period_id: string; soort: string; melding_json: string; aangemaakt_op: string };
+  melding: Record<string, string | number | null>;
+}
+
+export function wachtendeBerichten(slotId: string, now: Date = new Date()): WachtendBericht[] {
+  const rijen = db
+    .prepare(
+      `SELECT id, period_id, soort, melding_json, aangemaakt_op FROM dienstrooster_mail_queue
+       WHERE json_extract(melding_json, '$.wachtTot') > ? AND json_extract(melding_json, '$.wijziging.slotId') = ? ORDER BY aangemaakt_op, rowid`
+    )
+    .all(now.toISOString(), slotId) as Array<WachtendBericht['mail']>;
+  return rijen
+    .map((mail) => ({
+    mail,
+    melding: db.prepare('SELECT * FROM dienstrooster_notification WHERE id = ?').get((JSON.parse(mail.melding_json) as { wijziging: { meldingId: string } }).wijziging.meldingId) as WachtendBericht['melding'],
+  }))
+    .filter((b) => b.melding !== undefined);
+}
+
+/** Puts back what a change that was undone had taken away. It goes out at its own time. What went out meanwhile stays as it is. */
+export function zetBerichtenTerug(berichten: WachtendBericht[]): void {
+  const bestaat = db.prepare('SELECT 1 FROM dienstrooster_notification WHERE id = ?');
+  for (const { mail, melding } of berichten) {
+    if (bestaat.get(melding.id)) continue;
+    const kolommen = Object.keys(melding);
+    db.prepare(`INSERT INTO dienstrooster_notification (${kolommen.join(', ')}) VALUES (${kolommen.map(() => '?').join(', ')})`).run(...Object.values(melding));
+    db.prepare('INSERT INTO dienstrooster_mail_queue (id, period_id, soort, melding_json, aangemaakt_op) VALUES (?, ?, ?, ?, ?)').run(
+      mail.id, mail.period_id, mail.soort, mail.melding_json, mail.aangemaakt_op
+    );
+    verstuurOp((JSON.parse(mail.melding_json) as { wachtTot: string }).wachtTot);
+  }
+}
+
+function verstuurOp(wachtTot: string): void {
+  setTimeout(() => void flushMailQueue(), Math.max(0, Date.parse(wachtTot) - Date.now()) + 500).unref();
 }
 
 function inPrullenbak(periodId: string): boolean {

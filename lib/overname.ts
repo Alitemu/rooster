@@ -79,6 +79,14 @@ export function telt(stappen: Stap[]): Set<string> {
   return new Set(lopend.map((a) => a.id));
 }
 
+/** The agreements among `eerder` that stop counting with this next step. What waits while a dienst is empty counts as counting. Pure. */
+export function vervaltDoor<T extends Stap>(eerder: T[], stap: Omit<Stap, 'id'>): T[] {
+  const zonderLeeg = eerder.at(-1)?.soort === 'LEEG' ? eerder.slice(0, -1) : eerder;
+  const voor = telt(zonderLeeg);
+  const na = telt([...eerder, { ...stap, id: '' }]);
+  return zonderLeeg.filter((s) => voor.has(s.id) && !na.has(s.id));
+}
+
 export function overnameRijen(periodId: string, slotId?: string): OvernameRij[] {
   return db
     .prepare(

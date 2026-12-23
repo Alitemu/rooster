@@ -35,7 +35,8 @@ import type { Teller } from '@/lib/rosterBands';
 import { isAfspraak, isOvernameKeuze, KEUZE_LABEL, type OvernameKeuze } from '@/lib/overnameKeuze';
 import { isDefinitiefRooster, hadDienstLaatst } from '@/lib/overname';
 import { verwerkWissel, type WisselGevolg } from '@/lib/overnameBoeking';
-import { meldAfspraak, meldWijziging } from '@/lib/wijzigingMelding';
+import { bewaarBerichten, meldAfspraak, meldWijziging } from '@/lib/wijzigingMelding';
+import { wachtendeBerichten } from '@/lib/meldingMail';
 
 const OVERRIDE_REDEN_FALLBACK: Record<string, string> = {
   BLOCKED_OVERRIDE: 'een geblokkeerde dag is toch ingepland',
@@ -282,8 +283,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const uitkomst = gevolg as WisselGevolg | null;
     if (definitief) {
       const afspraak = isAfspraak(uitkomst?.soort) ? uitkomst.soort : null;
-      meldWijziging({ periodId, slotId: slot_id, vanId: null, naarId: person_id, keuze: afspraak });
-      if (afspraak && had) meldAfspraak({ periodId, slotId: slot_id, vanId: had, naarId: null, keuze: afspraak });
+      const wachtte = wachtendeBerichten(slot_id);
+      meldWijziging({ periodId, slotId: slot_id, vanId: null, naarId: person_id, keuze: afspraak, kwijt: uitkomst?.kwijt });
+      if (afspraak && had) meldAfspraak({ periodId, slotId: slot_id, vanId: had, naarId: null, keuze: afspraak, was: null });
+      bewaarBerichten(periodId, slot_id, wachtte);
     }
 
     // Prepared for when there's a way to reach the participant outside the

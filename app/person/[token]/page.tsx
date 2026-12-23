@@ -62,6 +62,7 @@ interface RosterData {
     by_shift_type: Record<string, number>;
     balances: Record<string, number>;
     target_bands: Record<string, { min: number; max: number; fellow?: boolean }>;
+    overnames: Record<string, string | null>;
   };
 }
 
@@ -633,6 +634,7 @@ function PersonalLinkPageContent() {
               assigned: rosterData.summary.by_shift_type['AVOND'] || 0,
               target_min: rosterData.summary.target_bands['AVOND']?.min ?? 0,
               target_max: rosterData.summary.target_bands['AVOND']?.max ?? 0,
+              overname: rosterData.summary.overnames['AVOND'],
               message: toegewezenTekst(rosterData.summary.by_shift_type['AVOND'] || 0, 'avonddienst', 'avonddiensten'),
             },
             {
@@ -640,6 +642,7 @@ function PersonalLinkPageContent() {
               assigned: rosterData.summary.by_shift_type['WEEKEND'] || 0,
               target_min: rosterData.summary.target_bands['WEEKEND']?.min ?? 0,
               target_max: rosterData.summary.target_bands['WEEKEND']?.max ?? 0,
+              overname: rosterData.summary.overnames['WEEKEND'],
               message: toegewezenTekst(rosterData.summary.by_shift_type['WEEKEND'] || 0, 'weekenddienst', 'weekenddiensten'),
               // A fellow with no weekend shifts has no weekend target at all;
               // one who released days and got some sees their count as usual.
@@ -652,6 +655,7 @@ function PersonalLinkPageContent() {
               assigned: rosterData.summary.by_shift_type['FEESTDAG'] || 0,
               target_min: rosterData.summary.target_bands['FEESTDAG']?.min ?? 0,
               target_max: rosterData.summary.target_bands['FEESTDAG']?.max ?? 0,
+              overname: rosterData.summary.overnames['FEESTDAG'],
               message: toegewezenTekst(rosterData.summary.by_shift_type['FEESTDAG'] || 0, 'feestdagdienst', 'feestdagdiensten'),
             },
           ]}

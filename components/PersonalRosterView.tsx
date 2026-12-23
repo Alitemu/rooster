@@ -41,6 +41,7 @@ interface BalanceDisplay {
   target_min: number;
   target_max: number;
   message: string; // e.g., "1 fewer evening shifts" or "8 or 9 evening shifts"
+  overname?: string | null; // taken over or given by agreement (lib/overnameKeuze.ts)
   fellow?: boolean; // a fellow's weekend (lib/fellows.ts): no target
 }
 
@@ -249,6 +250,7 @@ export function PersonalRosterView({
                       ? `Je hoeft deze periode geen ${counterPluralLower[balance.counter] || balance.counter.toLowerCase()} te doen.`
                       : `Je streefbereik is ${targetLabel(balance)}.`}
                 </p>
+                {balance.overname && <p className="text-xs text-neutral-600">{balance.overname}.</p>}
               </div>
             </div>
           ))}

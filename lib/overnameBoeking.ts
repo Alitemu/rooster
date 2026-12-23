@@ -9,8 +9,8 @@ import { hasRunningJobForPeriod } from '@/lib/rosterGenerationJobs';
 import { isoNaarInvoer } from '@/lib/datumInvoer';
 import { refreshCarryOverForPeriod } from '@/lib/carryOver';
 import type { Teller } from '@/lib/rosterBands';
-import { VERSCHIL, dienstWoord, isAfspraak, saldoZin, type Afspraak, type OvernameKeuze } from '@/lib/overnameKeuze';
-import { gaatTerug, isDefinitiefRooster, overnameRijen, perDienst, tellendeAfspraken, telt, type OvernameRij, type OvernameSoort } from '@/lib/overname';
+import { VERSCHIL, dienstWoord, isAfspraak, saldoZin, vervaltSlot, type Afspraak, type OvernameKeuze } from '@/lib/overnameKeuze';
+import { gaatTerug, isDefinitiefRooster, overnameRijen, perDienst, tellendeAfspraken, telt, vervaltDoor, type OvernameRij, type OvernameSoort } from '@/lib/overname';
 
 export interface WisselGevolg {
   /** The row written, for undoing the change; null when there was nothing to keep. */
@@ -18,6 +18,33 @@ export interface WisselGevolg {
   soort: OvernameSoort | null;
   /** The agreement in words, or that an earlier one lapsed; null when there is nothing to say. */
   tekst: string | null;
+  /** Whose saldo of an earlier agreement goes with this change, for telling them: what a later roster counted stays. */
+  kwijt: string[];
+  /** The dienst is empty: for whom an agreement waits. */
+  wacht: string[];
+}
+
+/** Everyone the open agreements among these left with a saldo. Both sides of a dienst passed on can come out at nothing. */
+function metSaldo(afspraken: OvernameRij[]): string[] {
+  const som = new Map<string, number>();
+  for (const a of afspraken) {
+    if (verwerktIn(a) !== null) continue;
+    som.set(a.van_person_id, (som.get(a.van_person_id) ?? 0) + a.delta_van);
+    som.set(a.naar_person_id!, (som.get(a.naar_person_id!) ?? 0) + a.delta_naar);
+  }
+  return [...som].filter(([, n]) => n !== 0).map(([persoon]) => persoon);
+}
+
+/** The later roster that was made with the saldo of this agreement, if it is there and there was one. */
+function verwerktIn(a: OvernameRij): string | null {
+  if ((a.delta_van === 0 && a.delta_naar === 0) || !isVerrekend(a)) return null;
+  return (db.prepare('SELECT naam FROM dienstrooster_schedule_period WHERE id = ?').get(a.verrekend_in_periode_id) as { naam: string }).naam;
+}
+
+/** What the planner is told before the choice: whether an agreement lapses with it, and the roster that counted it already. */
+export function watVervalt(periodId: string, slotId: string, vanId: string, naarId: string, terug: boolean): { vervalt: boolean; verwerkt_in: string | null } {
+  const weg = vervaltDoor(overnameRijen(periodId, slotId), { van_person_id: vanId, naar_person_id: naarId, soort: terug ? 'TERUG' : 'GEWOON' });
+  return { vervalt: weg.length > 0, verwerkt_in: weg.map(verwerktIn).find((n) => n !== null) ?? null };
 }
 
 /**
@@ -36,7 +63,7 @@ export function verwerkWissel(w: {
   actorId: string;
   now: string;
 }): WisselGevolg {
-  const niets: WisselGevolg = { id: null, soort: null, tekst: null };
+  const niets: WisselGevolg = { id: null, soort: null, tekst: null, kwijt: [], wacht: [] };
   if (!w.vanId) return niets;
   const eerder = overnameRijen(w.periodId, w.slotId);
   const definitief = isDefinitiefRooster(w.periodId);
@@ -44,8 +71,10 @@ export function verwerkWissel(w: {
 
   const soort: OvernameSoort =
     w.naarId === null ? 'LEEG' : gaatTerug(w.periodId, w.slotId, w.vanId, w.naarId) ? 'TERUG' : definitief && w.keuze ? w.keuze : 'GEWOON';
-  const zonderLeeg = eerder.at(-1)?.soort === 'LEEG' ? eerder.slice(0, -1) : eerder;
-  const voor = telt(zonderLeeg).size;
+  const weg = vervaltDoor(eerder, { van_person_id: w.vanId, naar_person_id: w.naarId, soort });
+  // Asked before the booking below, which is about what counts from now on.
+  const verwerkt = weg.map(verwerktIn).find((n) => n !== null) ?? null;
+  const open = metSaldo(weg);
   const verschil = isAfspraak(soort) ? VERSCHIL[soort] : { van: 0, naar: 0 };
   const id = randomUUID();
   db.prepare(
@@ -55,10 +84,13 @@ export function verwerkWissel(w: {
   ).run(id, w.periodId, w.slotId, (eerder.at(-1)?.volgnummer ?? 0) + 1, w.vanId, w.naarId, soort, verschil.van, verschil.naar, w.actorId, w.now);
   werkBij(w.periodId, w.actorId);
 
-  const na = telt(overnameRijen(w.periodId, w.slotId)).size;
-  const vervalt = soort !== 'LEEG' && na < voor ? 'De eerdere afspraak over deze dienst is vervallen.' : null;
-  const wacht = soort === 'LEEG' && na < voor ? 'De afspraak over deze dienst telt niet mee zolang de dienst leeg is.' : null;
-  return { id, soort, tekst: isAfspraak(soort) ? afspraakTekst(w.slotId, w.vanId, w.naarId!, soort) : (vervalt ?? wacht) };
+  if (soort === 'LEEG') {
+    // Counted in a later roster already: then its being empty changes nothing about it.
+    const tekst = weg.length > 0 && verwerkt === null ? 'De afspraak over deze dienst telt niet mee zolang de dienst leeg is.' : null;
+    return { id, soort, tekst, kwijt: [], wacht: open };
+  }
+  const vervalt = weg.length > 0 ? `De eerdere afspraak over deze dienst is vervallen${vervaltSlot(verwerkt)}` : null;
+  return { id, soort, tekst: isAfspraak(soort) ? afspraakTekst(w.slotId, w.vanId, w.naarId!, soort) : vervalt, kwijt: open, wacht: [] };
 }
 
 /** Undoing the change takes its step away again; what lapsed or waited because of it counts again. */
@@ -186,13 +218,18 @@ export function boekAfspraken(poolId: string, maakt: string | null = null): void
         for (const [persoon, delta] of nodig) {
           boek.run(
             randomUUID(), persoon, poolId, teller, doel!.id, datum, delta,
-            `${dienstWoord(teller, 1, true)} van ${isoNaarInvoer(datum)} ${persoon === rij.van_person_id ? 'door een collega overgenomen' : rij.soort === 'OVERMACHT' ? 'ingevallen' : 'overgenomen'}`,
+            boekingReden(`${dienstWoord(teller, 1, true)} van ${isoNaarInvoer(datum)}`, persoon === rij.van_person_id, rij.soort),
             rij.aangemaakt_door, new Date().toISOString(), rij.id
           );
         }
       }
     }
   })();
+}
+
+function boekingReden(dienst: string, afgegeven: boolean, soort: OvernameSoort): string {
+  if (afgegeven) return `${dienst} door een collega overgenomen`;
+  return soort === 'OVERMACHT' ? `Ingevallen voor een collega: ${dienst[0].toLowerCase()}${dienst.slice(1)}` : `${dienst} overgenomen`;
 }
 
 const codenaam = (id: string | null): string =>
@@ -226,6 +263,10 @@ export interface OvernameRegel {
   open: boolean;
   /** The period it counts in, for an agreement that counts. Null: the first one that is made after this. */
   telt_in: string | null;
+  /** Lapsed, but a later roster was made with its saldo: the name of that period. */
+  verwerkt_in: string | null;
+  /** An ordinary change of after the next roster was made: it reaches no saldo (saldoZin). */
+  te_laat: boolean;
   /** People of this agreement who take no part in that period: their side waits. */
   wacht: string[];
 }
@@ -252,7 +293,7 @@ function oudeWijzigingen(periodId: string): Array<{ slot_id: string; van: string
 }
 
 /** Whether a period after this one has a roster: then what was not agreed before is counted already. */
-function volgendeHeeftRooster(periodId: string): boolean {
+export function volgendeHeeftRooster(periodId: string): boolean {
   const eigen = db.prepare('SELECT pool_id, eind_datum FROM dienstrooster_schedule_period WHERE id = ?').get(periodId) as { pool_id: string; eind_datum: string };
   return (
     db
@@ -277,6 +318,7 @@ export function overnameLijst(periodId: string): OvernameRegel[] {
      WHERE m.pool_id = ? AND m.person_id = ? AND p.actief = 1 AND m.geldig_vanaf <= ? AND m.geldig_tot >= ?`
   );
   const uit: OvernameRegel[] = [];
+  const dicht = volgendeHeeftRooster(periodId);
   for (const [slotId, stappen] of perDienst(overnameRijen(periodId))) {
     const { datum, teller } = dienst.get(slotId) as { datum: string; teller: Teller };
     for (const s of stappen) {
@@ -290,16 +332,17 @@ export function overnameLijst(periodId: string): OvernameRegel[] {
         vervallen,
         open: !vervallen && !isVerrekend(s),
         telt_in: vervallen ? null : (vast?.naam ?? null),
+        verwerkt_in: vervallen ? verwerktIn(s) : null,
+        te_laat: !vervallen && dicht && !isVerrekend(s),
         wacht: vervallen || !vast ? [] : geboekt.filter((b) => !lid.get(eigen.pool_id, b.person_id, b.eind_datum, b.start_datum)).map((b) => codenaam(b.person_id)),
       });
     }
   }
-  const dicht = volgendeHeeftRooster(periodId);
   for (const o of oudeWijzigingen(periodId)) {
     const { datum, teller } = dienst.get(o.slot_id) as { datum: string; teller: Teller };
     uit.push({
       id: null, slot_id: o.slot_id, datum, teller, van: codenaam(o.van), naar: codenaam(o.naar), keuze: 'GEWOON', aangemaakt_op: o.op,
-      vervallen: false, open: !dicht, telt_in: null, wacht: [],
+      vervallen: false, open: !dicht, telt_in: null, verwerkt_in: null, te_laat: false, wacht: [],
     });
   }
   return uit.sort((a, b) => a.datum.localeCompare(b.datum) || a.aangemaakt_op.localeCompare(b.aangemaakt_op));

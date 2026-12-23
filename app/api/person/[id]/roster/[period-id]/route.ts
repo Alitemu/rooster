@@ -12,6 +12,8 @@ import { aiosPersonDenial } from '@/lib/aiosPeriod';
 import { periodUsableFor } from '@/lib/periodAccess';
 import { internalErrorResponse } from '@/lib/api-errors';
 import { computeMemberTargets, TELLERS, type Teller } from '@/lib/rosterBands';
+import { overnameVerschil } from '@/lib/overname';
+import { overnameKort } from '@/lib/overnameKeuze';
 
 export async function GET(
   request: NextRequest,
@@ -128,6 +130,10 @@ export async function GET(
       for (const teller of TELLERS) targetBands[teller] = { ...target[teller] };
     }
 
+    // Taken over or given by agreement: the count above is who does the dienst, so say that it is settled (2.30.0).
+    const verschil = overnameVerschil(periodId);
+    const overnames = Object.fromEntries(TELLERS.map((t) => [t, overnameKort(verschil.get(`${personId}|${t}`)?.telling ?? 0)]));
+
     return NextResponse.json({
       success: true,
       data: {
@@ -151,6 +157,7 @@ export async function GET(
           by_shift_type: byShiftType,
           balances,
           target_bands: targetBands,
+          overnames,
         },
       },
     });

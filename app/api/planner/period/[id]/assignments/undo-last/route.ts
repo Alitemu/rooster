@@ -29,7 +29,7 @@ import { getPendingUndo, clearPendingUndo } from '@/lib/pendingUndo';
 import type { ApiErrorResponse, ApiSuccessResponse } from '@/types';
 import { isDefinitiefRooster } from '@/lib/overname';
 import { vergeetWissel } from '@/lib/overnameBoeking';
-import { meldWijziging } from '@/lib/wijzigingMelding';
+import { maakBerichtenOngedaan, meldWijziging } from '@/lib/wijzigingMelding';
 
 export async function POST(
   request: NextRequest,
@@ -95,7 +95,7 @@ export async function POST(
       return NextResponse.json(response, { status: 400 });
     }
 
-    const payload = JSON.parse(pending.payload_json) as Record<string, string>;
+    const payload = JSON.parse(pending.payload_json) as Record<string, string> & { berichten?: Parameters<typeof maakBerichtenOngedaan>[1] };
     const staleResponse: ApiErrorResponse = {
       success: false,
       error: {
@@ -203,9 +203,9 @@ export async function POST(
     }
 
     clearPendingUndo(periodId);
-    // What the change meant for the saldo goes with it, and the two hear that it is as it was (lib/wijzigingMelding.ts).
+    // What the change meant for the saldo goes with it, and so do its messages (lib/wijzigingMelding.ts).
     vergeetWissel(payload.overname_id);
-    if (isDefinitiefRooster(periodId)) {
+    if (isDefinitiefRooster(periodId) && !maakBerichtenOngedaan(payload.slot_id, payload.berichten)) {
       const vanId = pending.action_type === 'REASSIGN' ? payload.current_person_id : pending.action_type === 'ASSIGN' ? payload.person_id : null;
       const naarId = pending.action_type === 'REASSIGN' ? payload.previous_person_id : pending.action_type === 'REMOVE' ? payload.person_id : null;
       meldWijziging({ periodId, slotId: payload.slot_id, vanId, naarId, keuze: null });

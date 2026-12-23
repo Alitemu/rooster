@@ -10,11 +10,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { withBasePath } from '@/lib/basePath';
 import { foutTekst } from '@/lib/foutTekst';
 import { DatumTekst } from '@/components/DatumVeld';
-import { KEUZE_LABEL, OVERNAME_KEUZES, dienstWoord, isAfspraak, saldoZin, type OvernameKeuze } from '@/lib/overnameKeuze';
+import { KEUZE_LABEL, OVERNAME_KEUZES, dienstWoord, isAfspraak, saldoZin, vervaltSlot, type OvernameKeuze } from '@/lib/overnameKeuze';
 import type { OvernameRegel } from '@/lib/overnameBoeking';
 
 function meetelZin(r: OvernameRegel): string | null {
-  if (r.vervallen) return 'Vervallen, omdat de dienst daarna nog is gewijzigd.';
+  if (r.vervallen) return `Vervallen, omdat de dienst daarna nog is gewijzigd${vervaltSlot(r.verwerkt_in)}`;
   if (!isAfspraak(r.keuze) || r.keuze === 'ONDERLING') return null;
   return r.telt_in ? `Telt mee in ${r.telt_in}.` : 'Telt mee in de eerste periode hierna die nog geen rooster heeft.';
 }
@@ -102,7 +102,7 @@ export function OvernameLijst({ periodId, onGewijzigd }: { periodId: string; onG
             ) : (
               <p className="text-sm text-neutral-700">{KEUZE_LABEL[r.keuze]}</p>
             )}
-            {!r.vervallen && <p className="text-sm text-neutral-700">{saldoZin(r.keuze, r.teller, r.naar, r.van)}</p>}
+            {!r.vervallen && <p className="text-sm text-neutral-700">{saldoZin(r.keuze, r.teller, r.naar, r.van, r.te_laat)}</p>}
             {meetelZin(r) && <p className="text-xs text-neutral-600">{meetelZin(r)}</p>}
             {r.wacht.length > 0 && (
               <p className="text-xs text-neutral-600">
