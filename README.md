@@ -55,7 +55,7 @@ eigen dienst, de beheerder ziet beide.
 
 ### Vereisten
 
-- Node.js 22 (de versie in de image)
+- Node.js 26 (de versie in de image)
 - Python 3.11 (alleen nodig als je een solver buiten Docker draait)
 - Docker & Docker Compose
 - npm
@@ -658,6 +658,8 @@ achterwacht. Alle onderdelen staan eerst dicht. Klik op een titel om het
 te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
+
+**Vanaf versie 2.28.0** draait de app op Node 26 met de nieuwste versies van de onderdelen waar hij uit bestaat. Je merkt er in het gebruik niets van. De twee solvers kunnen het internet niet meer op. Dat hebben ze nergens voor nodig. **Neem bij deze versie het nieuwe `docker-compose.yml` over**, want het netwerk van de solvers staat daarin. `docker compose pull` haalt alleen de nieuwe app op, niet dit bestand. In [docs/installatie-it.md](docs/installatie-it.md) staat onder *Bijwerken* hoe dat gaat. Doe je dat niet, dan werkt alles gewoon door, alleen kunnen de solvers dan nog wel het internet op.
 
 **Vanaf versie 2.27.0** zijn de punten uit een audit op de werking en de beveiliging van de app opgelost.
 - *Ruilen zonder namen (achterwacht):* bij *Dienst ruilen* kies je uit dezelfde diensten in dezelfde groepen als eerst, maar zonder codenaam. De groepen laten zien wat een collega voor die dag heeft aangegeven, en dat hoort niet naast een naam te staan. Met wie je ruilt zie je zodra het verzoek is goedgekeurd. De collega ziet wel van wie het verzoek komt. De datum blijft zichtbaar: wie het rooster kent, kan nog steeds opzoeken wie die dag dienst heeft.

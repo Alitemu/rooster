@@ -245,8 +245,10 @@ services:
       # pre-created via the git-tracked data/.gitkeep), since a bind mount
       # needs somewhere on the host to actually attach to.
       - ${DATA_DIR:-./data}:/data
+    # On both: the solvers are only reachable over the second one, which has no way out.
     networks:
       - internal
+      - solvers
     restart: unless-stopped
     logging: *logging
     security_opt:
@@ -273,7 +275,7 @@ services:
     # `expose`, not `ports`: a bare `ports: - "8000"` publishes the port to
     # the host on a random ephemeral port, which would put this service -
     # which has no authentication of any kind - on the host's interface.
-    # The web container reaches it as solver:8000 over the internal bridge
+    # The web container reaches it as solver:8000 over the solvers
     # network either way; only caddy should be host-published.
     expose:
       - "8000"
@@ -284,7 +286,7 @@ services:
     # from taking all memory. Raise it in .env if a big period needs more.
     mem_limit: "${SOLVER_MEM_LIMIT:-2g}"
     networks:
-      - internal
+      - solvers
     restart: unless-stopped
     logging: *logging
     security_opt:
@@ -293,7 +295,7 @@ services:
   aios-solver:
     # The AIOS's own solver (docs/aios-rooster.md, step 3), apart from the
     # achterwacht's above, which stays as it is. Same release as web, and
-    # kept in the same way: `expose` on the internal network only, no Linux
+    # kept in the same way: `expose` on the solvers network only, no Linux
     # privileges, its own user, a memory limit.
     image: "ghcr.io/alitemu/rooster-aios-solver:${ROOSTER_VERSION:-stable}"
     build:
@@ -308,7 +310,7 @@ services:
       - ALL
     mem_limit: "${AIOS_SOLVER_MEM_LIMIT:-2g}"
     networks:
-      - internal
+      - solvers
     restart: unless-stopped
     logging: *logging
     security_opt:
@@ -317,6 +319,11 @@ services:
 networks:
   internal:
     driver: bridge
+  # The solvers have no reason to reach the internet, so they cannot (2.28.0): Docker gives an `internal` network
+  # no route out. The app is on it to reach them; caddy is not.
+  solvers:
+    driver: bridge
+    internal: true
 
 volumes:
   caddy_data:

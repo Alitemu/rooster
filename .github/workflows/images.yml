@@ -83,7 +83,7 @@ jobs:
 
   test-app:
     runs-on: ubuntu-latest
-    container: node:22
+    container: node:26
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -158,6 +158,37 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      # First the image on this machine only, started once (2.28.0): the tests run in another image than the one
+      # that ships, so a native module or a package that is missing in it showed only on the server.
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: ${{ matrix.context }}
+          build-args: |
+            BASE_PATH=${{ inputs.basispad }}
+          platforms: linux/amd64
+          load: true
+          tags: proef:lokaal
+          cache-from: type=gha,scope=${{ matrix.name }}
+
+      # Its own HEALTHCHECK says whether it answers. Without a network: starting needs nothing from outside. The
+      # app's start script goes on when the seed fails, so its log has to be clean too.
+      - name: Start the image once
+        run: |
+          docker run -d --name proef --network none --health-interval 3s \
+            -e SEED_ON_START=planner -e DATABASE_URL=file:/data/rooster.db proef:lokaal
+          for i in $(seq 1 40); do
+            stand=$(docker inspect -f '{{.State.Health.Status}}' proef)
+            [ "$stand" = healthy ] && break
+            sleep 3
+          done
+          docker logs proef > proef.log 2>&1
+          cat proef.log
+          if [ "$stand" != healthy ] || grep -q 'continuing startup' proef.log; then
+            echo "::error::rooster-${{ matrix.name }} start niet goed (stand: $stand)"
+            exit 1
+          fi
+          docker rm -f proef
 
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:

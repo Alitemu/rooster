@@ -24,7 +24,7 @@ Alleen `caddy` is van buiten bereikbaar.
 - Een processor van het type amd64 (Intel of AMD). Op ARM draaien de images niet.
 - Minstens 6 GB geheugen vrij. De solvers gebruiken er tot 2 GB elk, de app 1 GB.
 - Poort 80 en 443 vrij en een DNS-naam die naar de server wijst, bijvoorbeeld `rooster.voorbeeld.nl`.
-- Uitgaand verkeer naar `ghcr.io` (de images) en naar Docker Hub (`caddy:2-alpine`). Wordt het versturen van uitnodigingen via Gmail gebruikt, dan ook naar Gmail.
+- Uitgaand verkeer naar `ghcr.io` (de images) en naar Docker Hub (`caddy:2-alpine`). Wordt het versturen van uitnodigingen via Gmail gebruikt, dan ook naar Gmail. De twee solvers kunnen niet naar buiten (vanaf 2.28.0): die staan op een eigen netwerk zonder uitgang.
 - Binnenkomend verkeer vanaf internet is niet nodig. De app is bedoeld voor het interne netwerk.
 
 ## Installeren

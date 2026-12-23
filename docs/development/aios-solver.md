@@ -11,7 +11,7 @@ container, and the achterwacht's (./solver) is not changed for them
 (docs/development/diensten.md, "Copied, not changed"). So aios-solver/ is a
 service of its own: the same stack (Python 3.11, FastAPI, OR-Tools 9.8, the
 same pinned requirements), its own image `ghcr.io/alitemu/rooster-aios-solver`,
-its own compose service `aios-solver` (internal network only, `expose`, no
+its own compose service `aios-solver` (the `solvers` network only, without a way out, `expose`, no
 Linux privileges, its own user, `AIOS_SOLVER_MEM_LIMIT`), its own tests in
 "Bouwen (test)" (job test-aios-solver). The web container reaches it as
 `AIOS_SOLVER_URL` (http://aios-solver:8000); outside Docker `python main.py`

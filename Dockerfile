@@ -1,17 +1,16 @@
-# Two stages: the first builds, the second only runs. The compiler and
-# Python that better-sqlite3 and bcrypt need to build (and the test tools)
-# stay behind in the first; the image that runs has none of them.
+# Two stages: the first builds, the second only runs. The test tools stay
+# behind in the first; the image that runs has none of them. The native
+# modules (better-sqlite3, bcrypt) come ready-made for Alpine in their npm
+# package, so no compiler is needed. images.yml starts the image before it
+# pushes it, so a module that does not load stops the build there.
 #
-# Node 22: Node 20 stopped getting security updates in April 2026. The same
-# major version the tests run on.
+# Node 26 (2.28.0): security updates until April 2029. The same major
+# version the tests run on (images.yml, test-app).
 
 # ---- build ----
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 
 WORKDIR /app
-
-# Native modules (better-sqlite3, bcrypt) compile against musl here.
-RUN apk add --no-cache python3 make g++
 
 # Next.js otherwise sends anonymous usage data to Vercel while building.
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -40,7 +39,7 @@ RUN npm prune --omit=dev \
   && chmod +x docker-entrypoint.sh
 
 # ---- run ----
-FROM node:22-alpine
+FROM node:26-alpine
 
 WORKDIR /app
 

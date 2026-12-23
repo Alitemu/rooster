@@ -280,12 +280,49 @@ describe('the workflows', () => {
     expect(packagesWrite).toEqual(['build']);
   });
 
+  // 2.28.0: the tests run on Debian, the image is Alpine. A native module that does not load there showed on the server only.
+  it('every image is started once, without a network, before it is pushed', () => {
+    const job = images.slice(images.indexOf('\n  build:'), images.indexOf('\n  tag:'));
+    const start = job.indexOf('docker run -d --name proef --network none');
+    expect(start).toBeGreaterThan(job.indexOf('load: true'));
+    expect(job.indexOf('push: true')).toBeGreaterThan(start);
+    const stap = job.slice(start, job.indexOf('push: true'));
+    expect(stap).toMatch(/!= healthy \] \|\| grep -q 'continuing startup' proef\.log; then[\s\S]*exit 1/);
+    // What the check looks for is what the start script really says.
+    expect(readFileSync('docker-entrypoint.sh', 'utf8')).toContain('Seed step failed - continuing startup.');
+  });
+
+  it('the tests run on the Node version of the image', () => {
+    const image = [...readFileSync('Dockerfile', 'utf8').matchAll(/^FROM node:(\d+)-alpine/gm)].map((m) => m[1]);
+    expect(image).toHaveLength(2);
+    expect(new Set([...image, images.match(/container: node:(\d+)\n/)?.[1]]).size).toBe(1);
+  });
+
   it('every checkout keeps no git credentials', () => {
     for (const bron of [images, release]) {
       const checkouts = bron.match(/uses: actions\/checkout@[^\n]*\n(\s+with:\n(\s+[a-z-]+: [^\n]*\n)+)?/g) ?? [];
       expect(checkouts.length).toBeGreaterThan(0);
       for (const c of checkouts) expect(c).toContain('persist-credentials: false');
     }
+  });
+});
+
+describe('the networks (2.28.0)', () => {
+  const services = compose.slice(compose.indexOf('\nservices:'), compose.indexOf('\nnetworks:'));
+  const netten = (naam: string) => {
+    const blok = services.split(/\n  (?=[a-z-]+:\n)/).find((d) => d.startsWith(`${naam}:\n`))!;
+    return [...(blok.match(/\n    networks:\n((?:      - .*\n)+)/)?.[1] ?? '').matchAll(/- (\S+)/g)].map((m) => m[1]);
+  };
+
+  it('the solvers are on a network without a way out, and on no other', () => {
+    expect(netten('solver')).toEqual(['solvers']);
+    expect(netten('aios-solver')).toEqual(['solvers']);
+    expect(compose.slice(compose.indexOf('\nnetworks:'))).toMatch(/\n  solvers:\n    driver: bridge\n    internal: true\n/);
+  });
+
+  it('the app reaches the solvers and Gmail, caddy only the app', () => {
+    expect(netten('web')).toEqual(['internal', 'solvers']);
+    expect(netten('caddy')).toEqual(['internal']);
   });
 });
 

@@ -6,13 +6,17 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
 
 ## Deployment
 
-**Images:** node:22-alpine (Node 20 is end-of-life), dev dependencies
+**Images:** node:26-alpine (2.28.0; security updates until April 2029, Node
+22 stops in April 2027), dev dependencies
 pruned after the build; `.npmrc` sets legacy-peer-deps because npm 10
 crashes resolving vitest 4's optional peers, and `npm ci` must match the
-lockfile. `npm audit` reports issues in build-time tools only (braces via
-Tailwind 3's chokidar, postcss-selector-parser): none ship in the image, no
-fixed version exists short of Tailwind 4, and they only ever read this
-repository's own source; `npm audit --omit=dev` must stay at 0. Built only by hand. "Bouwen (test)" (.github/workflows/images.yml)
+lockfile. No compiler in the build stage: better-sqlite3 13 and bcrypt 6 bring
+their module ready-made for Alpine. Since the tests run in another image
+(node:26 on Debian) than the one that ships, "Bouwen (test)" starts each image
+once, without a network, before it pushes it: its own HEALTHCHECK has to pass
+and the app's log may not say that the seed failed. `npm audit` was at 0 with
+the build and test tools included when 2.28.0 was made; `npm audit --omit=dev`
+must stay at 0. Built only by hand. "Bouwen (test)" (.github/workflows/images.yml)
 builds `ghcr.io/alitemu/rooster-web`, `rooster-solver` and, from 0.74.0,
 `rooster-aios-solver` (amd64 only; docs/development/aios-solver.md)
 tagged with package.json's `version` and `test`, only after the app's and
@@ -287,7 +291,8 @@ otherwise make two names look the same.
   something an operator needs to browse directly)
 
 **Networking:**
-- All services on internal bridge network
+- Two networks (2.28.0): `internal` (caddy and the app) and `solvers` (the app and both solvers), which is
+  `internal: true`, so a solver has no route out. The app needs one, for Gmail.
 - Only `caddy` exposes the app port (default 443) to host
 
 **A changed docker-compose.yml needs a line in the README (0.904.0).** `docker
