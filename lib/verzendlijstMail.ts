@@ -17,6 +17,7 @@ import nodemailer from 'nodemailer';
 import { db } from '@/db/client';
 import { clearMailFailure, getContactPlanner, getMailFailure, getStoredMailSettings, recordMailFailure, type MailFailure } from './appSettings';
 import { VERZENDLIJST_SUBJECT, verzendlijstFilename, verzendlijstJson, type Verzendlijst } from './verzendlijst';
+import { beginVerzending, vergeetVerzending } from './verzending';
 
 interface MailConfig {
   host: string;
@@ -231,7 +232,13 @@ export async function sendDirectMail(mail: {
   }
 }
 
-export async function sendVerzendlijst(lijst: Verzendlijst): Promise<VerzendlijstMailResult> {
+/**
+ * Sends one verzendlijst to the flow. With `periodId` the app wants to hear what became of it (2.31.0,
+ * lib/verzending.ts): the mailings of the planner and the reminders, not a mail to one person after a swap.
+ */
+export async function sendVerzendlijst(lijst: Verzendlijst, periodId: string | null = null): Promise<VerzendlijstMailResult> {
+  const config = readConfig();
+  const verzending = periodId && config ? beginVerzending(periodId, lijst) : null;
   const result = await sendJsonMail({
     subject: VERZENDLIJST_SUBJECT,
     text:
@@ -240,8 +247,9 @@ export async function sendVerzendlijst(lijst: Verzendlijst): Promise<Verzendlijs
         : `Verzendlijst voor ${lijst.periode}: ${lijst.aantal} berichten in de bijlage.\n`) +
       'Deze mail is automatisch verstuurd door Dienstrooster voor de Power Automate-stroom.',
     filename: verzendlijstFilename(lijst.periode),
-    json: verzendlijstJson(lijst),
+    json: verzendlijstJson({ ...lijst, terugmeld_code: verzending?.code ?? null, terugmeld_aan: verzending && config ? config.user : null }),
   });
+  if (!result.ok && verzending) vergeetVerzending(verzending.id);
   // Remembered for the warning on the period page (lib/appSettings.ts):
   // automatic reminders and swap mails fail where nobody is watching.
   // "Not set up" is not a failure to remember - the page says that itself.

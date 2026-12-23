@@ -153,7 +153,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
         },
         berichten,
         now
-      )
+      ),
+      period.id
     );
     if (!result.ok) return fail(502, 'MAIL_FAILED', result.message);
 

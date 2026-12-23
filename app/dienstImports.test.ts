@@ -63,6 +63,7 @@ const SHARED = new Set([
   'lib/settingsCrypto.ts',
   'lib/solverClient.ts',
   'lib/staffAccounts.ts',
+  'lib/terugmeldPostvak.ts',
   'lib/terugzetBezig.ts',
   'lib/vrijeTekst.ts',
   'lib/xlsx.ts',
@@ -85,8 +86,8 @@ const ACHTERWACHT_USES_AIOS: Record<string, string[]> = {
   // A member added, changed or brought back: the AIOS's sync after the achterwacht's (audit of the separation),
   // and the leave on the days they come to take part on (2.27.0). Every route goes through lib/poolLeden.ts.
   'lib/poolLeden.ts': ['lib/aiosSync.ts', 'lib/aiosVerlofNaSluiten.ts'],
-  // The hourly check runs the AIOS's reminders (for the voorkeuren, and for swap requests that wait) and its swap mail queue, each task on its own (lib/taakUitvoerder.ts).
-  'instrumentation-node.ts': ['lib/aiosAutoHerinneringen.ts', 'lib/aiosRuilen.ts', 'lib/aiosRuilMail.ts'],
+  // The hourly check runs the AIOS's reminders (for the voorkeuren, and for swap requests that wait) its swap mail queue and the reports of its flow, each task on its own (lib/taakUitvoerder.ts).
+  'instrumentation-node.ts': ['lib/aiosAutoHerinneringen.ts', 'lib/aiosRuilen.ts', 'lib/aiosRuilMail.ts', 'lib/aiosVerzending.ts'],
   // Restoring a backup replaces the whole database, so it waits for any generation, the AIOS's included.
   'lib/dbBackupTerugzetten.ts': ['lib/aiosGenereren.ts'],
   // Every start makes sure the AIOS pool exists.

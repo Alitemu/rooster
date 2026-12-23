@@ -52,6 +52,7 @@ import { volgendeStap, type StapDoel } from '@/lib/volgendeStap';
 import { ADRES, actiefOnderdeel, onderdeelVanStap, onderdelenInLijst, periodeOnderdelen, roosterStand, sleutelUitAdres, startOnderdeel, type OnderdeelSleutel } from '@/lib/periodeIndeling';
 import { OnderdelenMenu, PeriodeInKop, toonOnderdeel, type OnderdelenWaarde } from './PeriodeOnderdelen';
 import { RoosterbureauWijzigingen } from './RoosterbureauWijzigingen';
+import { Verzendingen } from './Verzendingen';
 import { InPlek } from './InPlek';
 import { VoorafGevolgen } from './VoorafGevolgen';
 import { DatumTekst } from './DatumVeld';
@@ -981,6 +982,8 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
           is in sight whichever section is open. */}
       <div className="mb-4 space-y-3 empty:hidden">
         <RoosterbureauWijzigingen periodId={periodId} />
+        {/* A mailing the flow did not confirm, or that did not reach everyone (2.31.0). */}
+        <Verzendingen periodId={periodId} refreshKey={`${dashboard.status}|${exportDialogOpen}`} alleenAandacht />
       </div>
 
       <IndelingContext.Provider value={indeling}>
@@ -1442,6 +1445,9 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
             <MailStatus refreshKey={`${mailSettingsKey}|${exportDialogOpen}`} />
           </div>
         )}
+        <div className="mt-4 empty:hidden">
+          <Verzendingen periodId={periodId} refreshKey={`${dashboard.status}|${dashboard.definitief_op}|${exportDialogOpen}`} />
+        </div>
         <div className="mt-4">
           {/* Reloaded after a new deadline, a submission or closing the
               export dialog (a reminder sent by hand moves people out of

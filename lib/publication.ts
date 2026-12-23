@@ -216,7 +216,8 @@ export async function sendRosterMail(
   if (berichten.length === 0) return { verstuurd: true, aantal: 0 };
 
   const result = await sendVerzendlijst(
-    buildVerzendlijst({ soort, automatisch: false, periode: period.naam }, berichten)
+    buildVerzendlijst({ soort, automatisch: false, periode: period.naam }, berichten),
+    period.id
   );
   if (!result.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `De e-mail is niet verstuurd: ${result.message}` };
   // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts laatOudereLinksVervallen).
@@ -276,7 +277,8 @@ export async function sendRoosterbureauMail(
   const result = await sendVerzendlijst(
     buildVerzendlijst({ soort: 'ROOSTER_ROOSTERBUREAU', automatisch: false, periode: period.naam }, [
       roosterbureauBericht(period, achterwachtRoosterTekst(period.id)),
-    ])
+    ]),
+    period.id
   );
   if (result.ok) legHeleStandVast(period.id, indeling);
   return result.ok
@@ -356,7 +358,7 @@ export async function sendIngetrokkenMail(
   }
   const berichten = ingetrokkenOntvangers(period).map((o) => ingetrokkenBericht(period, o.codenaam, Boolean(period.definitief_op)));
   if (berichten.length === 0) return { verstuurd: true, aantal: 0 };
-  const result = await sendVerzendlijst(buildVerzendlijst({ soort: 'ROOSTER_INGETROKKEN', automatisch: false, periode: period.naam }, berichten));
+  const result = await sendVerzendlijst(buildVerzendlijst({ soort: 'ROOSTER_INGETROKKEN', automatisch: false, periode: period.naam }, berichten), period.id);
   if (!result.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `De e-mail is niet verstuurd: ${result.message}` };
   return { verstuurd: true, aantal: result.aantal };
 }

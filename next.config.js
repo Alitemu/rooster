@@ -39,6 +39,8 @@ const nextConfig = {
   reactStrictMode: true,
   // No "X-Powered-By: Next.js": it only tells a visitor which software to look up.
   poweredByHeader: false,
+  // Reads the Gmail mailbox (lib/terugmeldPostvak.ts). Left out of the bundle: it loads its own modules when it runs.
+  serverExternalPackages: ['imapflow'],
   ...(basePath ? { basePath } : {}),
   experimental: {
     optimizePackageImports: ['@radix-ui'],

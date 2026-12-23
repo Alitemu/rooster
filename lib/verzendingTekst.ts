@@ -1,0 +1,27 @@
+/** What a mailing's outcome says on the screen (lib/verzending.ts). Apart from it: this has no database. */
+import { telwoord } from '@/lib/telwoord';
+import type { Verzending } from '@/lib/verzending';
+
+/** "Alle 12 mails zijn verstuurd." or who was missed, and why. */
+export function uitslagTekst(v: Verzending): string {
+  if (!v.gemeld) return v.aandacht ? 'De stroom heeft niet bevestigd dat deze mails zijn verstuurd.' : 'Nog niet bevestigd door de stroom.';
+  if (v.verstuurd === v.aantal) return v.aantal === 1 ? 'De mail is verstuurd.' : `Alle ${v.aantal} mails zijn verstuurd.`;
+  return [
+    `${v.verstuurd} van de ${telwoord(v.aantal, 'mail', 'mails')} verstuurd.`,
+    v.niet_in_lijst.length > 0 && `Geen geldig adres in de adressenlijst: ${v.niet_in_lijst.join(', ')}.`,
+    v.mislukt.length > 0 && `Versturen mislukt: ${v.mislukt.join(', ')}.`,
+    v.zonder_uitkomst.length > 0 && `Niet in het rapport van de stroom: ${v.zonder_uitkomst.join(', ')}.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** What to do about a mailing that needs a look. */
+export function raadTekst(v: Verzending): string {
+  if (!v.gemeld) {
+    return 'Kijk in het postvak van de stroom of het rapport er staat. Staat het er niet, vraag de beheerder dan of de stroom in Power Automate nog aan staat.';
+  }
+  return v.niet_in_lijst.length > 0
+    ? 'Vul de adressenlijst van de stroom aan en stuur deze mensen de mail opnieuw.'
+    : 'Kijk in het rapport van de stroom wat er misging en stuur deze mensen de mail opnieuw.';
+}

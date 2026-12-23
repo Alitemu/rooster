@@ -75,7 +75,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
           groepen: { nog_niets_ingevuld: nu.length - bezig, nog_niet_ingediend: bezig },
         },
         berichten
-      )
+      ),
+      period.id
     );
     if (!result.ok) return aiosFout(502, 'MAIL_FAILED', result.message);
     logAiosHerinneringen(nu.map((o) => o.id), period.id, laatste);

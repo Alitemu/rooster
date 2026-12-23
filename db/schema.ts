@@ -1143,6 +1143,35 @@ export const overname = sqliteTable(
   })
 );
 
+/**
+ * A mailing that went to the flow and what the flow reported back about it (2.31.0, lib/verzending.ts and
+ * lib/aiosVerzending.ts). Only the hash of the code in its link is kept. uitslag_json: per codenaam 1 sent,
+ * 0 failed, 2 no usable address. controles: how often the app looked for the report in the Gmail mailbox.
+ */
+export const verzending = sqliteTable(
+  'dienstrooster_verzending',
+  {
+    id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+    period_id: text('period_id').notNull().references(() => schedulePeriod.id),
+    dienst: text('dienst', { enum: ['ACHTERWACHT', 'AIOS'] }).notNull(),
+    code_hash: text('code_hash').notNull(),
+    soort: text('soort').notNull(),
+    automatisch: integer('automatisch').notNull(),
+    codenamen_json: text('codenamen_json').notNull(),
+    verstuurd_op: text('verstuurd_op').notNull(),
+    gemeld_op: text('gemeld_op'),
+    uitslag_json: text('uitslag_json'),
+    afgehandeld_op: text('afgehandeld_op'),
+    controles: integer('controles').notNull().default(0),
+    laatste_controle_op: text('laatste_controle_op'),
+    gewaarschuwd_op: text('gewaarschuwd_op'),
+  },
+  (table) => ({
+    codeUniq: uniqueIndex('verzending_code_uniq').on(table.code_hash),
+    periodIdx: index('verzending_period_idx').on(table.period_id),
+  })
+);
+
 export const roosterbureauStand = sqliteTable(
   'dienstrooster_roosterbureau_stand',
   {

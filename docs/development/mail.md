@@ -471,3 +471,28 @@ agreement lapses, everyone it left with a saldo hears so (`kwijt` from verwerkWi
 passed; not when a later roster was made with it, as that saldo stays. A timer sends it after that, the
 hourly run when the app was restarted meanwhile. Mails that wait on purpose are left out of every count of
 what waits (`KLAAR`, mailConfigStatus, aiosMailStatus): otherwise each change said that mail could not be sent.
+
+## The flow reports back (2.31.0)
+
+The app knew only that a verzendlijst reached the flow's mailbox. A flow that was off, or a connection that had
+expired, was noticed when nobody handed anything in. The flow runs at Microsoft and cannot open the app on the
+internal network, so it mails its outcome to the Gmail account and the app reads that mailbox. A link for the
+planner to click was designed first and dropped: the user wanted no click.
+
+- **The code.** `sendVerzendlijst(lijst, periodId)` and `verstuurAiosVerzendlijst(lijst, periodId)` record the
+  mailing (dienstrooster_verzending) and put a random code in the verzendlijst (`terugmeld_code`), with the
+  address to send it to (`terugmeld_aan`). Only its hash is kept. Without `periodId` nothing is recorded: a swap
+  mail, a requested link and the like are not waited for. A mailing that Gmail refused is forgotten again.
+- **The report.** Subject DIENSTROOSTER-TERUGMELDING, text `[[code|1staf01,0staf02]]`: 1 sent, 0 failed, 2 no usable
+  address, each codenaam URL-encoded. Only a code the app gave out counts, for people of that mailing, so the
+  sender is not checked. A second report can only add: who was mailed stays mailed.
+- **Reading.** lib/terugmeldPostvak.ts (shared, as the Gmail account is) opens the inbox and the spam folder
+  read-only and changes nothing in them. imapflow stays out of Next's bundle (next.config.js).
+- **When.** startTerugmeldingControle (instrumentation-node.ts) wakes every five minutes and touches the mailbox
+  only when a mailing is due: 30 minutes after it went, 30 minutes after that, then hourly until a day has passed.
+  After the second look one warning goes to the flow's own mailbox (the user's choice, no new setting), and the
+  period page shows it. Its subject is not the flow's trigger.
+- **No false alarms.** Nothing is warned about until a first report ever came in for that dienst
+  (`terugmelding.eerste_op`, `aios.terugmelding.eerste_op`): a flow that does not know the code yet reports nothing.
+  Why the mailbox could not be read is kept in `mail.postvak_fout` and shown under Versturen.
+- **Not solved by this:** a flow account that is gone still stops everything. The app only notices sooner.

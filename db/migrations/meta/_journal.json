@@ -330,6 +330,13 @@
       "when": 1790530100000,
       "tag": "0046_overname",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "5",
+      "when": 1790616500000,
+      "tag": "0047_verzending",
+      "breakpoints": true
     }
   ]
 }

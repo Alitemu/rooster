@@ -365,6 +365,13 @@ overslaan:
   1 weekenddienst"), niet "ongeveer 3". Bij de AIOS staat "Het rooster voor AIOS
   2027 Q2", niet "van de AIOS voor AIOS".
 
+- [ ] **G7.** Op de echte stroom, na de aanpassing uit *Had je de stroom al
+  gebouwd?* (2.31.0): stuur een herinnering aan jezelf. Bij *Versturen* staat
+  eerst "Nog niet bevestigd door de stroom". Na een half uur staat er vanzelf
+  dat de mail is verstuurd. Zet daarna de stroom uit en stuur er nog een. Na
+  ongeveer een uur komt er één waarschuwing in het postvak van de stroom en
+  staat het bovenaan de pagina van de periode. Met *Ik heb het gecontroleerd*
+  gaat dat weg. Zet de stroom weer aan.
 - [ ] **G6.** Op de echte stroom, na de aanpassing uit *Had je de stroom al
   gebouwd?* (2.11.0), met jouw eigen adres in de rij `Roosterbureau`: maak een
   rooster definitief (achterwacht en AIOS). Het venster zegt vooraf dat het

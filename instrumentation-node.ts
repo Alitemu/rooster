@@ -318,3 +318,45 @@ export function startAutoReminderScheduler(): void {
   setTimeout(tick, 30_000).unref();
   setInterval(tick, AUTO_REMINDER_INTERVAL_MS).unref();
 }
+
+const TERUGMELDING_INTERVAL_MS = 5 * 60 * 1000;
+
+/**
+ * Looks whether the flow confirmed a mailing (2.31.0, lib/verzending.ts and the AIOS's lib/aiosVerzending.ts).
+ * Every five minutes, apart from the hourly check above, because the first look comes half an hour after the
+ * mailing. Without a mailing that waits it is one query per dienst; the mailbox is not touched.
+ */
+export function startTerugmeldingControle(): void {
+  if (process.env.NEXT_PHASE === 'phase-production-build') return;
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const { draaiTaken } = await import('./lib/taakUitvoerder');
+      const melden = (naam: string, uit: { bevestigd: number; gewaarschuwd: number }) => {
+        if (uit.bevestigd > 0 || uit.gewaarschuwd > 0) console.warn(`[${naam}] bevestigd: ${uit.bevestigd}, gewaarschuwd: ${uit.gewaarschuwd}`);
+      };
+      await draaiTaken([
+        {
+          naam: 'terugmelding',
+          doe: async () => {
+            const { controleerVerzendingen } = await import('./lib/verzending');
+            melden('terugmelding', await controleerVerzendingen());
+          },
+        },
+        {
+          naam: 'aios-terugmelding',
+          doe: async () => {
+            const { controleerAiosVerzendingen } = await import('./lib/aiosVerzending');
+            melden('aios-terugmelding', await controleerAiosVerzendingen());
+          },
+        },
+      ]);
+    } finally {
+      running = false;
+    }
+  };
+  setTimeout(tick, 45_000).unref();
+  setInterval(tick, TERUGMELDING_INTERVAL_MS).unref();
+}

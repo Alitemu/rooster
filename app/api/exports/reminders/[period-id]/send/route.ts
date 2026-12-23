@@ -134,7 +134,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
           soort: 'HERINNERING' as const,
           personen: verzendlijstPersonen(b.codenaam),
         }))
-      )
+      ),
+      period.id
     );
     if (!result.ok) return fail(502, 'MAIL_FAILED', result.message);
     // So the automatic reminders leave these people alone for a day.

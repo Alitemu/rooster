@@ -166,7 +166,8 @@ export async function sendRoosterbureauWijzigingen(period: { id: string; naam: s
     return { verstuurd: false, reden: 'NIETS', melding: 'Het roosterbureau heeft deze wijzigingen al of ze zijn intussen ongedaan gemaakt.' };
   }
   const result = await sendVerzendlijst(
-    buildVerzendlijst({ soort: 'ROOSTER_ROOSTERBUREAU', automatisch: false, periode: period.naam }, [wijzigingenBericht(period, lijst)])
+    buildVerzendlijst({ soort: 'ROOSTER_ROOSTERBUREAU', automatisch: false, periode: period.naam }, [wijzigingenBericht(period, lijst)]),
+    period.id
   );
   if (!result.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `Het roosterbureau heeft de wijzigingen niet gekregen: ${result.message}` };
   legStandVast(

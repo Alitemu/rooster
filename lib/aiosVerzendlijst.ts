@@ -110,6 +110,12 @@ export interface Verzendlijst {
    */
   aanvraag_email: string | null;
   kandidaten: VerzendlijstBerichtUit[] | null;
+  /**
+   * Set when the app wants to hear what became of this mailing (2.31.0), otherwise both null: the code to
+   * send back with the outcome per codenaam, and the address to send it to (lib/terugmeldPostvak.ts).
+   */
+  terugmeld_code: string | null;
+  terugmeld_aan: string | null;
 }
 
 export function buildVerzendlijst(
@@ -139,6 +145,8 @@ export function buildVerzendlijst(
     berichten: berichten.map(uit),
     aanvraag_email: meta.aanvraag?.email ?? null,
     kandidaten: meta.aanvraag ? meta.aanvraag.kandidaten.map(uit) : null,
+    terugmeld_code: null,
+    terugmeld_aan: null,
   };
 }
 

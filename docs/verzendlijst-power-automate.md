@@ -312,7 +312,8 @@ er nog niets in de Mailinstellingen.
 
 De server moet naar buiten kunnen verbinden met `smtp.gmail.com` op poort
 465. Een melding "Gmail is niet bereikbaar" betekent meestal dat een
-firewall dat tegenhoudt.
+firewall dat tegenhoudt. Voor de terugmelding van de stroom (stap 4e) moet ook
+`imap.gmail.com` op poort 993 open staan.
 
 ## Stap 3. De twee Excel-lijsten
 
@@ -421,6 +422,8 @@ de stroom is voor beide diensten hetzelfde.
         "nog_niets_ingevuld": 8,
         "nog_niet_ingediend": 4,
         "verstuurd_op": "2026-12-19T08:00:00.000Z",
+        "terugmeld_code": "4f1c...",
+        "terugmeld_aan": "voorbeeld@gmail.example",
         "berichten": [
           {
             "soort": "LAATSTE_HERINNERING",
@@ -465,6 +468,9 @@ de stroom is voor beide diensten hetzelfde.
       - `deadline` en `deadline_tekst` zijn leeg (`null`) bij ruilverzoeken.
       - `nog_niets_ingevuld` en `nog_niet_ingediend` zijn alleen gevuld bij
         herinneringen, anders `null`.
+      - `terugmeld_code` en `terugmeld_aan` (vanaf 2.31.0): de code en het
+        adres waarmee de stroom meldt wat er is verstuurd (stap e). Bij een
+        ruilmail, een link-aanvraag en andere losse mails zijn ze `null`.
 
       Schema:
 
@@ -482,6 +488,8 @@ de stroom is voor beide diensten hetzelfde.
           "nog_niets_ingevuld": { "type": ["integer", "null"] },
           "nog_niet_ingediend": { "type": ["integer", "null"] },
           "verstuurd_op": { "type": "string" },
+          "terugmeld_code": { "type": ["string", "null"] },
+          "terugmeld_aan": { "type": ["string", "null"] },
           "aanvraag_email": { "type": ["string", "null"] },
           "kandidaten": { "type": ["array", "null"] },
           "berichten": {
@@ -704,6 +712,34 @@ de stroom is voor beide diensten hetzelfde.
         berichten er waren. Bij "Let op" zie je welke codenamen niet zijn
         aangekomen en waarom.
 
+      **De terugmelding aan de app (vanaf 2.31.0).** Zet na het rapport, nog
+      binnen de lus over de bijlagen (*Uitvoeren na*: geslaagd en mislukt):
+      - **Selecteren**, noem hem `Terugmelding regels`. Van:
+        `variables('rapport')`. Zet *Toewijzen* met het knopje rechts op
+        tekst en vul deze expressie in:
+        `concat(if(equals(item()?['Uitkomst'], 'Verstuurd'), '1', if(equals(item()?['Uitkomst'], 'Versturen mislukt'), '0', '2')), uriComponent(string(coalesce(item()?['Codenaam'], ''))))`.
+      - **Voorwaarde**, noem hem `Terugmelden`:
+        `empty(coalesce(body('JSON_parseren')?['terugmeld_code'], ''))` is
+        gelijk aan `false` (ook als expressie).
+      - In de *Ja*-tak **Een e-mail verzenden (V2)**. Aan:
+        `body('JSON_parseren')?['terugmeld_aan']`. Onderwerp, precies zo:
+        `DIENSTROOSTER-TERUGMELDING`. Hoofdtekst, als één expressie:
+        `concat('[[', body('JSON_parseren')?['terugmeld_code'], '|', join(body('Terugmelding_regels'), ','), ']]')`.
+
+      De app kijkt een half uur na het versturen in het Gmail-postvak en een
+      half uur later nog een keer. Staat de terugmelding er, dan staat bij
+      *Versturen* vanzelf dat alle mails zijn verstuurd of wie de mail niet
+      kreeg. Staat hij er na de tweede keer niet, dan stuurt de app een
+      waarschuwing naar het postvak van de stroom en staat het bovenaan de
+      pagina van de periode. De app waarschuwt pas nadat de eerste terugmelding
+      ooit is binnengekomen. Zolang je stroom dit nog niet kan, staat er alleen
+      "Nog niet bevestigd door de stroom".
+
+      Twee dingen kunnen dit tegenhouden. De server moet verbinding mogen
+      maken met `imap.gmail.com` op poort 993. Ook moet de stroom mogen mailen
+      naar een adres buiten de organisatie. Kan de app het postvak niet lezen,
+      dan staat de reden bij *Versturen*.
+
    f. **Verzonden items opruimen (optioneel).** De stroom verstuurt vanuit je
       eigen mailbox, dus elk bericht staat daarna in *Verzonden items*. Met
       deze stap gaan alleen de berichten van Dienstrooster naar een eigen
@@ -762,6 +798,23 @@ link. Staat iemand niet in de lijst of heeft iemand geen voornaam, dan staat
 de codenaam er zonder de tekens.
 
 ## Had je de stroom al gebouwd?
+
+**Vanaf versie 2.31.0 kan de stroom terugmelden wat er is verstuurd.** Doe je
+niets, dan blijft alles werken zoals het was. Wil je de terugmelding, pas dan
+drie dingen aan:
+
+1. Zet in het schema van *JSON parseren* (stap 4a) de velden `terugmeld_code`
+   en `terugmeld_aan` erbij.
+2. Zet na het rapport de drie stappen van *De terugmelding aan de app* (stap
+   4e) erbij. Gebruik je een gedeeld postvak, neem dan ook hier *Een e-mail
+   verzenden vanuit een gedeeld postvak (V2)*.
+3. Vraag de IT-afdeling of de server verbinding mag maken met
+   `imap.gmail.com` op poort 993.
+
+Dit is niet in een echte stroom getest. Stuur daarom eerst een herinnering aan
+jezelf. In het Gmail-postvak hoort dan binnen een paar minuten een mail
+`DIENSTROOSTER-TERUGMELDING` te staan. Na een half uur staat bij *Versturen*
+dat de mail is verstuurd.
 
 **Vanaf versie 2.12.0 staat elke codenaam als `{[staf07]}` in onderwerp en
 tekst.** Pas de stroom aan vóór of tegelijk met de installatie van 2.12.0.

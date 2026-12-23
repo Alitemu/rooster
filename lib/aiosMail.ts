@@ -17,6 +17,7 @@ import nodemailer from 'nodemailer';
 import { db } from '@/db/client';
 import { getStoredMailSettings } from './appSettings';
 import { VERZENDLIJST_SUBJECT, verzendlijstFilename, verzendlijstJson, type Verzendlijst } from './aiosVerzendlijst';
+import { beginAiosVerzending, vergeetAiosVerzending } from './aiosVerzending';
 
 const AAN = 'aios.mail.verzendlijst_aan';
 const LAATSTE_FOUT = 'aios.mail.laatste_fout';
@@ -190,8 +191,11 @@ function uitleg(error: unknown): string {
 
 export type AiosMailUitkomst = { ok: true; aantal: number } | { ok: false; message: string; nietIngesteld?: true };
 
-/** Sends one verzendlijst to the AIOS's flow. */
-export async function verstuurAiosVerzendlijst(lijst: Verzendlijst): Promise<AiosMailUitkomst> {
+/**
+ * Sends one verzendlijst to the AIOS's flow. With `periodId` the app wants to hear what became of it
+ * (2.31.0, lib/aiosVerzending.ts): the mailings of the planner and the reminders, not a mail after a swap.
+ */
+export async function verstuurAiosVerzendlijst(lijst: Verzendlijst, periodId: string | null = null): Promise<AiosMailUitkomst> {
   const config = readConfig();
   if (!config) {
     return {
@@ -213,6 +217,7 @@ export async function verstuurAiosVerzendlijst(lijst: Verzendlijst): Promise<Aio
     greetingTimeout: 15_000,
     socketTimeout: 30_000,
   });
+  const verzending = periodId ? beginAiosVerzending(periodId, lijst) : null;
   try {
     await transport.sendMail({
       from: config.user,
@@ -224,7 +229,7 @@ export async function verstuurAiosVerzendlijst(lijst: Verzendlijst): Promise<Aio
           : `Verzendlijst voor ${lijst.periode}: ${lijst.aantal} berichten in de bijlage.\n`) +
         'Deze mail is automatisch verstuurd door Dienstrooster voor de Power Automate-stroom van de AIOS.',
       attachments: [
-        { filename: verzendlijstFilename(lijst.periode), content: verzendlijstJson(lijst), contentType: 'application/json' },
+        { filename: verzendlijstFilename(lijst.periode), content: verzendlijstJson({ ...lijst, terugmeld_code: verzending?.code ?? null, terugmeld_aan: verzending ? config.user : null }), contentType: 'application/json' },
       ],
     });
     db.prepare('DELETE FROM dienstrooster_app_setting WHERE sleutel = ?').run(LAATSTE_FOUT);
@@ -233,6 +238,7 @@ export async function verstuurAiosVerzendlijst(lijst: Verzendlijst): Promise<Aio
     void import('./aiosRuilMail').then((m) => m.flushAiosNaVerzending()).catch(() => {});
     return { ok: true, aantal: lijst.aantal };
   } catch (error) {
+    if (verzending) vergeetAiosVerzending(verzending.id);
     console.error(`[aios-mail] ${lijst.soort} failed`, error);
     const message = uitleg(error);
     zet(LAATSTE_FOUT, JSON.stringify({ op: new Date().toISOString(), melding: message, soort: lijst.soort }), null);

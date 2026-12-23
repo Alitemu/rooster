@@ -172,7 +172,8 @@ export async function mailAiosRoosterbureauWijzigingen(period: { id: string; naa
     return { verstuurd: false, reden: 'NIETS', melding: 'Het roosterbureau heeft deze wijzigingen al of ze zijn intussen ongedaan gemaakt.' };
   }
   const uit = await verstuurAiosVerzendlijst(
-    buildVerzendlijst({ soort: 'ROOSTER_ROOSTERBUREAU', automatisch: false, periode: period.naam }, [aiosWijzigingenBericht(period, lijst)])
+    buildVerzendlijst({ soort: 'ROOSTER_ROOSTERBUREAU', automatisch: false, periode: period.naam }, [aiosWijzigingenBericht(period, lijst)]),
+    period.id
   );
   if (!uit.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `Het roosterbureau heeft de wijzigingen niet gekregen: ${uit.message}` };
   legAiosStandVast(

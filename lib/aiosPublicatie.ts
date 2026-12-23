@@ -300,7 +300,7 @@ async function mail(period: AiosUitnodigPeriode, soort: 'ROOSTER_VOORLOPIG' | 'R
     })
   )();
   if (berichten.length === 0) return { verstuurd: true, aantal: 0 };
-  const uit = await verstuurAiosVerzendlijst(buildVerzendlijst({ soort, automatisch: false, periode: period.naam }, berichten));
+  const uit = await verstuurAiosVerzendlijst(buildVerzendlijst({ soort, automatisch: false, periode: period.naam }, berichten), period.id);
   return uit.ok ? { verstuurd: true, aantal: uit.aantal } : { verstuurd: false, melding: `De e-mail is niet verstuurd: ${uit.message}` };
 }
 
@@ -428,7 +428,8 @@ export async function mailAiosRoosterbureau(period: AiosUitnodigPeriode): Promis
   // What the mail says, read with its text: on success this is what the roosterbureau has (2.12.0).
   const indeling = aiosHuidigeIndeling(period.id);
   const uit = await verstuurAiosVerzendlijst(
-    buildVerzendlijst({ soort: 'ROOSTER_ROOSTERBUREAU', automatisch: false, periode: period.naam }, [aiosRoosterbureauBericht(period, aiosRoosterTekst(period))])
+    buildVerzendlijst({ soort: 'ROOSTER_ROOSTERBUREAU', automatisch: false, periode: period.naam }, [aiosRoosterbureauBericht(period, aiosRoosterTekst(period))]),
+    period.id
   );
   if (uit.ok) legAiosHeleStandVast(period.id, indeling);
   return uit.ok ? { verstuurd: true } : { verstuurd: false, melding: `Het roosterbureau heeft het rooster niet gekregen: ${uit.message}` };

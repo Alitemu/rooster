@@ -60,7 +60,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       deelnemers.map((d) => aiosUitnodiging(period, d.codenaam, aiosPersoonlijkeLink(d.id, period.id, baseUrl)))
     )();
     const result = await verstuurAiosVerzendlijst(
-      buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: period.naam, deadline: period.deadline }, berichten)
+      buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: period.naam, deadline: period.deadline }, berichten),
+      period.id
     );
     if (!result.ok) return aiosFout(502, 'MAIL_FAILED', result.message);
     markeerAiosUitgenodigd(period.id, baseUrl);

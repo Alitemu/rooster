@@ -1,0 +1,249 @@
+/**
+ * Whether the flow really mailed everyone of a mailing of the AIOS (2.31.0). Until then the app only
+ * knew that the verzendlijst reached the flow's mailbox.
+ *
+ * Every mailing by the planner, and every automatic reminder, gets a code of its own in the verzendlijst
+ * (`terugmeld_code`). The flow mails it back with the outcome per codenaam to the Gmail account, and the app
+ * looks there itself (lib/terugmeldPostvak.ts): half an hour after the mailing, half an hour after that, and
+ * then every hour until a day has passed. Nothing there the second time: a warning goes to
+ * the flow's own mailbox, which people read too, once.
+ * Only after a first report ever came in, because a flow that does not know the code yet would otherwise
+ * make every mailing a warning. The AIOS's copy of lib/verzending.ts
+ * (docs/development/diensten.md, "Copied, not changed").
+ */
+
+import { db } from '@/db/client';
+import { generateAccessToken, hashToken } from '@/lib/auth';
+import { localIsoMinute } from '@/lib/localDate';
+import { isoNaarInvoer } from '@/lib/datumInvoer';
+import { leesTerugmeldingen, postvakIngesteld, stuurWaarschuwing } from '@/lib/terugmeldPostvak';
+import type { Verzendlijst, VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
+
+const DIENST = 'AIOS';
+const DIENST_TEKST = 'AIOS';
+/** When the first mailing with a report went out: from then on a missing one is worth a warning. */
+const EERSTE = 'aios.terugmelding.eerste_op';
+
+const MINUUT = 60_000;
+/** The first two looks, each this long after what came before; the warning goes after the second. */
+export const CONTROLE_NA_MS = 30 * MINUUT;
+export const CONTROLES_VOOR_WAARSCHUWING = 2;
+/** A flow that was behind may still report: looked for this often after the warning, until this long after the mailing. */
+const DAARNA_MS = 60 * MINUUT;
+const STOP_NA_MS = 24 * 60 * MINUUT;
+
+/** Per codenaam, as the flow writes it: 1 sent, 0 sending failed, 2 no usable address in the sheet. */
+type Uitkomst = '0' | '1' | '2';
+type Uitslag = Record<string, Uitkomst>;
+
+const SOORT_TEKST: Partial<Record<VerzendlijstSoort, string>> = {
+  UITNODIGING: 'Uitnodigingen',
+  HERINNERING: 'Herinneringen',
+  LAATSTE_HERINNERING: 'Laatste herinneringen',
+  ROOSTER_VOORLOPIG: 'Voorlopig rooster',
+  ROOSTER_DEFINITIEF: 'Definitief rooster',
+  ROOSTER_ROOSTERBUREAU: 'Rooster naar het roosterbureau',
+};
+
+interface Rij {
+  id: string;
+  period_id: string;
+  soort: VerzendlijstSoort;
+  automatisch: number;
+  codenamen_json: string;
+  verstuurd_op: string;
+  gemeld_op: string | null;
+  uitslag_json: string | null;
+  afgehandeld_op: string | null;
+  controles: number;
+  laatste_controle_op: string | null;
+  gewaarschuwd_op: string | null;
+}
+
+/** Records a mailing that is about to go and gives the code the flow reports back with. */
+export function beginAiosVerzending(periodId: string, lijst: Verzendlijst, now: Date = new Date()): { id: string; code: string } {
+  const id = crypto.randomUUID();
+  const code = generateAccessToken();
+  const codenamen = [...new Set(lijst.berichten.map((b) => b.codenaam))];
+  db.prepare(
+    `INSERT INTO dienstrooster_verzending (id, period_id, dienst, code_hash, soort, automatisch, codenamen_json, verstuurd_op)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(id, periodId, DIENST, hashToken(code), lijst.soort, lijst.automatisch ? 1 : 0, JSON.stringify(codenamen), now.toISOString());
+  return { id, code };
+}
+
+/** It did not go out after all: nothing to wait for. */
+export function vergeetAiosVerzending(id: string): void {
+  db.prepare('DELETE FROM dienstrooster_verzending WHERE id = ?').run(id);
+}
+
+/** "1staf01,0staf02" as the flow writes it, each codenaam URL-encoded. Only people of this mailing count. Pure. */
+export function leesAiosUitslag(tekst: string, codenamen: string[]): Uitslag {
+  const verwacht = new Set(codenamen);
+  const uit: Uitslag = {};
+  for (const deel of tekst.split(',')) {
+    const uitkomst = deel[0];
+    if (uitkomst !== '0' && uitkomst !== '1' && uitkomst !== '2') continue;
+    let naam: string;
+    try {
+      naam = decodeURIComponent(deel.slice(1));
+    } catch {
+      continue;
+    }
+    // Twice in one report: the one that went wrong counts.
+    if (verwacht.has(naam) && (uit[naam] === undefined || uit[naam] === '1')) uit[naam] = uitkomst;
+  }
+  return uit;
+}
+
+export interface AiosVerzending {
+  id: string;
+  soort: string;
+  automatisch: boolean;
+  verstuurd_op: string;
+  aantal: number;
+  gemeld: boolean;
+  verstuurd: number;
+  mislukt: string[];
+  niet_in_lijst: string[];
+  /** In the mailing, but not in the flow's report. */
+  zonder_uitkomst: string[];
+  /** Something for the planner to look at: not everyone was mailed, or the report stays away. */
+  aandacht: boolean;
+}
+
+function blijftUit(rij: Rij, eersteOp: string | null): boolean {
+  return rij.gemeld_op === null && rij.controles >= CONTROLES_VOOR_WAARSCHUWING && eersteOp !== null && rij.verstuurd_op >= eersteOp;
+}
+
+function lees(rij: Rij, eersteOp: string | null): AiosVerzending {
+  const codenamen = JSON.parse(rij.codenamen_json) as string[];
+  const uitslag = rij.uitslag_json ? (JSON.parse(rij.uitslag_json) as Uitslag) : {};
+  const gemeld = rij.gemeld_op !== null;
+  const met = (u: Uitkomst | undefined) => (gemeld ? codenamen.filter((c) => uitslag[c] === u) : []);
+  const verstuurd = met('1').length;
+  return {
+    id: rij.id,
+    soort: SOORT_TEKST[rij.soort] ?? 'Mail',
+    automatisch: rij.automatisch === 1,
+    verstuurd_op: rij.verstuurd_op,
+    aantal: codenamen.length,
+    gemeld,
+    verstuurd,
+    mislukt: met('0'),
+    niet_in_lijst: met('2'),
+    zonder_uitkomst: met(undefined),
+    aandacht: rij.afgehandeld_op === null && (gemeld ? verstuurd < codenamen.length : blijftUit(rij, eersteOp)),
+  };
+}
+
+function eersteTerugmelding(): string | null {
+  return (db.prepare('SELECT waarde FROM dienstrooster_app_setting WHERE sleutel = ?').get(EERSTE) as { waarde: string } | undefined)?.waarde ?? null;
+}
+
+/** The mailings of a period, newest first. */
+export function aiosVerzendingen(periodId: string): AiosVerzending[] {
+  const eerste = eersteTerugmelding();
+  const rijen = db
+    .prepare('SELECT * FROM dienstrooster_verzending WHERE period_id = ? AND dienst = ? ORDER BY verstuurd_op DESC, rowid DESC')
+    .all(periodId, DIENST) as Rij[];
+  return rijen.map((r) => lees(r, eerste));
+}
+
+/**
+ * Records a report. False when it is not of a mailing of this dienst, or says nothing about its people. The
+ * same report again changes nothing. A flow that ran twice can only add: who was mailed stays mailed.
+ */
+export function meldAiosTerug(code: string, tekst: string, now: Date = new Date()): boolean {
+  return db.transaction((): boolean => {
+    const rij = db.prepare('SELECT * FROM dienstrooster_verzending WHERE code_hash = ? AND dienst = ?').get(hashToken(code), DIENST) as Rij | undefined;
+    if (!rij) return false;
+    const nieuw = leesAiosUitslag(tekst, JSON.parse(rij.codenamen_json) as string[]);
+    if (Object.keys(nieuw).length === 0) return false;
+    const samen: Uitslag = rij.uitslag_json ? (JSON.parse(rij.uitslag_json) as Uitslag) : {};
+    const oud = JSON.stringify(samen);
+    for (const [naam, uitkomst] of Object.entries(nieuw)) if (samen[naam] !== '1') samen[naam] = uitkomst;
+    if (JSON.stringify(samen) !== oud) {
+      // Other news than what the planner looked at: worth a new look.
+      db.prepare('UPDATE dienstrooster_verzending SET gemeld_op = ?, uitslag_json = ?, afgehandeld_op = NULL WHERE id = ?').run(now.toISOString(), JSON.stringify(samen), rij.id);
+      db.prepare('INSERT INTO dienstrooster_app_setting (sleutel, waarde, gewijzigd_op) VALUES (?, ?, ?) ON CONFLICT(sleutel) DO NOTHING').run(EERSTE, rij.verstuurd_op, now.toISOString());
+    }
+    return true;
+  })();
+}
+
+/** The planner looked into it: no warning any more. False when it is not a mailing of this period. */
+export function markeerAiosGecontroleerd(periodId: string, id: string, now: Date = new Date()): boolean {
+  return (
+    db
+      .prepare('UPDATE dienstrooster_verzending SET afgehandeld_op = ? WHERE id = ? AND period_id = ? AND dienst = ?')
+      .run(now.toISOString(), id, periodId, DIENST).changes > 0
+  );
+}
+
+/** Whether it is time to look for the report of this mailing. Pure. */
+export function aiosControleNodig(rij: Pick<Rij, 'verstuurd_op' | 'controles' | 'laatste_controle_op'>, now: Date): boolean {
+  if (now.getTime() - Date.parse(rij.verstuurd_op) > STOP_NA_MS) return false;
+  const wacht = rij.controles < CONTROLES_VOOR_WAARSCHUWING ? CONTROLE_NA_MS : DAARNA_MS;
+  return now.getTime() - Date.parse(rij.laatste_controle_op ?? rij.verstuurd_op) >= wacht;
+}
+
+const wachtend = () =>
+  db
+    .prepare(
+      `SELECT v.*, sp.naam AS periode FROM dienstrooster_verzending v JOIN dienstrooster_schedule_period sp ON sp.id = v.period_id
+       WHERE v.dienst = ? AND v.gemeld_op IS NULL AND v.afgehandeld_op IS NULL AND sp.verwijderd_op IS NULL ORDER BY v.verstuurd_op`
+    )
+    .all(DIENST) as Array<Rij & { periode: string }>;
+
+/**
+ * Looks in the mailbox when it is time for a mailing (instrumentation-node.ts, every few minutes), and mails
+ * a warning about what is still not confirmed after the second look. That mail failing: again at the next look.
+ */
+export async function controleerAiosVerzendingen(now: Date = new Date()): Promise<{ bevestigd: number; gewaarschuwd: number }> {
+  const aanDeBeurt = wachtend().filter((r) => aiosControleNodig(r, now));
+  if (aanDeBeurt.length === 0 || !postvakIngesteld()) return { bevestigd: 0, gewaarschuwd: 0 };
+
+  const postvak = await leesTerugmeldingen(now);
+  if (postvak.ok) for (const t of postvak.terugmeldingen) meldAiosTerug(t.code, t.uitslag, now);
+  const ids = new Set(aanDeBeurt.map((r) => r.id));
+  for (const id of ids) {
+    db.prepare('UPDATE dienstrooster_verzending SET controles = controles + 1, laatste_controle_op = ? WHERE id = ?').run(now.toISOString(), id);
+  }
+
+  const over = wachtend().filter((r) => ids.has(r.id));
+  const eerste = eersteTerugmelding();
+  const melden = over.filter((r) => r.gewaarschuwd_op === null && blijftUit(r, eerste));
+  const uitkomst = { bevestigd: ids.size - over.length, gewaarschuwd: 0 };
+  if (melden.length === 0) return uitkomst;
+  // Imported when needed: lib/aiosMail.ts imports this module.
+  const aan = (await import('@/lib/aiosMail')).aiosStroomAdres();
+  if (!aan || !(await stuurWaarschuwing(aan, 'Dienstrooster AIOS: verzending niet bevestigd', waarschuwing(melden, postvak.ok ? null : postvak.message)))) return uitkomst;
+  for (const r of melden) db.prepare('UPDATE dienstrooster_verzending SET gewaarschuwd_op = ? WHERE id = ?').run(now.toISOString(), r.id);
+  return { ...uitkomst, gewaarschuwd: melden.length };
+}
+
+/** The warning. No codenamen: which mailing it is, is enough. */
+function waarschuwing(rijen: Array<Rij & { periode: string }>, postvakFout: string | null): string {
+  const regels = rijen.map((r) => {
+    const v = lees(r, null);
+    const op = localIsoMinute(new Date(r.verstuurd_op));
+    return `- ${DIENST_TEKST}: ${v.soort} voor ${r.periode}, ${v.aantal} ${v.aantal === 1 ? 'mail' : 'mails'}, verstuurd op ${isoNaarInvoer(op.slice(0, 10))} om ${op.slice(11)}`;
+  });
+  return `De stroom in Power Automate heeft niet bevestigd dat deze mails zijn verstuurd:
+
+${regels.join('\n')}
+
+${
+    postvakFout
+      ? `Let op: de app kon het postvak niet lezen. Misschien is de bevestiging er dus wel. ${postvakFout}`
+      : 'De app keek na een half uur en een half uur later nog een keer. Er was geen bevestiging.'
+  }
+
+Wat je kunt doen:
+1. Kijk of het rapport van de stroom in dit postvak staat. Daarin staat wie de mail kreeg.
+2. Staat het er niet, kijk dan in Power Automate of de stroom aan staat en of de laatste uitvoering is mislukt.
+3. Verstuur de mails pas opnieuw als je zeker weet dat ze niet zijn aangekomen. Anders krijgt iedereen ze twee keer.
+
+De app blijft tot een dag na het versturen elk uur kijken. Komt de bevestiging alsnog, dan staat dat vanzelf in de app.`;
+}

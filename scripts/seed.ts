@@ -424,6 +424,26 @@ async function createTables() {
     CREATE UNIQUE INDEX IF NOT EXISTS overname_uniq ON dienstrooster_overname(slot_id, volgnummer);
     CREATE INDEX IF NOT EXISTS overname_period_idx ON dienstrooster_overname(period_id);
 
+    CREATE TABLE IF NOT EXISTS dienstrooster_verzending (
+      id TEXT PRIMARY KEY NOT NULL,
+      period_id TEXT NOT NULL REFERENCES dienstrooster_schedule_period(id),
+      dienst TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      soort TEXT NOT NULL,
+      automatisch INTEGER NOT NULL,
+      codenamen_json TEXT NOT NULL,
+      verstuurd_op TEXT NOT NULL,
+      gemeld_op TEXT,
+      uitslag_json TEXT,
+      afgehandeld_op TEXT,
+      controles INTEGER NOT NULL DEFAULT 0,
+      laatste_controle_op TEXT,
+      gewaarschuwd_op TEXT
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS verzending_code_uniq ON dienstrooster_verzending(code_hash);
+    CREATE INDEX IF NOT EXISTS verzending_period_idx ON dienstrooster_verzending(period_id);
+
     CREATE TABLE IF NOT EXISTS dienstrooster_vooraf (
       period_id TEXT NOT NULL REFERENCES dienstrooster_schedule_period(id),
       slot_id TEXT NOT NULL,
@@ -745,6 +765,7 @@ const SEEDED_TABLES = [
   'dienstrooster_aios_mail_queue',
   'dienstrooster_roosterbureau_stand',
   'dienstrooster_overname',
+  'dienstrooster_verzending',
   'dienstrooster_vooraf',
   // References a person (gewijzigd_door), so a reset clears it as well.
   'dienstrooster_app_setting',

@@ -134,6 +134,8 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   (OVERLEG, OVERMACHT, ONDERLING, GEWOON, TERUG or LEEG) and the two differences agreed then. What counts is
   worked out from the steps (lib/overname.ts), not stored. `verrekend_in_periode_id`: the later period whose
   roster was made with it. `ledger_entry.overname_id` points from a booked CORRECTIE to its step.
+- `verzending` (2.31.0, migration 0047, both diensten) - a mailing that went to the flow: who should get it, the
+  hash of its code, how often the app looked for the report, and the outcome per codenaam (docs/development/mail.md).
 - `ledger_entry` - balance adjustments (categorie CARRY_OVER, CORRECTIE, BEGINSALDO).
   BEGINSALDO (the wizard's "Beginsaldi importeren") is for a pool's first
   period in the app only; after a period published here the carry-over is

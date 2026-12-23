@@ -83,7 +83,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
       buildVerzendlijst(
         { soort: 'UITNODIGING', automatisch: false, periode: period.naam, deadline: period.deadline },
         berichten
-      )
+      ),
+      period.id
     );
     if (!result.ok) return fail(502, 'MAIL_FAILED', result.message);
     markInvited(period.id);

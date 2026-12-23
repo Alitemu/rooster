@@ -222,7 +222,8 @@ export async function runAiosAutoHerinneringen(
           },
           berichten,
           now
-        )
+        ),
+        period.id
       );
       if (!verstuurd.ok) {
         db.prepare('DELETE FROM dienstrooster_reminder_run WHERE id = ?').run(claimId);

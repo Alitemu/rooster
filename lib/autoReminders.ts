@@ -350,7 +350,8 @@ export async function runAutoReminders(
           },
           berichten,
           now
-        )
+        ),
+        period.id
       );
       if (!sent.ok) {
         db.prepare('DELETE FROM dienstrooster_reminder_run WHERE id = ?').run(claimId);

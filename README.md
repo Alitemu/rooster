@@ -659,6 +659,8 @@ te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
 
+**Vanaf versie 2.31.0** ziet de app of de stroom in Power Automate de mails echt heeft verstuurd. De stroom mailt de uitkomst terug naar het Gmail-account van de app. De app kijkt daar een half uur na het versturen en een half uur later nog een keer. Bij *Versturen* staat dan vanzelf dat alle mails zijn verstuurd of wie de mail niet kreeg en waarom. Komt er niets, dan gaat er een waarschuwing naar het postvak van de stroom en staat het bovenaan de pagina van de periode. Dit werkt pas na een aanpassing van de stroom (*Had je de stroom al gebouwd?* in `docs/verzendlijst-power-automate.md`) en als de server verbinding mag maken met `imap.gmail.com` op poort 993. Zonder die aanpassing blijft alles werken zoals het was en komt er geen waarschuwing.
+
 **Vanaf versie 2.30.0** legt de planner van de achterwacht vast wat het betekent als een collega in een definitief rooster een dienst overneemt zonder er een terug te geven. Zet je de dienst op een ander, dan kies je meteen:
 
 - *Overgenomen in overleg*: wie overneemt krijgt later 1 dienst minder, wie afgeeft 1 dienst extra.

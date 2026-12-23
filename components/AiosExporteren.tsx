@@ -19,6 +19,7 @@ import { AiosSectie } from '@/components/AiosSectie';
 import { AiosAutoHerinneringen } from '@/components/AiosAutoHerinneringen';
 import { AiosExportDialog, type AiosExportType } from '@/components/AiosExportDialog';
 import { AiosMailPaneel } from '@/components/AiosMailPaneel';
+import { AiosVerzendingen } from '@/components/AiosVerzendingen';
 import { AiosRoosterbureauVersturen } from '@/components/AiosRoosterbureauVersturen';
 import { aiosMailControleZin } from '@/components/AiosPubliceren';
 import { AiosVoorkeurenImportButton } from '@/components/AiosVoorkeurenImport';
@@ -100,6 +101,7 @@ export function AiosExporteren({ period, stand, onChanged }: Props) {
         )}
         {/* A planner sees how the mail stands; the beheerder sets it up in Mailinstellingen, as for the achterwacht. */}
         {!beheerder && <AiosMailPaneel />}
+        <AiosVerzendingen periodId={period.id} refreshKey={`${period.status}|${definitief}|${stand?.uitgenodigd_op}|${dialoog.open}|${sleutel}`} />
         <AiosAutoHerinneringen
           periodId={period.id}
           refreshKey={`${period.deadline}|${period.status}|${stand?.uitgenodigd_op}|${stand?.mail_ingesteld}|${sleutel}`}

@@ -333,6 +333,7 @@ export function fingerprint(w: World): string {
     q('SELECT id, scope, scope_id, action_type, payload_json FROM dienstrooster_pending_undo WHERE scope_id IN (?, ?) ORDER BY id', w.period, w.pool),
     q('SELECT * FROM dienstrooster_mail_queue WHERE period_id = ? ORDER BY id', w.period),
     q('SELECT * FROM dienstrooster_aios_mail_queue WHERE period_id = ? ORDER BY id', w.period),
+    q('SELECT * FROM dienstrooster_verzending WHERE period_id = ? ORDER BY id', w.period),
     q('SELECT * FROM dienstrooster_audit_log WHERE entiteit_id IN (?, ?, ?, ?) ORDER BY id', w.period, w.pool, w.x, w.y),
   ]);
 }
