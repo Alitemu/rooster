@@ -19,20 +19,29 @@ import { getStoredMailSettings } from '@/lib/appSettings';
 export const TERUGMELD_SUBJECT = 'DIENSTROOSTER-TERUGMELDING';
 /** Why the last look failed, kept until one succeeds: the planner sees why nothing is confirmed. */
 const FOUT = 'mail.postvak_fout';
-/** The newest reports are enough: one per mailing, and only mailings of the last day are waited for. */
+/** The newest reports are enough: one per mailing, and a mailing is waited for a day. */
 const MAX_MAILS = 50;
 const MAX_BYTES = 200_000;
+
+export interface PostvakFout {
+  melding: string;
+  op: string;
+}
 
 export interface Terugmelding {
   code: string;
   uitslag: string;
 }
 
-/** The reports in the text of a mail, plain or HTML. Pure. */
+/**
+ * The reports in the text of a mail, plain or HTML. Pure. Anyone can mail this address: neither pattern may pass
+ * over its own opening sign, or a mail full of "<" keeps the server busy for minutes.
+ */
 export function vindTerugmeldingen(tekst: string): Terugmelding[] {
-  return [...tekst.replace(/<[^>]*>/g, '').matchAll(/\[\[([0-9a-f]{64})\|([^\]]*)\]\]/g)].map((m) => ({
+  return [...tekst.replace(/<[^<>]*>/g, '').matchAll(/\[\[([0-9a-f]{64})\|([^[\]]*)\]\]/g)].map((m) => ({
     code: m[1],
-    uitslag: m[2].replace(/&nbsp;|\s/g, ''),
+    // uriComponent leaves an apostrophe as it is, and HTML may write that as an entity.
+    uitslag: m[2].replace(/&nbsp;|\s/g, '').replace(/&#39;|&#x27;|&apos;/gi, "'"),
   }));
 }
 
@@ -44,8 +53,11 @@ function account(): { user: string; pass: string } | null {
   return { user: opgeslagen.gebruiker, pass: opgeslagen.wachtwoord.replace(/\s+/g, '') };
 }
 
-export function postvakFout(): string | null {
-  return (db.prepare('SELECT waarde FROM dienstrooster_app_setting WHERE sleutel = ?').get(FOUT) as { waarde: string } | undefined)?.waarde ?? null;
+/** Why the last look failed and when that was: without a mailing to look for, the app does not look again. */
+export function postvakFout(): PostvakFout | null {
+  return (
+    (db.prepare('SELECT waarde AS melding, gewijzigd_op AS op FROM dienstrooster_app_setting WHERE sleutel = ?').get(FOUT) as PostvakFout | undefined) ?? null
+  );
 }
 
 export function postvakIngesteld(): boolean {
@@ -63,8 +75,8 @@ function uitleg(error: unknown): string {
 
 export type PostvakUitkomst = { ok: true; terugmeldingen: Terugmelding[] } | { ok: false; message: string };
 
-/** Every report of the last two days, from the inbox and from spam. */
-export async function leesTerugmeldingen(now: Date = new Date()): Promise<PostvakUitkomst> {
+/** Every report since a day before `sinds` (a search by date knows no time zone), from the inbox and from spam. */
+export async function leesTerugmeldingen(sinds: Date, now: Date = new Date()): Promise<PostvakUitkomst> {
   const wie = account();
   if (!wie) return { ok: false, message: 'Het Gmail-account is niet ingesteld bij Mailinstellingen.' };
   // Encrypted from the first byte. IMAP_HOST and IMAP_PORT exist only for the tests (tests/imapSink.ts).
@@ -87,7 +99,7 @@ export async function leesTerugmeldingen(now: Date = new Date()): Promise<Postva
     const terugmeldingen: Terugmelding[] = [];
     for (const map of ['INBOX', ...(spam ? [spam] : [])]) {
       await client.mailboxOpen(map, { readOnly: true });
-      const uids = await client.search({ since: new Date(now.getTime() - 2 * 86_400_000), subject: TERUGMELD_SUBJECT }, { uid: true });
+      const uids = await client.search({ since: new Date(sinds.getTime() - 86_400_000), subject: TERUGMELD_SUBJECT }, { uid: true });
       if (!uids || uids.length === 0) continue;
       for await (const mail of client.fetch(uids.slice(-MAX_MAILS), { source: { maxLength: MAX_BYTES } }, { uid: true })) {
         if (!mail.source) continue;

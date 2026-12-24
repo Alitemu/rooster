@@ -46,7 +46,7 @@ function ruimOp() {
 beforeEach(() => {
   configureSmtp(smtp);
   smtp.received.length = 0;
-  Object.assign(imap, { inbox: [], spam: [], logins: 0, wijzigingen: [] });
+  Object.assign(imap, { inbox: [], spam: [], logins: 0, wijzigingen: [], zoekopdrachten: [] });
   ruimOp();
   bewaarAiosStroomAdres('stroom-aios@example.test', null as never);
   rulesetId = crypto.randomUUID();
@@ -62,7 +62,6 @@ beforeEach(() => {
 afterEach(() => {
   clearSmtpConfig();
   ruimOp();
-  db.prepare('DELETE FROM dienstrooster_verzending WHERE period_id = ?').run(periodId);
   db.prepare('DELETE FROM dienstrooster_schedule_period WHERE id = ?').run(periodId);
   db.prepare('DELETE FROM dienstrooster_pool WHERE id = ?').run(poolId);
   db.prepare('DELETE FROM dienstrooster_ruleset WHERE id = ?').run(rulesetId);
@@ -119,6 +118,8 @@ describe('looking for the report', () => {
     expect([59, 60].map((m) => aiosControleNodig(rij(1, 30), na(m)))).toEqual([false, true]);
     expect([119, 120].map((m) => aiosControleNodig(rij(2, 60), na(m)))).toEqual([false, true]);
     expect([24 * 60, 24 * 60 + 1].map((m) => aiosControleNodig(rij(20, 60), na(m)))).toEqual([true, false]);
+    // The server was off for days: the two looks still come, until two weeks later.
+    expect([14 * 1440, 14 * 1440 + 1].map((m) => aiosControleNodig(rij(1, 30), na(m)))).toEqual([true, false]);
   });
 
   it('does not touch the mailbox while no mailing is due', async () => {
@@ -196,10 +197,45 @@ describe('looking for the report', () => {
     } finally {
       process.env.IMAP_PORT = poort;
     }
-    expect(postvakFout()).toContain('imap.gmail.com op poort 993');
+    expect(postvakFout()).toEqual({ melding: expect.stringContaining('imap.gmail.com op poort 993'), op: na(60).toISOString() });
     expect(smtp.received[0].raw).toContain('kon het postvak niet lezen');
     await controleerAiosVerzendingen(na(120));
     expect(postvakFout()).toBeNull();
+  });
+
+  it('looks twice and warns when the server was off for days after the mailing', async () => {
+    eerderGemeld();
+    await verstuur();
+    expect((await controleerAiosVerzendingen(na(3 * 1440))).gewaarschuwd).toBe(0);
+    expect((await controleerAiosVerzendingen(na(3 * 1440 + 30))).gewaarschuwd).toBe(1);
+    expect(aiosVerzendingen(periodId)[0].aandacht).toBe(true);
+    // It searches from the day before that mailing, not only the last day.
+    const dag = na(-1440).toISOString();
+    const maand = new Date(dag).toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' });
+    expect(imap.zoekopdrachten.at(-1)).toMatch(new RegExp(`SINCE 0?${Number(dag.slice(8, 10))}-${maand}-${dag.slice(0, 4)}`));
+  });
+
+  it('goes on looking for a mailing the planner ticked off, without a warning', async () => {
+    eerderGemeld();
+    const code = await verstuur();
+    await controleerAiosVerzendingen(na(30));
+    markeerAiosGecontroleerd(periodId, aiosVerzendingen(periodId)[0].id);
+    expect((await controleerAiosVerzendingen(na(60))).gewaarschuwd).toBe(0);
+    imap.inbox = [stroomMail(code, '1staf01,1staf02')];
+    expect((await controleerAiosVerzendingen(na(120))).bevestigd).toBe(1);
+    expect(aiosVerzendingen(periodId)[0]).toMatchObject({ gemeld: true, aandacht: false });
+  });
+
+  it('says what is known of a mailing without a report', async () => {
+    await verstuur();
+    const zegt = () => uitslagTekst(aiosVerzendingen(periodId)[0]);
+    // The flow never reported: nothing is expected, so nothing sounds as if it went wrong.
+    expect(zegt()).toBe('Naar de stroom gestuurd.');
+    eerderGemeld();
+    expect(zegt()).toBe('Naar de stroom gestuurd. Nog niet bevestigd.');
+    await controleerAiosVerzendingen(na(30));
+    await controleerAiosVerzendingen(na(60));
+    expect(zegt()).toBe('De stroom heeft niet bevestigd dat deze mails zijn verstuurd.');
   });
 
   it('sends the warning at the next look when it could not go out', async () => {
@@ -265,10 +301,10 @@ describe('what a report says', () => {
   });
 
   it('reads a codenaam with a comma, a bracket or an accent, and the worse of two outcomes', () => {
-    const namen = ['Jan, de 2e', 'a]]b', 'Zoë'];
+    const namen = ['Jan, de 2e', 'a]]b', 'Zoë', "d'Artagnan"];
     const tekst = namen.map((n) => `1${encodeURIComponent(n)}`).join(',');
-    expect(vindTerugmeldingen(`<p>[[${'a'.repeat(64)}|${tekst}]]</p>`)).toEqual([{ code: 'a'.repeat(64), uitslag: tekst }]);
-    expect(leesAiosUitslag(tekst, namen)).toEqual({ 'Jan, de 2e': '1', 'a]]b': '1', Zoë: '1' });
+    expect(vindTerugmeldingen(`<p>[[${'a'.repeat(64)}|${tekst.replace("'", '&#39;')}]]</p>`)).toEqual([{ code: 'a'.repeat(64), uitslag: tekst }]);
+    expect(leesAiosUitslag(tekst, namen)).toEqual({ 'Jan, de 2e': '1', 'a]]b': '1', Zoë: '1', "d'Artagnan": '1' });
     expect(leesAiosUitslag('1staf01,0staf01,1staf01,9staf01,1%', ['staf01'])).toEqual({ staf01: '0' });
   });
 });

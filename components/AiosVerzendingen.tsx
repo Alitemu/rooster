@@ -8,15 +8,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { withBasePath } from '@/lib/basePath';
 import { DatumTekst } from '@/components/DatumVeld';
+import { AIOS_ROOSTERBUREAU_VERSTUURD } from '@/lib/aiosRoosterGewijzigd';
 import { localIsoMinute } from '@/lib/localDate';
 import { raadTekst, uitslagTekst } from '@/lib/aiosVerzendingTekst';
+import type { PostvakFout } from '@/lib/terugmeldPostvak';
 import type { AiosVerzending } from '@/lib/aiosVerzending';
 
 const GEWIJZIGD = 'dienstrooster:aios-verzendingen-gewijzigd';
 
 export function AiosVerzendingen({ periodId, refreshKey = '', alleenAandacht = false }: { periodId: string; refreshKey?: string; alleenAandacht?: boolean }) {
   const [lijst, setLijst] = useState<AiosVerzending[]>([]);
-  const [postvakFout, setPostvakFout] = useState<string | null>(null);
+  const [postvakFout, setPostvakFout] = useState<PostvakFout | null>(null);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
   const url = withBasePath(`/api/aios/periode/${periodId}/verzendingen`);
@@ -32,8 +34,20 @@ export function AiosVerzendingen({ periodId, refreshKey = '', alleenAandacht = f
   useEffect(() => {
     void laad();
     const opnieuw = () => void laad();
+    // The outcome comes in by itself, half an hour or more after the mailing: a page left open shows it too.
+    const alsZichtbaar = () => {
+      if (document.visibilityState === 'visible') void laad();
+    };
+    const klok = setInterval(alsZichtbaar, 60_000);
+    document.addEventListener('visibilitychange', alsZichtbaar);
     window.addEventListener(GEWIJZIGD, opnieuw);
-    return () => window.removeEventListener(GEWIJZIGD, opnieuw);
+    window.addEventListener(AIOS_ROOSTERBUREAU_VERSTUURD, opnieuw);
+    return () => {
+      clearInterval(klok);
+      document.removeEventListener('visibilitychange', alsZichtbaar);
+      window.removeEventListener(GEWIJZIGD, opnieuw);
+      window.removeEventListener(AIOS_ROOSTERBUREAU_VERSTUURD, opnieuw);
+    };
   }, [laad, refreshKey]);
 
   const gecontroleerd = async (id: string) => {
@@ -79,7 +93,8 @@ export function AiosVerzendingen({ periodId, refreshKey = '', alleenAandacht = f
       {!alleenAandacht && <p className="text-sm font-medium text-neutral-900">Verstuurde mails</p>}
       {!alleenAandacht && postvakFout && (
         <p className="text-sm text-amber-900" data-testid="postvak-fout">
-          De app kan niet nakijken of de stroom de mails heeft verstuurd. {postvakFout}
+          Op <DatumTekst iso={localIsoMinute(new Date(postvakFout.op)).slice(0, 10)} /> om {localIsoMinute(new Date(postvakFout.op)).slice(11)} kon de app
+          niet nakijken of de stroom de mails heeft verstuurd. {postvakFout.melding}
         </p>
       )}
       <ul className="space-y-2">{tonen.slice(0, alleenAandacht ? undefined : 5).map(regel)}</ul>

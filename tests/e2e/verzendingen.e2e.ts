@@ -15,7 +15,7 @@ function verzending(periodId: string, dienst: 'ACHTERWACHT' | 'AIOS', uitslag: R
   ).run(crypto.randomUUID(), periodId, dienst, crypto.randomUUID(), op, uitslag ? op : null, uitslag ? JSON.stringify(uitslag) : null, uitslag ? 1 : 0);
 }
 
-async function nalopen(page: Page, url: string) {
+async function nalopen(page: Page, url: string, periodId: string) {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto(url);
   await page.waitForLoadState('networkidle');
@@ -27,8 +27,12 @@ async function nalopen(page: Page, url: string) {
   await openOnderdeel(page, 'Versturen');
   const lijst = page.getByTestId('verzendingen').locator('li');
   await expect(lijst).toHaveCount(3);
-  await expect(lijst.nth(0)).toContainText('Nog niet bevestigd door de stroom.');
+  await expect(lijst.nth(0)).toContainText('Naar de stroom gestuurd.');
   await expect(lijst.nth(1)).toContainText('Alle 2 mails zijn verstuurd.');
+  // The outcome comes in while the page is open: it shows by itself.
+  db.prepare('UPDATE dienstrooster_verzending SET gemeld_op = verstuurd_op, uitslag_json = ? WHERE period_id = ? AND gemeld_op IS NULL').run('{"staf01":"1","staf02":"1"}', periodId);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(lijst.nth(0)).toContainText('Alle 2 mails zijn verstuurd.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await aandacht.getByRole('button', { name: 'Ik heb het gecontroleerd' }).click();
@@ -49,7 +53,7 @@ test('achterwacht: every mailing says what became of it, and a missed one asks f
   try {
     drieVerzendingen(data.period.id, 'ACHTERWACHT');
     await loginAsPlanner(page);
-    await nalopen(page, `${getBaseUrl()}/planner/period/${data.period.id}`);
+    await nalopen(page, `${getBaseUrl()}/planner/period/${data.period.id}`, data.period.id);
   } finally {
     cleanupTestData(data.period.id, data.users.map((u) => u.id));
   }
@@ -65,9 +69,8 @@ test('AIOS: the same on their own page', async ({ page }) => {
   try {
     drieVerzendingen(id, 'AIOS');
     await loginAsBeheerder(page);
-    await nalopen(page, `${getBaseUrl()}/planner/period/${id}`);
+    await nalopen(page, `${getBaseUrl()}/planner/period/${id}`, id);
   } finally {
-    db.prepare('DELETE FROM dienstrooster_verzending WHERE period_id = ?').run(id);
     db.prepare('DELETE FROM dienstrooster_audit_log WHERE entiteit_id = ?').run(id);
     db.prepare('DELETE FROM dienstrooster_schedule_period WHERE id = ?').run(id);
   }

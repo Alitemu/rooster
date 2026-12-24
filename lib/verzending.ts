@@ -31,6 +31,8 @@ export const CONTROLES_VOOR_WAARSCHUWING = 2;
 /** A flow that was behind may still report: looked for this often after the warning, until this long after the mailing. */
 const DAARNA_MS = 60 * MINUUT;
 const STOP_NA_MS = 24 * 60 * MINUUT;
+/** The first two looks also come when the server was off for longer than that day; after this long, no more. */
+const OPGEVEN_NA_MS = 14 * 24 * 60 * MINUUT;
 
 /** Per codenaam, as the flow writes it: 1 sent, 0 sending failed, 2 no usable address in the sheet. */
 type Uitkomst = '0' | '1' | '2';
@@ -109,6 +111,11 @@ export interface Verzending {
   niet_in_lijst: string[];
   /** In the mailing, but not in the flow's report. */
   zonder_uitkomst: string[];
+  /**
+   * Without a report. GESTUURD: the flow never reported, or not yet when this one went, so nothing is expected.
+   * NOG: the app still looks. NIET: it looked twice.
+   */
+  zonder_melding: 'GESTUURD' | 'NOG' | 'NIET' | null;
   /** Something for the planner to look at: not everyone was mailed, or the report stays away. */
   aandacht: boolean;
 }
@@ -134,6 +141,7 @@ function lees(rij: Rij, eersteOp: string | null): Verzending {
     mislukt: met('0'),
     niet_in_lijst: met('2'),
     zonder_uitkomst: met(undefined),
+    zonder_melding: gemeld ? null : eersteOp === null || rij.verstuurd_op < eersteOp ? 'GESTUURD' : rij.controles < CONTROLES_VOOR_WAARSCHUWING ? 'NOG' : 'NIET',
     aandacht: rij.afgehandeld_op === null && (gemeld ? verstuurd < codenamen.length : blijftUit(rij, eersteOp)),
   };
 }
@@ -184,8 +192,9 @@ export function markeerGecontroleerd(periodId: string, id: string, now: Date = n
 
 /** Whether it is time to look for the report of this mailing. Pure. */
 export function controleNodig(rij: Pick<Rij, 'verstuurd_op' | 'controles' | 'laatste_controle_op'>, now: Date): boolean {
-  if (now.getTime() - Date.parse(rij.verstuurd_op) > STOP_NA_MS) return false;
-  const wacht = rij.controles < CONTROLES_VOOR_WAARSCHUWING ? CONTROLE_NA_MS : DAARNA_MS;
+  const eerste = rij.controles < CONTROLES_VOOR_WAARSCHUWING;
+  if (now.getTime() - Date.parse(rij.verstuurd_op) > (eerste ? OPGEVEN_NA_MS : STOP_NA_MS)) return false;
+  const wacht = eerste ? CONTROLE_NA_MS : DAARNA_MS;
   return now.getTime() - Date.parse(rij.laatste_controle_op ?? rij.verstuurd_op) >= wacht;
 }
 
@@ -193,7 +202,7 @@ const wachtend = () =>
   db
     .prepare(
       `SELECT v.*, sp.naam AS periode FROM dienstrooster_verzending v JOIN dienstrooster_schedule_period sp ON sp.id = v.period_id
-       WHERE v.dienst = ? AND v.gemeld_op IS NULL AND v.afgehandeld_op IS NULL AND sp.verwijderd_op IS NULL ORDER BY v.verstuurd_op`
+       WHERE v.dienst = ? AND v.gemeld_op IS NULL AND sp.verwijderd_op IS NULL ORDER BY v.verstuurd_op`
     )
     .all(DIENST) as Array<Rij & { periode: string }>;
 
@@ -205,7 +214,7 @@ export async function controleerVerzendingen(now: Date = new Date()): Promise<{ 
   const aanDeBeurt = wachtend().filter((r) => controleNodig(r, now));
   if (aanDeBeurt.length === 0 || !postvakIngesteld()) return { bevestigd: 0, gewaarschuwd: 0 };
 
-  const postvak = await leesTerugmeldingen(now);
+  const postvak = await leesTerugmeldingen(new Date(aanDeBeurt[0].verstuurd_op), now);
   if (postvak.ok) for (const t of postvak.terugmeldingen) meldTerug(t.code, t.uitslag, now);
   const ids = new Set(aanDeBeurt.map((r) => r.id));
   for (const id of ids) {
@@ -214,7 +223,7 @@ export async function controleerVerzendingen(now: Date = new Date()): Promise<{ 
 
   const over = wachtend().filter((r) => ids.has(r.id));
   const eerste = eersteTerugmelding();
-  const melden = over.filter((r) => r.gewaarschuwd_op === null && blijftUit(r, eerste));
+  const melden = over.filter((r) => r.gewaarschuwd_op === null && r.afgehandeld_op === null && blijftUit(r, eerste));
   const uitkomst = { bevestigd: ids.size - over.length, gewaarschuwd: 0 };
   if (melden.length === 0) return uitkomst;
   const aan = getStoredMailSettings()?.verzendlijstAan;
@@ -237,7 +246,7 @@ ${regels.join('\n')}
 ${
     postvakFout
       ? `Let op: de app kon het postvak niet lezen. Misschien is de bevestiging er dus wel. ${postvakFout}`
-      : 'De app keek na een half uur en een half uur later nog een keer. Er was geen bevestiging.'
+      : 'De app keek twee keer, met een half uur ertussen. Er was geen bevestiging.'
   }
 
 Wat je kunt doen:

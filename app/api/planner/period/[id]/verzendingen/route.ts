@@ -20,8 +20,10 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
   try {
     const auth = getAuthContextFromRequest(request);
     if (!requirePlannerAccess(auth)) return unauthorizedResponse();
-    const nee = periodDienstDenial(auth, id) ?? aiosNotYetDenial(id);
-    if (nee) return nee;
+    const andereDienst = periodDienstDenial(auth, id);
+    if (andereDienst) return andereDienst;
+    const aiosNotYet = aiosNotYetDenial(id);
+    if (aiosNotYet) return aiosNotYet;
     return NextResponse.json({ success: true, data: { verzendingen: verzendingen(id), postvak_fout: postvakFout() } });
   } catch (error) {
     return internalErrorResponse('verzendingen', error);
@@ -33,8 +35,12 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
   try {
     const auth = getAuthContextFromRequest(request);
     if (!requirePlannerAccess(auth)) return unauthorizedResponse();
-    const nee = periodDienstDenial(auth, id) ?? aiosNotYetDenial(id) ?? trashedPeriodDenial(id);
-    if (nee) return nee;
+    const andereDienst = periodDienstDenial(auth, id);
+    if (andereDienst) return andereDienst;
+    const aiosNotYet = aiosNotYetDenial(id);
+    if (aiosNotYet) return aiosNotYet;
+    const weg = trashedPeriodDenial(id);
+    if (weg) return weg;
     const body = await parseJsonBody<{ id: unknown }>(request);
     if (typeof body.id !== 'string' || !markeerGecontroleerd(id, body.id)) {
       return NextResponse.json({ success: false, error: { code: 'NOT_FOUND', message: 'Deze verzending is niet gevonden.' } }, { status: 404 });

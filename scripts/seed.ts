@@ -426,7 +426,7 @@ async function createTables() {
 
     CREATE TABLE IF NOT EXISTS dienstrooster_verzending (
       id TEXT PRIMARY KEY NOT NULL,
-      period_id TEXT NOT NULL REFERENCES dienstrooster_schedule_period(id),
+      period_id TEXT NOT NULL REFERENCES dienstrooster_schedule_period(id) ON DELETE CASCADE,
       dienst TEXT NOT NULL,
       code_hash TEXT NOT NULL,
       soort TEXT NOT NULL,

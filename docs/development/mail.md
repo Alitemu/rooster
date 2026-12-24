@@ -484,12 +484,15 @@ planner to click was designed first and dropped: the user wanted no click.
   address to send it to (`terugmeld_aan`). Only its hash is kept. Without `periodId` nothing is recorded: a swap
   mail, a requested link and the like are not waited for. A mailing that Gmail refused is forgotten again.
 - **The report.** Subject DIENSTROOSTER-TERUGMELDING, text `[[code|1staf01,0staf02]]`: 1 sent, 0 failed, 2 no usable
-  address, each codenaam URL-encoded. Only a code the app gave out counts, for people of that mailing, so the
+  address, each codenaam URL-encoded. Anyone can mail that address, so the patterns that read it are linear (a mail of
+  200 kB with only "<" held the server for 20 seconds before). Only a code the app gave out counts, for people of that mailing, so the
   sender is not checked. A second report can only add: who was mailed stays mailed.
 - **Reading.** lib/terugmeldPostvak.ts (shared, as the Gmail account is) opens the inbox and the spam folder
   read-only and changes nothing in them. imapflow stays out of Next's bundle (next.config.js).
 - **When.** startTerugmeldingControle (instrumentation-node.ts) wakes every five minutes and touches the mailbox
   only when a mailing is due: 30 minutes after it went, 30 minutes after that, then hourly until a day has passed.
+  The first two looks also come when the server was off for longer (until 14 days). Ticked off by the planner, it
+  is still looked for, without a warning.
   After the second look one warning goes to the flow's own mailbox (the user's choice, no new setting), and the
   period page shows it. Its subject is not the flow's trigger.
 - **No false alarms.** Nothing is warned about until a first report ever came in for that dienst

@@ -733,7 +733,7 @@ de stroom is voor beide diensten hetzelfde.
       waarschuwing naar het postvak van de stroom en staat het bovenaan de
       pagina van de periode. De app waarschuwt pas nadat de eerste terugmelding
       ooit is binnengekomen. Zolang je stroom dit nog niet kan, staat er alleen
-      "Nog niet bevestigd door de stroom".
+      "Naar de stroom gestuurd."
 
       Twee dingen kunnen dit tegenhouden. De server moet verbinding mogen
       maken met `imap.gmail.com` op poort 993. Ook moet de stroom mogen mailen

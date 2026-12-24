@@ -1152,7 +1152,7 @@ export const verzending = sqliteTable(
   'dienstrooster_verzending',
   {
     id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
-    period_id: text('period_id').notNull().references(() => schedulePeriod.id),
+    period_id: text('period_id').notNull().references(() => schedulePeriod.id, { onDelete: 'cascade' }),
     dienst: text('dienst', { enum: ['ACHTERWACHT', 'AIOS'] }).notNull(),
     code_hash: text('code_hash').notNull(),
     soort: text('soort').notNull(),

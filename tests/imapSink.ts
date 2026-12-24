@@ -17,12 +17,14 @@ export interface ImapSink {
   logins: number;
   /** Every command that would change the mailbox. */
   wijzigingen: string[];
+  /** Every search, as sent. */
+  zoekopdrachten: string[];
   close(): Promise<void>;
 }
 
 export async function startImapSink(): Promise<ImapSink> {
   const sockets = new Set<tls.TLSSocket>();
-  const sink: ImapSink = { inbox: [], spam: [], logins: 0, wijzigingen: [], close: async () => {} };
+  const sink: ImapSink = { inbox: [], spam: [], logins: 0, wijzigingen: [], zoekopdrachten: [], close: async () => {} };
   const server = tls.createServer(tlsOptions(), (socket) => {
     sockets.add(socket);
     socket.on('error', () => {});
@@ -77,8 +79,10 @@ export async function startImapSink(): Promise<ImapSink> {
           zeg(`* ${map.length} EXISTS`);
           zeg('* OK [UIDVALIDITY 1] ok');
           zeg(`* OK [UIDNEXT ${map.length + 1}] ok`);
-        } else if (cmd === 'UID SEARCH') zeg(`* SEARCH ${map.map((_, n) => n + 1).join(' ')}`.trimEnd());
-        else if (cmd === 'UID FETCH') {
+        } else if (cmd === 'UID SEARCH') {
+          sink.zoekopdrachten.push(regel);
+          zeg(`* SEARCH ${map.map((_, n) => n + 1).join(' ')}`.trimEnd());
+        } else if (cmd === 'UID FETCH') {
           const veld = regel.match(/BODY(?:\.PEEK)?(\[\](?:<\d+)?)/i);
           if (!/BODY\.PEEK/i.test(regel)) sink.wijzigingen.push(regel);
           map.forEach((raw, n) => {

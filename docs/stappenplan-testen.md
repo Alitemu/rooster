@@ -367,7 +367,7 @@ overslaan:
 
 - [ ] **G7.** Op de echte stroom, na de aanpassing uit *Had je de stroom al
   gebouwd?* (2.31.0): stuur een herinnering aan jezelf. Bij *Versturen* staat
-  eerst "Nog niet bevestigd door de stroom". Na een half uur staat er vanzelf
+  eerst "Naar de stroom gestuurd." Na een half uur staat er vanzelf
   dat de mail is verstuurd. Zet daarna de stroom uit en stuur er nog een. Na
   ongeveer een uur komt er één waarschuwing in het postvak van de stroom en
   staat het bovenaan de pagina van de periode. Met *Ik heb het gecontroleerd*

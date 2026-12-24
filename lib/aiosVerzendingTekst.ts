@@ -4,7 +4,9 @@ import type { AiosVerzending } from '@/lib/aiosVerzending';
 
 /** "Alle 12 mails zijn verstuurd." or who was missed, and why. */
 export function uitslagTekst(v: AiosVerzending): string {
-  if (!v.gemeld) return v.aandacht ? 'De stroom heeft niet bevestigd dat deze mails zijn verstuurd.' : 'Nog niet bevestigd door de stroom.';
+  if (v.zonder_melding === 'GESTUURD') return 'Naar de stroom gestuurd.';
+  if (v.zonder_melding === 'NOG') return 'Naar de stroom gestuurd. Nog niet bevestigd.';
+  if (v.zonder_melding === 'NIET') return 'De stroom heeft niet bevestigd dat deze mails zijn verstuurd.';
   if (v.verstuurd === v.aantal) return v.aantal === 1 ? 'De mail is verstuurd.' : `Alle ${v.aantal} mails zijn verstuurd.`;
   return [
     `${v.verstuurd} van de ${telwoord(v.aantal, 'mail', 'mails')} verstuurd.`,

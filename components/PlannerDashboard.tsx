@@ -1446,7 +1446,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
           </div>
         )}
         <div className="mt-4 empty:hidden">
-          <Verzendingen periodId={periodId} refreshKey={`${dashboard.status}|${dashboard.definitief_op}|${exportDialogOpen}`} />
+          <Verzendingen periodId={periodId} refreshKey={`${dashboard.status}|${dashboard.definitief_op}|${exportDialogOpen}|${roosterMailBezig}`} />
         </div>
         <div className="mt-4">
           {/* Reloaded after a new deadline, a submission or closing the

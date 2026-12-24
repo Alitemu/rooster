@@ -296,6 +296,8 @@ Traps that cost a day each time:
   operator's flow. It does keep the operator's own addresses, which the
   beheerder enters: the Gmail account, the contactadres per dienst and the
   address the backup goes to.
+  The flow reports back by mail to that Gmail account, which the app only reads
+  (lib/terugmeldPostvak.ts, 2.31.0).
 - **The AIOS's hard rules live in three places:** aios-solver/model.py
   (the solver), aios-solver/controle.py (its independent check) and
   lib/aiosRegels.ts (the app's copy, the user's choice). A rule changed in
