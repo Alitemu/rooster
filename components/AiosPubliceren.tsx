@@ -24,13 +24,15 @@ const ROUTE: Record<Actie, string> = { publiceren: 'publiceren', definitief: 'de
  * wording; the AIOS's copy of the achterwacht's mailControleZin in
  * components/RosterPublicationDialog.tsx). The app knows the verzendlijst
  * reached the mailbox of the AIOS's flow, not that the flow mailed everyone.
+ * Once the flow reports back (`meldtTerug`, 2.32.0) the app looks itself.
  */
-export function aiosMailControleZin(adres: string | null | undefined): string {
+export function aiosMailControleZin(adres: string | null | undefined, meldtTerug = false): string {
+  if (meldtTerug) return 'Of de mails echt zijn verstuurd, zie je binnen een uur bij Versturen.';
   const mailbox = adres?.trim() ? `de mailbox ${adres.trim()}` : 'de mailbox van de Power Automate-stroom van de AIOS';
   return `Controleer over 30 minuten of de e-mails zichtbaar zijn in de verzonden items van ${mailbox}.`;
 }
 
-type AiosMailUitslagScherm = { verstuurd: boolean; aantal?: number; melding?: string };
+type AiosMailUitslagScherm = { verstuurd: boolean; aantal?: number; roosterbureau?: boolean; melding?: string };
 
 /**
  * What the page says after an action. "Rooster opnieuw mailen" says it was sent only when it was (2.25.0, the
@@ -38,16 +40,24 @@ type AiosMailUitslagScherm = { verstuurd: boolean; aantal?: number; melding?: st
  */
 export function aiosActieMelding(
   actie: Actie,
-  mail: AiosMailUitslagScherm,
+  /** Null: a withdrawal nobody had to be mailed about. */
+  mail: AiosMailUitslagScherm | null,
   roosterbureau: { verstuurd: boolean; melding?: string } | undefined,
-  verzendlijstAan: string | null | undefined
+  verzendlijstAan: string | null | undefined,
+  meldtTerug = false
 ): { fout: boolean; tekst: string } {
-  if (actie === 'intrekken') return { fout: false, tekst: 'De publicatie is ingetrokken.' };
+  if (actie === 'intrekken') {
+    if (!mail) return { fout: false, tekst: 'De publicatie is ingetrokken.' };
+    if (!mail.verstuurd) return { fout: true, tekst: `De publicatie is ingetrokken. ${mail.melding}` };
+    const wie = [(mail.aantal ?? 0) > 0 && `${mail.aantal} AIOS`, mail.roosterbureau && 'het roosterbureau'].filter(Boolean).join(' en ');
+    return { fout: false, tekst: `De publicatie is ingetrokken. De mail daarover aan ${wie} is verstuurd. ${aiosMailControleZin(verzendlijstAan, meldtTerug)}` };
+  }
+  if (!mail) return { fout: false, tekst: '' };
   const fout = !mail.verstuurd || roosterbureau?.verstuurd === false;
   if (actie === 'opnieuw') {
     return {
       fout,
-      tekst: mail.verstuurd ? `De mail aan ${mail.aantal} AIOS is opnieuw verstuurd. ${aiosMailControleZin(verzendlijstAan)}` : `${mail.melding}`,
+      tekst: mail.verstuurd ? `De mail aan ${mail.aantal} AIOS is opnieuw verstuurd. ${aiosMailControleZin(verzendlijstAan, meldtTerug)}` : `${mail.melding}`,
     };
   }
   const wat = actie === 'publiceren' ? 'Voorlopig gepubliceerd.' : 'Het rooster is definitief.';
@@ -55,7 +65,7 @@ export function aiosActieMelding(
   return {
     fout,
     tekst: mail.verstuurd
-      ? `${wat} De mail aan ${mail.aantal} AIOS is verstuurd.${rbZin} ${aiosMailControleZin(verzendlijstAan)}`
+      ? `${wat} De mail aan ${mail.aantal} AIOS is verstuurd.${rbZin} ${aiosMailControleZin(verzendlijstAan, meldtTerug)}`
       : `${wat} ${mail.melding}`,
   };
 }
@@ -68,10 +78,14 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
   const [controle, setControle] = useState<AiosPublicatieControle | null>(null);
   // Where the AIOS's verzendlijst goes (Mail naar de AIOS): the sentence after a mail names that mailbox.
   const [verzendlijstAan, setVerzendlijstAan] = useState<string | null>(null);
+  const [meldtTerug, setMeldtTerug] = useState(false);
   useEffect(() => {
     fetch(withBasePath('/api/aios/mail-instellingen'))
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setVerzendlijstAan(data?.success ? (data.data?.verzendlijst_aan ?? null) : null))
+      .then((data) => {
+        setVerzendlijstAan(data?.success ? (data.data?.verzendlijst_aan ?? null) : null);
+        setMeldtTerug(data?.data?.meldt_terug === true);
+      })
       .catch(() => {});
   }, []);
 
@@ -101,10 +115,10 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
         if (data?.error?.controle) setControle(data.error.controle);
         throw new Error(data?.error?.message || 'Dat is mislukt');
       }
-      const mail = data.data.mail as AiosMailUitslagScherm;
+      const mail = data.data.mail as AiosMailUitslagScherm | null;
       // 2.10.0: after "Definitief maken", whether the roosterbureau got the roster. Not set up is said once, in the mail's own sentence.
       const roosterbureau = data.data.roosterbureau as { verstuurd: boolean; melding?: string } | undefined;
-      setMelding(aiosActieMelding(actie, mail, roosterbureau, verzendlijstAan));
+      setMelding(aiosActieMelding(actie, mail, roosterbureau, verzendlijstAan, meldtTerug));
       setZeker(null);
       // Definitief or withdrawn: the notice about the roosterbureau reads again (2.12.0).
       meldAiosRoosterbureauVerstuurd(periodId);
@@ -221,7 +235,15 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
               (stand.mail_ingesteld
                 ? 'Alle AIOS krijgen de mail met hun diensten nog een keer, ook wie hem al had.'
                 : 'Er gaat geen mail, want de mail voor de AIOS is nog niet ingesteld.')}
-            {zeker === 'intrekken' && 'Het rooster gaat terug naar gemaakt. De AIOS zien het niet meer, maar er gaat geen mail. Alle diensten blijven staan.'}
+            {zeker === 'intrekken' && (
+              <span data-testid="aios-intrekken-mail">
+                Het rooster gaat terug naar gemaakt. Alle diensten blijven staan. De AIOS zien het niet meer en krijgen daarover een melding in de app
+                {stand.intrekken_mailt.aios ? ' en een mail.' : '. Er gaat geen mail naar de AIOS.'}
+                {stand.intrekken_mailt.roosterbureau && ' Het roosterbureau heeft dit rooster en krijgt ook een mail.'}
+                {stand.definitief_op && !stand.intrekken_mailt.roosterbureau &&
+                  ' Het roosterbureau krijgt geen mail. Heeft het dit rooster wel, laat het dan zelf weten.'}
+              </span>
+            )}
             {(zeker === 'publiceren' || zeker === 'definitief') && harde.length > 0 && ` ${hardeZin} Weet je zeker dat je dat bewust zo wilt?`}
             {(zeker === 'publiceren' || zeker === 'definitief') && harde.length === 0 && metWaarschuwing && ' Het rooster heeft waarschuwingen.'}
           </p>

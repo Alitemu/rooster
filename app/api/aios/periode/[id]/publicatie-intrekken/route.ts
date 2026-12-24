@@ -1,8 +1,8 @@
 /**
  * POST /api/aios/periode/[id]/publicatie-intrekken - a published roster back
  * to gegenereerd, every dienst kept, for one published by mistake;
- * publishing again starts voorlopig. No mail (lib/aiosPublicatie.ts, where
- * the audit row is written).
+ * publishing again starts voorlopig. Who had the roster by mail is mailed
+ * (lib/aiosPublicatie.ts, where the audit row is written).
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     if (otherDienst) return otherDienst;
     const period = laadAiosPeriode(id);
     if (period instanceof NextResponse) return period;
-    const uitkomst = trekAiosPublicatieIn(period, auth!.userId);
+    const uitkomst = await trekAiosPublicatieIn(period, auth!.userId);
     if (!uitkomst.ok) {
       const { status, code, message, controle } = uitkomst;
       return NextResponse.json({ success: false, error: { code, message, ...(controle ? { controle } : {}) } }, { status });

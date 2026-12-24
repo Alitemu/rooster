@@ -31,7 +31,7 @@
 import { db } from '@/db/client';
 import { deadlinePassed } from '@/lib/aiosInvoer';
 import { buildVerzendlijst } from '@/lib/aiosVerzendlijst';
-import { aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
+import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
 import { claimAiosVerzending } from '@/lib/aiosInFlight';
 import {
   aiosHerinnering,
@@ -208,8 +208,9 @@ export async function runAiosAutoHerinneringen(
         continue;
       }
 
+      const contact = aiosContactAdres();
       const berichten = db.transaction(() =>
-        naar.map((o) => aiosHerinnering(period, o, aiosPersoonlijkeLink(o.id, period.id, basisUrl), laatste))
+        naar.map((o) => aiosHerinnering(period, o, aiosPersoonlijkeLink(o.id, period.id, basisUrl), laatste, contact))
       )();
       const verstuurd = await verstuurAiosVerzendlijst(
         buildVerzendlijst(

@@ -21,6 +21,10 @@ import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/li
 import { writeAuditLog } from '@/lib/auditLog';
 import { parseISO } from '@/lib/holidays';
 import { haalVerlofIn } from '@/lib/verlofNaSluiten';
+import { mailNieuweDeadline } from '@/lib/deadlineMail';
+import { rememberBaseUrl } from '@/lib/periodInvitations';
+import { resolveBaseUrl } from '@/lib/baseUrl';
+import type { RosterMailResult } from '@/lib/publication';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 import { periodStatusLabel } from '@/lib/statusLabels';
 
@@ -178,6 +182,11 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       nieuw: { wijziging: 'deadline gewijzigd', deadline: body.deadline },
     });
 
+    // Everyone who was invited read the old date (2.32.0). After the change: a failed mail does not undo it.
+    const baseUrl = resolveBaseUrl(req);
+    const mail = await mailNieuweDeadline(id, period.deadline, baseUrl);
+    if (mail?.verstuurd) rememberBaseUrl(id, baseUrl);
+
     // Re-read rather than compute (period.row_version + 1) - when
     // rowVersion was omitted, the UPDATE has no version guard, so the
     // pre-fetch value could already be stale by the time this responds.
@@ -185,9 +194,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       db.prepare('SELECT row_version FROM dienstrooster_schedule_period WHERE id = ?').get(id) as { row_version: number }
     ).row_version;
 
-    const response: ApiSuccessResponse<{ deadline: string; row_version: number }> = {
+    const response: ApiSuccessResponse<{ deadline: string; row_version: number; mail: RosterMailResult | null }> = {
       success: true,
-      data: { deadline: body.deadline, row_version: freshRowVersion },
+      data: { deadline: body.deadline, row_version: freshRowVersion, mail },
     };
     return NextResponse.json(response);
   } catch (error) {

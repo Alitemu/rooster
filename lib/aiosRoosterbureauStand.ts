@@ -114,6 +114,11 @@ export function legAiosHeleStandVast(periodId: string, rijen: AiosStandRij[], op
   })();
 }
 
+/** The roosterbureau was told the roster is withdrawn (2.32.0): it has none any more. */
+export function wisAiosStand(periodId: string): void {
+  db.prepare('DELETE FROM dienstrooster_roosterbureau_stand WHERE period_id = ?').run(periodId);
+}
+
 /** Some diensten went out. Only on top of a known stand: a few rows alone would make every other dienst a change. */
 export function legAiosStandVast(periodId: string, rijen: AiosStandRij[], op = new Date().toISOString()): void {
   if (laatstVerstuurd(periodId) === null) return;

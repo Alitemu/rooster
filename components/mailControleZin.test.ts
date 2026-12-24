@@ -22,6 +22,12 @@ describe('the sentence after a roster mail', () => {
     }
   });
 
+  it('once the flow reports back, the app looks itself: the sentence points to Versturen (2.32.0)', () => {
+    for (const zin of [mailControleZin('stroom@example.test', true), aiosMailControleZin(null, true)]) {
+      expect(zin).toBe('Of de mails echt zijn verstuurd, zie je binnen een uur bij Versturen.');
+    }
+  });
+
   it("the AIOS's copy names the AIOS's own mailbox", () => {
     expect(aiosMailControleZin('stroom-aios@example.test')).toBe(
       'Controleer over 30 minuten of de e-mails zichtbaar zijn in de verzonden items van de mailbox stroom-aios@example.test.'

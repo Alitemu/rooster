@@ -17,8 +17,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJsonBody, internalErrorResponse } from '@/lib/api-errors';
 import { checkRateLimit, getClientIp, LINK_AANVRAAG_PER_DAG, rateLimitedResponseBody, recordAttempt } from '@/lib/rateLimit';
-import { aiosNaamInMail, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
-import { aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
+import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
+import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
 import { actieveAiosPeriodes, aiosDeelnemers, aiosMailBasisUrl, aiosPeriodeUitleg, aiosPersoonlijkeLink } from '@/lib/aiosUitnodigen';
 import { db } from '@/db/client';
 
@@ -54,6 +54,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
 
     const now = new Date();
+    const contact = aiosContactAdres();
     const namen: string[] = [];
     const kandidaten: VerzendlijstBericht[] = db.transaction(() =>
       actieveAiosPeriodes().flatMap((period) => {
@@ -68,9 +69,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           onderwerp: `Je persoonlijke link voor het dienstrooster ${period.naam}`,
           tekst:
             `Beste ${aiosNaamInMail(d.codenaam)},\n\nJe hebt je persoonlijke link voor het dienstrooster aangevraagd.\n\n` +
-            `${uitleg}\n\n${aiosPersoonlijkeLink(d.id, period.id, baseUrl)}\n\n` +
+            `${uitleg}\n\n${aiosPersoonlijkeLink(d.id, period.id, baseUrl)}\n\n${AIOS_LINK_WAARSCHUWING}\n\n` +
             'Heb je dit niet zelf aangevraagd? Dan kun je deze e-mail negeren.\n\n' +
-            'Heb je vragen? Neem dan contact op met de planner.',
+            `Heb je vragen? ${aiosContactZin(contact)}`,
         }));
       })
     )();

@@ -19,8 +19,8 @@ import { getStoredMailSettings } from '@/lib/appSettings';
 export const TERUGMELD_SUBJECT = 'DIENSTROOSTER-TERUGMELDING';
 /** Why the last look failed, kept until one succeeds: the planner sees why nothing is confirmed. */
 const FOUT = 'mail.postvak_fout';
-/** The newest reports are enough: one per mailing, and a mailing is waited for a day. */
-const MAX_MAILS = 50;
+/** The newest reports are enough: one per mail to the flow, also per swap mail (2.32.0), and one is waited for a day. */
+const MAX_MAILS = 200;
 const MAX_BYTES = 200_000;
 
 export interface PostvakFout {

@@ -33,7 +33,10 @@ export type VerzendlijstSoort =
   // 2.10.0: the definitieve roster to the codenaam Roosterbureau, as text with a line per dienst since 2.11.0.
   | 'ROOSTER_ROOSTERBUREAU'
   // 2.30.0: to the AIOS of a change by hand in a definitief roster (lib/aiosWijzigingMelding.ts).
-  | 'ROOSTER_WIJZIGING';
+  | 'ROOSTER_WIJZIGING'
+  // 2.32.0: a withdrawn roster (lib/aiosPublicatie.ts) and a moved deadline (lib/aiosDeadlineMail.ts).
+  | 'ROOSTER_INGETROKKEN'
+  | 'DEADLINE_GEWIJZIGD';
 
 export interface VerzendlijstBericht {
   soort: VerzendlijstSoort;
@@ -164,6 +167,17 @@ export function aiosNaamInMail(codenaam: string): string {
   // No one named, nothing to mark: an empty "{[]}" would reach the reader.
   return codenaam ? `{[${codenaam}]}` : '';
 }
+
+/**
+ * Where to go with a question, at the end of a mail (2.32.0): with the contactadres of the AIOS's planner when
+ * there is one. A reply to the mail itself ends up in the flow's mailbox.
+ */
+export function aiosContactZin(contact: string | null | undefined): string {
+  return contact ? `Neem dan contact op met de planner: mail naar ${contact}.` : 'Neem dan contact op met de planner.';
+}
+
+/** Under a link in a mail: whoever has it can do what that person can. */
+export const AIOS_LINK_WAARSCHUWING = 'Deze link is alleen voor jou. Stuur hem niet door.';
 
 /** The recipient plus anyone else named in the message: unique, longest first. */
 export function verzendlijstPersonen(codenaam: string, anderen: string[] = []): string[] {

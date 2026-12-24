@@ -52,7 +52,9 @@ export type VerzendlijstSoort =
   // 2.10.0: the definitieve roster to the codenaam Roosterbureau, as text with a line per dienst since 2.11.0.
   | 'ROOSTER_ROOSTERBUREAU'
   // 2.30.0: to the two people of a change by hand in a definitief roster (lib/wijzigingMelding.ts).
-  | 'ROOSTER_WIJZIGING';
+  | 'ROOSTER_WIJZIGING'
+  // 2.32.0: to everyone who was invited, when the planner moves the deadline (lib/deadlineMail.ts).
+  | 'DEADLINE_GEWIJZIGD';
 
 export interface VerzendlijstBericht {
   soort: VerzendlijstSoort;
@@ -194,6 +196,14 @@ export function markeerCodenaam(tekst: string, codenaam: string): string {
   if (!codenaam) return tekst;
   const veilig = codenaam.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return tekst.replace(new RegExp(`(?<![\\p{L}\\p{N}_\\-{\\[])${veilig}(?![\\p{L}\\p{N}_\\-\\]}])`, 'gu'), () => naamInMail(codenaam));
+}
+
+/**
+ * Where to go with a question, at the end of a mail (2.32.0): with the planner's contactadres of
+ * Mailinstellingen when there is one. A reply to the mail itself ends up in the flow's mailbox.
+ */
+export function contactZin(contact: string | null | undefined): string {
+  return contact ? `Neem dan contact op met de planner: mail naar ${contact}.` : 'Neem dan contact op met de planner.';
 }
 
 /** The recipient plus anyone else named in the message: unique, longest first. */

@@ -36,34 +36,34 @@ describe('the date for definitief on the screens', () => {
 });
 
 describe('the withdrawal on the screen', () => {
-  it('says whether a mail goes, from whether the voorlopig roster went out by mail', () => {
+  it('says whether a mail goes, from whether the roster went out by mail', () => {
     const d = lees('components/PlannerDashboard.tsx');
-    expect(d).toContain('{dashboard.voorlopig_gemaild_op');
+    expect(d).toContain('{dashboard.rooster_gemaild');
     expect(d).toContain("'Iedereen die de mail met het rooster kreeg, krijgt een mail dat het is ingetrokken. In de app komt ook een melding.'");
     expect(d).not.toContain('Er gaat geen mail. Wie het rooster kon zien');
   });
 });
 
 describe('the two kinds of link', () => {
-  it('the mails about a swap make a swap link and end the older swap links once sent', () => {
-    const m = lees('lib/meldingMail.ts');
-    expect(m).toContain("issuePersonLink(melding.personId, melding.periodId, baseUrl, 'RUIL')");
-    expect(m).toContain("if (baseUrl) laatOudereLinksVervallen(melding.personId, melding.periodId, 'RUIL', grens);");
-    expect(m.indexOf("laatOudereLinksVervallen(melding.personId")).toBeGreaterThan(m.indexOf("return 'FAILED';"));
-    // The boundary is taken before the mail's link is made (2.9.1).
-    expect(m.indexOf('const grens = linkGrens();')).toBeGreaterThan(-1);
-    expect(m.indexOf('const grens = linkGrens();')).toBeLessThan(m.indexOf("issuePersonLink(melding.personId"));
-  });
-
-  it('every mail with a roster link ends the older roster links once sent', () => {
-    for (const f of ['lib/autoReminders.ts', 'app/api/planner/period/[id]/remind/route.ts', 'app/api/exports/invitations/[period-id]/send/route.ts', 'lib/publication.ts']) {
+  it('the older links lapse only when the flow says the mail went (2.32.0): no sender ends them itself', () => {
+    const bronnen: Array<[string, string]> = [
+      ['lib/meldingMail.ts', "baseUrl ? { soort: 'RUIL', grens } : null"],
+      ['lib/publication.ts', "baseUrl ? { soort: 'ROOSTER', grens } : null"],
+      ['lib/deadlineMail.ts', "{ soort: 'ROOSTER', grens }"],
+      ['lib/autoReminders.ts', "{ soort: 'ROOSTER', grens }"],
+      ['app/api/planner/period/[id]/remind/route.ts', "{ soort: 'ROOSTER', grens }"],
+      ['app/api/exports/invitations/[period-id]/send/route.ts', "{ soort: 'ROOSTER', grens }"],
+    ];
+    for (const [f, mee] of bronnen) {
       const code = lees(f);
-      expect(code, f).toContain('laatOudereLinksVervallen(');
+      expect(code, f).not.toContain('laatOudereLinksVervallen');
+      expect(code, f).toContain(mee);
       // The boundary before the links of the mail are made (2.9.1): a Link kwijt? meanwhile keeps working.
       const grens = code.indexOf('const grens = linkGrens();');
       expect(grens, f).toBeGreaterThan(-1);
       expect(grens, f).toBeLessThan(code.search(/issuePersonLink\(|issuePeriodLinks\(/));
     }
+    expect(lees('lib/meldingMail.ts')).toContain("issuePersonLink(melding.personId, melding.periodId, baseUrl, 'RUIL')");
   });
 
   it('Link kwijt? adds a link without ending others: the flow mails only the one who asked, the app cannot know who', () => {

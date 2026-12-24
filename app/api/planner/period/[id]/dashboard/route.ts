@@ -11,6 +11,8 @@ import { periodDienstDenial } from '@/lib/dienstAccess';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { resolveRulesetConfig } from '@/lib/rosterBands';
 import { dienstenGeweest, INTREKKEN_DICHT } from '@/lib/roosterLoopt';
+import { roosterbureauStand } from '@/lib/roosterbureauStand';
+import { roosterGemaild } from '@/lib/publication';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 import { tellendeAfspraken } from '@/lib/overname';
 
@@ -37,7 +39,8 @@ interface DashboardData {
   /** GEPUBLICEERD only: when the roster was made definitief; null = still voorlopig. */
   definitief_op: string | null;
   definitief_deadline: string | null;
-  voorlopig_gemaild_op: string | null;
+  rooster_gemaild: boolean;
+  roosterbureau_heeft_rooster: boolean | null;
   // For "Volgende stap" (lib/volgendeStap.ts, 1.8.0): since when voorlopig, and whether the invitations went out.
   gepubliceerd_op: string | null;
   uitgenodigd_op: string | null;
@@ -72,7 +75,7 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
 
     // Get period info
     const periodStmt = db.prepare(
-      'SELECT id, naam, status, deadline, pool_id, bevroren_ruleset_json, definitief_op, gepubliceerd_op, uitgenodigd_op, definitief_deadline, voorlopig_gemaild_op FROM dienstrooster_schedule_period WHERE id = ?'
+      'SELECT id, naam, status, deadline, pool_id, bevroren_ruleset_json, definitief_op, gepubliceerd_op, uitgenodigd_op, definitief_deadline, voorlopig_gemaild_op, rooster_ontvangers_json FROM dienstrooster_schedule_period WHERE id = ?'
     );
     const period = periodStmt.get(periodId) as any;
 
@@ -188,7 +191,8 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
         pool_id: period.pool_id,
         definitief_op: period.definitief_op ?? null,
         definitief_deadline: period.definitief_deadline ?? null,
-        voorlopig_gemaild_op: period.voorlopig_gemaild_op ?? null,
+        rooster_gemaild: roosterGemaild(period),
+        roosterbureau_heeft_rooster: period.definitief_op ? roosterbureauStand(periodId).bekend : null,
         gepubliceerd_op: period.gepubliceerd_op ?? null,
         uitgenodigd_op: period.uitgenodigd_op ?? null,
         intrekken_dicht: period.status === 'GEPUBLICEERD' && dienstenGeweest(periodId) ? INTREKKEN_DICHT : null,

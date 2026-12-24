@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAiosDialoogSluiten, useAiosScrollSlot } from '@/lib/aiosDialoog';
 import { withBasePath } from '@/lib/basePath';
+import { aiosDeadlineGemaild, type DeadlineMailUitslag } from '@/lib/aiosDeadlineTekst';
 import { deadlineTekst } from '@/lib/aiosVerzendlijst';
 import { foutTekst } from '@/lib/aiosFoutTekst';
 import { DatumTijdVeld } from '@/components/DatumVeld';
@@ -106,6 +107,8 @@ export function AiosExportDialog({ periodId, periodName, deadline, periodStatus,
   const [perAios, setPerAios] = useState<Record<string, SendState>>({});
   const [now, setNow] = useState<number | null>(null);
   const [nieuweDeadline, setNieuweDeadline] = useState('');
+  // 2.32.0: what the mail about the moved deadline did, shown above what the dialog goes on with.
+  const [deadlineMail, setDeadlineMail] = useState<DeadlineMailUitslag | null>(null);
   const [deadlineOpslaan, setDeadlineOpslaan] = useState(false);
   const [deadlineFout, setDeadlineFout] = useState<string | null>(null);
 
@@ -230,6 +233,7 @@ export function AiosExportDialog({ periodId, periodName, deadline, periodStatus,
         return;
       }
       setNieuweDeadline('');
+      setDeadlineMail(data?.data?.mail ?? null);
       onDeadlineChanged?.();
     } catch {
       setDeadlineFout('Geen verbinding met de server. Controleer je netwerk.');
@@ -238,11 +242,18 @@ export function AiosExportDialog({ periodId, periodName, deadline, periodStatus,
     }
   };
 
+  const deadlineMelding = deadlineMail && (
+    <p role="status" className={`text-sm mb-4 ${deadlineMail.verstuurd ? 'text-neutral-800' : 'text-red-700'}`} data-testid="deadline-gemaild">
+      {aiosDeadlineGemaild(deadlineMail)}
+    </p>
+  );
+
   const deadlineVeld = (waarom: string, daarna: string) => (
     <div className="bg-amber-50 border border-amber-200 rounded p-4 mb-6 space-y-3">
       <p className="text-sm font-semibold text-amber-900">De deadline is al voorbij</p>
       <p className="text-sm text-amber-900">
-        De deadline was {formatDeadline(deadline)}. {waarom} Stel eerst een nieuwe deadline in. {daarna}
+        De deadline was {formatDeadline(deadline)}. {waarom} Stel eerst een nieuwe deadline in. {daarna}{' '}
+        Zijn de uitnodigingen al verstuurd, dan krijgt iedereen meteen een mail met de nieuwe deadline.
       </p>
       <label className="block text-xs font-semibold text-amber-900" htmlFor="aios-nieuwe-deadline">
         Nieuwe deadline
@@ -337,6 +348,7 @@ export function AiosExportDialog({ periodId, periodName, deadline, periodStatus,
         ) : exportType === 'invitations-send' ? (
           <>
             <h2 className="text-2xl font-bold mb-4">Uitnodigingen versturen</h2>
+            {deadlineMelding}
             {mailKan === null ? (
               <p className="text-center text-neutral-600 mb-4">Laden...</p>
             ) : !mailKan ? (
@@ -425,6 +437,7 @@ export function AiosExportDialog({ periodId, periodName, deadline, periodStatus,
         ) : (
           <>
             <h2 className="text-2xl font-bold mb-4">Herinneringen versturen</h2>
+            {deadlineMelding}
             {error && <div role="alert" className="bg-red-50 border border-red-200 rounded p-3 mb-4 text-sm text-red-700">{error}</div>}
             {mailKan === null ? (
               <p className="text-center text-neutral-600 mb-4">Laden...</p>

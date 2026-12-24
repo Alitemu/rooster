@@ -4,8 +4,8 @@
  * The AIOS's Meldingen on their own page (2.18.0): a copy of the
  * achterwacht's components/NotificationCenter.tsx, not a change to it
  * (docs/development/diensten.md). What the AIOS's flow mails them about a
- * swap is here too (lib/aiosMeldingen.ts). No filter by type: there are
- * three, and the list is short.
+ * swap or their roster is here too (lib/aiosMeldingen.ts). No filter by
+ * type: the list is short.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -26,6 +26,7 @@ export const AIOS_MELDING_LABELS: Record<string, string> = {
   RUIL_GOEDGEKEURD: '✓ Ruil gaat door',
   RUIL_AFGEWEZEN: '✗ Ruil gaat niet door',
   TOEWIJZING: '📅 Rooster gewijzigd',
+  PUBLICATIE_BERICHT: '📢 Rooster',
 };
 
 const KLEUR: Record<string, string> = {
@@ -33,6 +34,7 @@ const KLEUR: Record<string, string> = {
   RUIL_GOEDGEKEURD: 'text-green-800 bg-green-50',
   RUIL_AFGEWEZEN: 'text-red-800 bg-red-50',
   TOEWIJZING: 'text-blue-800 bg-blue-50',
+  PUBLICATIE_BERICHT: 'text-purple-800 bg-purple-50',
 };
 
 export function AiosMeldingen({ personId, verversen = 0 }: { personId: string; verversen?: number }) {

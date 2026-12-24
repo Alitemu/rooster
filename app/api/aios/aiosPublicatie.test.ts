@@ -6,7 +6,7 @@ import { db } from '@/db/client';
 import { ensureAiosShiftTypes } from '@/lib/aiosPool';
 import { aiosShiftTypes, persistAiosSlots } from '@/lib/aiosSlots';
 import { bewaarAiosContactAdres, bewaarAiosStroomAdres } from '@/lib/aiosMail';
-import { aiosPersoonlijkeLink } from '@/lib/aiosUitnodigen';
+import { aiosPersoonlijkeLink, aiosRecentHerinnerd } from '@/lib/aiosUitnodigen';
 import { readFirstSheet } from '@/lib/xlsx';
 import { excelSerialToDate } from '@/lib/isoDate';
 import { localIsoDate } from '@/lib/localDate';
@@ -15,6 +15,7 @@ import { GET as publicatie } from './periode/[id]/publicatie/route';
 import { POST as publiceren } from './periode/[id]/publiceren/route';
 import { POST as definitief } from './periode/[id]/definitief-maken/route';
 import { POST as intrekken } from './periode/[id]/publicatie-intrekken/route';
+import { PATCH as deadline } from './periode/[id]/deadline/route';
 import { POST as roosterMail } from './periode/[id]/rooster-mail/route';
 import { POST as naarRoosterbureau } from './periode/[id]/roosterbureau-mail/route';
 import { claimAiosVerzending } from '@/lib/aiosInFlight';
@@ -481,14 +482,83 @@ describe('intrekken', () => {
     expect(stand()).toEqual({ status: 'GEGENEREERD', gepubliceerd_op: null, definitief_op: null, voorlopig_rooster_json: null });
     expect(slots().map((s) => wieHeeft(s.id))).toEqual(voor);
     expect((await mijn(w.x)).status).toBe(404);
-    expect(sink.received).toHaveLength(0);
+    // 2.32.0: who had the roster by mail hears it is gone, in one verzendlijst, the roosterbureau too.
+    expect(r.json.data.mail).toEqual({ verstuurd: true, aantal: 2, roosterbureau: true });
+    expect(sink.received).toHaveLength(1);
+    const lijst = verzendlijstPayload(sink.received[0].raw);
+    expect(lijst).toMatchObject({ soort: 'ROOSTER_INGETROKKEN', dienst: 'AIOS' });
+    expect(lijst.berichten.map((b) => b.codenaam).sort()).toEqual(['Roosterbureau', `aiospub-x-${tag}`, `aiospub-y-${tag}`].sort());
+    const x = lijst.berichten.find((b) => b.codenaam === `aiospub-x-${tag}`)!;
+    expect(x.tekst).toContain('Het kan zijn dat daarin maar een paar diensten anders zijn.');
+    expect(x.tekst).toContain(`mail naar ${CONTACT_AIOS}`);
+    expect(x.tekst).not.toMatch(/https?:/);
+    expect(aiosRoosterbureauStand(w.period).verstuurd_op).toBeNull();
+    // Every step in their Meldingen: voorlopig, definitief, ingetrokken.
+    const meldingen = db
+      .prepare(`SELECT onderwerp FROM dienstrooster_notification WHERE person_id = ? AND type = 'PUBLICATIE_BERICHT' ORDER BY rowid`)
+      .all(w.x) as Array<{ onderwerp: string }>;
+    expect(meldingen.map((m) => m.onderwerp.replace(/^.*(staat klaar|is definitief|is ingetrokken)$/, '$1'))).toEqual(['staat klaar', 'is definitief', 'is ingetrokken']);
     expect((await doe(intrekken, 'publicatie-intrekken')).status).toBe(409);
+  });
+
+  it('a roster nobody had by mail: no mail when it is withdrawn, and definitief waits until it was mailed (2.32.0)', async () => {
+    clearSmtpConfig();
+    expect((await doe(publiceren, 'publiceren', { bevestigd: true })).status).toBe(200);
+    configureSmtp(sink, { aan: 'stroom@example.test' });
+    const nog = await doe(definitief, 'definitief-maken', { bevestigd: true });
+    expect(nog.status).toBe(409);
+    expect(nog.json.error).toMatchObject({ code: 'VOORLOPIG_NIET_GEMAILD', message: expect.stringContaining('is niet verstuurd') });
+    expect(stand().definitief_op).toBeNull();
+    // Mail off again: still nothing to report about a mail, nobody had it.
+    clearSmtpConfig();
+    const weg = await doe(intrekken, 'publicatie-intrekken');
+    expect(weg.json.data.mail).toBeNull();
+    configureSmtp(sink, { aan: 'stroom@example.test' });
+    expect(sink.received).toHaveLength(0);
   });
 
   it('publishing again starts voorlopig', async () => {
     expect((await doe(publiceren, 'publiceren', { bevestigd: true })).status).toBe(200);
     expect(stand().definitief_op).toBeNull();
     expect((await mijn(w.x)).json.data.voorlopig).toBe(true);
+  });
+});
+
+describe('the mail about a moved deadline (2.32.0)', () => {
+  const zet = (status: string, uitgenodigd: string | null) => {
+    db.prepare('UPDATE dienstrooster_schedule_period SET status = ? WHERE id = ?').run(status, w.period);
+    db.prepare(
+      `INSERT INTO dienstrooster_aios_periode (period_id, uitgenodigd_op) VALUES (?, ?) ON CONFLICT(period_id) DO UPDATE SET uitgenodigd_op = excluded.uitgenodigd_op`
+    ).run(w.period, uitgenodigd);
+  };
+  const schuif = async (naar: string) => {
+    const res = await deadline(req(`${w.period}/deadline`, 'PATCH', { deadline: naar }), ctx(w.period));
+    return { status: res.status, json: await res.json() };
+  };
+
+  it('goes to every AIOS once they were invited, with both dates, their link and where to go with a question', async () => {
+    const was = db.prepare('SELECT status, deadline FROM dienstrooster_schedule_period WHERE id = ?').get(w.period) as { status: string; deadline: string };
+    try {
+      zet('OPEN', null);
+      expect((await schuif('2094-05-10T17:00')).json.data.mail).toBeNull();
+      expect(sink.received).toHaveLength(0);
+      zet('OPEN', '2094-04-01T09:00:00.000Z');
+      const r = await schuif('2094-05-12T17:00');
+      expect(r.json.data.mail, JSON.stringify(r.json)).toEqual({ verstuurd: true, aantal: 2 });
+      const lijst = verzendlijstPayload(sink.received[0].raw);
+      expect(lijst).toMatchObject({ soort: 'DEADLINE_GEWIJZIGD', dienst: 'AIOS' });
+      for (const b of lijst.berichten) {
+        expect(b.tekst).toContain('De nieuwe deadline is woensdag 12 mei 2094 om 17:00. Eerst was dat maandag 10 mei 2094 om 17:00.');
+        expect(b.tekst).toMatch(/\/aios\/[0-9a-f]+/);
+        expect(b.tekst).toContain(`mail naar ${CONTACT_AIOS}`);
+      }
+      // It counts as a reminder: none the same day.
+      expect(aiosRecentHerinnerd(w.period, [w.x, w.y]).size).toBe(2);
+      expect((await schuif('2094-05-12T17:00')).json.data?.mail ?? null).toBeNull();
+      expect(sink.received).toHaveLength(1);
+    } finally {
+      db.prepare('UPDATE dienstrooster_schedule_period SET status = ?, deadline = ? WHERE id = ?').run(was.status, was.deadline, w.period);
+    }
   });
 });
 

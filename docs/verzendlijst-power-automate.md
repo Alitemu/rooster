@@ -175,11 +175,21 @@ die persoon veranderd is. Definitief maken gebeurt nooit vanzelf.
 Trek je een gepubliceerd rooster in, dan krijgt iedereen die de mail met het
 rooster kreeg een mail dat het is ingetrokken (`soort`
 `ROOSTER_INGETROKKEN`). Ging er geen mail met het rooster rond, dan gaat er
-nu ook geen mail.
+nu ook geen mail. Was het rooster definitief en heeft het roosterbureau het
+gekregen, dan staat er vanaf versie 2.32.0 in dezelfde verzendlijst ook een
+bericht aan de codenaam `Roosterbureau`.
+
+Verschuif je de deadline nadat de uitnodigingen zijn verstuurd, dan krijgt
+iedereen vanaf versie 2.32.0 meteen een mail met de nieuwe deadline (`soort`
+`DEADLINE_GEWIJZIGD`).
+
+Heeft de stroom gemeld dat de mail met het voorlopige rooster niet bij
+iedereen is aangekomen, dan kun je het rooster nog niet definitief maken. Los
+het eerst op en klik op *Ik heb het gecontroleerd*. Is de mail helemaal niet
+verstuurd, verstuur hem dan eerst met *Rooster opnieuw mailen*.
 
 Voor de stroom zijn het allemaal gewone berichten: er hoeft niets aan te
-veranderen. Filtert jouw stroom per soort, zet de twee nieuwe soorten er dan
-bij.
+veranderen. Filtert jouw stroom per soort, zet de nieuwe soorten er dan bij.
 
 ### Het rooster naar het roosterbureau
 
@@ -217,8 +227,10 @@ krijgen dan niets. Een voorlopig rooster gaat nooit naar het roosterbureau.
 Elke mail met een persoonlijke link zegt onder de link dat oudere links
 vervallen. Per persoon per periode werken er hoogstens twee: de nieuwste link
 voor het rooster (uitnodiging, herinneringen, de mails van het rooster) en de
-nieuwste link uit een mail over ruilen. Een oudere link vervalt pas als de
-mail met de nieuwe echt is verstuurd. Wie op dat moment in de app is, blijft
+nieuwste link uit een mail over ruilen. Een oudere link vervalt vanaf versie
+2.32.0 pas als de stroom heeft gemeld dat die persoon de mail met de nieuwe
+link kreeg. Meldt jouw stroom nog niets terug, dan blijven oudere links
+werken tot de link verloopt. Wie op dat moment in de app is, blijft
 ingelogd. Alleen *Link kwijt?* voegt een link toe zonder oudere te laten
 vervallen: de app weet niet wie de stroom die link mailde.
 
@@ -449,6 +461,7 @@ de stroom is voor beide diensten hetzelfde.
         Vanaf 2.30.0 ook `ROOSTER_WIJZIGING`: de planner heeft een dienst in
         een definitief rooster met de hand gewijzigd. Dat is een gewone mail
         aan één persoon. Je hoeft er niets voor aan te passen in de stroom.
+        Vanaf 2.32.0 ook `DEADLINE_GEWIJZIGD`, een gewone mail aan iedereen.
       - `cc` (bij `RUIL_DOORGEVEN`, anders afwezig): de codenamen die in
         de CC horen, de twee die geruild hebben en `Planner`. Zoek ze op
         zoals `codenaam`, in dezelfde lijst. Kent je stroom dit veld niet,
@@ -470,7 +483,8 @@ de stroom is voor beide diensten hetzelfde.
         herinneringen, anders `null`.
       - `terugmeld_code` en `terugmeld_aan` (vanaf 2.31.0): de code en het
         adres waarmee de stroom meldt wat er is verstuurd (stap e). Bij een
-        ruilmail, een link-aanvraag en andere losse mails zijn ze `null`.
+        link-aanvraag zijn ze `null`. Bij een mail over een ruil of een
+        wijziging zijn ze gevuld vanaf 2.32.0.
 
       Schema:
 
@@ -810,6 +824,10 @@ drie dingen aan:
    verzenden vanuit een gedeeld postvak (V2)*.
 3. Vraag de IT-afdeling of de server verbinding mag maken met
    `imap.gmail.com` op poort 993.
+
+Vanaf versie 2.32.0 horen ook de mails over ruilen en wijzigingen hierbij. In de
+stroom hoef je daar niets extra's voor te doen: heeft een verzendlijst een
+`terugmeld_code`, dan stuurt de stroom de uitkomst terug.
 
 Dit is niet in een echte stroom getest. Stuur daarom eerst een herinnering aan
 jezelf. In het Gmail-postvak hoort dan binnen een paar minuten een mail

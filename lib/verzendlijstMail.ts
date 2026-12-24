@@ -17,7 +17,8 @@ import nodemailer from 'nodemailer';
 import { db } from '@/db/client';
 import { clearMailFailure, getContactPlanner, getMailFailure, getStoredMailSettings, recordMailFailure, type MailFailure } from './appSettings';
 import { VERZENDLIJST_SUBJECT, verzendlijstFilename, verzendlijstJson, type Verzendlijst } from './verzendlijst';
-import { beginVerzending, vergeetVerzending } from './verzending';
+import { beginVerzending, stroomMeldtTerug, vergeetVerzending } from './verzending';
+import type { NieuweLinks } from './periodInvitations';
 
 interface MailConfig {
   host: string;
@@ -78,6 +79,8 @@ export function mailConfigStatus(): {
   laatste_fout: MailFailure | null;
   /** Swap mails waiting to go out (lib/meldingMail.ts flushMailQueue). */
   wachtrij: number;
+  /** The flow reports back what it sent (lib/verzending.ts). */
+  meldt_terug: boolean;
 } {
   // Counted here rather than imported from lib/meldingMail.ts, which
   // imports this module.
@@ -92,6 +95,7 @@ export function mailConfigStatus(): {
     wachtwoord_onleesbaar: Boolean(stored && !stored.wachtwoord),
     laatste_fout: getMailFailure(),
     wachtrij,
+    meldt_terug: stroomMeldtTerug(),
   };
 }
 
@@ -234,11 +238,12 @@ export async function sendDirectMail(mail: {
 
 /**
  * Sends one verzendlijst to the flow. With `periodId` the app wants to hear what became of it (2.31.0,
- * lib/verzending.ts): the mailings of the planner and the reminders, not a mail to one person after a swap.
+ * lib/verzending.ts): every mail but a "Link kwijt?", where whoever asked is waiting for it. `links`: the
+ * mailing holds new personal links, and the older ones lapse once the flow confirms (2.32.0).
  */
-export async function sendVerzendlijst(lijst: Verzendlijst, periodId: string | null = null): Promise<VerzendlijstMailResult> {
+export async function sendVerzendlijst(lijst: Verzendlijst, periodId: string | null = null, links: NieuweLinks | null = null): Promise<VerzendlijstMailResult> {
   const config = readConfig();
-  const verzending = periodId && config ? beginVerzending(periodId, lijst) : null;
+  const verzending = periodId && config ? beginVerzending(periodId, lijst, links) : null;
   const result = await sendJsonMail({
     subject: VERZENDLIJST_SUBJECT,
     text:

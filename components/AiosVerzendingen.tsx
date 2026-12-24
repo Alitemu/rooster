@@ -61,6 +61,9 @@ export function AiosVerzendingen({ periodId, refreshKey = '', alleenAandacht = f
 
   const tonen = alleenAandacht ? lijst.filter((v) => v.aandacht) : lijst;
   if (tonen.length === 0) return null;
+  // 2.32.0: the mails about swaps and changes apart, or they push the mailings away. One that needs a look stays in sight.
+  const los = alleenAandacht ? [] : tonen.filter((v) => v.los && !v.aandacht);
+  const gewoon = tonen.filter((v) => !los.includes(v));
 
   const regel = (v: AiosVerzending) => {
     const op = localIsoMinute(new Date(v.verstuurd_op));
@@ -97,11 +100,17 @@ export function AiosVerzendingen({ periodId, refreshKey = '', alleenAandacht = f
           niet nakijken of de stroom de mails heeft verstuurd. {postvakFout.melding}
         </p>
       )}
-      <ul className="space-y-2">{tonen.slice(0, alleenAandacht ? undefined : 5).map(regel)}</ul>
-      {!alleenAandacht && tonen.length > 5 && (
+      <ul className="space-y-2">{gewoon.slice(0, alleenAandacht ? undefined : 5).map(regel)}</ul>
+      {!alleenAandacht && gewoon.length > 5 && (
         <details>
           <summary className="cursor-pointer text-sm text-blue-700">Eerdere mails tonen</summary>
-          <ul className="mt-2 space-y-2">{tonen.slice(5).map(regel)}</ul>
+          <ul className="mt-2 space-y-2">{gewoon.slice(5).map(regel)}</ul>
+        </details>
+      )}
+      {los.length > 0 && (
+        <details data-testid="verzendingen-los">
+          <summary className="cursor-pointer text-sm text-blue-700">Losse mails over ruilen en wijzigingen ({los.length})</summary>
+          <ul className="mt-2 space-y-2">{los.map(regel)}</ul>
         </details>
       )}
       {fout && (

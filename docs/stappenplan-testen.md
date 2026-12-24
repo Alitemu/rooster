@@ -326,8 +326,9 @@ overslaan:
   links. *Toon links* laat per link zien wanneer hij gemaakt en voor het laatst
   gebruikt is en of hij werkt. De link zelf staat er nergens.
 - [ ] **F2b.** Stuur een herinnering naar iemand die al een link had. Je ziet bij
-  *Toon links*: de oude link voor het rooster is *Vervangen door een nieuwere link*,
-  een link uit een mail over ruilen werkt nog. De medewerker die in de app zat, is
+  *Toon links*: zodra de stroom heeft gemeld dat de mail is verstuurd, is de oude link
+  voor het rooster *Vervangen door een nieuwere link* (2.32.0). Tot dan werkt hij nog.
+  Een link uit een mail over ruilen werkt ook nog. De medewerker die in de app zat, is
   niet uitgelogd. Onder de link in de mail staat dat oudere links vervallen.
 - [ ] **F2a.** Download bij *Downloads* de wijzigingsgeschiedenis
   nadat je de deadline hebt aangepast. Je ziet: een tweede tabblad *Periode en
@@ -372,6 +373,16 @@ overslaan:
   ongeveer een uur komt er één waarschuwing in het postvak van de stroom en
   staat het bovenaan de pagina van de periode. Met *Ik heb het gecontroleerd*
   gaat dat weg. Zet de stroom weer aan.
+- [ ] **G8.** Verschuif de deadline nadat de uitnodigingen zijn verstuurd (achterwacht en
+  AIOS, 2.32.0). Vooraf staat er dat iedereen een mail krijgt. In de mail staan de nieuwe
+  en de oude deadline en wat die persoon nog moet doen.
+- [ ] **G9.** Trek een definitief rooster in dat het roosterbureau heeft gekregen (2.32.0).
+  Het venster zegt vooraf wie een mail krijgt. De deelnemers en het roosterbureau krijgen
+  die mail. Bij een voorlopig rooster krijgt het roosterbureau niets.
+- [ ] **G10.** Op de echte stroom: publiceer voorlopig en klik meteen op *Definitief maken*
+  (2.32.0). Je krijgt de melding dat de stroom nog niet heeft bevestigd dat de mail is
+  verstuurd. Na de bevestiging kan het wel. Haal daarna één adres uit de adressenlijst en
+  doe het nog eens: definitief maken kan pas na *Ik heb het gecontroleerd*.
 - [ ] **G6.** Op de echte stroom, na de aanpassing uit *Had je de stroom al
   gebouwd?* (2.11.0), met jouw eigen adres in de rij `Roosterbureau`: maak een
   rooster definitief (achterwacht en AIOS). Het venster zegt vooraf dat het

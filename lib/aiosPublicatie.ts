@@ -20,8 +20,9 @@
  * of schedule_period, its own mail through the AIOS's flow
  * (lib/aiosMail.ts), its own words. The mail goes after the commit: one
  * that can't be sent is reported back, never a reason to undo it. A
- * withdrawal sends nothing: the verzendlijst has no kind for it, and the
- * AIOS's page shows the roster gone at once.
+ * withdrawal is mailed too (2.32.0): to whom the roster was mailed, and to
+ * the roosterbureau when it has the roster. Each step also puts a notice in
+ * their Meldingen.
  *
  * Once definitief the roosterbureau gets the whole roster in a mail of its
  * own, a line per dienst (2.10.0, as text since 2.11.0,
@@ -31,7 +32,7 @@
 
 import { roosterVan } from '@/lib/aiosRoosterVan';
 import { db } from '@/db/client';
-import { aiosNaamInMail, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
+import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
 import { verstuurAiosVerzendlijst, aiosMailIngesteld, aiosContactAdres } from '@/lib/aiosMail';
 import { aiosDeelnemers, aiosMailBasisUrl, aiosPersoonlijkeLink, type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { laadAiosRooster, type AiosRooster } from '@/lib/aiosRooster';
@@ -45,7 +46,10 @@ import { aiosRoosterTekst, type AiosRoosterTekst } from '@/lib/aiosRoosterTekst'
 import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
 import { VORIG_KWARTAAL_CODE, vorigKwartaalOpen } from '@/lib/aiosPeriodVolgorde';
 import { localIsoDate } from '@/lib/localDate';
-import { aiosHuidigeIndeling, legAiosHeleStandVast } from '@/lib/aiosRoosterbureauStand';
+import { aiosHuidigeIndeling, aiosRoosterbureauStand, legAiosHeleStandVast, wisAiosStand } from '@/lib/aiosRoosterbureauStand';
+import { meldAios } from '@/lib/aiosMeldingen';
+import { schrapAiosNaIntrekken } from '@/lib/aiosRuilMail';
+import { aiosVoorlopigeMailOpen } from '@/lib/aiosVerzending';
 
 export interface AiosGepubliceerd {
   person_id: string;
@@ -132,6 +136,8 @@ export interface AiosPublicatieStand {
   definitief_op: string | null;
   mail_ingesteld: boolean;
   controle: AiosPublicatieControle;
+  /** Who a withdrawal mails (2.32.0): the AIOS when the roster was mailed to them, the roosterbureau when it has it. */
+  intrekken_mailt: { aios: boolean; roosterbureau: boolean };
   /** Gepubliceerd only: why the publication can't be taken back any more, or null when it can. */
   intrekken_dicht: string | null;
 }
@@ -164,11 +170,18 @@ export function aiosPublicatieStand(period: AiosUitnodigPeriode): AiosPublicatie
     definitief_op: s.definitief_op,
     mail_ingesteld: aiosMailIngesteld(),
     controle: aiosPublicatieControle(laadAiosRooster(period)),
+    intrekken_mailt: {
+      aios: aiosMailIngesteld() && leesOntvangers(period.id)?.length !== 0,
+      roosterbureau: aiosMailIngesteld() && s.definitief_op !== null && aiosRoosterbureauStand(period.id).bekend,
+    },
     intrekken_dicht: s.status === 'GEPUBLICEERD' && aiosDienstenGeweest(period.id) ? INTREKKEN_DICHT : null,
   };
 }
 
 export type AiosMailUitslag = { verstuurd: true; aantal: number } | { verstuurd: false; melding: string };
+
+/** `aantal`: the AIOS; `roosterbureau`: it was told too. */
+export type AiosIngetrokkenMail = { verstuurd: true; aantal: number; roosterbureau: boolean } | { verstuurd: false; melding: string };
 
 export type AiosRoosterbureauUitslag = { verstuurd: true } | { verstuurd: false; melding: string };
 
@@ -176,7 +189,7 @@ export type AiosPublicatieUitkomst =
   | { ok: true; mail: AiosMailUitslag; roosterbureau?: AiosRoosterbureauUitslag }
   | { ok: false; status: number; code: string; message: string; controle?: AiosPublicatieControle };
 
-const nee = (status: number, code: string, message: string, controle?: AiosPublicatieControle): AiosPublicatieUitkomst => ({
+const nee = (status: number, code: string, message: string, controle?: AiosPublicatieControle): Extract<AiosPublicatieUitkomst, { ok: false }> => ({
   ok: false,
   status,
   code,
@@ -205,8 +218,9 @@ function dienstenTekst(eigen: AiosGepubliceerd[], percentage: number | null): st
   return `Je hebt ${aantal}:\n${eigen.map(dienstRegel).join('\n')}${pct}`;
 }
 
+/** The link and what goes with it, or nothing at all when there is no address to make links with (2.32.0). */
 function linkTekst(link: string | null): string {
-  return link ? `\nJe rooster in de app:\n${link}\n` : '';
+  return link ? `\n\nJe rooster in de app:\n${link}\n\n${AIOS_LINK_WAARSCHUWING}` : '';
 }
 
 /** `contact`: the AIOS planner's contactadres, so "laat het de planner weten" says where to (R-05, 1.7.0). */
@@ -227,9 +241,7 @@ export function aiosVoorlopigBericht(
 
 Het voorlopige rooster van de AIOS voor ${period.naam} staat klaar. ${dienstenTekst(eigen, percentage)}
 
-Kijk je diensten goed na. Klopt er iets niet? Laat het de planner zo snel mogelijk weten${contact ? `: mail naar ${contact}` : ''}. Daarna wordt het rooster definitief. Je krijgt dan nog een bericht.
-${linkTekst(link)}
-Deze link is alleen voor jou. Stuur hem niet door.`,
+Kijk je diensten goed na. Klopt er iets niet? Laat het de planner zo snel mogelijk weten${contact ? `: mail naar ${contact}` : ''}. Daarna wordt het rooster definitief. Je krijgt dan nog een bericht.${linkTekst(link)}`,
   };
 }
 
@@ -252,7 +264,8 @@ export function aiosDefinitiefBericht(
   eigen: AiosGepubliceerd[],
   percentage: number | null,
   wijzigingen: { erbij: AiosGepubliceerd[]; eraf: AiosGepubliceerd[] },
-  link: string | null
+  link: string | null,
+  contact: string | null = null
 ): VerzendlijstBericht {
   const gewijzigd = wijzigingen.erbij.length > 0 || wijzigingen.eraf.length > 0;
   const wat = gewijzigd
@@ -272,8 +285,10 @@ export function aiosDefinitiefBericht(
 Het rooster ${roosterVan(period.naam)} is nu definitief. ${dienstenTekst(eigen, percentage)}
 
 ${wat}
-${linkTekst(link)}
-Deze link is alleen voor jou. Stuur hem niet door.`,
+
+Wil je later toch een dienst ruilen? Dat kan via de app.${linkTekst(link)}
+
+Heb je vragen? ${aiosContactZin(contact)}`,
   };
 }
 
@@ -296,12 +311,93 @@ async function mail(period: AiosUitnodigPeriode, soort: 'ROOSTER_VOORLOPIG' | 'R
       const pct = percentage.get(p.id) ?? null;
       return soort === 'ROOSTER_VOORLOPIG'
         ? aiosVoorlopigBericht(period, p.codenaam, eigen, pct, link, contact)
-        : aiosDefinitiefBericht(period, p.codenaam, eigen, pct, aiosWijzigingen(p.id, voorlopig, rooster), link);
+        : aiosDefinitiefBericht(period, p.codenaam, eigen, pct, aiosWijzigingen(p.id, voorlopig, rooster), link, contact);
     })
   )();
   if (berichten.length === 0) return { verstuurd: true, aantal: 0 };
   const uit = await verstuurAiosVerzendlijst(buildVerzendlijst({ soort, automatisch: false, periode: period.naam }, berichten), period.id);
-  return uit.ok ? { verstuurd: true, aantal: uit.aantal } : { verstuurd: false, melding: `De e-mail is niet verstuurd: ${uit.message}` };
+  if (!uit.ok) return { verstuurd: false, melding: `De e-mail is niet verstuurd: ${uit.message}` };
+  bewaarOntvangers(period.id, aiosDeelnemers(period).map((p) => p.id));
+  return { verstuurd: true, aantal: uit.aantal };
+}
+
+/**
+ * Who this publication was mailed to (rooster_ontvangers_json, 2.32.0), for a withdrawal later: empty from the
+ * moment it is published, null for a roster published before 2.32.0, when it was not kept.
+ */
+function leesOntvangers(periodId: string): string[] | null {
+  const json = (db.prepare('SELECT rooster_ontvangers_json AS json FROM dienstrooster_schedule_period WHERE id = ?').get(periodId) as { json: string | null }).json;
+  return json === null ? null : (JSON.parse(json) as string[]);
+}
+
+function bewaarOntvangers(periodId: string, ids: string[]): void {
+  const al = leesOntvangers(periodId);
+  // Not kept from the start: then a list would only hold part of them.
+  if (al === null) return;
+  db.prepare('UPDATE dienstrooster_schedule_period SET rooster_ontvangers_json = ? WHERE id = ?').run(JSON.stringify([...new Set([...al, ...ids])]), periodId);
+}
+
+/** The same step in everyone's Meldingen (2.32.0), as the achterwacht has. Within the step's own transaction. */
+function meldIedereen(period: AiosUitnodigPeriode, soort: 'ROOSTER_VOORLOPIG' | 'ROOSTER_DEFINITIEF' | 'ROOSTER_INGETROKKEN', onderwerp: string, tekst: string): void {
+  for (const p of aiosDeelnemers(period)) meldAios(period.id, p.id, soort, onderwerp, tekst);
+}
+
+/** What a withdrawal means for the reader, in the mail and in the app (2.32.0, the planner's wording). */
+export function aiosIngetrokkenTekst(periode: string, wasDefinitief: boolean): string {
+  return wasDefinitief
+    ? `Het definitieve rooster ${roosterVan(periode)} is ingetrokken. De planner past het aan. Je diensten uit dat rooster gelden nu niet meer.\n\n` +
+        'Je krijgt bericht zodra het nieuwe rooster er is. Het kan zijn dat daarin maar een paar diensten anders zijn. Kijk je diensten dan toch allemaal na.'
+    : `Het voorlopige rooster ${roosterVan(periode)} vervalt. Er volgt een nieuw rooster met een nieuwe dienstverdeling. ` +
+        'Je diensten daarin kunnen heel anders zijn dan in het rooster dat je kreeg.\n\nJe krijgt bericht zodra het nieuwe rooster er is.';
+}
+
+export function aiosIngetrokkenBericht(period: { naam: string }, codenaam: string, wasDefinitief: boolean, contact: string | null): VerzendlijstBericht {
+  return {
+    soort: 'ROOSTER_INGETROKKEN',
+    codenaam,
+    personen: verzendlijstPersonen(codenaam),
+    onderwerp: `${wasDefinitief ? 'Definitief' : 'Voorlopig'} rooster ${aiosPeriodeInOnderwerp(period.naam)} ingetrokken`,
+    tekst: `Beste ${aiosNaamInMail(codenaam)},\n\n${aiosIngetrokkenTekst(period.naam, wasDefinitief)}\n\nHeb je vragen? ${aiosContactZin(contact)}`,
+  };
+}
+
+/** The same for the roosterbureau, which got the whole definitieve roster. */
+export function aiosIngetrokkenRoosterbureauBericht(period: { naam: string }): VerzendlijstBericht {
+  return {
+    soort: 'ROOSTER_INGETROKKEN',
+    codenaam: DOORGEVEN_AAN,
+    personen: [],
+    onderwerp: `Definitief rooster ${aiosPeriodeInOnderwerp(period.naam)} ingetrokken`,
+    tekst: `Het definitieve rooster ${roosterVan(period.naam)} is ingetrokken. Het rooster dat je kreeg, geldt niet meer.\n\nJe krijgt het hele rooster opnieuw zodra het weer definitief is.`,
+  };
+}
+
+/** After a withdrawal: to whom the roster was mailed and to the roosterbureau when it has it. Null: nobody had it by mail. */
+async function mailIngetrokken(period: AiosUitnodigPeriode, wasDefinitief: boolean, ontvangers: string[] | null): Promise<AiosIngetrokkenMail | null> {
+  const roosterbureau = wasDefinitief && aiosRoosterbureauStand(period.id).bekend;
+  if (ontvangers?.length === 0 && !roosterbureau) return null;
+  if (!aiosMailIngesteld()) {
+    return {
+      verstuurd: false,
+      melding: 'Er is geen e-mail verstuurd, omdat de mail voor de AIOS nog niet is ingesteld. Dat doe je bij de mailinstellingen van de AIOS.',
+    };
+  }
+  const naam = db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?');
+  const aan =
+    ontvangers === null
+      ? aiosDeelnemers(period).map((p) => p.codenaam)
+      : ontvangers.map((id) => (naam.get(id) as { codenaam: string } | undefined)?.codenaam).filter((c): c is string => Boolean(c));
+  const contact = aiosContactAdres();
+  const berichten = [
+    ...aan.map((c) => aiosIngetrokkenBericht(period, c, wasDefinitief, contact)),
+    ...(roosterbureau ? [aiosIngetrokkenRoosterbureauBericht(period)] : []),
+  ];
+  if (berichten.length === 0) return null;
+  const uit = await verstuurAiosVerzendlijst(buildVerzendlijst({ soort: 'ROOSTER_INGETROKKEN', automatisch: false, periode: period.naam }, berichten), period.id);
+  if (!uit.ok) return { verstuurd: false, melding: `De e-mail dat het rooster is ingetrokken, is niet verstuurd: ${uit.message}` };
+  // It has no roster any more: the next one goes whole.
+  if (roosterbureau) wisAiosStand(period.id);
+  return { verstuurd: true, aantal: aan.length, roosterbureau };
 }
 
 /**
@@ -348,9 +444,16 @@ export async function publiceerAiosRooster(period: AiosUitnodigPeriode, bevestig
     db.prepare(
       `UPDATE dienstrooster_schedule_period
        SET status = 'GEPUBLICEERD', gepubliceerd_op = ?, gepubliceerd_door_person_id = ?,
-           definitief_op = NULL, definitief_door_person_id = NULL, voorlopig_rooster_json = ?, row_version = row_version + 1
+           definitief_op = NULL, definitief_door_person_id = NULL, voorlopig_rooster_json = ?,
+           rooster_ontvangers_json = '[]', row_version = row_version + 1
        WHERE id = ?`
     ).run(op, actorId, JSON.stringify(aiosMomentopname(period.id)), period.id);
+    meldIedereen(
+      period,
+      'ROOSTER_VOORLOPIG',
+      `Het voorlopige rooster ${roosterVan(period.naam)} staat klaar`,
+      `Het voorlopige rooster ${roosterVan(period.naam)} staat klaar. Je ziet je diensten bij Jouw rooster. Kijk ze goed na. Klopt er iets niet? Laat het de planner zo snel mogelijk weten.`
+    );
     writeAuditLog({
       actorId,
       entiteit: 'period',
@@ -371,6 +474,10 @@ export async function maakAiosDefinitief(period: AiosUitnodigPeriode, bevestigd:
   if (s.status !== 'GEPUBLICEERD' || s.definitief_op) {
     return nee(409, 'INVALID_STATUS', s.definitief_op ? 'Het rooster is al definitief.' : 'Publiceer het rooster eerst voorlopig.');
   }
+  // The planner's rule (2.32.0): first the voorlopig roster with everyone, then definitief.
+  const ontvangers = leesOntvangers(period.id);
+  const eerst = aiosMailIngesteld() ? aiosVoorlopigeMailOpen(period.id, ontvangers === null ? null : ontvangers.length > 0) : null;
+  if (eerst) return nee(409, 'VOORLOPIG_NIET_GEMAILD', eerst);
   const weigering = controleer(period, bevestigd);
   if (weigering) return weigering;
   const op = new Date().toISOString();
@@ -380,6 +487,12 @@ export async function maakAiosDefinitief(period: AiosUitnodigPeriode, bevestigd:
     db.prepare(
       `UPDATE dienstrooster_schedule_period SET definitief_op = ?, definitief_door_person_id = ?, row_version = row_version + 1 WHERE id = ?`
     ).run(op, actorId, period.id);
+    meldIedereen(
+      period,
+      'ROOSTER_DEFINITIEF',
+      `Het rooster ${roosterVan(period.naam)} is definitief`,
+      `Het rooster ${roosterVan(period.naam)} is nu definitief. Je ziet je diensten bij Jouw rooster. Wil je later toch een dienst ruilen? Dat kan daar ook.`
+    );
     writeAuditLog({
       actorId,
       entiteit: 'period',
@@ -460,19 +573,33 @@ export async function stuurAiosRoosterNaarRoosterbureau(period: AiosUitnodigPeri
 }
 
 /** "Publicatie intrekken": back to gegenereerd, every dienst kept; publishing again starts voorlopig. */
-export function trekAiosPublicatieIn(period: AiosUitnodigPeriode, actorId: string): AiosPublicatieUitkomst {
+export async function trekAiosPublicatieIn(
+  period: AiosUitnodigPeriode,
+  actorId: string
+): Promise<{ ok: true; mail: AiosIngetrokkenMail | null } | Extract<AiosPublicatieUitkomst, { ok: false }>> {
   if (period.status !== 'GEPUBLICEERD') {
     return nee(409, 'INVALID_STATUS', `Intrekken kan alleen bij een gepubliceerd rooster, niet in status "${periodStatusLabel(period.status)}".`);
   }
   if (aiosDienstenGeweest(period.id)) return nee(409, 'DIENSTEN_GEWEEST', INTREKKEN_DICHT);
+  const wasDefinitief = Boolean(stand(period.id).definitief_op);
+  const ontvangers = leesOntvangers(period.id);
   let ingetrokken: IngetrokkenRuil[] = [];
   db.transaction(() => {
     db.prepare(
       `UPDATE dienstrooster_schedule_period
        SET status = 'GEGENEREERD', gepubliceerd_op = NULL, gepubliceerd_door_person_id = NULL,
-           definitief_op = NULL, definitief_door_person_id = NULL, voorlopig_rooster_json = NULL, row_version = row_version + 1
+           definitief_op = NULL, definitief_door_person_id = NULL, voorlopig_rooster_json = NULL,
+           rooster_ontvangers_json = NULL, row_version = row_version + 1
        WHERE id = ?`
     ).run(period.id);
+    meldIedereen(
+      period,
+      'ROOSTER_INGETROKKEN',
+      `Het ${wasDefinitief ? 'definitieve' : 'voorlopige'} rooster ${roosterVan(period.naam)} is ingetrokken`,
+      aiosIngetrokkenTekst(period.naam, wasDefinitief)
+    );
+    // Before the messages about the swaps that end now, which do go out.
+    schrapAiosNaIntrekken(period.id);
     // Swaps only on a definitief roster: what was asked can't go through any more. Withdrawn, told after the commit.
     ingetrokken = trekAlleOpenAiosRuilenIn(period.id);
     writeAuditLog({
@@ -485,7 +612,7 @@ export function trekAiosPublicatieIn(period: AiosUitnodigPeriode, actorId: strin
     });
   })();
   meldAiosRuilenIngetrokken(period, ingetrokken);
-  return { ok: true, mail: { verstuurd: true, aantal: 0 } };
+  return { ok: true, mail: await mailIngetrokken(period, wasDefinitief, ontvangers) };
 }
 
 export interface AiosEigenRooster {

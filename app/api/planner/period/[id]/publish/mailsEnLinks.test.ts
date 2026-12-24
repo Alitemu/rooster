@@ -9,6 +9,12 @@ import { issuePersonLink, laatOudereLinksVervallen, linkGrens, LINK_VERVANGT } f
 import { stuurDefinitiefHerinneringen } from '@/lib/definitiefHerinnering';
 import { localIsoDate } from '@/lib/localDate';
 import { hashToken } from '@/lib/auth';
+import { markeerGecontroleerd, meldTerug, verzendingen } from '@/lib/verzending';
+import { huidigeIndeling, legHeleStandVast, roosterbureauStand } from '@/lib/roosterbureauStand';
+import { planMelding } from '@/lib/meldingMail';
+import { definitiefBericht, voorlopigBericht } from '@/lib/publication';
+import { POST as finalize } from '../finalize/route';
+import { POST as roosterMail } from '../rooster-mail/route';
 import { POST as publish } from './route';
 import { POST as unpublish } from '../unpublish/route';
 
@@ -19,7 +25,10 @@ import { POST as unpublish } from '../unpublish/route';
  *   once the date has passed (codenaam Planner, the row the flow already has);
  * - a withdrawal mails everyone who got the voorlopig roster, and only when that mail really went out;
  * - per person per period one working link of each kind: a mail with a new roster link ends the older
- *   roster links, never the swap link, and only once the mail went out; nobody is logged out by it.
+ *   roster links, never the swap link, and only once the flow reports that this person was mailed (2.32.0);
+ *   nobody is logged out by it;
+ * - 2.32.0: definitief waits for the voorlopig mail to have reached everyone; a withdrawal tells the
+ *   roosterbureau too when it has the roster, and drops what still waited about a change in it.
  */
 
 let sink: SmtpSink;
@@ -161,7 +170,7 @@ describe('the date for definitief before the voorlopig roster goes out', () => {
     const lijst = verzendlijstPayload(sink.received[0].raw);
     expect(lijst.soort).toBe('ROOSTER_VOORLOPIG');
     for (const b of lijst.berichten) {
-      expect(b.tekst).toContain('Laat het de planner uiterlijk 02-03-2031 weten');
+      expect(b.tekst).toContain('Laat het de planner uiterlijk zondag 2 maart 2031 weten');
       expect(b.tekst).toContain('Daarna wordt het rooster definitief gemaakt.');
       expect(b.tekst).not.toContain('ongeveer twee weken');
       expect(b.tekst).toContain(LINK_VERVANGT.ROOSTER);
@@ -188,13 +197,14 @@ describe('a withdrawal mails who got the voorlopig roster', () => {
     sink.received.length = 0;
     const r = await trekIn(p);
     expect(r.status).toBe(200);
-    expect(r.body.data!.mail).toEqual({ verstuurd: true, aantal: 2 });
+    expect(r.body.data!.mail).toEqual({ verstuurd: true, aantal: 2, roosterbureau: false });
     const lijst = verzendlijstPayload(sink.received[0].raw);
     expect(lijst.soort).toBe('ROOSTER_INGETROKKEN');
     expect(lijst.berichten).toHaveLength(2);
     for (const b of lijst.berichten) {
-      expect(b.tekst).toMatch(/Het voorlopige rooster van Mails \w+ is ingetrokken\./);
-      expect(b.tekst).toContain('Je krijgt bericht zodra er een nieuw rooster staat.');
+      // 2.32.0, the planner's wording: a new roster follows, and it can be a very different one.
+      expect(b.tekst).toMatch(/Het voorlopige rooster van Mails \w+ vervalt\. Er volgt een nieuw rooster met een nieuwe dienstverdeling\./);
+      expect(b.tekst).toContain('Je krijgt bericht zodra het nieuwe rooster er is.');
       expect(b.tekst).not.toMatch(/\/person\//);
     }
     expect(veld(p)).toMatchObject({ status: 'GEGENEREERD', definitief_deadline: null, voorlopig_gemaild_op: null, deadline_herinnering_op: null });
@@ -214,7 +224,7 @@ describe('a withdrawal mails who got the voorlopig roster', () => {
     try {
       sink.received.length = 0;
       const r = await trekIn(p);
-      expect(r.body.data!.mail).toEqual({ verstuurd: true, aantal: 2 });
+      expect(r.body.data!.mail).toEqual({ verstuurd: true, aantal: 2, roosterbureau: false });
       const aan = verzendlijstPayload(sink.received[0].raw).berichten.map((b: { codenaam: string }) => b.codenaam);
       const naam = (id: string) => (db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(id) as { codenaam: string }).codenaam;
       expect(aan.sort()).toEqual([naam(ids.A), naam(ids.B)].sort());
@@ -232,7 +242,7 @@ describe('a withdrawal mails who got the voorlopig roster', () => {
     db.prepare('UPDATE dienstrooster_schedule_period SET rooster_ontvangers_json = NULL WHERE id = ?').run(p);
     sink.received.length = 0;
     const r = await trekIn(p);
-    expect(r.body.data!.mail).toEqual({ verstuurd: true, aantal: 2 });
+    expect(r.body.data!.mail).toEqual({ verstuurd: true, aantal: 2, roosterbureau: false });
   });
 
   it('after a roster that went out without mail: no mail now either', async () => {
@@ -246,14 +256,169 @@ describe('a withdrawal mails who got the voorlopig roster', () => {
   });
 });
 
+describe('from voorlopig to definitief (2.32.0)', () => {
+  const maakDefinitief = async (periodId: string) => {
+    const res = await finalize(req(`planner/period/${periodId}/finalize`, { confirmOverrides: true }), { params: Promise.resolve({ id: periodId }) });
+    return { status: res.status, body: (await res.json()) as { error?: { code: string; message: string } } };
+  };
+  const metTerugmelding = async (werk: () => Promise<void>) => {
+    db.prepare("INSERT INTO dienstrooster_app_setting (sleutel, waarde, gewijzigd_op) VALUES ('terugmelding.eerste_op', '2020-01-01T00:00:00.000Z', '2020-01-01') ON CONFLICT(sleutel) DO UPDATE SET waarde = excluded.waarde").run();
+    try {
+      await werk();
+    } finally {
+      db.prepare("DELETE FROM dienstrooster_app_setting WHERE sleutel = 'terugmelding.eerste_op'").run();
+    }
+  };
+
+  it('waits for the voorlopig mail: not sent, not confirmed yet, or not to everyone, until it is solved or looked into', async () => {
+    const p = periode();
+    await publiceer(p); // no mail set up: nothing went out
+    configureSmtp(sink);
+    const nietVerstuurd = await maakDefinitief(p);
+    expect(nietVerstuurd.status).toBe(409);
+    expect(nietVerstuurd.body.error).toMatchObject({ code: 'VOORLOPIG_NIET_GEMAILD', message: expect.stringContaining('is niet verstuurd') });
+    expect(veld(p).status).toBe('GEPUBLICEERD');
+
+    await metTerugmelding(async () => {
+      const q = periode();
+      await publiceer(q);
+      expect((await maakDefinitief(q)).body.error!.message).toContain('nog niet bevestigd');
+      const { terugmeld_code: code, berichten } = verzendlijstPayload(sink.received[0].raw);
+      const [a, b] = berichten.map((x) => encodeURIComponent(x.codenaam));
+      meldTerug(code!, `1${a},0${b}`);
+      expect((await maakDefinitief(q)).body.error!.message).toContain('niet bij iedereen aangekomen');
+      markeerGecontroleerd(q, verzendingen(q)[0].id);
+      expect((await maakDefinitief(q)).status).toBe(200);
+
+      const r = periode();
+      sink.received.length = 0;
+      await publiceer(r);
+      const goed = verzendlijstPayload(sink.received[0].raw);
+      meldTerug(goed.terugmeld_code!, goed.berichten.map((x) => `1${encodeURIComponent(x.codenaam)}`).join(','));
+      expect((await maakDefinitief(r)).status).toBe(200);
+    });
+  });
+
+  it('does not wait without mail, nor for a flow that never reported', async () => {
+    const p = periode();
+    await publiceer(p);
+    expect((await maakDefinitief(p)).status).toBe(200);
+    configureSmtp(sink);
+    const q = periode();
+    await publiceer(q);
+    expect((await maakDefinitief(q)).status).toBe(200);
+  });
+
+  it('a withdrawn definitief roster: the roosterbureau is told too when it has it, and has none after that', async () => {
+    configureSmtp(sink);
+    const p = periode();
+    await publiceer(p);
+    expect((await maakDefinitief(p)).status).toBe(200);
+    expect(roosterbureauStand(p).bekend).toBe(true);
+    sink.received.length = 0;
+    const r = await trekIn(p);
+    expect(r.body.data!.mail).toEqual({ verstuurd: true, aantal: 2, roosterbureau: true });
+    expect(sink.received).toHaveLength(1);
+    const { berichten } = verzendlijstPayload(sink.received[0].raw);
+    const bureau = berichten.filter((b) => b.codenaam === 'Roosterbureau');
+    expect(bureau).toHaveLength(1);
+    expect(bureau[0].tekst).toContain('Het rooster dat je kreeg, geldt niet meer.');
+    for (const b of berichten.filter((x) => x.codenaam !== 'Roosterbureau')) {
+      expect(b.tekst).toContain('Het definitieve rooster');
+      expect(b.tekst).toContain('maar een paar diensten anders');
+    }
+    expect(roosterbureauStand(p).bekend).toBe(false);
+  });
+
+  it('a voorlopig roster: nothing to the roosterbureau, even when it had an older one; and it stays known when the mail fails', async () => {
+    configureSmtp(sink);
+    const p = periode();
+    await publiceer(p);
+    legHeleStandVast(p, huidigeIndeling(p));
+    sink.received.length = 0;
+    await trekIn(p);
+    expect(verzendlijstPayload(sink.received[0].raw).berichten.map((b) => b.codenaam)).not.toContain('Roosterbureau');
+
+    const q = periode();
+    await publiceer(q);
+    await maakDefinitief(q);
+    configureSmtp(failing);
+    const r = await trekIn(q);
+    expect(r.body.data!.mail!.verstuurd).toBe(false);
+    expect(roosterbureauStand(q).verstuurd_op).not.toBeNull();
+  });
+
+  it('a roster mailed for the first time when it was definitief: they hear of the withdrawal; nobody had it: only the roosterbureau', async () => {
+    const p = periode();
+    await publiceer(p);
+    expect((await maakDefinitief(p)).status).toBe(200); // no mail set up yet
+    configureSmtp(sink);
+    const res = await roosterMail(req(`planner/period/${p}/rooster-mail`, {}), { params: Promise.resolve({ id: p }) });
+    expect(res.status).toBe(200);
+    sink.received.length = 0;
+    expect((await trekIn(p)).body.data!.mail).toEqual({ verstuurd: true, aantal: 2, roosterbureau: false });
+
+    clearSmtpConfig();
+    const q = periode();
+    await publiceer(q);
+    await maakDefinitief(q);
+    legHeleStandVast(q, huidigeIndeling(q)); // sent to the roosterbureau by hand
+    configureSmtp(sink);
+    sink.received.length = 0;
+    expect((await trekIn(q)).body.data!.mail).toEqual({ verstuurd: true, aantal: 0, roosterbureau: true });
+    expect(verzendlijstPayload(sink.received[0].raw).berichten.map((b) => b.codenaam)).toEqual(['Roosterbureau']);
+  });
+
+  it('a mail about a change that still waited is dropped: the roster it is about is gone', async () => {
+    const p = periode();
+    await publiceer(p);
+    planMelding({
+      personId: ids.A,
+      periodId: p,
+      template: { naam: 'Test', onderwerp: 'Wijziging', tekst: 'Er is iets gewijzigd. {{link}}' },
+      placeholders: {},
+      anderen: [],
+      soort: 'ROOSTER_WIJZIGING',
+      linkIntro: 'Bekijk:',
+      wachtTot: new Date(Date.now() + 120_000).toISOString(),
+    });
+    const wacht = () => (db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_mail_queue WHERE melding_json LIKE ?').get(`%${p}%`) as { n: number }).n;
+    expect(wacht()).toBe(1);
+    await trekIn(p);
+    expect(wacht()).toBe(0);
+  });
+
+  it('the warning about the link is there only with a link, and a question has an address', () => {
+    const zonder = [
+      voorlopigBericht({ naam: 'P' }, 'staf01', [], null, 'planner@rooster.test'),
+      definitiefBericht({ naam: 'P' }, 'staf01', [], { erbij: [], eraf: [] }, null, 'planner@rooster.test'),
+    ];
+    for (const b of zonder) {
+      expect(b.tekst).not.toContain('Deze link');
+      expect(b.tekst).toContain('mail naar planner@rooster.test');
+    }
+    const met = definitiefBericht({ naam: 'P' }, 'staf01', [], { erbij: [], eraf: [] }, 'https://rooster.test/person/x');
+    expect(met.tekst).toContain('Deze link is alleen voor jou.');
+  });
+});
+
 describe('one working link of each kind per person per period', () => {
-  it('a sent roster mail ends the older roster links, never the swap link, and nobody is logged out', async () => {
+  it('a roster mail ends the older roster links once the flow reports it sent, never the swap link, and nobody is logged out', async () => {
     configureSmtp(sink);
     const p = periode();
     issuePersonLink(ids.A, p, 'https://rooster.test', 'ROOSTER');
     issuePersonLink(ids.A, p, 'https://rooster.test', 'RUIL');
     const versie = getSessionVersion(ids.A);
     await publiceer(p);
+    const { terugmeld_code: code, berichten } = verzendlijstPayload(sink.received[0].raw);
+    const naamA = (db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(ids.A) as { codenaam: string }).codenaam;
+    const ander = berichten.find((b) => b.codenaam !== naamA)!.codenaam;
+    const werkend = () => links(ids.A, p).filter((l) => l.ingetrokken_op === null).length;
+    // Sent to the flow, but not known to have reached A: the old link keeps working.
+    expect(werkend()).toBe(3);
+    meldTerug(code!, `2${encodeURIComponent(naamA)},1${encodeURIComponent(ander)}`);
+    expect(werkend()).toBe(3);
+    meldTerug(code!, `1${encodeURIComponent(naamA)}`);
     const na = links(ids.A, p);
     expect(na.map((l) => [l.soort, l.ingetrokken_op === null])).toEqual([
       ['ROOSTER', false],

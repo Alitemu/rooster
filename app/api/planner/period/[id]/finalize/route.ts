@@ -26,6 +26,8 @@ import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/li
 import { runPublicationCheck } from '@/lib/publicationCheck';
 import { insertNotification } from '@/lib/notifications';
 import { publicationRecipients, readVoorlopigSnapshot, sendRoosterbureauMail, sendRosterMail } from '@/lib/publication';
+import { verzendlijstMailConfigured } from '@/lib/verzendlijstMail';
+import { voorlopigeMailOpen } from '@/lib/verzending';
 import { resolveBaseUrl } from '@/lib/baseUrl';
 import { rememberBaseUrl } from '@/lib/periodInvitations';
 
@@ -55,6 +57,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       return fail(409, 'NOT_PUBLISHED', 'Alleen een gepubliceerd rooster kan definitief gemaakt worden.');
     }
     if (period.definitief_op) return fail(409, 'ALREADY_FINAL', 'Dit rooster is al definitief.');
+
+    // The planner's rule (2.32.0): first the voorlopig roster with everyone, then definitief.
+    const eerst = verzendlijstMailConfigured() ? voorlopigeMailOpen(periodId, period.voorlopig_gemaild_op) : null;
+    if (eerst) return fail(409, 'VOORLOPIG_NIET_GEMAILD', eerst);
 
     const check = runPublicationCheck(period);
     if (!check.valid) {

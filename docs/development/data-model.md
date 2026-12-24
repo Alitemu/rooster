@@ -136,6 +136,8 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   roster was made with it. `ledger_entry.overname_id` points from a booked CORRECTIE to its step.
 - `verzending` (2.31.0, migration 0047, both diensten) - a mailing that went to the flow: who should get it, the
   hash of its code, how often the app looked for the report, and the outcome per codenaam (docs/development/mail.md).
+  2.32.0 (migration 0048): `link_soort` and `link_grens`, the older links that lapse once the flow confirms;
+  null for a mailing without links that replace others.
 - `ledger_entry` - balance adjustments (categorie CARRY_OVER, CORRECTIE, BEGINSALDO).
   BEGINSALDO (the wizard's "Beginsaldi importeren") is for a pool's first
   period in the app only; after a period published here the carry-over is

@@ -24,7 +24,6 @@ import {
   indicatieTekst,
   invitationBericht,
   issuePeriodLinks,
-  laatOudereLinksVervallen,
   linkGrens,
   rememberBaseUrl,
 } from '@/lib/periodInvitations';
@@ -33,6 +32,7 @@ import { claimVerzending, VERZENDING_BEZIG } from '@/lib/inFlight';
 import { buildVerzendlijst } from '@/lib/verzendlijst';
 import { checkInvitationsAllowed } from '@/lib/reminderGate';
 import { computeMemberTargets } from '@/lib/rosterBands';
+import { getContactPlanner } from '@/lib/appSettings';
 
 function fail(status: number, code: string, message: string): NextResponse {
   return NextResponse.json({ success: false, error: { code, message } }, { status });
@@ -72,10 +72,11 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
     const baseUrl = resolveBaseUrl(req);
     rememberBaseUrl(period.id, baseUrl);
     const targets = computeMemberTargets(period.id);
+    const contact = getContactPlanner();
     const grens = linkGrens();
     const links = issuePeriodLinks(period, baseUrl);
     const berichten = links.map((link) =>
-      invitationBericht(period, link.codenaam, link.personalLink, indicatieTekst(targets.get(link.personId)))
+      invitationBericht(period, link.codenaam, link.personalLink, indicatieTekst(targets.get(link.personId)), contact)
     );
     if (berichten.length === 0) return fail(400, 'EMPTY', 'Er doet niemand mee in deze periode.');
 
@@ -84,12 +85,12 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
         { soort: 'UITNODIGING', automatisch: false, periode: period.naam, deadline: period.deadline },
         berichten
       ),
-      period.id
+      period.id,
+      // Each one's older roster links lapse once the flow confirms their mail (2.32.0, lib/verzending.ts).
+      { soort: 'ROOSTER', grens }
     );
     if (!result.ok) return fail(502, 'MAIL_FAILED', result.message);
     markInvited(period.id);
-    // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts laatOudereLinksVervallen).
-    for (const link of links) laatOudereLinksVervallen(link.personId, period.id, 'ROOSTER', grens);
     return NextResponse.json({ success: true, data: { aantal: result.aantal } });
   } catch (error) {
     return internalErrorResponse('export-invitations-send', error);

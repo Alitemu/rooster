@@ -18,6 +18,8 @@ import { UNDO_VENSTER_MS } from '@/lib/pendingUndo';
 import { insertNotification } from '@/lib/notifications';
 import { planMelding, schrapWachtende, wachtendeBerichten, zetBerichtenTerug, type WachtendBericht } from '@/lib/meldingMail';
 import { formatSwapDate } from '@/lib/swapMailDetails';
+import { contactZin } from '@/lib/verzendlijst';
+import { getContactPlanner } from '@/lib/appSettings';
 import { dienstWoord, saldoVoorJou, type OvernameKeuze } from '@/lib/overnameKeuze';
 import type { Teller } from '@/lib/rosterBands';
 
@@ -45,7 +47,7 @@ function meld(periodId: string, slotId: string, personId: string, richting: Rich
     .get(slotId) as { datum: string; teller: Teller } | undefined;
   if (!p || !s) return;
   const onderwerp = richting === 'AFSPRAAK' || richting === 'VERVALLEN' ? 'Afspraak over een overgenomen dienst' : 'Je rooster is gewijzigd';
-  const kern = [EERSTE_ZIN[richting], `${dienstWoord(s.teller, 1, true)} op ${formatSwapDate(s.datum)}`, saldo, 'Klopt dit niet? Neem dan contact op met de planner.']
+  const kern = [EERSTE_ZIN[richting], `${dienstWoord(s.teller, 1, true)} op ${formatSwapDate(s.datum)}`, saldo, `Klopt dit niet? ${contactZin(getContactPlanner())}`]
     .filter((x): x is string => x !== null)
     .join('\n\n');
   const meldingId = insertNotification({ personId, periodId, type: 'TOEWIJZING', onderwerp, inhoud: `Beste ${p.codenaam},\n\n${kern}` });

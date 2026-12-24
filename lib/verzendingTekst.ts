@@ -23,6 +23,12 @@ export function raadTekst(v: Verzending): string {
   if (!v.gemeld) {
     return 'Kijk in het postvak van de stroom of het rapport er staat. Staat het er niet, vraag de beheerder dan of de stroom in Power Automate nog aan staat.';
   }
+  // A mail about a swap or a change can't be sent again from the app.
+  if (v.los) {
+    return v.niet_in_lijst.length > 0
+      ? 'Vul de adressenlijst van de stroom aan en laat deze mensen zelf weten waar de mail over ging.'
+      : 'Laat deze mensen zelf weten waar de mail over ging.';
+  }
   return v.niet_in_lijst.length > 0
     ? 'Vul de adressenlijst van de stroom aan en stuur deze mensen de mail opnieuw.'
     : 'Kijk in het rapport van de stroom wat er misging en stuur deze mensen de mail opnieuw.';

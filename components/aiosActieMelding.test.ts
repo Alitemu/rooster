@@ -33,7 +33,13 @@ describe('the notice after the other actions', () => {
     );
   });
 
-  it('intrekken says only that', () => {
-    expect(aiosActieMelding('intrekken', { verstuurd: true, aantal: 0 }, undefined, null)).toEqual({ fout: false, tekst: 'De publicatie is ingetrokken.' });
+  it('intrekken says who was mailed, or only that when nobody had the roster by mail (2.32.0)', () => {
+    expect(aiosActieMelding('intrekken', null, undefined, null)).toEqual({ fout: false, tekst: 'De publicatie is ingetrokken.' });
+    expect(aiosActieMelding('intrekken', { verstuurd: true, aantal: 4, roosterbureau: true }, undefined, null, true)).toEqual({
+      fout: false,
+      tekst: 'De publicatie is ingetrokken. De mail daarover aan 4 AIOS en het roosterbureau is verstuurd. Of de mails echt zijn verstuurd, zie je binnen een uur bij Versturen.',
+    });
+    expect(aiosActieMelding('intrekken', { verstuurd: true, aantal: 4, roosterbureau: false }, undefined, null, true).tekst).toContain('aan 4 AIOS is verstuurd');
+    expect(aiosActieMelding('intrekken', { verstuurd: false, melding: 'Niet gelukt.' }, undefined, null)).toEqual({ fout: true, tekst: 'De publicatie is ingetrokken. Niet gelukt.' });
   });
 });

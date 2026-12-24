@@ -37,10 +37,12 @@
 import { db } from '@/db/client';
 import { getActiveReminderMilestones } from './reminderSchedule';
 import { deadlinePassed } from './periodInputGate';
-import { LINK_VERVANGT, issuePersonLink, laatOudereLinksVervallen, linkGrens } from './periodInvitations';
+import { LINK_VERVANGT, LINK_WAARSCHUWING, issuePersonLink, linkGrens } from './periodInvitations';
 import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
 import { claimVerzending } from './inFlight';
+import { getContactPlanner } from './appSettings';
 import {
+  contactZin,
   buildVerzendlijst,
   deadlineTekst,
   naamInMail, verzendlijstPersonen,
@@ -181,7 +183,8 @@ export function reminderBericht(
   period: { naam: string; deadline: string },
   ontvanger: { codenaam: string; groep: ReminderGroep },
   link: string,
-  laatste: boolean
+  laatste: boolean,
+  contact: string | null = null
 ): VerzendlijstBericht {
   const deadline = deadlineTekst(period.deadline);
   const soort: VerzendlijstSoort = laatste ? 'LAATSTE_HERINNERING' : 'HERINNERING';
@@ -207,7 +210,7 @@ export function reminderBericht(
     onderwerp,
     tekst:
       `Beste ${naamInMail(ontvanger.codenaam)},\n\n${kern}\n\n${slot}` +
-      `Ga naar je persoonlijke link:\n${link}\n\n${LINK_VERVANGT.ROOSTER}\n\nHeb je vragen? Neem dan contact op met de planner.`,
+      `Ga naar je persoonlijke link:\n${link}\n\n${LINK_WAARSCHUWING}\n\n${LINK_VERVANGT.ROOSTER}\n\nHeb je vragen? ${contactZin(contact)}`,
   };
 }
 
@@ -335,9 +338,10 @@ export async function runAutoReminders(
         continue;
       }
 
+      const contact = getContactPlanner();
       const grens = linkGrens();
       const berichten = ontvangers.map((o) =>
-        reminderBericht(period, o, issuePersonLink(o.person_id, period.id, baseUrl), laatste)
+        reminderBericht(period, o, issuePersonLink(o.person_id, period.id, baseUrl), laatste, contact)
       );
       const sent = await sendVerzendlijst(
         buildVerzendlijst(
@@ -351,7 +355,9 @@ export async function runAutoReminders(
           berichten,
           now
         ),
-        period.id
+        period.id,
+        // Each one's older roster links lapse once the flow confirms their mail (2.32.0, lib/verzending.ts).
+        { soort: 'ROOSTER', grens }
       );
       if (!sent.ok) {
         db.prepare('DELETE FROM dienstrooster_reminder_run WHERE id = ?').run(claimId);
@@ -365,8 +371,6 @@ export async function runAutoReminders(
         laatste,
         now
       );
-      // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts laatOudereLinksVervallen).
-      for (const o of ontvangers) laatOudereLinksVervallen(o.person_id, period.id, 'ROOSTER', grens);
       results.push({ periodId: period.id, dagen: send.dagen, uitkomst: 'VERSTUURD', aantal: ontvangers.length });
     } finally {
       release();

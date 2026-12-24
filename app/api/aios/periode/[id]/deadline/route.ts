@@ -10,6 +10,8 @@ import { periodDienstDenial } from '@/lib/dienstAccess';
 import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
 import { aiosFout, laadAiosPeriode } from '@/lib/aiosRoute';
 import { zetAiosDeadline } from '@/lib/aiosStatus';
+import { mailAiosNieuweDeadline } from '@/lib/aiosDeadlineMail';
+import { resolveBaseUrl } from '@/lib/baseUrl';
 
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
   const { id } = await props.params;
@@ -23,7 +25,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     const body = await parseJsonBody<{ deadline: unknown; was?: unknown }>(req);
     const result = zetAiosDeadline(period, body.deadline, auth!.userId, new Date(), body.was);
     if (!result.ok) return aiosFout(result.status, result.code, result.message);
-    return NextResponse.json({ success: true, data: { gewijzigd: true } });
+    // Everyone who was invited read the old date (2.32.0). After the change: a failed mail does not undo it.
+    const mail = await mailAiosNieuweDeadline({ ...period, deadline: body.deadline as string }, period.deadline, resolveBaseUrl(req));
+    return NextResponse.json({ success: true, data: { gewijzigd: true, mail } });
   } catch (error) {
     return internalErrorResponse('aios-deadline', error);
   }

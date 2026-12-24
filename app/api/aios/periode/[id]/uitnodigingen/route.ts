@@ -14,7 +14,7 @@ import { resolveBaseUrl } from '@/lib/baseUrl';
 import { writeAuditLog } from '@/lib/auditLog';
 import { buildVerzendlijst } from '@/lib/aiosVerzendlijst';
 import { aiosFout, laadAiosPeriode } from '@/lib/aiosRoute';
-import { aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
+import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
 import { claimAiosVerzending, AIOS_VERZENDING_BEZIG } from '@/lib/aiosInFlight';
 import {
   aiosAnderePeriodeActief,
@@ -56,8 +56,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     if (!release) return aiosFout(409, 'BEZIG', AIOS_VERZENDING_BEZIG);
 
     const baseUrl = resolveBaseUrl(req);
+    const contact = aiosContactAdres();
     const berichten = db.transaction(() =>
-      deelnemers.map((d) => aiosUitnodiging(period, d.codenaam, aiosPersoonlijkeLink(d.id, period.id, baseUrl)))
+      deelnemers.map((d) => aiosUitnodiging(period, d.codenaam, aiosPersoonlijkeLink(d.id, period.id, baseUrl), contact))
     )();
     const result = await verstuurAiosVerzendlijst(
       buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: period.naam, deadline: period.deadline }, berichten),

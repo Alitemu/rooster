@@ -11,9 +11,8 @@
 import { useState } from 'react';
 import { withBasePath } from '@/lib/basePath';
 import { meldRoosterbureauVerstuurd } from '@/lib/roosterGewijzigd';
-import { mailControleZin } from '@/components/RosterPublicationDialog';
 
-export function RoosterbureauVersturen({ periodId, verzendlijstAan }: { periodId: string; verzendlijstAan: string | null }) {
+export function RoosterbureauVersturen({ periodId, controleZin }: { periodId: string; controleZin: string }) {
   const [vraag, setVraag] = useState(false);
   const [bezig, setBezig] = useState(false);
   const [melding, setMelding] = useState<{ fout: boolean; tekst: string } | null>(null);
@@ -27,7 +26,7 @@ export function RoosterbureauVersturen({ periodId, verzendlijstAan }: { periodId
       if (!res.ok || !data?.success) {
         setMelding({ fout: true, tekst: data?.error?.message ?? 'Versturen naar het roosterbureau is mislukt.' });
       } else if (data.data.roosterbureau.verstuurd) {
-        setMelding({ fout: false, tekst: `Het rooster is naar het roosterbureau verstuurd. ${mailControleZin(verzendlijstAan)}` });
+        setMelding({ fout: false, tekst: `Het rooster is naar het roosterbureau verstuurd. ${controleZin}` });
         meldRoosterbureauVerstuurd(periodId);
       } else {
         setMelding({ fout: true, tekst: data.data.roosterbureau.melding });

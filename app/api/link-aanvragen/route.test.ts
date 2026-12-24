@@ -152,6 +152,10 @@ describe('POST /api/link-aanvragen', () => {
     expect(eigen.tekst).toContain('Via deze link geef je je voorkeuren voor Najaar 2099 door');
     expect(eigen.tekst).not.toContain('Eerder uitgenodigd');
     expect(eigen.tekst.match(/https:\/\/rooster\.test\/person\/[0-9a-f]{64}/g)).toHaveLength(1);
+    // 2.32.0: not waited for (who asked is waiting for it), the warning under the link, where to go with a question.
+    expect(lijst.terugmeld_code).toBeNull();
+    expect(eigen.tekst).toContain('Deze link is alleen voor jou. Stuur hem niet door.');
+    expect(eigen.tekst).toContain('Heb je vragen? Neem dan contact op met de planner');
   });
 
   it('says changing is no longer possible once the deadline has passed', async () => {

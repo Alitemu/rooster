@@ -3,7 +3,7 @@ import { db } from '@/db/client';
 import { hashToken } from '@/lib/auth';
 import { buildVerzendlijst, type VerzendlijstSoort } from './aiosVerzendlijst';
 import { bewaarAiosStroomAdres, verstuurAiosVerzendlijst } from './aiosMail';
-import { aiosControleNodig, aiosVerzendingen, beginAiosVerzending, controleerAiosVerzendingen, leesAiosUitslag, markeerAiosGecontroleerd, meldAiosTerug } from './aiosVerzending';
+import { aiosControleNodig, aiosStroomMeldtTerug, aiosVerzendingen, aiosVoorlopigeMailOpen, beginAiosVerzending, controleerAiosVerzendingen, leesAiosUitslag, markeerAiosGecontroleerd, meldAiosTerug } from './aiosVerzending';
 import { meldTerug } from './verzending';
 import { raadTekst, uitslagTekst } from './aiosVerzendingTekst';
 import { postvakFout, vindTerugmeldingen } from './terugmeldPostvak';
@@ -92,8 +92,8 @@ describe('the code in the verzendlijst', () => {
     expect(aiosVerzendingen(periodId)).toMatchObject([{ soort: 'Herinneringen', aantal: 2, gemeld: false, aandacht: false }]);
   });
 
-  it('stays out of a mail to one person after a swap, and leaves nothing to wait for', async () => {
-    const lijst = buildVerzendlijst({ soort: 'RUILVERZOEK', automatisch: true, periode: 'Voorjaar 2099' }, []);
+  it('stays out of a mail without a period (Link kwijt?): who asked is waiting for it and says so', async () => {
+    const lijst = buildVerzendlijst({ soort: 'LINK_AANVRAAG', automatisch: true, periode: 'Voorjaar 2099' }, []);
     await verstuurAiosVerzendlijst(lijst);
     expect(verzendlijstPayload(smtp.received.at(-1)!.raw)).toMatchObject({ terugmeld_code: null, terugmeld_aan: null });
     expect(aiosVerzendingen(periodId)).toEqual([]);
@@ -306,5 +306,48 @@ describe('what a report says', () => {
     expect(vindTerugmeldingen(`<p>[[${'a'.repeat(64)}|${tekst.replace("'", '&#39;')}]]</p>`)).toEqual([{ code: 'a'.repeat(64), uitslag: tekst }]);
     expect(leesAiosUitslag(tekst, namen)).toEqual({ 'Jan, de 2e': '1', 'a]]b': '1', Zoë: '1', "d'Artagnan": '1' });
     expect(leesAiosUitslag('1staf01,0staf01,1staf01,9staf01,1%', ['staf01'])).toEqual({ staf01: '0' });
+  });
+});
+
+describe('loose mails and what waits for a report (2.32.0)', () => {
+  it('a mail about a swap is looked into too, apart from the mailings, and cannot be sent again', async () => {
+    const code = await verstuur(['staf01'], 'RUILVERZOEK');
+    meldAiosTerug(code, '0staf01');
+    const v = aiosVerzendingen(periodId)[0];
+    expect(v).toMatchObject({ los: true, aandacht: true, mislukt: ['staf01'] });
+    expect(raadTekst(v)).toBe('Laat deze mensen zelf weten waar de mail over ging.');
+    await verstuur(['staf01'], 'HERINNERING');
+    expect(aiosVerzendingen(periodId).find((x) => x.soort === 'Herinneringen')!.los).toBe(false);
+  });
+
+  it('not a warning per swap while the flow is off: at most one in twelve hours, and none is forgotten', async () => {
+    const eerste = await verstuur(['staf01'], 'HERINNERING', na(-600));
+    meldAiosTerug(eerste, '1staf01', na(-590));
+    await verstuur(['staf01'], 'RUILVERZOEK', na(0));
+    await controleerAiosVerzendingen(na(31));
+    expect((await controleerAiosVerzendingen(na(62))).gewaarschuwd).toBe(1);
+    await verstuur(['staf02'], 'RUILVERZOEK', na(60));
+    await controleerAiosVerzendingen(na(95));
+    expect((await controleerAiosVerzendingen(na(126))).gewaarschuwd).toBe(0);
+    // A mailing to everyone is said at once, and takes the other along.
+    await verstuur(['staf01', 'staf02'], 'HERINNERING', na(130));
+    await controleerAiosVerzendingen(na(161));
+    expect((await controleerAiosVerzendingen(na(192))).gewaarschuwd).toBe(2);
+  });
+
+  it('says why the voorlopig mail holds up definitief', async () => {
+    expect(aiosVoorlopigeMailOpen(periodId, false)).toContain('is niet verstuurd');
+    // Nothing known of it: no reason to hold anything up.
+    expect(aiosVoorlopigeMailOpen(periodId, true)).toBeNull();
+    const code = await verstuur(['staf01', 'staf02'], 'ROOSTER_VOORLOPIG');
+    expect(aiosVoorlopigeMailOpen(periodId, true)).toBeNull(); // the flow never reported
+    const oud = await verstuur(['staf01'], 'HERINNERING', na(-60));
+    meldAiosTerug(oud, '1staf01');
+    expect(aiosVoorlopigeMailOpen(periodId, true)).toContain('nog niet bevestigd');
+    meldAiosTerug(code, '1staf01,2staf02');
+    expect(aiosVoorlopigeMailOpen(periodId, true)).toContain('niet bij iedereen aangekomen');
+    meldAiosTerug(code, '1staf02');
+    expect(aiosVoorlopigeMailOpen(periodId, true)).toBeNull();
+    expect(aiosStroomMeldtTerug()).toBe(true);
   });
 });

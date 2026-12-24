@@ -83,7 +83,7 @@ test('the withdraw dialog says whether a mail goes', async ({ page }) => {
   await page.waitForLoadState('networkidle');
   await openOnderdeel(page, 'Periode');
   await page.getByRole('button', { name: /Publicatie intrekken/ }).first().click();
-  await expect(page.getByTestId('intrekken-mail')).toContainText('Er ging geen mail met het rooster rond, dus er gaat nu ook geen mail.');
+  await expect(page.getByTestId('intrekken-mail')).toContainText('Er ging geen mail met het rooster rond, dus de deelnemers krijgen nu ook geen mail.');
   await page.getByRole('button', { name: 'Annuleren' }).click();
 
   zet({ voorlopig_gemaild_op: new Date().toISOString() });
@@ -117,4 +117,22 @@ test('the beheerder sees each link\'s kind, and a link a newer one replaced', as
   await expect(rijen.filter({ hasText: 'Link uit een mail over ruilen' })).toHaveCount(1);
   await expect(rijen.filter({ hasText: 'Link voor het rooster' })).toHaveCount(2);
   await expect(rijen.filter({ hasText: 'Werkt' })).toHaveCount(2);
+});
+
+test('a deadline that moves after the invitations: said before, and what the mail did after it (2.32.0)', async ({ page }) => {
+  testData = createTestPeriod('OPEN');
+  zet({ uitgenodigd_op: null });
+  await loginAsPlanner(page);
+  await periode(page);
+  await page.waitForLoadState('networkidle');
+  await openOnderdeel(page, 'Periode');
+  await page.getByRole('button', { name: 'Aanpassen', exact: true }).first().click();
+  await expect(page.getByTestId('deadline-mailt')).toHaveCount(0);
+
+  zet({ uitgenodigd_op: '2026-01-02T09:00:00.000Z' });
+  await periode(page);
+  await page.waitForLoadState('networkidle');
+  await openOnderdeel(page, 'Periode');
+  await page.getByRole('button', { name: 'Aanpassen', exact: true }).first().click();
+  await expect(page.getByTestId('deadline-mailt')).toContainText('krijgt iedereen meteen een mail met de nieuwe deadline');
 });

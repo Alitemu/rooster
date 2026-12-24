@@ -10,9 +10,8 @@
  */
 import { db } from '@/db/client';
 import { localIsoDate } from './localDate';
-import { isoNaarInvoer } from './datumInvoer';
 import { deadlineVoorbij } from './definitiefDeadline';
-import { DOORGEVEN_CC_PLANNER } from './swapMailDetails';
+import { DOORGEVEN_CC_PLANNER, formatSwapDate } from './swapMailDetails';
 import { buildVerzendlijst, type VerzendlijstBericht } from './verzendlijst';
 import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
 
@@ -23,7 +22,7 @@ export function definitiefHerinneringBericht(periode: string, deadline: string):
     personen: [],
     onderwerp: `Rooster ${periode}: de deadline voor opmerkingen is voorbij`,
     tekst:
-      `De deadline voor opmerkingen over het voorlopige rooster van ${periode} was ${isoNaarInvoer(deadline)}.\n\n` +
+      `De deadline voor opmerkingen over het voorlopige rooster van ${periode} was ${formatSwapDate(deadline)}.\n\n` +
       'Verwerk wat er binnenkwam en maak het rooster definitief op de periodepagina, bij Periode. ' +
       'Het rooster wordt niet vanzelf definitief.',
   };
@@ -48,7 +47,8 @@ export async function stuurDefinitiefHerinneringen(nu: Date = new Date()): Promi
       .run(nu.toISOString(), p.id);
     if (geclaimd.changes === 0) continue;
     const uit = await sendVerzendlijst(
-      buildVerzendlijst({ soort: 'DEADLINE_DEFINITIEF', automatisch: true, periode: p.naam }, [definitiefHerinneringBericht(p.naam, p.definitief_deadline)])
+      buildVerzendlijst({ soort: 'DEADLINE_DEFINITIEF', automatisch: true, periode: p.naam }, [definitiefHerinneringBericht(p.naam, p.definitief_deadline)]),
+      p.id
     );
     if (!uit.ok) {
       db.prepare('UPDATE dienstrooster_schedule_period SET deadline_herinnering_op = NULL WHERE id = ?').run(p.id);

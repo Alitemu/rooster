@@ -25,6 +25,7 @@ import { Suspense, useCallback, useEffect, useId, useRef, useState, type MouseEv
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { withBasePath } from '@/lib/basePath';
+import { aiosDeadlineGemaild, type DeadlineMailUitslag } from '@/lib/aiosDeadlineTekst';
 import { AiosExporteren } from '@/components/AiosExporteren';
 import { AiosToegangslinksSectie } from '@/components/AiosToegangslinks';
 import { AiosDienstpercentage, AiosRoosterMaken } from '@/components/AiosRoosterMaken';
@@ -107,7 +108,7 @@ function Stappen({ period, stand, onChanged }: { period: Period; stand: AiosStan
     setDeadline(alsInvoer(period.deadline));
   }, [period.deadline]);
 
-  const doe = async (url: string, method: string, body: unknown, fallback: string, klaar?: (data: { aantal?: number; overgeslagen?: number }) => string) => {
+  const doe = async (url: string, method: string, body: unknown, fallback: string, klaar?: (data: { aantal?: number; overgeslagen?: number; mail?: DeadlineMailUitslag | null }) => string) => {
     setBezig(true);
     setFout(null);
     setMelding(null);
@@ -197,11 +198,16 @@ function Stappen({ period, stand, onChanged }: { period: Period; stand: AiosStan
             <button
               type="button"
               disabled={bezig || !deadline || deadline === alsInvoer(period.deadline)}
-              onClick={() => doe(withBasePath(`/api/aios/periode/${period.id}/deadline`), 'PATCH', { deadline, was: period.deadline }, 'Aanpassen van de deadline is mislukt', () => 'De deadline is aangepast.')}
+              onClick={() => doe(withBasePath(`/api/aios/periode/${period.id}/deadline`), 'PATCH', { deadline, was: period.deadline }, 'Aanpassen van de deadline is mislukt', (data) => (data.mail ? aiosDeadlineGemaild(data.mail) : 'De deadline is aangepast.'))}
               className="px-4 py-2 rounded font-medium bg-neutral-200 text-neutral-900 hover:bg-neutral-300 disabled:opacity-50"
             >
               Opslaan
             </button>
+            {stand?.uitgenodigd_op && (
+              <p className="w-full text-xs text-neutral-700" data-testid="aios-deadline-mailt">
+                De uitnodigingen zijn al verstuurd. Na het opslaan krijgt iedereen meteen een mail met de nieuwe deadline.
+              </p>
+            )}
           </div>
         </div>
       )}

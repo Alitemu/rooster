@@ -12,6 +12,7 @@ import { PlannerDashboard } from '@/components/PlannerDashboard';
 import { AiosPeriodOverview } from '@/components/AiosPeriodOverview';
 import { PeriodeVerwijderd } from '@/components/PeriodeVerwijderd';
 import { withBasePath } from '@/lib/basePath';
+import { deadlineGemaild, type DeadlineMailUitslag } from '@/lib/deadlineTekst';
 import { VoorafGevolgen } from '@/components/VoorafGevolgen';
 import { deadlineTekst } from '@/lib/verzendlijst';
 import { vensterTekst } from '@/lib/windowWeeks';
@@ -64,6 +65,7 @@ export default function PlannerPeriodPage() {
   const [deadlineInput, setDeadlineInput] = useState('');
   const [savingDeadline, setSavingDeadline] = useState(false);
   const [deadlineError, setDeadlineError] = useState<string | null>(null);
+  const [deadlineMail, setDeadlineMail] = useState<DeadlineMailUitslag | null>(null);
   // The streefbereik while the period is open (R-06, 1.7.0): null when nothing is being changed.
   const [bereikInvoer, setBereikInvoer] = useState<BereikInvoer | null>(null);
   const [bereikBezig, setBereikBezig] = useState(false);
@@ -101,6 +103,7 @@ export default function PlannerPeriodPage() {
     if (!period) return;
     setDeadlineError(null);
     setDeadlineInput(toDatetimeLocal(period.deadline));
+    setDeadlineMail(null);
     setEditingDeadline(true);
   };
 
@@ -116,6 +119,7 @@ export default function PlannerPeriodPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error?.message || 'Aanpassen van deadline mislukt');
       setEditingDeadline(false);
+      setDeadlineMail(data.data?.mail ?? null);
       await loadPeriod();
     } catch (err) {
       setDeadlineError(foutTekst(err, 'Aanpassen van deadline mislukt'));
@@ -320,6 +324,11 @@ export default function PlannerPeriodPage() {
                   einde van de dag ervoor. Wil je de hele laatste dag nog meenemen, kies dan 00:00
                   op de dág erna (of 23:59 op de laatste dag zelf).
                 </p>
+                {period.uitgenodigd_op && (
+                  <p className="w-full text-xs text-neutral-700" data-testid="deadline-mailt">
+                    De uitnodigingen zijn al verstuurd. Na het opslaan krijgt iedereen meteen een mail met de nieuwe deadline.
+                  </p>
+                )}
                 {deadlineError && <p className="w-full text-xs text-red-600">{deadlineError}</p>}
               </div>
             ) : (
@@ -333,6 +342,11 @@ export default function PlannerPeriodPage() {
                     Aanpassen
                   </button>
                 )}
+              </p>
+            )}
+            {deadlineMail && (
+              <p role="status" className={`text-sm ${deadlineMail.verstuurd ? 'text-neutral-800' : 'text-red-700'}`} data-testid="deadline-gemaild">
+                {deadlineGemaild(deadlineMail)}
               </p>
             )}
             {period.bevroren_ruleset_json && (() => {

@@ -30,7 +30,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { deadlineTekst } from '@/lib/verzendlijst';
+import { contactZin, deadlineTekst } from '@/lib/verzendlijst';
+import { getContactPlanner } from '@/lib/appSettings';
 import { db } from '@/db/client';
 import { generateAccessToken, hashToken } from '@/lib/auth';
 import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-context';
@@ -42,7 +43,7 @@ import { writeAuditLog } from '@/lib/auditLog';
 import { getActiveReminderMilestones, resolveReminderUrgency } from '@/lib/reminderSchedule';
 import { resolveBaseUrl } from '@/lib/baseUrl';
 import { checkRemindersAllowed } from '@/lib/reminderGate';
-import { rememberBaseUrl } from '@/lib/periodInvitations';
+import { LINK_WAARSCHUWING, rememberBaseUrl } from '@/lib/periodInvitations';
 import { lastRemindedAt } from '@/lib/autoReminders';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 
@@ -160,6 +161,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
     const urgency = resolveReminderUrgency(daysBeforeDeadline, milestones);
 
     const laatste = lastRemindedAt(periodId);
+    const contact = getContactPlanner();
     const reminders: ReminderTemplate[] = outstanding.map((person) => {
       // Added to this person's links, not replacing them - their earlier
       // invitation link keeps working (see the module docstring).
@@ -190,9 +192,11 @@ ${urgencyLine}
 Ga naar de volgende link om je voorkeuren in te dienen:
 ${personalLink}
 
+${LINK_WAARSCHUWING}
+
 Jouw input helpt ons een rooster te maken dat rekening houdt met ieders wensen en beschikbaarheid.
 
-Heb je vragen? Neem dan contact op met de planner.
+Heb je vragen? ${contactZin(contact)}
 
 Bedankt!`;
 

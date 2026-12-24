@@ -13,7 +13,7 @@ import { writeAuditLog } from '@/lib/auditLog';
 import { resolveBaseUrl } from '@/lib/baseUrl';
 import { buildVerzendlijst } from '@/lib/aiosVerzendlijst';
 import { aiosFout, laadAiosPeriode } from '@/lib/aiosRoute';
-import { aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
+import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
 import { claimAiosVerzending, AIOS_VERZENDING_BEZIG } from '@/lib/aiosInFlight';
 import {
   aiosHerinnering,
@@ -61,8 +61,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 
     const laatste = body.laatste === true;
     const baseUrl = resolveBaseUrl(req);
+    const contact = aiosContactAdres();
     const berichten = db.transaction(() =>
-      nu.map((o) => aiosHerinnering(period, o, aiosPersoonlijkeLink(o.id, period.id, baseUrl), laatste))
+      nu.map((o) => aiosHerinnering(period, o, aiosPersoonlijkeLink(o.id, period.id, baseUrl), laatste, contact))
     )();
     const bezig = nu.filter((o) => o.groep === 'BEZIG').length;
     const result = await verstuurAiosVerzendlijst(

@@ -11,7 +11,8 @@ import { db } from '@/db/client';
 import { beschrijf, dienstTekst, slotMap } from '@/lib/aiosRuilen';
 import { meldAios } from '@/lib/aiosMeldingen';
 import { neemWachtendeWijziging, planAiosMail } from '@/lib/aiosRuilMail';
-import { aiosNaamInMail } from '@/lib/aiosVerzendlijst';
+import { aiosContactZin, aiosNaamInMail } from '@/lib/aiosVerzendlijst';
+import { aiosContactAdres } from '@/lib/aiosMail';
 
 /** One line per dienst, by date. */
 const regels = (ids: Set<string>, slots: ReturnType<typeof slotMap>): string =>
@@ -45,7 +46,7 @@ export function meldAiosWijziging(periodId: string, wijzigingen: Array<{ dienst_
       'De planner heeft het rooster gewijzigd.',
       eraf.size > 0 ? `Niet meer op jouw naam:\n${regels(eraf, slots)}` : null,
       erbij.size > 0 ? `Nu op jouw naam:\n${regels(erbij, slots)}` : null,
-      'Klopt dit niet? Neem dan contact op met de planner.',
+      `Klopt dit niet? ${aiosContactZin(aiosContactAdres())}`,
     ].filter((x) => x !== null);
     const tekst = `Beste ${aiosNaamInMail(p.codenaam)},\n\n${kern.join('\n\n')}`;
     const meldingId = meldAios(periodId, personId, 'ROOSTER_WIJZIGING', ONDERWERP, tekst, nu);

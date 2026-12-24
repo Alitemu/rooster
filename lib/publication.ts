@@ -18,11 +18,11 @@
  */
 
 import { db } from '@/db/client';
-import { buildVerzendlijst, naamInMail, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from './verzendlijst';
+import { buildVerzendlijst, contactZin, naamInMail, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from './verzendlijst';
 import { DOORGEVEN_AAN } from './swapMailDetails';
 import { achterwachtRoosterTekst, type RoosterTekst } from './roosterTekst';
-import { huidigeIndeling, legHeleStandVast } from './roosterbureauStand';
-import { LINK_VERVANGT, issuePersonLink, laatOudereLinksVervallen, linkGrens } from './periodInvitations';
+import { huidigeIndeling, legHeleStandVast, roosterbureauStand, wisStand } from './roosterbureauStand';
+import { LINK_VERVANGT, LINK_WAARSCHUWING, issuePersonLink, linkGrens } from './periodInvitations';
 import { deadlineZinVoorlopig } from './definitiefDeadline';
 import { formatSwapDate } from './swapMailDetails';
 import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
@@ -110,6 +110,11 @@ export function shiftChanges(
   };
 }
 
+/** The link and what goes with it, or nothing at all when there is no address to make links with (2.32.0). */
+function linkBlok(personalLink: string | null): string {
+  return personalLink ? `\n\nJe rooster in de app:\n${personalLink}\n\n${LINK_WAARSCHUWING}\n\n${LINK_VERVANGT.ROOSTER}` : '';
+}
+
 function dienstenBlok(eigen: PublishedShift[]): string {
   if (eigen.length === 0) return 'Je hebt in deze periode geen diensten.';
   const aantal = eigen.length === 1 ? '1 dienst' : `${eigen.length} diensten`;
@@ -140,9 +145,7 @@ Kijk je diensten goed na. ${
       period.definitief_deadline
         ? deadlineZinVoorlopig(period.definitief_deadline, contact)
         : `Klopt er iets niet? Laat het de planner zo snel mogelijk weten${contact ? `: mail naar ${contact}` : ''}. Zonder reactie wordt dit rooster over ongeveer twee weken definitief. Je krijgt dan nog een bericht.`
-    }
-${personalLink ? `\nJe rooster in de app:\n${personalLink}\n` : ''}
-Deze link is alleen voor jou. Stuur hem niet door.${personalLink ? `\n\n${LINK_VERVANGT.ROOSTER}` : ''}`,
+    }${linkBlok(personalLink)}`,
   };
 }
 
@@ -151,7 +154,8 @@ export function definitiefBericht(
   codenaam: string,
   eigen: PublishedShift[],
   changes: { erbij: PublishedShift[]; eraf: PublishedShift[] },
-  personalLink: string | null
+  personalLink: string | null,
+  contact: string | null = null
 ): VerzendlijstBericht {
   const gewijzigd = changes.erbij.length > 0 || changes.eraf.length > 0;
   const wijzigingen = gewijzigd
@@ -172,9 +176,9 @@ Het rooster voor ${period.naam} is nu definitief. ${dienstenBlok(eigen)}
 
 ${wijzigingen}
 
-Wil je later toch een dienst ruilen? Dat kan via de app.
-${personalLink ? `\nJe rooster in de app:\n${personalLink}\n` : ''}
-Deze link is alleen voor jou. Stuur hem niet door.${personalLink ? `\n\n${LINK_VERVANGT.ROOSTER}` : ''}`,
+Wil je later toch een dienst ruilen? Dat kan via de app.${linkBlok(personalLink)}
+
+Heb je vragen? ${contactZin(contact)}`,
   };
 }
 
@@ -210,18 +214,18 @@ export async function sendRosterMail(
       const link = baseUrl ? issuePersonLink(o.person_id, period.id, baseUrl) : null;
       return soort === 'ROOSTER_VOORLOPIG'
         ? voorlopigBericht(period, o.codenaam, eigen, link, contact)
-        : definitiefBericht(period, o.codenaam, eigen, shiftChanges(o.person_id, voorlopig, rooster), link);
+        : definitiefBericht(period, o.codenaam, eigen, shiftChanges(o.person_id, voorlopig, rooster), link, contact);
     })
   )();
   if (berichten.length === 0) return { verstuurd: true, aantal: 0 };
 
   const result = await sendVerzendlijst(
     buildVerzendlijst({ soort, automatisch: false, periode: period.naam }, berichten),
-    period.id
+    period.id,
+    // Each one's older roster links lapse once the flow confirms their mail (2.32.0, lib/verzending.ts).
+    baseUrl ? { soort: 'ROOSTER', grens } : null
   );
   if (!result.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `De e-mail is niet verstuurd: ${result.message}` };
-  // Sent: each one's older roster links lapse (2.9.0, lib/periodInvitations.ts laatOudereLinksVervallen).
-  if (baseUrl) for (const o of ontvangers) laatOudereLinksVervallen(o.person_id, period.id, 'ROOSTER', grens);
   // A withdrawal mails only after a voorlopig roster that really went out (2.9.0).
   if (soort === 'ROOSTER_VOORLOPIG') {
     db.prepare('UPDATE dienstrooster_schedule_period SET voorlopig_gemaild_op = ? WHERE id = ?').run(new Date().toISOString(), period.id);
@@ -323,8 +327,20 @@ export function ingetrokkenOntvangers(
     .all(...ids) as Array<{ person_id: string; codenaam: string }>;
 }
 
+/**
+ * What a withdrawal means for the reader, in the mail and in the app (2.32.0, the planner's wording): a
+ * voorlopig roster is made anew, a definitief one mostly comes back with a few changes.
+ */
+export function ingetrokkenTekst(periode: string, wasDefinitief: boolean): string {
+  return wasDefinitief
+    ? `Het definitieve rooster van ${periode} is ingetrokken. De planner past het aan. Je diensten uit dat rooster gelden nu niet meer.\n\n` +
+        'Je krijgt bericht zodra het nieuwe rooster er is. Het kan zijn dat daarin maar een paar diensten anders zijn. Kijk je diensten dan toch allemaal na.'
+    : `Het voorlopige rooster van ${periode} vervalt. Er volgt een nieuw rooster met een nieuwe dienstverdeling. ` +
+        'Je diensten daarin kunnen heel anders zijn dan in het rooster dat je kreeg.\n\nJe krijgt bericht zodra het nieuwe rooster er is.';
+}
+
 /** The mail when a published roster is withdrawn (2.9.0, the planner's wish). No link: the roster is gone for now. */
-export function ingetrokkenBericht(period: { naam: string }, codenaam: string, wasDefinitief: boolean): VerzendlijstBericht {
+export function ingetrokkenBericht(period: { naam: string }, codenaam: string, wasDefinitief: boolean, contact: string | null = null): VerzendlijstBericht {
   return {
     soort: 'ROOSTER_INGETROKKEN',
     codenaam,
@@ -332,23 +348,49 @@ export function ingetrokkenBericht(period: { naam: string }, codenaam: string, w
     onderwerp: `${wasDefinitief ? 'Rooster' : 'Voorlopig rooster'} ${period.naam} ingetrokken`,
     tekst: `Beste ${naamInMail(codenaam)},
 
-Het ${wasDefinitief ? 'definitieve' : 'voorlopige'} rooster van ${period.naam} is ingetrokken. De diensten uit de eerdere mail gelden niet meer.
+${ingetrokkenTekst(period.naam, wasDefinitief)}
 
-Je krijgt bericht zodra er een nieuw rooster staat.
+Heb je vragen? ${contactZin(contact)}`,
+  };
+}
 
-Heb je vragen? Neem dan contact op met de planner.`,
+/** The same for the roosterbureau, which got the whole definitieve roster (2.32.0, the planner's wish). */
+export function ingetrokkenRoosterbureauBericht(period: { naam: string }): VerzendlijstBericht {
+  return {
+    soort: 'ROOSTER_INGETROKKEN',
+    codenaam: DOORGEVEN_AAN,
+    personen: [],
+    onderwerp: `Definitief rooster achterwacht ${period.naam} ingetrokken`,
+    tekst: `Het definitieve rooster van de achterwacht voor ${period.naam} is ingetrokken. Het rooster dat je kreeg, geldt niet meer.
+
+Je krijgt het hele rooster opnieuw zodra het weer definitief is.`,
   };
 }
 
 /**
- * After a withdrawal: a mail to whom the roster was mailed (ingetrokkenOntvangers), only when the mail with
- * the voorlopig roster really went out (voorlopig_gemaild_op, read before the withdrawal cleared it). The
- * notice in the app goes regardless (the unpublish route).
+ * Whether anyone got this roster by mail: the voorlopig mail (voorlopig_gemaild_op), or only the definitieve one,
+ * sent again once mail was set up (2.32.0: they heard nothing of a withdrawal).
+ */
+export function roosterGemaild(period: { voorlopig_gemaild_op?: string | null; rooster_ontvangers_json?: string | null }): boolean {
+  return Boolean(period.voorlopig_gemaild_op) || (leesOntvangers(period.rooster_ontvangers_json) ?? []).length > 0;
+}
+
+export type IngetrokkenMailResult =
+  /** `aantal`: the people; `roosterbureau`: it was told too. */
+  | { verstuurd: true; aantal: number; roosterbureau: boolean }
+  | Extract<RosterMailResult, { verstuurd: false }>;
+
+/**
+ * After a withdrawal: a mail to whom the roster was mailed (ingetrokkenOntvangers), only when a mail with
+ * the roster really went out (roosterGemaild, read before the withdrawal cleared it), and to the roosterbureau when it has this roster (2.32.0). The notice in the app goes regardless (the unpublish
+ * route). One verzendlijst, so both go or neither does.
  */
 export async function sendIngetrokkenMail(
   period: PublicationPeriod & { voorlopig_gemaild_op?: string | null; definitief_op?: string | null; rooster_ontvangers_json?: string | null }
-): Promise<RosterMailResult | null> {
-  if (!period.voorlopig_gemaild_op) return null;
+): Promise<IngetrokkenMailResult | null> {
+  const roosterbureau = Boolean(period.definitief_op) && roosterbureauStand(period.id).bekend;
+  const gemaild = roosterGemaild(period);
+  if (!gemaild && !roosterbureau) return null;
   if (!verzendlijstMailConfigured()) {
     return {
       verstuurd: false,
@@ -356,9 +398,16 @@ export async function sendIngetrokkenMail(
       melding: 'Er is geen e-mail verstuurd, omdat automatisch versturen nog niet is ingesteld. Dat doet de beheerder bij Mailinstellingen.',
     };
   }
-  const berichten = ingetrokkenOntvangers(period).map((o) => ingetrokkenBericht(period, o.codenaam, Boolean(period.definitief_op)));
-  if (berichten.length === 0) return { verstuurd: true, aantal: 0 };
+  const contact = getContactPlanner();
+  const aan = gemaild ? ingetrokkenOntvangers(period) : [];
+  const berichten = [
+    ...aan.map((o) => ingetrokkenBericht(period, o.codenaam, Boolean(period.definitief_op), contact)),
+    ...(roosterbureau ? [ingetrokkenRoosterbureauBericht(period)] : []),
+  ];
+  if (berichten.length === 0) return { verstuurd: true, aantal: 0, roosterbureau: false };
   const result = await sendVerzendlijst(buildVerzendlijst({ soort: 'ROOSTER_INGETROKKEN', automatisch: false, periode: period.naam }, berichten), period.id);
-  if (!result.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `De e-mail is niet verstuurd: ${result.message}` };
-  return { verstuurd: true, aantal: result.aantal };
+  if (!result.ok) return { verstuurd: false, reden: 'MISLUKT', melding: `De e-mail dat het rooster is ingetrokken, is niet verstuurd: ${result.message}` };
+  // It has no roster any more: the next one goes whole.
+  if (roosterbureau) wisStand(period.id);
+  return { verstuurd: true, aantal: aan.length, roosterbureau };
 }

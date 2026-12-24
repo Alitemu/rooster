@@ -48,7 +48,8 @@ import { trashedPeriodDenial } from '@/lib/periodTrash';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { insertNotification } from '@/lib/notifications';
 import { periodStatusLabel } from '@/lib/statusLabels';
-import { sendIngetrokkenMail } from '@/lib/publication';
+import { ingetrokkenTekst, sendIngetrokkenMail } from '@/lib/publication';
+import { schrapNaIntrekken } from '@/lib/meldingMail';
 import { dienstenGeweest, INTREKKEN_DICHT } from '@/lib/roosterLoopt';
 
 export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
@@ -118,11 +119,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
           personId: p.person_id,
           periodId,
           type: 'PUBLICATIE_BERICHT',
-          onderwerp: `${period.naam}: publicatie ingetrokken`,
-          inhoud:
-            `Het gepubliceerde rooster voor ${period.naam} is teruggetrokken door de planner. ` +
-            `Beschouw je eerder getoonde diensten voorlopig niet meer als definitief. ` +
-            `Je hoort opnieuw van ons zodra er een nieuwe versie gepubliceerd is.`,
+          onderwerp: `${period.naam}: het ${period.definitief_op ? 'definitieve' : 'voorlopige'} rooster is ingetrokken`,
+          inhoud: ingetrokkenTekst(period.naam, Boolean(period.definitief_op)),
         });
       }
 
@@ -141,6 +139,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         now
       );
 
+      // Before the messages about the swaps that end now, which do go out.
+      schrapNaIntrekken(periodId);
       swapMeldingen.push(...closeSwapsAfterRosterChange(periodId, now, { alle: true }).meldingen);
 
       return people.length;
@@ -149,7 +149,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const notificationsCreated = unpublishTx();
     swapMeldingen.forEach((m) => m.send());
 
-    // After the commit (2.9.0): a mail to everyone, when the voorlopig roster went out by mail. The period
+    // After the commit (2.9.0): a mail to everyone, when the voorlopig roster went out by mail, and to the
+    // roosterbureau when it has the definitieve roster (2.32.0). The period
     // row read above still holds when that was.
     const mail = await sendIngetrokkenMail(period);
 

@@ -438,7 +438,9 @@ async function createTables() {
       afgehandeld_op TEXT,
       controles INTEGER NOT NULL DEFAULT 0,
       laatste_controle_op TEXT,
-      gewaarschuwd_op TEXT
+      gewaarschuwd_op TEXT,
+      link_soort TEXT,
+      link_grens INTEGER
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS verzending_code_uniq ON dienstrooster_verzending(code_hash);
@@ -804,6 +806,10 @@ const SEEDED_TABLES = [
  * and this only runs for columns that are genuinely missing.
  */
 const LATER_COLUMNS: Record<string, Record<string, string>> = {
+  dienstrooster_verzending: {
+    link_soort: 'TEXT',
+    link_grens: 'INTEGER',
+  },
   dienstrooster_person: {
     sessie_versie: 'INTEGER NOT NULL DEFAULT 1',
     wachtwoord_moet_wijzigen: 'INTEGER NOT NULL DEFAULT 0',

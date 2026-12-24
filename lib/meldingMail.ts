@@ -18,11 +18,12 @@
  */
 
 import { db } from '@/db/client';
-import { LINK_VERVANGT, issuePersonLink, laatOudereLinksVervallen, linkGrens } from './periodInvitations';
+import { LINK_VERVANGT, LINK_WAARSCHUWING, issuePersonLink, linkGrens } from './periodInvitations';
+import { getContactPlanner } from './appSettings';
 import { mailBaseUrl } from './baseUrl';
 import { renderNotificationTemplate, renderTemplate } from './notifications';
 import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
-import { buildVerzendlijst, naamInMail, verzendlijstPersonen, type VerzendlijstSoort } from './verzendlijst';
+import { buildVerzendlijst, contactZin, naamInMail, verzendlijstPersonen, type VerzendlijstSoort } from './verzendlijst';
 import { DOORGEVEN_AAN, DOORGEVEN_CC_PLANNER, swapDoorgevenBericht, type SwapShift } from './swapMailDetails';
 import { legStandVast } from './roosterbureauStand';
 
@@ -71,9 +72,6 @@ const ONLY_WHILE_PENDING = new Set<VerzendlijstSoort>(['RUILVERZOEK', 'RUIL_BEVE
 
 type Delivery = 'SENT' | 'FAILED' | 'GONE';
 
-/** Under the link in a swap mail, as in the AIOS's: whoever has the link can do what that person can. */
-export const LINK_WAARSCHUWING = 'Deze link is alleen voor jou. Stuur hem niet door.';
-
 /** Builds the mail (with a fresh personal link) and sends it. GONE: the person, period or template no longer exists. */
 async function deliver(mail: Mail): Promise<Delivery> {
   if ('doorgeven' in mail) return deliverDoorgeven(mail);
@@ -121,18 +119,25 @@ async function deliver(mail: Mail): Promise<Delivery> {
         onderwerp: rendered.onderwerp,
         // The templates use **bold** for the in-app view; a plain-text
         // mail would show the asterisks.
-        tekst: rendered.inhoud.replace(/\*\*(.+?)\*\*/g, '$1'),
+        tekst: metContact(rendered.inhoud.replace(/\*\*(.+?)\*\*/g, '$1')),
       },
-    ])
+    ]),
+    melding.periodId,
+    // This person's older swap links lapse once the flow confirms (2.32.0, lib/verzending.ts). Only with a
+    // link in it: without an address to build one, no link was made.
+    baseUrl ? { soort: 'RUIL', grens } : null
   );
   if (!result.ok) {
     console.error(`[melding-mail] ${templateName(melding)} not sent: ${result.message}`);
     return 'FAILED';
   }
-  // Sent: the older swap links of this person lapse (2.9.0). Only with a link in it: without an address
-  // to build one, the mail points to the invitation's link and no link was made.
-  if (baseUrl) laatOudereLinksVervallen(melding.personId, melding.periodId, 'RUIL', grens);
   return 'SENT';
+}
+
+/** Where to go with a question (2.32.0), unless the mail says so already (lib/wijzigingMelding.ts). */
+function metContact(tekst: string): string {
+  const zin = contactZin(getContactPlanner());
+  return tekst.includes(zin) ? tekst : `${tekst.trimEnd()}\n\nHeb je vragen? ${zin}`;
 }
 
 async function deliverDoorgeven(mail: DoorgevenMail): Promise<Delivery> {
@@ -186,7 +191,8 @@ async function deliverDoorgeven(mail: DoorgevenMail): Promise<Delivery> {
   const result = await sendVerzendlijst(
     buildVerzendlijst({ soort: 'RUIL_DOORGEVEN', automatisch: true, periode: swap.periode }, [
       { soort: 'RUIL_DOORGEVEN' as const, codenaam: DOORGEVEN_AAN, personen, onderwerp, tekst, cc },
-    ])
+    ]),
+    swap.periode_id
   );
   if (!result.ok) {
     console.error(`[melding-mail] RUIL_DOORGEVEN not sent: ${result.message}`);
@@ -267,6 +273,16 @@ async function sendOrQueue(melding: Mail): Promise<void> {
   } catch (error) {
     console.error(`[melding-mail] ${templateName(melding)} failed`, error);
   }
+}
+
+/**
+ * The roster is withdrawn (2.32.0): what still waits about a change or a swap in it is not true any more, and
+ * would arrive after the mail that the roster is gone.
+ */
+export function schrapNaIntrekken(periodId: string): number {
+  return db
+    .prepare(`DELETE FROM dienstrooster_mail_queue WHERE period_id = ? AND soort IN ('ROOSTER_WIJZIGING', 'RUIL_DOORGEVEN', 'RUIL_UITKOMST')`)
+    .run(periodId).changes;
 }
 
 /** What waits, for the beheerder: which kind, for whom, since when. No addresses and no texts. */

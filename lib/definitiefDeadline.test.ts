@@ -49,9 +49,9 @@ describe('the date for definitief', () => {
     expect(deadlineVoorbij(null, '2027-02-02')).toBe(false);
   });
 
-  it('is said in words in the mail, dd-mm-jjjj, with the contactadres when there is one', () => {
+  it('is said in words in the mail, the date written out (2.32.0), with the contactadres when there is one', () => {
     expect(deadlineZinVoorlopig('2027-02-01', null)).toBe(
-      'Klopt er iets niet? Laat het de planner uiterlijk 01-02-2027 weten. Daarna wordt het rooster definitief gemaakt. Je krijgt dan nog een bericht.'
+      'Klopt er iets niet? Laat het de planner uiterlijk maandag 1 februari 2027 weten. Daarna wordt het rooster definitief gemaakt. Je krijgt dan nog een bericht.'
     );
     expect(deadlineZinVoorlopig('2027-02-01', 'planner@rooster.test')).toContain('weten: mail naar planner@rooster.test.');
   });

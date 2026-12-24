@@ -102,6 +102,11 @@ export function legHeleStandVast(periodId: string, rijen: StandRij[], op = new D
   })();
 }
 
+/** The roosterbureau was told the roster is withdrawn (2.32.0): it has none any more. */
+export function wisStand(periodId: string): void {
+  db.prepare('DELETE FROM dienstrooster_roosterbureau_stand WHERE period_id = ?').run(periodId);
+}
+
 /**
  * Some diensten went out (changes, or a swap passed on). Only on top of a known stand: a few rows alone
  * would make every other dienst read as a change.

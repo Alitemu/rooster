@@ -3,9 +3,10 @@ import { db } from '@/db/client';
 import { hashToken } from '@/lib/auth';
 import { buildVerzendlijst, type VerzendlijstSoort } from './verzendlijst';
 import { sendVerzendlijst } from './verzendlijstMail';
-import { controleerVerzendingen, controleNodig, leesUitslag, markeerGecontroleerd, meldTerug, verzendingen } from './verzending';
+import { beginVerzending, controleNodig, controleerVerzendingen, leesUitslag, markeerGecontroleerd, meldTerug, stroomMeldtTerug, verzendingen, voorlopigeMailOpen } from './verzending';
 import { raadTekst, uitslagTekst } from './verzendingTekst';
 import { postvakFout, vindTerugmeldingen } from './terugmeldPostvak';
+import { issuePersonLink, linkGrens } from './periodInvitations';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, SMTP_SINK_USER, type SmtpSink } from '@/tests/smtpSink';
 import { startImapSink, stroomMail, type ImapSink } from '@/tests/imapSink';
 
@@ -90,8 +91,8 @@ describe('the code in the verzendlijst', () => {
     expect(verzendingen(periodId)).toMatchObject([{ soort: 'Herinneringen', aantal: 2, gemeld: false, aandacht: false }]);
   });
 
-  it('stays out of a mail to one person after a swap, and leaves nothing to wait for', async () => {
-    const lijst = buildVerzendlijst({ soort: 'RUILVERZOEK', automatisch: true, periode: 'Voorjaar 2099' }, []);
+  it('stays out of a mail without a period (Link kwijt?): who asked is waiting for it and says so', async () => {
+    const lijst = buildVerzendlijst({ soort: 'LINK_AANVRAAG', automatisch: true, periode: 'Voorjaar 2099' }, []);
     await sendVerzendlijst(lijst);
     expect(verzendlijstPayload(smtp.received.at(-1)!.raw)).toMatchObject({ terugmeld_code: null, terugmeld_aan: null });
     expect(verzendingen(periodId)).toEqual([]);
@@ -302,5 +303,85 @@ describe('what a report says', () => {
     for (const stuk of ['<', '<a ', `[[${'a'.repeat(64)}|`]) expect(vindTerugmeldingen(stuk.repeat(Math.ceil(200_000 / stuk.length)))).toEqual([]);
     // Milliseconds now; 20 seconds for the first alone when a pattern passes over its own opening sign.
     expect(performance.now() - begin).toBeLessThan(200);
+  });
+});
+
+describe('loose mails and what waits for a report (2.32.0)', () => {
+  it('a mail about a swap is looked into too, apart from the mailings, and cannot be sent again', async () => {
+    const code = await verstuur(['staf01'], 'RUILVERZOEK');
+    meldTerug(code, '0staf01');
+    const v = verzendingen(periodId)[0];
+    expect(v).toMatchObject({ los: true, aandacht: true, mislukt: ['staf01'] });
+    expect(raadTekst(v)).toBe('Laat deze mensen zelf weten waar de mail over ging.');
+    await verstuur(['staf01'], 'HERINNERING');
+    expect(verzendingen(periodId).find((x) => x.soort === 'Herinneringen')!.los).toBe(false);
+  });
+
+  it('not a warning per swap while the flow is off: at most one in twelve hours, and none is forgotten', async () => {
+    const eerste = await verstuur(['staf01'], 'HERINNERING', na(-600));
+    meldTerug(eerste, '1staf01', na(-590));
+    await verstuur(['staf01'], 'RUILVERZOEK', na(0));
+    await controleerVerzendingen(na(31));
+    expect((await controleerVerzendingen(na(62))).gewaarschuwd).toBe(1);
+    await verstuur(['staf02'], 'RUILVERZOEK', na(60));
+    await controleerVerzendingen(na(95));
+    expect((await controleerVerzendingen(na(126))).gewaarschuwd).toBe(0);
+    // A mailing to everyone is said at once, and takes the other along.
+    await verstuur(['staf01', 'staf02'], 'HERINNERING', na(130));
+    await controleerVerzendingen(na(161));
+    expect((await controleerVerzendingen(na(192))).gewaarschuwd).toBe(2);
+  });
+
+  it('says why the voorlopig mail holds up definitief', async () => {
+    expect(voorlopigeMailOpen(periodId, null)).toContain('is niet verstuurd');
+    // Nothing known of it: no reason to hold anything up.
+    expect(voorlopigeMailOpen(periodId, '2026-11-02T09:00:00.000Z')).toBeNull();
+    const code = await verstuur(['staf01', 'staf02'], 'ROOSTER_VOORLOPIG');
+    expect(voorlopigeMailOpen(periodId, '2026-11-02T09:00:00.000Z')).toBeNull(); // the flow never reported
+    const oud = await verstuur(['staf01'], 'HERINNERING', na(-60));
+    meldTerug(oud, '1staf01');
+    expect(voorlopigeMailOpen(periodId, '2026-11-02T09:00:00.000Z')).toContain('nog niet bevestigd');
+    meldTerug(code, '1staf01,2staf02');
+    expect(voorlopigeMailOpen(periodId, '2026-11-02T09:00:00.000Z')).toContain('niet bij iedereen aangekomen');
+    meldTerug(code, '1staf02');
+    expect(voorlopigeMailOpen(periodId, '2026-11-02T09:00:00.000Z')).toBeNull();
+    expect(stroomMeldtTerug()).toBe(true);
+  });
+});
+
+describe('the older links lapse once the mail is known to have gone (2.32.0)', () => {
+  it('only of whom the flow says was mailed, only of that kind, only from before the mail', () => {
+    const persoon = (codenaam: string) => {
+      const id = crypto.randomUUID();
+      db.prepare(`INSERT INTO dienstrooster_person (id, codenaam, rol, actief, aangemaakt_op) VALUES (?, ?, 'DEELNEMER', 1, datetime('now'))`).run(id, codenaam);
+      return id;
+    };
+    const naam = (n: string) => `link-${n}-${periodId.slice(0, 6)}`;
+    const [a, b] = [persoon(naam('a')), persoon(naam('b'))];
+    const werkend = (id: string, soort = 'ROOSTER') =>
+      (db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_person_access_link WHERE person_id = ? AND soort = ? AND ingetrokken_op IS NULL').get(id, soort) as { n: number }).n;
+    try {
+      for (const id of [a, b]) {
+        issuePersonLink(id, periodId, 'https://rooster.test', 'ROOSTER');
+        issuePersonLink(id, periodId, 'https://rooster.test', 'RUIL');
+      }
+      const grens = linkGrens();
+      for (const id of [a, b]) issuePersonLink(id, periodId, 'https://rooster.test', 'ROOSTER');
+      const lijst = buildVerzendlijst(
+        { soort: 'HERINNERING', automatisch: false, periode: 'Voorjaar 2099' },
+        [naam('a'), naam('b')].map((codenaam) => ({ soort: 'HERINNERING' as const, codenaam, personen: [codenaam], onderwerp: 'x', tekst: 'y' }))
+      );
+      const { code } = beginVerzending(periodId, lijst, { soort: 'ROOSTER', grens });
+      expect([werkend(a), werkend(b)]).toEqual([2, 2]);
+      meldTerug(code, `1${naam('a')},0${naam('b')}`);
+      expect([werkend(a), werkend(b)]).toEqual([1, 2]);
+      expect([werkend(a, 'RUIL'), werkend(b, 'RUIL')]).toEqual([1, 1]);
+      // The flow ran again and reached b now.
+      meldTerug(code, `1${naam('b')}`);
+      expect([werkend(a), werkend(b)]).toEqual([1, 1]);
+    } finally {
+      db.prepare('DELETE FROM dienstrooster_person_access_link WHERE geldt_voor_periode_id = ?').run(periodId);
+      db.prepare('DELETE FROM dienstrooster_person WHERE id IN (?, ?)').run(a, b);
+    }
   });
 });

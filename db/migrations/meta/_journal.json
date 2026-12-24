@@ -337,6 +337,13 @@
       "when": 1790616500000,
       "tag": "0047_verzending",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "5",
+      "when": 1790702900000,
+      "tag": "0048_link_na_bevestiging",
+      "breakpoints": true
     }
   ]
 }

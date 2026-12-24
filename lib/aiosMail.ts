@@ -17,7 +17,7 @@ import nodemailer from 'nodemailer';
 import { db } from '@/db/client';
 import { getStoredMailSettings } from './appSettings';
 import { VERZENDLIJST_SUBJECT, verzendlijstFilename, verzendlijstJson, type Verzendlijst } from './aiosVerzendlijst';
-import { beginAiosVerzending, vergeetAiosVerzending } from './aiosVerzending';
+import { aiosStroomMeldtTerug, beginAiosVerzending, vergeetAiosVerzending } from './aiosVerzending';
 
 const AAN = 'aios.mail.verzendlijst_aan';
 const LAATSTE_FOUT = 'aios.mail.laatste_fout';
@@ -144,6 +144,8 @@ export function aiosMailStatus(): {
   laatste_fout: AiosMailFout | null;
   /** AIOS swap mails waiting to go out (lib/aiosRuilMail.ts). */
   wachtrij: number;
+  /** The flow reports back what it sent (lib/aiosVerzending.ts). */
+  meldt_terug: boolean;
 } {
   const account = getStoredMailSettings();
   return {
@@ -153,6 +155,7 @@ export function aiosMailStatus(): {
     verzendlijst_aan: aiosStroomAdres(),
     contact_planner: aiosContactAdres(),
     laatste_fout: aiosMailFout(),
+    meldt_terug: aiosStroomMeldtTerug(),
     // Counted here rather than imported from lib/aiosRuilMail.ts, which imports this module.
     wachtrij: (db.prepare(`SELECT COUNT(*) AS n FROM dienstrooster_aios_mail_queue WHERE COALESCE(json_extract(melding_json, '$.wachtTot'), '') <= ?`).get(new Date().toISOString()) as { n: number }).n,
   };
@@ -193,7 +196,7 @@ export type AiosMailUitkomst = { ok: true; aantal: number } | { ok: false; messa
 
 /**
  * Sends one verzendlijst to the AIOS's flow. With `periodId` the app wants to hear what became of it
- * (2.31.0, lib/aiosVerzending.ts): the mailings of the planner and the reminders, not a mail after a swap.
+ * (2.31.0, lib/aiosVerzending.ts): every mail but a "Link kwijt?", where whoever asked is waiting for it.
  */
 export async function verstuurAiosVerzendlijst(lijst: Verzendlijst, periodId: string | null = null): Promise<AiosMailUitkomst> {
   const config = readConfig();

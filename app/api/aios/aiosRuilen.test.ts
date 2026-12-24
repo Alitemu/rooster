@@ -445,11 +445,13 @@ describe('withdrawn', () => {
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     await waitForMails(sink, 2);
     sink.received.length = 0;
-    expect(trekAiosPublicatieIn(aiosUitnodigPeriode(w.period)!, w.planner).ok).toBe(true);
+    expect((await trekAiosPublicatieIn(aiosUitnodigPeriode(w.period)!, w.planner)).ok).toBe(true);
     expect(status(r.json.data.id)).toBe('INGETROKKEN');
-    await waitForMails(sink, 2);
-    expect(sink.received.map((m) => verzendlijstPayload(m.raw).berichten[0].codenaam).sort()).toEqual([cn('v'), cn('z')].sort());
-    for (const m of sink.received) {
+    await waitForMails(sink, 3);
+    // 2.32.0: and the withdrawal itself, to everyone.
+    const overRuil = sink.received.filter((m) => verzendlijstPayload(m.raw).soort !== 'ROOSTER_INGETROKKEN');
+    expect(overRuil.map((m) => verzendlijstPayload(m.raw).berichten[0].codenaam).sort()).toEqual([cn('v'), cn('z')].sort());
+    for (const m of overRuil) {
       const tekst = verzendlijstPayload(m.raw).berichten[0].tekst as string;
       expect(tekst).toContain('Het rooster is weer voorlopig. Ruilen kan weer als het definitief is.');
       expect(tekst).not.toContain('Het rooster is aangepast.');

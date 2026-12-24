@@ -10,6 +10,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import { useDialogDismiss } from '@/lib/useDialogDismiss';
 import { withBasePath } from '@/lib/basePath';
+import { deadlineGemaild, type DeadlineMailUitslag } from '@/lib/deadlineTekst';
 import { personaliseReminder } from '@/lib/reminderText';
 import { herinnerdOpTekst } from '@/lib/herinnerdOp';
 import { deadlineTekst } from '@/lib/verzendlijst';
@@ -149,6 +150,8 @@ export function ExportDialog({
   }, [isOpen, periodId, deadline]);
 
   const [newDeadline, setNewDeadline] = useState('');
+  // 2.32.0: what the mail about the moved deadline did, shown above what the dialog goes on with.
+  const [deadlineMail, setDeadlineMail] = useState<DeadlineMailUitslag | null>(null);
   const [savingDeadline, setSavingDeadline] = useState(false);
   const [deadlineError, setDeadlineError] = useState<string | null>(null);
   // The clock, refreshed when a screen opens and every half minute after,
@@ -179,6 +182,7 @@ export function ExportDialog({
         return;
       }
       setNewDeadline('');
+      setDeadlineMail(data?.data?.mail ?? null);
       onDeadlineChanged?.();
     } catch {
       setDeadlineError('Geen verbinding met de server. Controleer je netwerk.');
@@ -379,11 +383,18 @@ export function ExportDialog({
 
   // Shared by invitations and reminders: both name the deadline, so past
   // it neither can go out until a new one is set.
+  const deadlineMelding = deadlineMail && (
+    <p role="status" className={`text-sm mb-4 ${deadlineMail.verstuurd ? 'text-neutral-800' : 'text-red-700'}`} data-testid="deadline-gemaild">
+      {deadlineGemaild(deadlineMail)}
+    </p>
+  );
+
   const deadlineEditor = (waarom: string, daarna: string) => (
     <div className="bg-amber-50 border border-amber-200 rounded p-4 mb-6 space-y-3">
       <p className="text-sm font-semibold text-amber-900">De deadline is al voorbij</p>
       <p className="text-sm text-amber-900">
-        De deadline was {formatDeadline(deadline)}. {waarom} Stel eerst een nieuwe deadline in. {daarna}
+        De deadline was {formatDeadline(deadline)}. {waarom} Stel eerst een nieuwe deadline in. {daarna}{' '}
+        Zijn de uitnodigingen al verstuurd, dan krijgt iedereen meteen een mail met de nieuwe deadline.
       </p>
       <label className="block text-xs font-semibold text-amber-900" htmlFor="nieuwe-deadline">
         Nieuwe deadline
@@ -478,6 +489,7 @@ export function ExportDialog({
         ) : exportType === 'invitations-send' ? (
           <>
             <h2 className="text-2xl font-bold mb-4">Uitnodigingen versturen</h2>
+            {deadlineMelding}
             {autoSendAvailable === null ? (
               <p className="text-center text-neutral-600 mb-4">Laden...</p>
             ) : !autoSendAvailable ? (
@@ -585,6 +597,7 @@ export function ExportDialog({
         ) : (
           <>
             <h2 className="text-2xl font-bold mb-4">Herinneringen versturen</h2>
+            {deadlineMelding}
 
             {error && (
               <div className="bg-red-50 border border-red-200 rounded p-3 mb-4 text-sm text-red-700">{error}</div>

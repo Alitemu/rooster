@@ -1165,6 +1165,10 @@ export const verzending = sqliteTable(
     controles: integer('controles').notNull().default(0),
     laatste_controle_op: text('laatste_controle_op'),
     gewaarschuwd_op: text('gewaarschuwd_op'),
+    // 2.32.0: this mailing holds new personal links of this kind; the links up to this rowid lapse per person
+    // once the flow says that person was mailed. Null: no links in it (or the AIOS, whose links never lapse).
+    link_soort: text('link_soort', { enum: ['ROOSTER', 'RUIL'] }),
+    link_grens: integer('link_grens'),
   },
   (table) => ({
     codeUniq: uniqueIndex('verzending_code_uniq').on(table.code_hash),

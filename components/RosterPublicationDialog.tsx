@@ -39,9 +39,11 @@ import { localIsoDate } from '@/lib/localDate';
  * wording). The app knows the verzendlijst reached the mailbox of the
  * Power Automate flow, not that the flow mailed everyone: the flow's own
  * sent items show that. `adres` is where the verzendlijst goes
- * (Mailinstellingen); without one the sentence names the flow.
+ * (Mailinstellingen); without one the sentence names the flow. Once the flow
+ * reports back (`meldtTerug`, 2.32.0) the app looks itself.
  */
-export function mailControleZin(adres: string | null | undefined): string {
+export function mailControleZin(adres: string | null | undefined, meldtTerug = false): string {
+  if (meldtTerug) return 'Of de mails echt zijn verstuurd, zie je binnen een uur bij Versturen.';
   const mailbox = adres?.trim() ? `de mailbox ${adres.trim()}` : 'de mailbox van de Power Automate-stroom';
   return `Controleer over 30 minuten of de e-mails zichtbaar zijn in de verzonden items van ${mailbox}.`;
 }
@@ -96,6 +98,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
   // 2.10.0: after "Definitief maken", whether the roosterbureau got the roster (a mail with a line per dienst since 2.11.0).
   const [roosterbureau, setRoosterbureau] = useState<RoosterbureauMailResult | null>(null);
   const [verzendlijstAan, setVerzendlijstAan] = useState<string | null>(null);
+  const [meldtTerug, setMeldtTerug] = useState(false);
   // 2.9.0: before the voorlopig roster goes out, the date it is made definitief (the staff's deadline for remarks).
   const [definitiefDeadline, setDefinitiefDeadline] = useState('');
 
@@ -115,6 +118,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
         if (data?.success) {
           setMailKlaar(!!data.data.ingesteld && !data.data.uitgeschakeld);
           setVerzendlijstAan(data.data.verzendlijst_aan ?? null);
+          setMeldtTerug(data.data.meldt_terug === true);
         }
       })
       .catch(() => {});
@@ -240,7 +244,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
               {resultaat.verstuurd ? (
                 <p className="text-sm text-neutral-700">
                   {resultaat.aantal === 1 ? '1 persoon heeft' : `${resultaat.aantal} personen hebben`} een e-mail
-                  gekregen met het eigen rooster. {mailControleZin(verzendlijstAan)}
+                  gekregen met het eigen rooster. {mailControleZin(verzendlijstAan, meldtTerug)}
                 </p>
               ) : (
                 <div className="p-4 rounded-lg bg-amber-50 border border-amber-200">

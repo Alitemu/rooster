@@ -312,6 +312,9 @@ describe('mail about swap requests', () => {
 
     // Only ever to the flow's mailbox.
     expect(sink.received.every((m) => m.to.join() === 'stroom@example.test')).toBe(true);
+    // 2.32.0: the flow reports on these too, and a question has somewhere to go.
+    expect(soorten.every((l) => /^[0-9a-f]{64}$/.test(l.terugmeld_code ?? ''))).toBe(true);
+    for (const b of [naarCollega, bevestiging]) expect(b.tekst).toMatch(/\n\nHeb je vragen\? Neem dan contact op met de planner(: mail naar \S+)?\.$/);
   });
 
   it('mails the requester when the colleague approves, and the planner and roster office with both names', async () => {

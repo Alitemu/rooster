@@ -17,9 +17,9 @@
 
 import { db } from '@/db/client';
 import { legAiosStandVast } from '@/lib/aiosRoosterbureauStand';
-import { aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
+import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
 import { aiosMailBasisUrl, aiosPersoonlijkeLink } from '@/lib/aiosUitnodigen';
-import { buildVerzendlijst, verzendlijstPersonen, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
+import { AIOS_LINK_WAARSCHUWING, aiosContactZin, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
 
 export interface AiosRuilMail {
   periodId: string;
@@ -66,10 +66,13 @@ async function lever(mail: AiosRuilMail): Promise<Aflevering> {
     codenaam = naam;
     const basis = aiosMailBasisUrl(mail.periodId);
     if (basis) {
-      tekst += `\n\nJe pagina:\n${aiosPersoonlijkeLink(mail.aan.personId, mail.periodId, basis)}\n\nDeze link is alleen voor jou. Stuur hem niet door.`;
+      tekst += `\n\nJe pagina:\n${aiosPersoonlijkeLink(mail.aan.personId, mail.periodId, basis)}\n\n${AIOS_LINK_WAARSCHUWING}`;
     } else {
       tekst += `\n\n${AIOS_GEEN_LINK_TEKST}`;
     }
+    // Where to go with a question (2.32.0), unless the mail says so already (lib/aiosWijzigingMelding.ts).
+    const contact = aiosContactZin(aiosContactAdres());
+    if (!tekst.includes(contact)) tekst += `\n\nHeb je vragen? ${contact}`;
   } else {
     codenaam = mail.aan.codenaam;
   }
@@ -83,7 +86,8 @@ async function lever(mail: AiosRuilMail): Promise<Aflevering> {
         tekst,
         ...(mail.cc && mail.cc.length > 0 ? { cc: mail.cc } : {}),
       },
-    ])
+    ]),
+    mail.periodId
   );
   if (!resultaat.ok) {
     console.error(`[aios-ruilmail] ${mail.soort} niet verstuurd: ${resultaat.message}`);
@@ -199,6 +203,16 @@ export function neemWachtendeWijziging(periodId: string, personId: string, now: 
     )
     .get(periodId, now.toISOString(), personId) as { melding_json: string } | undefined;
   return r ? ((JSON.parse(r.melding_json) as AiosRuilMail).wijziging ?? null) : null;
+}
+
+/**
+ * The roster is withdrawn (2.32.0): what still waits about a change or a swap in it is not true any more, and
+ * would arrive after the mail that the roster is gone.
+ */
+export function schrapAiosNaIntrekken(periodId: string): number {
+  return db
+    .prepare(`DELETE FROM dienstrooster_aios_mail_queue WHERE period_id = ? AND soort IN ('ROOSTER_WIJZIGING', 'RUIL_DOORGEVEN', 'RUIL_UITKOMST')`)
+    .run(periodId).changes;
 }
 
 /** What waits, for the beheerder: which kind, for whom, since when. No addresses and no texts. */

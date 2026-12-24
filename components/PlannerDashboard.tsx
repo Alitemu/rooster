@@ -98,8 +98,10 @@ interface DashboardData {
   uitgenodigd_op: string | null;
   /** Why the publication can't be taken back any more, or null (lib/roosterLoopt.ts, 2.27.0). */
   intrekken_dicht: string | null;
-  /** 2.9.0: when the mail with the voorlopig roster went out; a withdrawal then mails too. */
-  voorlopig_gemaild_op: string | null;
+  /** Whether anyone got the roster by mail; a withdrawal then mails them too (lib/publication.ts roosterGemaild). */
+  rooster_gemaild: boolean;
+  /** Definitief only (2.32.0): whether the roosterbureau got the roster by mail, as far as the app knows; null while voorlopig. */
+  roosterbureau_heeft_rooster: boolean | null;
   submission_stats: {
     not_started: number;
     in_progress: number;
@@ -193,6 +195,12 @@ interface Props {
   periodeDefinitief?: boolean;
 }
 
+/** "12 personen en het roosterbureau kregen een mail dat het rooster is ingetrokken." (2.32.0) */
+export function ingetrokkenGemaild(aantal: number, roosterbureau: boolean): string {
+  const wie = [aantal > 0 && telwoord(aantal, 'persoon', 'personen'), roosterbureau && 'het roosterbureau'].filter(Boolean).join(' en ');
+  return `${wie.charAt(0).toUpperCase()}${wie.slice(1)} ${aantal > 1 || (aantal > 0 && roosterbureau) ? 'kregen' : 'kreeg'} een mail dat het rooster is ingetrokken.`;
+}
+
 export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, periodeKop, periodeNaam, periodeDefinitief = false }: Props) {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [progress, setProgress] = useState<PersonProgress[]>([]);
@@ -248,6 +256,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
   const [roosterMailMelding, setRoosterMailMelding] = useState<{ fout: boolean; tekst: string } | null>(null);
   // Where the verzendlijst goes: the sentence after "Rooster opnieuw mailen" names that mailbox (mailControleZin).
   const [verzendlijstAan, setVerzendlijstAan] = useState<string | null>(null);
+  const [meldtTerug, setMeldtTerug] = useState(false);
   // ?onderdeel=... for the section on screen (1.9.0, lib/periodeIndeling.ts), so the back button and a link work.
   const searchParams = useSearchParams();
   const gekozenOnderdeel = sleutelUitAdres(searchParams.get('onderdeel'));
@@ -393,6 +402,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
       .then((data) => {
         setMailIngesteld(data?.success ? Boolean(data.data.ingesteld) : null);
         setVerzendlijstAan(data?.success ? (data.data.verzendlijst_aan ?? null) : null);
+        setMeldtTerug(data?.data?.meldt_terug === true);
       })
       .catch(() => setMailIngesteld(null));
   }, [mailSettingsKey]);
@@ -456,9 +466,9 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
       setShowUnpublishConfirm(false);
       // 2.9.0: whoever got the voorlopig roster by mail gets one that it is withdrawn; said where the
       // result of "Rooster opnieuw mailen" stands.
-      const mail = data.data?.mail as { verstuurd: boolean; aantal?: number; melding?: string } | null | undefined;
+      const mail = data.data?.mail as { verstuurd: boolean; aantal: number; roosterbureau: boolean; melding?: string } | null | undefined;
       if (mail?.verstuurd) {
-        setRoosterMailMelding({ fout: false, tekst: `${mail.aantal === 1 ? '1 persoon kreeg' : `${mail.aantal} personen kregen`} een mail dat het rooster is ingetrokken. ${mailControleZin(verzendlijstAan)}` });
+        setRoosterMailMelding({ fout: false, tekst: `${ingetrokkenGemaild(mail.aantal, mail.roosterbureau)} ${mailControleZin(verzendlijstAan, meldtTerug)}` });
       } else if (mail) {
         setRoosterMailMelding({ fout: true, tekst: mail.melding ?? 'De mail dat het rooster is ingetrokken, is niet verstuurd.' });
       }
@@ -743,7 +753,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
       if (!res.ok) {
         setRoosterMailMelding({ fout: true, tekst: data?.error?.message ?? 'Opnieuw mailen is mislukt.' });
       } else if (data.data.mail.verstuurd) {
-        setRoosterMailMelding({ fout: false, tekst: `De mail met het ${data.data.soort === 'definitief' ? 'definitieve' : 'voorlopige'} rooster is opnieuw verstuurd (${data.data.mail.aantal} personen). ${mailControleZin(verzendlijstAan)}` });
+        setRoosterMailMelding({ fout: false, tekst: `De mail met het ${data.data.soort === 'definitief' ? 'definitieve' : 'voorlopige'} rooster is opnieuw verstuurd (${data.data.mail.aantal} personen). ${mailControleZin(verzendlijstAan, meldtTerug)}` });
       } else {
         setRoosterMailMelding({ fout: true, tekst: data.data.mail.melding });
       }
@@ -1437,7 +1447,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
           )}
           {/* 2.10.0: "Definitief maken" mails it already; this sends it again, to the roosterbureau alone. */}
           {dashboard.status === 'GEPUBLICEERD' && dashboard.definitief_op && (
-            <RoosterbureauVersturen periodId={periodId} verzendlijstAan={verzendlijstAan} />
+            <RoosterbureauVersturen periodId={periodId} controleZin={mailControleZin(verzendlijstAan, meldtTerug)} />
           )}
         </div>
         {!beheerder && (
@@ -1715,9 +1725,12 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
               rooster later opnieuw publiceren.
             </p>
             <p className="text-sm text-neutral-700 mb-4" data-testid="intrekken-mail">
-              {dashboard.voorlopig_gemaild_op
+              {dashboard.rooster_gemaild
                 ? 'Iedereen die de mail met het rooster kreeg, krijgt een mail dat het is ingetrokken. In de app komt ook een melding.'
-                : 'Er ging geen mail met het rooster rond, dus er gaat nu ook geen mail. Wie het rooster kon zien, krijgt in de app een melding. Die zien ze pas als ze hun link openen.'}
+                : 'Er ging geen mail met het rooster rond, dus de deelnemers krijgen nu ook geen mail. Wie het rooster kon zien, krijgt in de app een melding. Die zien ze pas als ze hun link openen.'}
+              {dashboard.roosterbureau_heeft_rooster === true && ' Het roosterbureau heeft dit rooster en krijgt ook een mail.'}
+              {dashboard.roosterbureau_heeft_rooster === false &&
+                ' De app weet niet of het roosterbureau dit rooster heeft en stuurt het geen mail. Heeft het roosterbureau het rooster wel, laat het dan zelf weten.'}
             </p>
             {unpublishError && (
               <div className="bg-red-50 border border-red-200 rounded p-3 mb-4">

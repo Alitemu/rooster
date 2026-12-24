@@ -38,6 +38,7 @@ export function AiosExporteren({ period, stand, onChanged }: Props) {
   const [dialoog, setDialoog] = useState<{ open: boolean; type: AiosExportType }>({ open: false, type: null });
   // Named in the line after sending to the roosterbureau: where the flow's list went.
   const [verzendlijstAan, setVerzendlijstAan] = useState<string | null>(null);
+  const [meldtTerug, setMeldtTerug] = useState(false);
   // Counted from the mail panel's changes and a closing dialog: the buttons below follow them.
   const [sleutel, setSleutel] = useState(0);
 
@@ -52,7 +53,10 @@ export function AiosExporteren({ period, stand, onChanged }: Props) {
     if (!definitief) return;
     fetch(withBasePath('/api/aios/mail-instellingen'))
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setVerzendlijstAan(data?.data?.verzendlijst_aan ?? null))
+      .then((data) => {
+        setVerzendlijstAan(data?.data?.verzendlijst_aan ?? null);
+        setMeldtTerug(data?.data?.meldt_terug === true);
+      })
       .catch(() => setVerzendlijstAan(null));
   }, [definitief, sleutel]);
 
@@ -91,7 +95,7 @@ export function AiosExporteren({ period, stand, onChanged }: Props) {
             </button>
           )}
           {/* 2.10.0: "Definitief maken" mails it already; this sends it again, to the roosterbureau alone. */}
-          {definitief && <AiosRoosterbureauVersturen periodId={period.id} controleZin={aiosMailControleZin(verzendlijstAan)} />}
+          {definitief && <AiosRoosterbureauVersturen periodId={period.id} controleZin={aiosMailControleZin(verzendlijstAan, meldtTerug)} />}
         </div>
         {stand && !stand.mail_ingesteld && (
           <p className="text-sm text-amber-900" data-testid="aios-mail-nog-niet">

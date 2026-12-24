@@ -16,7 +16,7 @@ import { db } from '@/db/client';
 import { generateAccessToken, hashToken } from '@/lib/auth';
 import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
 import { deadlinePassed } from '@/lib/aiosInvoer';
-import { aiosNaamInMail, deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
+import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
 
 export interface AiosUitnodigPeriode {
   id: string;
@@ -106,7 +106,7 @@ function startpagina(link: string): string {
   return link.replace(/\/aios\/[^/]+$/, '') || link;
 }
 
-export function aiosUitnodiging(period: AiosUitnodigPeriode, codenaam: string, link: string): VerzendlijstBericht {
+export function aiosUitnodiging(period: AiosUitnodigPeriode, codenaam: string, link: string, contact: string | null = null): VerzendlijstBericht {
   return {
     soort: 'UITNODIGING',
     codenaam,
@@ -125,9 +125,9 @@ Je voorkeuren moeten uiterlijk ${deadlineTekst(period.deadline)} binnen zijn.
 
 Werk je in deeltijd? Of heb je vakantie of ander verlof? Geef dat op bij de eerste stap, Deeltijd. De app houdt daar dan rekening mee bij je diensten.
 
-Deze link is alleen voor jou. Stuur hem niet door. Ben je hem kwijt? Op ${startpagina(link)} vraag je bij "Link kwijt?" een nieuwe aan met je werk-e-mailadres.
+${AIOS_LINK_WAARSCHUWING} Ben je hem kwijt? Op ${startpagina(link)} vraag je bij "Link kwijt?" een nieuwe aan met je werk-e-mailadres.
 
-Heb je vragen? Neem dan contact op met de planner.`,
+Heb je vragen? ${aiosContactZin(contact)}`,
   };
 }
 
@@ -163,7 +163,8 @@ export function aiosHerinnering(
   period: Pick<AiosUitnodigPeriode, 'naam' | 'deadline'>,
   ontvanger: { codenaam: string; groep: AiosHerinnerGroep },
   link: string,
-  laatste: boolean
+  laatste: boolean,
+  contact: string | null = null
 ): VerzendlijstBericht {
   const deadline = deadlineTekst(period.deadline);
   const soort: VerzendlijstSoort = laatste ? 'LAATSTE_HERINNERING' : 'HERINNERING';
@@ -187,7 +188,7 @@ export function aiosHerinnering(
     tekst:
       `Beste ${aiosNaamInMail(ontvanger.codenaam)},\n\n${kern}\n\n` +
       (laatste ? 'Dit is de laatste herinnering. Na de deadline kun je niets meer aanpassen.\n\n' : '') +
-      `Ga naar je persoonlijke link:\n${link}\n\nHeb je vragen? Neem dan contact op met de planner.`,
+      `Ga naar je persoonlijke link:\n${link}\n\n${AIOS_LINK_WAARSCHUWING}\n\nHeb je vragen? ${aiosContactZin(contact)}`,
   };
 }
 

@@ -66,8 +66,8 @@ Publishing the AIOS's roster (lib/aiosPublicatie.ts, 0.78.0) sends the
 verzendlijst kinds ROOSTER_VOORLOPIG and ROOSTER_DEFINITIEF to that flow,
 with their own texts: per AIOS their diensten, their dienstpercentage
 and an /aios/ link, the definitieve one with what changed. Withdrawing a
-publication sends nothing: the verzendlijst has no kind for it, and
-adding one would change the contract with both flows.
+publication sent nothing until 2.32.0; now it mails who had the roster
+(ROOSTER_INGETROKKEN, see "A moved deadline, and one address in every mail").
 The roster to the roosterbureau (2.10.0, both diensten): "Definitief
 maken" also sends ONE bericht to the codenaam Roosterbureau, soort
 ROOSTER_ROOSTERBUREAU, in its own verzendlijst (every bericht in one
@@ -385,7 +385,7 @@ The planner's wishes, after a voorlopig roster went round twice:
 - **The date for definitief.** Publishing voorlopig requires `definitief_deadline` (YYYY-MM-DD, today or
   later, lib/definitiefDeadline.ts; the route checks it after the checks of the roster itself, so an empty
   dienst is still said first). The mail of the voorlopig roster names it as the deadline for remarks ("uiterlijk
-  dd-mm-jjjj", instead of "over ongeveer twee weken"), so do Jouw rooster and the section Periode, and
+  zondag 2 maart 2031", written out since 2.32.0, instead of "over ongeveer twee weken"), so do Jouw rooster and the section Periode, and
   Volgende stap says once it has passed (from the day after it). Nothing becomes definitief by itself: the
   hourly task `deadline-definitief` (lib/definitiefHerinnering.ts) mails the codenaam Planner once
   (DEADLINE_DEFINITIEF, the row the flow already has for RUIL_DOORGEVEN's CC), claimed in
@@ -399,16 +399,26 @@ The planner's wishes, after a voorlopig roster went round twice:
   mailed to (ROOSTER_INGETROKKEN, no link; "voorlopige" or "definitieve"). Since 2.9.1 sendRosterMail keeps
   those people in `rooster_ontvangers_json` (voorlopig and definitief together): 2.9.0 mailed everyone taking
   part at the withdrawal, so someone added since got a withdrawal of a roster they never had. A publication
-  from before 2.9.1 has no list and mails as 2.9.0 did (ingetrokkenOntvangers). Without that record no mail goes, and the
+  from before 2.9.1 has no list and mails as 2.9.0 did (ingetrokkenOntvangers). Without that record and that list
+  (roosterGemaild) no mail goes, and the
   notice in the app goes either way. The dialog says which of the two it will be.
+  Since 2.32.0 the roosterbureau gets one too, in the same verzendlijst, when the roster was definitief and the
+  app knows the roosterbureau has it (roosterbureauStand `bekend`): "Definitief maken" sends it the roster by
+  itself, so the withdrawal goes by itself as well. After that mail it has no roster (wisStand). When it is not
+  known, the dialog says so and the planner tells them. What waits about a change or a swap in the roster is
+  dropped (schrapNaIntrekken): it would arrive after the news that the roster is gone. The words are the
+  planner's (ingetrokkenTekst): voorlopig, a new roster follows and it can be a very different one;
+  definitief, it may be only a few diensten.
 - **Two links per period.** `person_access_link.soort`: ROOSTER (invitation, reminders, roster mails, Link
   kwijt?, the beheerder's link) or RUIL (meldingMail, the swap mails). issuePersonLink only adds. The sender
-  takes linkGrens() (the last link's rowid) before it makes the links of its mail, and once the mail went out
-  calls laatOudereLinksVervallen, which ends the working links of that kind for that person and period made
+  takes linkGrens() (the last link's rowid) before it makes the links of its mail and hands it to
+  sendVerzendlijst, which keeps it with the mailing (`verzending.link_soort`, `link_grens`). Since 2.32.0 the
+  older links end when the flow reports that this person was mailed (lib/verzending.ts meldTerug), not when the
+  verzendlijst went out: a flow that was off left people with a dead link and no new one. Without a report they
+  keep working. laatOudereLinksVervallen ends the working links of that kind for that person and period made
   up to that boundary (`ingetrokken_op` and `vervangen_op`), only when a newer one is there. 2.9.0 kept "only
   the newest": a Link kwijt? asked while the mail was on its way was newer than the mail's link, and the link
-  in the mail was dead on arrival (audit of 2.9.0). After the send, not before: a failed mail would
-  otherwise leave the person without a working link. It ends no session (unlike revoking by the beheerder):
+  in the mail was dead on arrival (audit of 2.9.0). It ends no session (unlike revoking by the beheerder):
   the newest link works, so lib/auth-context.ts keeps the person in. Each mail says under the link that it
   replaces the earlier links of its kind (LINK_VERVANGT). Two exceptions: Link kwijt? sends one verzendlijst
   with a fresh link for everyone and the flow mails only the one who asked, so the app cannot know who got a
@@ -481,8 +491,10 @@ planner to click was designed first and dropped: the user wanted no click.
 
 - **The code.** `sendVerzendlijst(lijst, periodId)` and `verstuurAiosVerzendlijst(lijst, periodId)` record the
   mailing (dienstrooster_verzending) and put a random code in the verzendlijst (`terugmeld_code`), with the
-  address to send it to (`terugmeld_aan`). Only its hash is kept. Without `periodId` nothing is recorded: a swap
-  mail, a requested link and the like are not waited for. A mailing that Gmail refused is forgotten again.
+  address to send it to (`terugmeld_aan`). Only its hash is kept. Without `periodId` nothing is recorded: a
+  requested link is not waited for, whoever asked is and says so. Since 2.32.0 the mails about swaps and changes
+  and the planner's own reminder are recorded too (`LOS`): apart in the list under Versturen, not to be sent
+  again, and at most one warning per twelve hours while there is nothing else to warn about. A mailing that Gmail refused is forgotten again.
 - **The report.** Subject DIENSTROOSTER-TERUGMELDING, text `[[code|1staf01,0staf02]]`: 1 sent, 0 failed, 2 no usable
   address, each codenaam URL-encoded. Anyone can mail that address, so the patterns that read it are linear (a mail of
   200 kB with only "<" held the server for 20 seconds before). Only a code the app gave out counts, for people of that mailing, so the
@@ -498,4 +510,26 @@ planner to click was designed first and dropped: the user wanted no click.
 - **No false alarms.** Nothing is warned about until a first report ever came in for that dienst
   (`terugmelding.eerste_op`, `aios.terugmelding.eerste_op`): a flow that does not know the code yet reports nothing.
   Why the mailbox could not be read is kept in `mail.postvak_fout` and shown under Versturen.
+- **Definitief waits for it** (2.32.0, the planner's rule). "Definitief maken" answers 409 VOORLOPIG_NIET_GEMAILD
+  while the mail with the voorlopig roster was not sent, is not confirmed yet, or missed someone, until it is
+  sent again or the planner says "Ik heb het gecontroleerd" (voorlopigeMailOpen, the AIOS's copy
+  aiosVoorlopigeMailOpen). Not without mail set up, nor before the flow ever reported: then nobody could.
+- **What the planner reads.** `meldt_terug` in both mail statuses: once the flow reports, mailControleZin points
+  to Versturen instead of to the sent items.
 - **Not solved by this:** a flow account that is gone still stops everything. The app only notices sooner.
+
+## A moved deadline, and one address in every mail (2.32.0)
+
+- **A moved deadline is mailed** (lib/deadlineMail.ts, the AIOS's copy lib/aiosDeadlineMail.ts): kind
+  DEADLINE_GEWIJZIGD, by itself, to everyone taking part, once the invitations went out and only when the deadline
+  really changed. Each reads both dates and what is still to do (not begun, not handed in, nothing). For who has not
+  handed in it counts as a reminder, so none follows the same day. A failed mail does not undo the deadline.
+- **The contactadres** stands in every mail to a person (contactZin, aiosContactZin): a reply to the mail itself ends
+  up in the flow's mailbox. The loose mails get it when they are sent (meldingMail, aiosRuilMail), unless the text
+  names it already.
+- **"Deze link is alleen voor jou"** stands under every link and only there: a roster mail without an address for the
+  links had the sentence and no link.
+- **The AIOS's Meldingen** have the same steps as the achterwacht's: voorlopig, definitief, ingetrokken
+  (PUBLICATIE_BERICHT). The AIOS's withdrawal is mailed since then too; who got the roster is kept in
+  `rooster_ontvangers_json`, `[]` from the moment it is published and null for one from before 2.32.0.
+- The AIOS's older links do not lapse: its links are its own code and stayed as they were.

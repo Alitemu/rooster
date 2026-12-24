@@ -11,6 +11,7 @@
  * the planner. A roster published late, in a period that has begun: at most the period's last day.
  */
 import { isoNaarInvoer } from './datumInvoer';
+import { formatSwapDate } from './swapMailDetails';
 import { addDays } from './holidays';
 
 const ISO_DATUM = /^\d{4}-\d{2}-\d{2}$/;
@@ -60,7 +61,7 @@ export function deadlineVoorbij(deadline: string | null | undefined, vandaag: st
 /** In the mail of the voorlopig roster, after "Kijk je diensten goed na." */
 export function deadlineZinVoorlopig(deadline: string, contact: string | null): string {
   return (
-    `Klopt er iets niet? Laat het de planner uiterlijk ${isoNaarInvoer(deadline)} weten${contact ? `: mail naar ${contact}` : ''}. ` +
+    `Klopt er iets niet? Laat het de planner uiterlijk ${formatSwapDate(deadline)} weten${contact ? `: mail naar ${contact}` : ''}. ` +
     'Daarna wordt het rooster definitief gemaakt. Je krijgt dan nog een bericht.'
   );
 }

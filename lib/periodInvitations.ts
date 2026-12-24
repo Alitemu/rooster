@@ -13,7 +13,7 @@ import { db } from '@/db/client';
 import { TELLERS, type MemberTarget, type Teller } from '@/lib/rosterBands';
 import { bereikInWoorden } from '@/lib/bereikInWoorden';
 import { generateAccessToken, hashToken } from './auth';
-import { deadlineTekst, naamInMail, verzendlijstPersonen, type VerzendlijstBericht } from './verzendlijst';
+import { contactZin, deadlineTekst, naamInMail, verzendlijstPersonen, type VerzendlijstBericht } from './verzendlijst';
 
 export interface InvitationPeriod {
   id: string;
@@ -76,10 +76,21 @@ export const LINK_VERVANGT: Record<LinkSoort, string> = {
   RUIL: 'Deze link vervangt je eerdere links uit mails over ruilen. Oudere links vervallen en werken niet meer.',
 };
 
+/** Under a link in a mail: whoever has it can do what that person can. */
+export const LINK_WAARSCHUWING = 'Deze link is alleen voor jou. Stuur hem niet door.';
+
+/** What a mailing with new links gives along (lib/verzendlijstMail.ts), so the older ones lapse once it arrived. */
+export interface NieuweLinks {
+  soort: LinkSoort;
+  /** linkGrens(), taken before the links of the mailing were made. */
+  grens: number;
+}
+
 /**
  * One fresh personal link for one person and period. The older ones of its kind keep working until the
- * mail with this one has gone out: the sender calls laatOudereLinksVervallen then. Revoking them here would
- * leave someone without a working link whenever the mail fails.
+ * flow confirms that this person was mailed (2.32.0, the planner's rule; lib/verzending.ts calls
+ * laatOudereLinksVervallen then). Revoking them here, or as soon as the verzendlijst was sent, would leave
+ * someone without a working link whenever the flow is off or their mail fails.
  */
 export function issuePersonLink(personId: string, periodId: string, baseUrl: string, soort: LinkSoort = 'ROOSTER'): string {
   const token = generateAccessToken();
@@ -100,7 +111,7 @@ export function linkGrens(): number {
 }
 
 /**
- * After a mail with a new link went out: this person's working links of this kind for this period that
+ * After the flow confirmed a mail with a new link: this person's working links of this kind for this period that
  * were made before the mail's (rowid up to `grens`, from linkGrens) lapse (2.9.0, the planner's rule). They
  * get ingetrokken_op and vervangen_op. The mail's link stays, and so does one made after it: it used to be
  * "only the newest stays", which took the link in the mail away when a Link kwijt? came in while the mail
@@ -166,7 +177,8 @@ export function invitationBericht(
   period: InvitationPeriod,
   codenaam: string,
   personalLink: string,
-  indicatie = ''
+  indicatie = '',
+  contact: string | null = null
 ): VerzendlijstBericht {
   return {
     soort: 'UITNODIGING',
@@ -186,8 +198,8 @@ Werk je vaste dagen niet? Of heb je vakantie of ander verlof? Geef dat op bij de
 
 ${LINK_VERVANGT.ROOSTER}
 
-Deze link is alleen voor jou. Stuur hem niet door. Ben je hem kwijt? Op ${startpagina(personalLink)} vraag je bij "Link kwijt?" een nieuwe aan met je werk-e-mailadres.
+${LINK_WAARSCHUWING} Ben je hem kwijt? Op ${startpagina(personalLink)} vraag je bij "Link kwijt?" een nieuwe aan met je werk-e-mailadres.
 
-Heb je vragen? Neem dan contact op met de planner.`,
+Heb je vragen? ${contactZin(contact)}`,
   };
 }
