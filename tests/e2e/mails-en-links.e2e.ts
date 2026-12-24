@@ -109,7 +109,7 @@ test('the beheerder sees each link\'s kind, and a link a newer one replaced', as
   await periode(page);
   await page.waitForLoadState('networkidle');
   const sectie = await openOnderdeel(page, 'Persoonlijke links');
-  await expect(sectie).toContainText('hoogstens twee');
+  await expect(sectie).toContainText('Zonder bevestiging blijven oudere links werken.');
   await sectie.getByRole('button', { name: `Toon de links van ${user.codenaam}` }).click();
   const rijen = sectie.getByTestId('toegangslink').filter({ hasText: user.codenaam });
   await expect(rijen).toHaveCount(3);

@@ -34,7 +34,7 @@ import { roosterVan } from '@/lib/aiosRoosterVan';
 import { db } from '@/db/client';
 import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
 import { verstuurAiosVerzendlijst, aiosMailIngesteld, aiosContactAdres } from '@/lib/aiosMail';
-import { aiosDeelnemers, aiosMailBasisUrl, aiosPersoonlijkeLink, type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
+import { AIOS_LINK_VERVANGT, aiosDeelnemers, aiosLinkGrens, aiosMailBasisUrl, aiosPersoonlijkeLink, type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { laadAiosRooster, type AiosRooster } from '@/lib/aiosRooster';
 import { AIOS_GENERATIE_LOOPT, aiosGeneratieLoopt } from '@/lib/aiosGenereren';
 import { KWARTALEN_WOORD, PERCENTAGE_GRENS } from '@/lib/aiosFte';
@@ -220,7 +220,7 @@ function dienstenTekst(eigen: AiosGepubliceerd[], percentage: number | null): st
 
 /** The link and what goes with it, or nothing at all when there is no address to make links with (2.32.0). */
 function linkTekst(link: string | null): string {
-  return link ? `\n\nJe rooster in de app:\n${link}\n\n${AIOS_LINK_WAARSCHUWING}` : '';
+  return link ? `\n\nJe rooster in de app:\n${link}\n\n${AIOS_LINK_WAARSCHUWING}\n\n${AIOS_LINK_VERVANGT.ROOSTER}` : '';
 }
 
 /** `contact`: the AIOS planner's contactadres, so "laat het de planner weten" says where to (R-05, 1.7.0). */
@@ -304,6 +304,7 @@ async function mail(period: AiosUitnodigPeriode, soort: 'ROOSTER_VOORLOPIG' | 'R
   const percentage = new Map(laadAiosRooster(period).per_aios.map((a) => [a.person_id, a.dienstpercentage]));
   const basis = aiosMailBasisUrl(period.id);
   const contact = aiosContactAdres();
+  const grens = aiosLinkGrens();
   const berichten = db.transaction(() =>
     aiosDeelnemers(period).map((p) => {
       const eigen = rooster.filter((d) => d.person_id === p.id);
@@ -315,7 +316,12 @@ async function mail(period: AiosUitnodigPeriode, soort: 'ROOSTER_VOORLOPIG' | 'R
     })
   )();
   if (berichten.length === 0) return { verstuurd: true, aantal: 0 };
-  const uit = await verstuurAiosVerzendlijst(buildVerzendlijst({ soort, automatisch: false, periode: period.naam }, berichten), period.id);
+  const uit = await verstuurAiosVerzendlijst(
+    buildVerzendlijst({ soort, automatisch: false, periode: period.naam }, berichten),
+    period.id,
+    // Each one's older roster links lapse once the flow confirms their mail (2.33.0, lib/aiosVerzending.ts).
+    basis ? { soort: 'ROOSTER', grens } : null
+  );
   if (!uit.ok) return { verstuurd: false, melding: `De e-mail is niet verstuurd: ${uit.message}` };
   bewaarOntvangers(period.id, aiosDeelnemers(period).map((p) => p.id));
   return { verstuurd: true, aantal: uit.aantal };

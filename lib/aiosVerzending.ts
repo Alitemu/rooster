@@ -7,7 +7,8 @@
  * looks there itself (lib/terugmeldPostvak.ts): half an hour after the mailing, half an hour after that, and
  * then every hour until a day has passed. Nothing there the second time: a warning goes to
  * the flow's own mailbox, which people read too, once.
- * Since 2.32.0 (the planner's wish) also the mails about swaps and changes, which go to one or two people.
+ * Since 2.32.0 (the planner's wish) also the mails about swaps and changes, which go to one or two people, and
+ * since 2.33.0 the older links of a person lapse once the flow says that person was mailed.
  * Only after a first report ever came in, because a flow that does not know the code yet would otherwise
  * make every mailing a warning. The AIOS's copy of lib/verzending.ts
  * (docs/development/diensten.md, "Copied, not changed").
@@ -18,6 +19,7 @@ import { generateAccessToken, hashToken } from '@/lib/auth';
 import { localIsoMinute } from '@/lib/localDate';
 import { isoNaarInvoer } from '@/lib/datumInvoer';
 import { leesTerugmeldingen, postvakIngesteld, stuurWaarschuwing } from '@/lib/terugmeldPostvak';
+import { laatOudereAiosLinksVervallen, type AiosLinkSoort, type AiosNieuweLinks } from '@/lib/aiosUitnodigen';
 import type { Verzendlijst, VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
 
 const DIENST = 'AIOS';
@@ -85,17 +87,19 @@ interface Rij {
   controles: number;
   laatste_controle_op: string | null;
   gewaarschuwd_op: string | null;
+  link_soort: AiosLinkSoort | null;
+  link_grens: number | null;
 }
 
 /** Records a mailing that is about to go and gives the code the flow reports back with. */
-export function beginAiosVerzending(periodId: string, lijst: Verzendlijst, now: Date = new Date()): { id: string; code: string } {
+export function beginAiosVerzending(periodId: string, lijst: Verzendlijst, links: AiosNieuweLinks | null = null, now: Date = new Date()): { id: string; code: string } {
   const id = crypto.randomUUID();
   const code = generateAccessToken();
   const codenamen = [...new Set(lijst.berichten.map((b) => b.codenaam))];
   db.prepare(
-    `INSERT INTO dienstrooster_verzending (id, period_id, dienst, code_hash, soort, automatisch, codenamen_json, verstuurd_op)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(id, periodId, DIENST, hashToken(code), lijst.soort, lijst.automatisch ? 1 : 0, JSON.stringify(codenamen), now.toISOString());
+    `INSERT INTO dienstrooster_verzending (id, period_id, dienst, code_hash, soort, automatisch, codenamen_json, verstuurd_op, link_soort, link_grens)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(id, periodId, DIENST, hashToken(code), lijst.soort, lijst.automatisch ? 1 : 0, JSON.stringify(codenamen), now.toISOString(), links?.soort ?? null, links?.grens ?? null);
   return { id, code };
 }
 
@@ -224,6 +228,14 @@ export function meldAiosTerug(code: string, tekst: string, now: Date = new Date(
     const oud = JSON.stringify(samen);
     for (const [naam, uitkomst] of Object.entries(nieuw)) if (samen[naam] !== '1') samen[naam] = uitkomst;
     if (JSON.stringify(samen) !== oud) {
+      // The new link reached these people: the ones before it lapse (2.33.0). A name that is gone keeps its links.
+      if (rij.link_soort && rij.link_grens !== null) {
+        const wie = db.prepare('SELECT id FROM dienstrooster_person WHERE codenaam = ?');
+        for (const [naam, uitkomst] of Object.entries(samen)) {
+          const persoon = uitkomst === '1' ? (wie.get(naam) as { id: string } | undefined) : undefined;
+          if (persoon) laatOudereAiosLinksVervallen(persoon.id, rij.period_id, rij.link_soort, rij.link_grens, now.toISOString());
+        }
+      }
       // Other news than what the planner looked at: worth a new look.
       db.prepare('UPDATE dienstrooster_verzending SET gemeld_op = ?, uitslag_json = ?, afgehandeld_op = NULL WHERE id = ?').run(now.toISOString(), JSON.stringify(samen), rij.id);
       db.prepare('INSERT INTO dienstrooster_app_setting (sleutel, waarde, gewijzigd_op) VALUES (?, ?, ?) ON CONFLICT(sleutel) DO NOTHING').run(EERSTE, rij.verstuurd_op, now.toISOString());

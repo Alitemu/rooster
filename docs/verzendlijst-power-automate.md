@@ -26,8 +26,9 @@ bestand van die dienst. Zo gaat het:
    naar een map, zoekt elke codenaam op in je Excel-lijst en stuurt die
    persoon het eigen bericht.
 
-Eerder verstuurde links blijven werken. Elke verzending maakt alleen een
-extra link aan. Alle links van een medewerker openen dezelfde pagina met
+Elke verzending maakt een extra link aan. Een eerdere link vervalt zodra de
+stroom heeft gemeld dat die persoon de mail met de nieuwe kreeg (zie *Twee
+links per periode*). Alle links van een medewerker openen dezelfde pagina met
 dezelfde gegevens. Is een link bij de verkeerde persoon terechtgekomen, dan
 trekt de beheerder hem in bij *Persoonlijke links* op de periodepagina.
 
@@ -228,7 +229,7 @@ Elke mail met een persoonlijke link zegt onder de link dat oudere links
 vervallen. Per persoon per periode werken er hoogstens twee: de nieuwste link
 voor het rooster (uitnodiging, herinneringen, de mails van het rooster) en de
 nieuwste link uit een mail over ruilen. Een oudere link vervalt vanaf versie
-2.32.0 pas als de stroom heeft gemeld dat die persoon de mail met de nieuwe
+2.32.0 (de AIOS vanaf 2.33.0) pas als de stroom heeft gemeld dat die persoon de mail met de nieuwe
 link kreeg. Meldt jouw stroom nog niets terug, dan blijven oudere links
 werken tot de link verloopt. Wie op dat moment in de app is, blijft
 ingelogd. Alleen *Link kwijt?* voegt een link toe zonder oudere te laten

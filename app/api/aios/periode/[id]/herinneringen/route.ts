@@ -17,6 +17,7 @@ import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@
 import { claimAiosVerzending, AIOS_VERZENDING_BEZIG } from '@/lib/aiosInFlight';
 import {
   aiosHerinnering,
+  aiosLinkGrens,
   aiosMailMag,
   aiosNogNietIngediend,
   aiosPersoonlijkeLink,
@@ -62,6 +63,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     const laatste = body.laatste === true;
     const baseUrl = resolveBaseUrl(req);
     const contact = aiosContactAdres();
+    const grens = aiosLinkGrens();
     const berichten = db.transaction(() =>
       nu.map((o) => aiosHerinnering(period, o, aiosPersoonlijkeLink(o.id, period.id, baseUrl), laatste, contact))
     )();
@@ -77,7 +79,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
         },
         berichten
       ),
-      period.id
+      period.id,
+      // Each one's older roster links lapse once the flow confirms their mail (2.33.0, lib/aiosVerzending.ts).
+      { soort: 'ROOSTER', grens }
     );
     if (!result.ok) return aiosFout(502, 'MAIL_FAILED', result.message);
     logAiosHerinneringen(nu.map((o) => o.id), period.id, laatste);

@@ -4,7 +4,7 @@ import { ensureAiosShiftTypes } from '@/lib/aiosPool';
 import { aiosShiftTypes, persistAiosSlots } from '@/lib/aiosSlots';
 import { bewaarAiosStroomAdres } from '@/lib/aiosMail';
 import { NextRequest } from 'next/server';
-import { aiosPeriodeStand, aiosPersoonlijkeLink, aiosUitnodigPeriode, onthoudAiosBasisUrl } from '@/lib/aiosUitnodigen';
+import { AIOS_LINK_VERVANGT, aiosLinkGrens, aiosPeriodeStand, aiosPersoonlijkeLink, aiosUitnodigPeriode, onthoudAiosBasisUrl } from '@/lib/aiosUitnodigen';
 import { POST as publiceren } from './periode/[id]/publiceren/route';
 import { POST as definitiefMaken } from './periode/[id]/definitief-maken/route';
 import { POST as roosterMail } from './periode/[id]/rooster-mail/route';
@@ -278,6 +278,18 @@ describe('the link in a swap mail', () => {
     } finally {
       process.env.BASE_URL = 'http://localhost:3000';
     }
+  });
+
+  it('is of the kind RUIL, and the mailing keeps which older ones it replaces (2.33.0)', async () => {
+    const voor = aiosLinkGrens();
+    const tekst = await verzoekTekst();
+    expect(tekst).toContain(AIOS_LINK_VERVANGT.RUIL);
+    const nieuw = db.prepare('SELECT soort FROM dienstrooster_person_access_link WHERE geldt_voor_periode_id = ? AND rowid > ?').all(w.period, voor) as Array<{ soort: string }>;
+    expect(nieuw.length).toBeGreaterThan(0);
+    expect(new Set(nieuw.map((l) => l.soort))).toEqual(new Set(['RUIL']));
+    const v = db.prepare("SELECT link_soort, link_grens FROM dienstrooster_verzending WHERE period_id = ? AND soort = 'RUILVERZOEK' ORDER BY rowid DESC").get(w.period) as { link_soort: string; link_grens: number };
+    expect(v.link_soort).toBe('RUIL');
+    expect(v.link_grens).toBeGreaterThanOrEqual(voor);
   });
 
   it('the address kept at publishing is the one in the link', async () => {

@@ -52,13 +52,54 @@ export function aiosDeelnemers(period: AiosUitnodigPeriode): Array<{ id: string;
     .all(period.pool_id, period.eind_datum, period.start_datum) as Array<{ id: string; codenaam: string }>;
 }
 
-/** A fresh personal link to the AIOS's own page, added to any the person has. */
-export function aiosPersoonlijkeLink(personId: string, periodId: string, baseUrl: string): string {
+/** The two kinds of link, as the achterwacht has (2.33.0): from a mail about a swap or a change, and any other. */
+export type AiosLinkSoort = 'ROOSTER' | 'RUIL';
+
+/** Under every link in a mail: which links it replaces. */
+export const AIOS_LINK_VERVANGT: Record<AiosLinkSoort, string> = {
+  ROOSTER: 'Deze link vervangt je eerdere links voor het rooster. Oudere links vervallen en werken niet meer.',
+  RUIL: 'Deze link vervangt je eerdere links uit mails over ruilen. Oudere links vervallen en werken niet meer.',
+};
+
+/** What a mailing with new links gives along (lib/aiosMail.ts), so the older ones lapse once it arrived. */
+export interface AiosNieuweLinks {
+  soort: AiosLinkSoort;
+  /** aiosLinkGrens(), taken before the links of the mailing were made. */
+  grens: number;
+}
+
+/** The last link made so far (its rowid): the links of the mail come after it. */
+export function aiosLinkGrens(): number {
+  return (db.prepare('SELECT COALESCE(MAX(rowid), 0) AS m FROM dienstrooster_person_access_link').get() as { m: number }).m;
+}
+
+/**
+ * The flow confirmed a mail with a new link (lib/aiosVerzending.ts): this person's working links of this kind for
+ * this period from before the mail lapse. The mail's own stays, and so does one asked with "Link kwijt?" while
+ * the mail was on its way. Only when a newer working one is there. No session ends: only an older link can no
+ * longer log in.
+ */
+export function laatOudereAiosLinksVervallen(personId: string, periodId: string, soort: AiosLinkSoort, grens: number, nu: string = new Date().toISOString()): number {
+  return db
+    .prepare(
+      `UPDATE dienstrooster_person_access_link SET ingetrokken_op = ?, vervangen_op = ?
+       WHERE person_id = ? AND geldt_voor_periode_id = ? AND soort = ? AND ingetrokken_op IS NULL AND rowid <= ?
+         AND EXISTS (SELECT 1 FROM dienstrooster_person_access_link
+                     WHERE person_id = ? AND geldt_voor_periode_id = ? AND soort = ? AND ingetrokken_op IS NULL AND rowid > ?)`
+    )
+    .run(nu, nu, personId, periodId, soort, grens, personId, periodId, soort, grens).changes;
+}
+
+/**
+ * A fresh personal link to the AIOS's own page, added to any the person has. The older ones of its kind keep
+ * working until the flow confirms that this person was mailed (2.33.0).
+ */
+export function aiosPersoonlijkeLink(personId: string, periodId: string, baseUrl: string, soort: AiosLinkSoort = 'ROOSTER'): string {
   const token = generateAccessToken();
   db.prepare(
-    `INSERT INTO dienstrooster_person_access_link (id, person_id, geldt_voor_periode_id, token_hash, aangemaakt_op)
-     VALUES (?, ?, ?, ?, ?)`
-  ).run(crypto.randomUUID(), personId, periodId, hashToken(token), new Date().toISOString());
+    `INSERT INTO dienstrooster_person_access_link (id, person_id, geldt_voor_periode_id, token_hash, aangemaakt_op, soort)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  ).run(crypto.randomUUID(), personId, periodId, hashToken(token), new Date().toISOString(), soort);
   return `${baseUrl}/aios/${token}`;
 }
 
@@ -125,6 +166,8 @@ Je voorkeuren moeten uiterlijk ${deadlineTekst(period.deadline)} binnen zijn.
 
 Werk je in deeltijd? Of heb je vakantie of ander verlof? Geef dat op bij de eerste stap, Deeltijd. De app houdt daar dan rekening mee bij je diensten.
 
+${AIOS_LINK_VERVANGT.ROOSTER}
+
 ${AIOS_LINK_WAARSCHUWING} Ben je hem kwijt? Op ${startpagina(link)} vraag je bij "Link kwijt?" een nieuwe aan met je werk-e-mailadres.
 
 Heb je vragen? ${aiosContactZin(contact)}`,
@@ -188,7 +231,7 @@ export function aiosHerinnering(
     tekst:
       `Beste ${aiosNaamInMail(ontvanger.codenaam)},\n\n${kern}\n\n` +
       (laatste ? 'Dit is de laatste herinnering. Na de deadline kun je niets meer aanpassen.\n\n' : '') +
-      `Ga naar je persoonlijke link:\n${link}\n\n${AIOS_LINK_WAARSCHUWING}\n\nHeb je vragen? ${aiosContactZin(contact)}`,
+      `Ga naar je persoonlijke link:\n${link}\n\n${AIOS_LINK_WAARSCHUWING}\n\n${AIOS_LINK_VERVANGT.ROOSTER}\n\nHeb je vragen? ${aiosContactZin(contact)}`,
   };
 }
 

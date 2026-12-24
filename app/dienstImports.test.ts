@@ -36,6 +36,7 @@ const isAios = (rel: string) =>
  */
 const SHARED = new Set([
   'db/client.ts',
+  'db/codenamenTerug.ts',
   'lib/api-errors.ts',
   'lib/appSettings.ts',
   'lib/auditLog.ts',

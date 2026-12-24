@@ -27,6 +27,8 @@ interface Link {
   aangemaakt_op: string;
   laatst_gebruikt_op: string | null;
   ingetrokken_op: string | null;
+  soort: 'ROOSTER' | 'RUIL';
+  vervangen_op: string | null;
   werkende_links: number;
 }
 
@@ -210,9 +212,10 @@ export function AiosToegangslinks({ periodId }: { periodId: string }) {
         Een medewerker met een andere werkende link komt daar weer mee binnen.
       </p>
       <p className="text-sm text-neutral-600 mb-3">
-        Elke mail met een link maakt een nieuwe link: de uitnodiging, elke herinnering en de mails bij het publiceren. Ook het
-        downloaden van het bestand met uitnodigingen doet dat. Eerdere links blijven werken. Daarom heeft iemand vaak meer dan
-        één werkende link.
+        Elke mail met een link maakt een nieuwe link. Een oudere vervalt zodra de stroom bevestigt dat iemand de mail met de nieuwe
+        kreeg. Dan werken er meestal nog twee: de nieuwste link voor het rooster en de nieuwste uit een mail over ruilen of een
+        wijziging. Zonder bevestiging blijven oudere links werken. &quot;Link kwijt?&quot; en het downloaden van het bestand met
+        uitnodigingen voegen een link toe zonder dat een oudere vervalt.
       </p>
       {fout && (
         <p role="alert" className="mb-3 text-sm text-red-700">
@@ -284,8 +287,16 @@ export function AiosToegangslinks({ periodId }: { periodId: string }) {
                           Gemaakt op {moment(link.aangemaakt_op)}.{' '}
                           {link.laatst_gebruikt_op ? `Voor het laatst gebruikt op ${moment(link.laatst_gebruikt_op)}.` : 'Nog niet gebruikt.'}
                         </p>
+                        {/* 2.33.0: which kind it is, and that a newer one of its kind replaced it. */}
+                        <p className="text-sm text-neutral-600" data-testid="toegangslink-soort">
+                          {link.soort === 'RUIL' ? 'Link uit een mail over ruilen' : 'Link voor het rooster'}
+                        </p>
                         <p className="text-sm font-medium text-neutral-800">
-                          {werkt ? 'Werkt' : `Ingetrokken op ${moment(link.ingetrokken_op!)}`}
+                          {werkt
+                            ? 'Werkt'
+                            : link.vervangen_op
+                              ? `Vervangen door een nieuwere link op ${moment(link.vervangen_op)}`
+                              : `Ingetrokken op ${moment(link.ingetrokken_op!)}`}
                         </p>
                       </div>
                       {werkt && vraagOp !== link.id && (

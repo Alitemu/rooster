@@ -659,6 +659,8 @@ te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
 
+**Vanaf versie 2.33.0** wacht de mail over een wijziging met de hand in een definitief rooster een kwartier in plaats van twee minuten, bij de achterwacht en de AIOS. Zet je de dienst binnen dat kwartier terug, dan gaat er niets uit. De knop *Ongedaan maken* blijft twee minuten staan. Oude links van de AIOS vervallen nu ook zodra de stroom heeft gemeld dat die persoon de mail met de nieuwe link kreeg. Bij *Persoonlijke links* van de AIOS zie je welke link is vervangen. Ga je later terug naar deze versie vanaf een versie met echte namen, dan zet de app bij het starten eerst de codenamen terug. Zo gaan er geen namen leesbaar via Gmail.
+
 **Vanaf versie 2.32.0** sluiten de mails beter op elkaar aan, bij de achterwacht en de AIOS:
 
 - Verschuif je de deadline nadat de uitnodigingen zijn verstuurd, dan krijgt iedereen meteen een mail met de nieuwe deadline.
@@ -680,7 +682,7 @@ onderdelen links, zie hieronder bij 2.0.0.)
 
 De app verrekent de afspraak zelf in de eerste periode hierna die nog geen rooster heeft. Een correctie met de hand is daar niet meer voor nodig. De redenen *Last minute overgenomen* zijn daarom weg bij *Correcties*. Onder *Rooster*, *Overgenomen* zie je alle afspraken met de periode waarin ze meetellen. Daar kun je een keuze nog wijzigen tot die periode een rooster heeft. Een wijziging van vóór deze versie staat er ook in.
 
-Bij beide roosters krijgen de mensen zelf nu bericht als de planner hun dienst in een definitief rooster met de hand wijzigt: in de app en per mail. De mail gaat na twee minuten weg. Maak je de wijziging binnen die tijd ongedaan, dan gaat er niets uit.
+Bij beide roosters krijgen de mensen zelf nu bericht als de planner hun dienst in een definitief rooster met de hand wijzigt: in de app en per mail. De mail gaat na twee minuten weg (sinds 2.33.0 na een kwartier). Maak je de wijziging binnen die tijd ongedaan, dan gaat er niets uit.
 
 **Vanaf versie 2.29.0** bewaart de achterwacht bij elk rooster het streefbereik van iedereen, zoals het was toen het rooster werd gemaakt. *Dienstdoende*, *Jouw rooster*, de controle bij het publiceren en het saldo voor de volgende periode gaan daarvan uit. Verzet je daarna iemands *Geldig tot* naar later, of vervalt *Niet in dienst*, dan hoeft die persoon daar geen diensten voor in te halen. Gaat iemand eerder weg, dan telt alleen het deel dat die persoon er was. Voor een rooster dat al vóór deze versie is gemaakt, rekent de app zoals voorheen.
 

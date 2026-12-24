@@ -18,7 +18,7 @@
 import { db } from '@/db/client';
 import { legAiosStandVast } from '@/lib/aiosRoosterbureauStand';
 import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
-import { aiosMailBasisUrl, aiosPersoonlijkeLink } from '@/lib/aiosUitnodigen';
+import { AIOS_LINK_VERVANGT, aiosLinkGrens, aiosMailBasisUrl, aiosPersoonlijkeLink, type AiosNieuweLinks } from '@/lib/aiosUitnodigen';
 import { AIOS_LINK_WAARSCHUWING, aiosContactZin, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
 
 export interface AiosRuilMail {
@@ -60,13 +60,16 @@ async function lever(mail: AiosRuilMail): Promise<Aflevering> {
   if (!periode) return 'WEG';
   let codenaam: string;
   let tekst = mail.tekst;
+  // This person's older swap links lapse once the flow confirms (2.33.0). Only with a link in it.
+  let links: AiosNieuweLinks | null = null;
   if ('personId' in mail.aan) {
     const naam = codenaamVan(mail.aan.personId);
     if (!naam) return 'WEG';
     codenaam = naam;
     const basis = aiosMailBasisUrl(mail.periodId);
     if (basis) {
-      tekst += `\n\nJe pagina:\n${aiosPersoonlijkeLink(mail.aan.personId, mail.periodId, basis)}\n\n${AIOS_LINK_WAARSCHUWING}`;
+      links = { soort: 'RUIL', grens: aiosLinkGrens() };
+      tekst += `\n\nJe pagina:\n${aiosPersoonlijkeLink(mail.aan.personId, mail.periodId, basis, 'RUIL')}\n\n${AIOS_LINK_WAARSCHUWING}\n\n${AIOS_LINK_VERVANGT.RUIL}`;
     } else {
       tekst += `\n\n${AIOS_GEEN_LINK_TEKST}`;
     }
@@ -87,7 +90,8 @@ async function lever(mail: AiosRuilMail): Promise<Aflevering> {
         ...(mail.cc && mail.cc.length > 0 ? { cc: mail.cc } : {}),
       },
     ]),
-    mail.periodId
+    mail.periodId,
+    links
   );
   if (!resultaat.ok) {
     console.error(`[aios-ruilmail] ${mail.soort} niet verstuurd: ${resultaat.message}`);

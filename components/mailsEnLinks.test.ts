@@ -66,17 +66,41 @@ describe('the two kinds of link', () => {
     expect(lees('lib/meldingMail.ts')).toContain("issuePersonLink(melding.personId, melding.periodId, baseUrl, 'RUIL')");
   });
 
+  it('the AIOS have the same rule in their own code (2.33.0): every mail with a link names what it replaces, and no sender ends one', () => {
+    const bronnen: Array<[string, string]> = [
+      ['lib/aiosPublicatie.ts', "basis ? { soort: 'ROOSTER', grens } : null"],
+      ['lib/aiosDeadlineMail.ts', "{ soort: 'ROOSTER', grens }"],
+      ['lib/aiosAutoHerinneringen.ts', "{ soort: 'ROOSTER', grens }"],
+      ['app/api/aios/periode/[id]/herinneringen/route.ts', "{ soort: 'ROOSTER', grens }"],
+      ['app/api/aios/periode/[id]/uitnodigingen/route.ts', "{ soort: 'ROOSTER', grens }"],
+    ];
+    for (const [f, mee] of bronnen) {
+      const code = lees(f);
+      expect(code, f).not.toContain('laatOudereAiosLinksVervallen');
+      expect(code, f).toContain(mee);
+      const grens = code.indexOf('const grens = aiosLinkGrens();');
+      expect(grens, f).toBeGreaterThan(-1);
+      expect(grens, f).toBeLessThan(code.indexOf('aiosPersoonlijkeLink(', grens));
+      expect(code.slice(0, grens), f).not.toContain('aiosPersoonlijkeLink(');
+    }
+    const aanvraag = lees('app/api/aios/link-aanvragen/route.ts');
+    expect(aanvraag).not.toContain('AIOS_LINK_VERVANGT');
+    expect(aanvraag).not.toContain("soort: 'ROOSTER'");
+  });
+
   it('Link kwijt? adds a link without ending others: the flow mails only the one who asked, the app cannot know who', () => {
     expect(lees('lib/linkAanvraag.ts')).not.toContain('laatOudereLinksVervallen');
     expect(lees('lib/linkAanvraag.ts')).not.toContain('LINK_VERVANGT');
   });
 
   it('the beheerder sees each link\'s kind and that a newer one replaced it', () => {
-    const t = lees('components/ToegangslinksBeheer.tsx');
-    expect(t).toContain("{link.soort === 'RUIL' ? 'Link uit een mail over ruilen' : 'Link voor het rooster'}");
-    // Shown when the link was replaced, not only written somewhere in the file.
-    expect(t).toMatch(/: link\.vervangen_op\s*\?\s*`Vervangen door een nieuwere link op \$\{moment\(link\.vervangen_op\)\}`/);
-    expect(lees('lib/toegangslinks.ts')).toContain('pal.soort, pal.vervangen_op,');
+    for (const f of ['components/ToegangslinksBeheer.tsx', 'components/AiosToegangslinks.tsx']) {
+      const t = lees(f);
+      expect(t).toContain("{link.soort === 'RUIL' ? 'Link uit een mail over ruilen' : 'Link voor het rooster'}");
+      // Shown when the link was replaced, not only written somewhere in the file.
+      expect(t).toMatch(/: link\.vervangen_op\s*\?\s*`Vervangen door een nieuwere link op \$\{moment\(link\.vervangen_op\)\}`/);
+    }
+    for (const f of ['lib/toegangslinks.ts', 'lib/aiosToegangslinks.ts']) expect(lees(f)).toContain('pal.soort, pal.vervangen_op,');
     // A beheerder's new link is refused only next to a working roster link, as before for any link.
     expect(lees('app/api/planner/period/[id]/staff-links/route.ts')).toContain("AND ingetrokken_op IS NULL AND soort = 'ROOSTER'");
   });

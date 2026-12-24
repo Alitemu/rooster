@@ -35,6 +35,7 @@ import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@
 import { claimAiosVerzending } from '@/lib/aiosInFlight';
 import {
   aiosHerinnering,
+  aiosLinkGrens,
   aiosMailBasisUrl,
   aiosNogNietIngediend,
   aiosPeriodeStand,
@@ -209,6 +210,7 @@ export async function runAiosAutoHerinneringen(
       }
 
       const contact = aiosContactAdres();
+      const grens = aiosLinkGrens();
       const berichten = db.transaction(() =>
         naar.map((o) => aiosHerinnering(period, o, aiosPersoonlijkeLink(o.id, period.id, basisUrl), laatste, contact))
       )();
@@ -224,7 +226,9 @@ export async function runAiosAutoHerinneringen(
           berichten,
           now
         ),
-        period.id
+        period.id,
+        // Each one's older roster links lapse once the flow confirms their mail (2.33.0, lib/aiosVerzending.ts).
+        { soort: 'ROOSTER', grens }
       );
       if (!verstuurd.ok) {
         db.prepare('DELETE FROM dienstrooster_reminder_run WHERE id = ?').run(claimId);

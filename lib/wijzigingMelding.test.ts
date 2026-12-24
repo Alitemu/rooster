@@ -10,6 +10,7 @@ import { clearSmtpConfig, configureSmtp, startSmtpSink, verzendlijstPayload, typ
 import { flushMailQueue, mailWachtrijItems, queuedMailCount } from '@/lib/meldingMail';
 import { mailConfigStatus } from '@/lib/verzendlijstMail';
 import { UNDO_VENSTER_MS } from '@/lib/pendingUndo';
+import { WIJZIGING_WACHT_MS } from '@/lib/wijzigingMelding';
 import { overnameLijst } from '@/lib/overnameBoeking';
 import { PATCH as kiezen } from '@/app/api/planner/period/[id]/overnames/route';
 
@@ -59,7 +60,7 @@ const volgendRooster = async () => {
   return id;
 };
 const naam = (id: string) => (db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(id) as { codenaam: string }).codenaam;
-const straks = () => new Date(Date.now() + UNDO_VENSTER_MS + 1000);
+const straks = () => new Date(Date.now() + WIJZIGING_WACHT_MS + 1000);
 
 describe('a change by hand in a definitief roster', () => {
   it('tells both, each their own side and what was agreed, and nothing of the other or of the reason', async () => {
@@ -75,13 +76,16 @@ describe('a change by hand in a definitief roster', () => {
     expect(bij.inhoud + af.inhoud).not.toContain('geheim');
   });
 
-  it('mails them once it can no longer be undone, and is no backlog until then', async () => {
+  it('mails them after a quarter of an hour (2.33.0), longer than it can be undone, and is no backlog until then', async () => {
     await v.lukt(v.wijzig(periode, dienst(), a, 'GEWOON'));
     configureSmtp(sink);
     expect(wachtend()).toEqual({ n: 2 });
     expect([queuedMailCount(), mailWachtrijItems().length, mailConfigStatus().wachtrij]).toEqual([0, 0, 0]);
     await flushMailQueue();
+    await flushMailQueue(new Date(Date.now() + 14 * 60_000));
     expect(sink.received).toHaveLength(0);
+    expect(WIJZIGING_WACHT_MS).toBe(15 * 60_000);
+    expect(WIJZIGING_WACHT_MS).toBeGreaterThan(UNDO_VENSTER_MS);
     await flushMailQueue(straks());
     const berichten = sink.received.flatMap((m) => verzendlijstPayload(m.raw).berichten);
     expect(berichten.map((x) => [x.soort, x.codenaam]).sort()).toEqual([a, b].map((p) => ['ROOSTER_WIJZIGING', naam(p)]).sort());
@@ -206,7 +210,7 @@ describe('a change by hand in a definitief roster', () => {
     const slot = dienst().slot_id;
     await v.lukt(v.wijzig(periode, dienst(), a, 'OVERLEG'));
     await v.lukt(v.wijzig(periode, v.rooster(periode).find((r) => r.slot_id === slot)!, c, 'OVERLEG'));
-    // The first change's two minutes are over: b has had the mail.
+    // The first change's wait is over: b has had the mail.
     db.prepare("DELETE FROM dienstrooster_mail_queue WHERE period_id = ? AND json_extract(melding_json, '$.wijziging.meldingId') IN (SELECT id FROM dienstrooster_notification WHERE person_id = ?)").run(periode, b);
     await v.lukt(v.ongedaan(periode));
     expect([a, b, c].map((p) => meldingen(p).length)).toEqual([1, 1, 0]);

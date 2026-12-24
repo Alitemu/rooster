@@ -206,9 +206,10 @@ dus er gaat niets echt weg.
   woorden. Bij *Overgenomen in overleg* hoef je geen reden te typen. Onder *Rooster*,
   *Overgenomen* staat de afspraak met de periode waarin die meetelt. Open je daarna de
   volgende periode, dan staat het saldo daar bij *Import en correcties*. Beide
-  mensen krijgen na twee minuten een mail zonder de naam van de ander.
+  mensen krijgen na een kwartier (2.33.0) een mail zonder de naam van de ander.
 - [ ] **C10b.** Doe hetzelfde en klik binnen twee minuten op *Ongedaan maken*. Je
-  ziet: de afspraak is weg uit *Overgenomen* en niemand krijgt een mail.
+  ziet: de afspraak is weg uit *Overgenomen* en niemand krijgt een mail. Zet je de dienst
+  daarna binnen het kwartier met de hand terug, dan krijgt ook niemand een mail.
 - [ ] **C10c.** Zet een overgenomen dienst terug op wie hem had, na de eerste mail. Je
   ziet: de app zegt vooraf dat de afspraak vervalt. Beide mensen lezen dat ook in
   hun mail.
@@ -327,7 +328,7 @@ overslaan:
   gebruikt is en of hij werkt. De link zelf staat er nergens.
 - [ ] **F2b.** Stuur een herinnering naar iemand die al een link had. Je ziet bij
   *Toon links*: zodra de stroom heeft gemeld dat de mail is verstuurd, is de oude link
-  voor het rooster *Vervangen door een nieuwere link* (2.32.0). Tot dan werkt hij nog.
+  voor het rooster *Vervangen door een nieuwere link* (2.32.0, de AIOS vanaf 2.33.0). Tot dan werkt hij nog.
   Een link uit een mail over ruilen werkt ook nog. De medewerker die in de app zat, is
   niet uitgelogd. Onder de link in de mail staat dat oudere links vervallen.
 - [ ] **F2a.** Download bij *Downloads* de wijzigingsgeschiedenis

@@ -3,8 +3,8 @@
  * theirs now and which no longer, in their Meldingen and by mail. The AIOS's own copy of what
  * lib/wijzigingMelding.ts does for the achterwacht (docs/development/diensten.md, "Copied, not changed").
  *
- * The message waits a moment, so a change that is taken back again says nothing, and several changes in a
- * row are one message. Names nobody else and gives no reason.
+ * The message waits a quarter of an hour after the last change (2.33.0, first two minutes), so a change that is
+ * taken back again says nothing, and several changes in a row are one message. Names nobody else and gives no reason.
  */
 
 import { db } from '@/db/client';
@@ -22,7 +22,7 @@ const regels = (ids: Set<string>, slots: ReturnType<typeof slotMap>): string =>
     .map((e) => dienstTekst(e))
     .join('\n');
 
-export const AIOS_WIJZIGING_WACHT_MS = 2 * 60 * 1000;
+export const AIOS_WIJZIGING_WACHT_MS = 15 * 60 * 1000;
 const ONDERWERP = 'Je rooster is gewijzigd';
 
 /** `wijzigingen`: per dienst who had it and who has it now. Called after the change, only for a definitief roster. */

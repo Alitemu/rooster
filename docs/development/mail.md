@@ -423,8 +423,9 @@ The planner's wishes, after a voorlopig roster went round twice:
   replaces the earlier links of its kind (LINK_VERVANGT). Two exceptions: Link kwijt? sends one verzendlijst
   with a fresh link for everyone and the flow mails only the one who asked, so the app cannot know who got a
   link and ends nothing there (and says nothing about replacing); the reminders export
-  (app/api/exports/reminders) hands texts to the planner and sends nothing itself. The AIOS's links are its
-  own code and stay as they were (soort ROOSTER by default). The beheerder's page shows the kind and "Vervangen
+  (app/api/exports/reminders) hands texts to the planner and sends nothing itself. The AIOS's links have
+  the same rule in their own code since 2.33.0 (lib/aiosUitnodigen.ts laatOudereAiosLinksVervallen, called by
+  lib/aiosVerzending.ts). The beheerder's page shows the kind and "Vervangen
   door een nieuwere link".
 
 
@@ -473,7 +474,9 @@ mail (soort ROOSTER_WIJZIGING): what is theirs now or no longer, for the achterw
 their saldo, no reason and nobody else's name. lib/wijzigingMelding.ts, and the AIOS's own copy
 lib/aiosWijzigingMelding.ts, which puts everything changed within the wait in one message.
 
-The mail waits in the queue for two minutes (`wachtTot` in melding_json), as long as Ongedaan maken is there.
+The mail waits in the queue for a quarter of an hour (`wachtTot` in melding_json; WIJZIGING_WACHT_MS,
+AIOS_WIJZIGING_WACHT_MS), the planner's wish since 2.33.0. First it was two minutes, as long as Ongedaan maken is
+there; that button still goes after two minutes, and after it the dienst can be given back by hand.
 The opposite change within that time takes both the mail and the notice away. Undoing puts the waiting messages
 about that dienst back as they were before the change (`berichten` in the pending undo: what waited, and what the
 change made), whoever they were for: filling in an empty dienst also says something to who had it. When an
@@ -532,4 +535,7 @@ planner to click was designed first and dropped: the user wanted no click.
 - **The AIOS's Meldingen** have the same steps as the achterwacht's: voorlopig, definitief, ingetrokken
   (PUBLICATIE_BERICHT). The AIOS's withdrawal is mailed since then too; who got the roster is kept in
   `rooster_ontvangers_json`, `[]` from the moment it is published and null for one from before 2.32.0.
-- The AIOS's older links do not lapse: its links are its own code and stayed as they were.
+- The AIOS's older links lapsed not at all in 2.32.0; since 2.33.0 as the achterwacht's.
+- **No link in a mail** happens only without a request behind it (a swap mail, an automatic reminder) and without
+  BASE_URL or a remembered address. Publishing, inviting and mailing again remember the address the planner uses,
+  so a period that reached someone has one.

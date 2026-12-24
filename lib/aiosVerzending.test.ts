@@ -4,6 +4,7 @@ import { hashToken } from '@/lib/auth';
 import { buildVerzendlijst, type VerzendlijstSoort } from './aiosVerzendlijst';
 import { bewaarAiosStroomAdres, verstuurAiosVerzendlijst } from './aiosMail';
 import { aiosControleNodig, aiosStroomMeldtTerug, aiosVerzendingen, aiosVoorlopigeMailOpen, beginAiosVerzending, controleerAiosVerzendingen, leesAiosUitslag, markeerAiosGecontroleerd, meldAiosTerug } from './aiosVerzending';
+import { aiosLinkGrens, aiosPersoonlijkeLink } from './aiosUitnodigen';
 import { meldTerug } from './verzending';
 import { raadTekst, uitslagTekst } from './aiosVerzendingTekst';
 import { postvakFout, vindTerugmeldingen } from './terugmeldPostvak';
@@ -349,5 +350,63 @@ describe('loose mails and what waits for a report (2.32.0)', () => {
     meldAiosTerug(code, '1staf02');
     expect(aiosVoorlopigeMailOpen(periodId, true)).toBeNull();
     expect(aiosStroomMeldtTerug()).toBe(true);
+  });
+});
+
+describe('the older links lapse once the mail is known to have gone (2.33.0)', () => {
+  it('only of whom the flow says was mailed, only of that kind, only from before the mail', () => {
+    const persoon = (codenaam: string) => {
+      const id = crypto.randomUUID();
+      db.prepare(`INSERT INTO dienstrooster_person (id, codenaam, rol, actief, aangemaakt_op) VALUES (?, ?, 'DEELNEMER', 1, datetime('now'))`).run(id, codenaam);
+      return id;
+    };
+    const naam = (n: string) => `link-${n}-${periodId.slice(0, 6)}`;
+    const [a, b] = [persoon(naam('a')), persoon(naam('b'))];
+    const werkend = (id: string, soort = 'ROOSTER') =>
+      (db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_person_access_link WHERE person_id = ? AND soort = ? AND ingetrokken_op IS NULL').get(id, soort) as { n: number }).n;
+    try {
+      for (const id of [a, b]) {
+        aiosPersoonlijkeLink(id, periodId, 'https://rooster.test', 'ROOSTER');
+        aiosPersoonlijkeLink(id, periodId, 'https://rooster.test', 'RUIL');
+      }
+      const grens = aiosLinkGrens();
+      for (const id of [a, b]) aiosPersoonlijkeLink(id, periodId, 'https://rooster.test', 'ROOSTER');
+      const lijst = buildVerzendlijst(
+        { soort: 'HERINNERING', automatisch: false, periode: 'Voorjaar 2099' },
+        [naam('a'), naam('b')].map((codenaam) => ({ soort: 'HERINNERING' as const, codenaam, personen: [codenaam], onderwerp: 'x', tekst: 'y' }))
+      );
+      const { code } = beginAiosVerzending(periodId, lijst, { soort: 'ROOSTER', grens });
+      expect([werkend(a), werkend(b)]).toEqual([2, 2]);
+      meldAiosTerug(code, `1${naam('a')},0${naam('b')}`);
+      expect([werkend(a), werkend(b)]).toEqual([1, 2]);
+      expect([werkend(a, 'RUIL'), werkend(b, 'RUIL')]).toEqual([1, 1]);
+      // The flow ran again and reached b now.
+      meldAiosTerug(code, `1${naam('b')}`);
+      expect([werkend(a), werkend(b)]).toEqual([1, 1]);
+    } finally {
+      db.prepare('DELETE FROM dienstrooster_person_access_link WHERE geldt_voor_periode_id = ?').run(periodId);
+      db.prepare('DELETE FROM dienstrooster_person WHERE id IN (?, ?)').run(a, b);
+    }
+  });
+
+  it('never leaves someone without a link: the new one was revoked before the flow confirmed', () => {
+    const id = crypto.randomUUID();
+    const naam = `link-weg-${periodId.slice(0, 6)}`;
+    db.prepare(`INSERT INTO dienstrooster_person (id, codenaam, rol, actief, aangemaakt_op) VALUES (?, ?, 'DEELNEMER', 1, datetime('now'))`).run(id, naam);
+    try {
+      aiosPersoonlijkeLink(id, periodId, 'https://rooster.test');
+      const grens = aiosLinkGrens();
+      aiosPersoonlijkeLink(id, periodId, 'https://rooster.test');
+      const lijst = buildVerzendlijst({ soort: 'HERINNERING', automatisch: false, periode: 'Voorjaar 2099' }, [
+        { soort: 'HERINNERING', codenaam: naam, personen: [naam], onderwerp: 'x', tekst: 'y' },
+      ]);
+      const { code } = beginAiosVerzending(periodId, lijst, { soort: 'ROOSTER', grens });
+      db.prepare('UPDATE dienstrooster_person_access_link SET ingetrokken_op = ? WHERE person_id = ? AND rowid > ?').run(na(0).toISOString(), id, grens);
+      expect(meldAiosTerug(code, `1${naam}`)).toBe(true);
+      expect(db.prepare('SELECT ingetrokken_op FROM dienstrooster_person_access_link WHERE person_id = ? AND rowid <= ?').all(id, grens)).toEqual([{ ingetrokken_op: null }]);
+    } finally {
+      db.prepare('DELETE FROM dienstrooster_person_access_link WHERE geldt_voor_periode_id = ?').run(periodId);
+      db.prepare('DELETE FROM dienstrooster_person WHERE id = ?').run(id);
+    }
   });
 });

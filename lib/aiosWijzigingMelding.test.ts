@@ -96,7 +96,9 @@ describe('a change by hand in a definitief AIOS roster', () => {
     expect(bewaarAiosStroomAdres('stroom-aios@example.test', w.planner)).toEqual({ ok: true });
     expect(aiosMailWachtrijAantal()).toBe(0);
     await flushAiosMailWachtrij();
+    await flushAiosMailWachtrij(new Date(Date.now() + 14 * 60_000));
     expect(sink.received).toHaveLength(0);
+    expect(AIOS_WIJZIGING_WACHT_MS).toBe(15 * 60_000);
     await flushAiosMailWachtrij(new Date(Date.now() + AIOS_WIJZIGING_WACHT_MS + 1000));
     const berichten = sink.received.flatMap((m) => verzendlijstPayload(m.raw).berichten);
     expect(berichten.map((b) => [b.soort, b.codenaam])).toEqual([['ROOSTER_WIJZIGING', `aioswijz-x-${tag}`]]);

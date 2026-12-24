@@ -6,7 +6,7 @@
 import { db } from '@/db/client';
 import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
 import type { AiosMailUitslag } from '@/lib/aiosPublicatie';
-import { aiosDeelnemers, aiosNogNietIngediend, aiosPeriodeStand, aiosPersoonlijkeLink, logAiosHerinneringen, type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
+import { AIOS_LINK_VERVANGT, aiosDeelnemers, aiosLinkGrens, aiosNogNietIngediend, aiosPeriodeStand, aiosPersoonlijkeLink, logAiosHerinneringen, type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, buildVerzendlijst, deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
 
 export type AiosDeadlineGroep = 'NIET_BEGONNEN' | 'BEZIG' | 'INGEDIEND';
@@ -40,6 +40,8 @@ ${link}
 
 ${AIOS_LINK_WAARSCHUWING}
 
+${AIOS_LINK_VERVANGT.ROOSTER}
+
 Heb je vragen? ${aiosContactZin(contact)}`,
   };
 }
@@ -57,12 +59,14 @@ export async function mailAiosNieuweDeadline(period: AiosUitnodigPeriode, was: s
   const ontvangers = aiosDeelnemers(period).map((d) => ({ ...d, groep: open.get(d.id) ?? ('INGEDIEND' as const) }));
   if (ontvangers.length === 0) return null;
   const contact = aiosContactAdres();
+  const grens = aiosLinkGrens();
   const berichten = db.transaction(() =>
     ontvangers.map((o) => aiosNieuweDeadlineBericht(period, was, o, aiosPersoonlijkeLink(o.id, period.id, baseUrl), contact))
   )();
   const uit = await verstuurAiosVerzendlijst(
     buildVerzendlijst({ soort: 'DEADLINE_GEWIJZIGD', automatisch: false, periode: period.naam, deadline: period.deadline }, berichten, now),
-    period.id
+    period.id,
+    { soort: 'ROOSTER', grens }
   );
   if (!uit.ok) return { verstuurd: false, melding: `De deadline is aangepast, maar de e-mail daarover is niet verstuurd: ${uit.message}` };
   logAiosHerinneringen([...open.keys()], period.id, false, now);

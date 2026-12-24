@@ -197,6 +197,13 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   teller (FEESTDAG included) with the slots generate-roster sends.
 - Tests for 2024-2035 including leap years
 
+### Back from a version with real names (2.33.0)
+
+`db/codenamenTerug.ts` runs when `db/client.ts` opens the database. When `dienstrooster_person` has a column
+`schuilnaam` (a later version put the real name in `codenaam` and the codenaam there), every codenaam comes
+back, also in the mails that wait. This version mails readable through Gmail, so it must happen before
+anything reads the table, and an error stops the start.
+
 ## Seed Script
 
 Every start (the demo seed, `--alleen-planner` and `--schema-only`) makes

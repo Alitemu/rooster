@@ -2,9 +2,10 @@
  * Tells the people themselves that the planner changed a definitief roster by hand (2.30.0): who no longer
  * has the dienst and who has it now, in the app and by mail. Only the roosterbureau heard of it before.
  *
- * The mail waits until the change can no longer be undone (lib/pendingUndo.ts). Undoing it puts the messages
- * back as they were before it (bewaarBerichten, maakBerichtenOngedaan). Giving the dienst back within that
- * time takes the message away as if nothing happened. After that the opposite change is a message of its own.
+ * The mail waits a quarter of an hour (2.33.0, the planner's wish; first as long as Ongedaan maken is there,
+ * two minutes). Undoing the change puts the messages back as they were before it (bewaarBerichten,
+ * maakBerichtenOngedaan). Giving the dienst back by hand within that time takes the message away as if
+ * nothing happened. After that the opposite change is a message of its own.
  *
  * Who was promised a dienst fewer or more hears it when that lapses (kwijt), also when the dienst has passed
  * them already.
@@ -14,7 +15,6 @@
  */
 
 import { db } from '@/db/client';
-import { UNDO_VENSTER_MS } from '@/lib/pendingUndo';
 import { insertNotification } from '@/lib/notifications';
 import { planMelding, schrapWachtende, wachtendeBerichten, zetBerichtenTerug, type WachtendBericht } from '@/lib/meldingMail';
 import { formatSwapDate } from '@/lib/swapMailDetails';
@@ -22,6 +22,9 @@ import { contactZin } from '@/lib/verzendlijst';
 import { getContactPlanner } from '@/lib/appSettings';
 import { dienstWoord, saldoVoorJou, type OvernameKeuze } from '@/lib/overnameKeuze';
 import type { Teller } from '@/lib/rosterBands';
+
+/** How long the mail waits. Longer than a change can be undone (lib/pendingUndo.ts). */
+export const WIJZIGING_WACHT_MS = 15 * 60 * 1000;
 
 type Richting = 'ERBIJ' | 'ERAF' | 'AFSPRAAK' | 'VERVALLEN';
 
@@ -59,7 +62,7 @@ function meld(periodId: string, slotId: string, personId: string, richting: Rich
     anderen: [],
     soort: 'ROOSTER_WIJZIGING',
     linkIntro: 'Bekijk je rooster via je persoonlijke link:',
-    wachtTot: new Date(nu.getTime() + UNDO_VENSTER_MS).toISOString(),
+    wachtTot: new Date(nu.getTime() + WIJZIGING_WACHT_MS).toISOString(),
     wijziging: { slotId, richting, meldingId },
   });
 }

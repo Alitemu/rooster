@@ -211,9 +211,10 @@ export function ToegangslinksBeheer({ periodId }: { periodId: string }) {
         Een medewerker met een andere werkende link komt daar weer mee binnen.
       </p>
       <p className="text-sm text-neutral-600 mb-3">
-        Elke mail met een link maakt een nieuwe link. Sinds 2.9.0 werken er per persoon hoogstens twee: de nieuwste link voor het
-        rooster en de nieuwste uit een mail over ruilen. Een oudere vervalt zodra de mail met de nieuwe is verstuurd. Alleen
-        &quot;Link kwijt?&quot; en het downloaden van het bestand met uitnodigingen voegen een link toe zonder dat een oudere vervalt.
+        Elke mail met een link maakt een nieuwe link. Een oudere vervalt zodra de stroom bevestigt dat iemand de mail met de nieuwe
+        kreeg. Dan werken er meestal nog twee: de nieuwste link voor het rooster en de nieuwste uit een mail over ruilen of een
+        wijziging. Zonder bevestiging blijven oudere links werken. &quot;Link kwijt?&quot; en het downloaden van het bestand met
+        uitnodigingen voegen een link toe zonder dat een oudere vervalt.
       </p>
       {fout && (
         <p role="alert" className="mb-3 text-sm text-red-700">

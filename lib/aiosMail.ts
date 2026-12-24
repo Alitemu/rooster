@@ -17,6 +17,7 @@ import nodemailer from 'nodemailer';
 import { db } from '@/db/client';
 import { getStoredMailSettings } from './appSettings';
 import { VERZENDLIJST_SUBJECT, verzendlijstFilename, verzendlijstJson, type Verzendlijst } from './aiosVerzendlijst';
+import type { AiosNieuweLinks } from './aiosUitnodigen';
 import { aiosStroomMeldtTerug, beginAiosVerzending, vergeetAiosVerzending } from './aiosVerzending';
 
 const AAN = 'aios.mail.verzendlijst_aan';
@@ -196,9 +197,10 @@ export type AiosMailUitkomst = { ok: true; aantal: number } | { ok: false; messa
 
 /**
  * Sends one verzendlijst to the AIOS's flow. With `periodId` the app wants to hear what became of it
- * (2.31.0, lib/aiosVerzending.ts): every mail but a "Link kwijt?", where whoever asked is waiting for it.
+ * (2.31.0, lib/aiosVerzending.ts): every mail but a "Link kwijt?", where whoever asked is waiting for it. With
+ * `links` the older links of who got it lapse then (2.33.0).
  */
-export async function verstuurAiosVerzendlijst(lijst: Verzendlijst, periodId: string | null = null): Promise<AiosMailUitkomst> {
+export async function verstuurAiosVerzendlijst(lijst: Verzendlijst, periodId: string | null = null, links: AiosNieuweLinks | null = null): Promise<AiosMailUitkomst> {
   const config = readConfig();
   if (!config) {
     return {
@@ -220,7 +222,7 @@ export async function verstuurAiosVerzendlijst(lijst: Verzendlijst, periodId: st
     greetingTimeout: 15_000,
     socketTimeout: 30_000,
   });
-  const verzending = periodId ? beginAiosVerzending(periodId, lijst) : null;
+  const verzending = periodId ? beginAiosVerzending(periodId, lijst, links) : null;
   try {
     await transport.sendMail({
       from: config.user,
