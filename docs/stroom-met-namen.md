@@ -58,13 +58,18 @@ uitvoeringsgeschiedenis.
    base64ToString(first(triggerOutputs()?['body/attachments'])?['contentBytes'])
    ```
 
-5. 🔒 **Script uitvoeren** (Excel Online), met de naam `Script uitvoeren`. Kies het bestand
-   en het script uit stap 1. `sleutel`: de sleutel uit de app. `bijlage`:
+5. **Werkbladen ophalen** (Excel Online), met hetzelfde bestand als de volgende stap.
+   Met de uitkomst gebeurt niets. In de proef gaf *Script uitvoeren* steeds
+   *BadGateway* en met deze stap ervoor werkte het. Kies ook hier *Exponentieel*, 4
+   keer, met een interval van `PT20S`.
+6. 🔒 **Script uitvoeren** (Excel Online), met de naam `Script uitvoeren`. Kies het bestand
+   en het script uit stap 1. Laat deze stap ook lopen als *Werkbladen ophalen* mislukt
+   (*Uitvoeren na*). `sleutel`: de sleutel uit de app. `bijlage`:
    `outputs('Bijlage')`. Kies bij *Instellingen* het beleid voor opnieuw
    proberen *Exponentieel*, 4 keer, met een interval van `PT30S`.
-6. 🔒 **Samenstellen**, met de naam `Lijst`:
+7. 🔒 **Samenstellen**, met de naam `Lijst`:
    `json(outputs('Script_uitvoeren')?['body/result'])`
-7. **Toepassen op elk** (`Berichten`) over `outputs('Lijst')?['berichten']`, zonder
+8. **Toepassen op elk** (`Berichten`) over `outputs('Lijst')?['berichten']`, zonder
    gelijktijdigheid:
    - 🔒 **Een e-mail verzenden vanuit een gedeeld postvak (V2)**, met de naam `Versturen`.
      Aan: `items('Berichten')?['aan']`. Cc: `items('Berichten')?['cc']`. Onderwerp:
@@ -72,14 +77,14 @@ uitvoeringsgeschiedenis.
    - Bij *geslaagd*: **Toevoegen aan matrixvariabele** `rapport`:
      `concat('1#', string(items('Berichten')?['nr']))`
    - Bij *mislukt* en *time-out*: hetzelfde met `'0#'` in plaats van `'1#'`.
-8. **Samenstellen**, met de naam `Uitslag`. Laat deze stap altijd lopen: *geslaagd*,
+9. **Samenstellen**, met de naam `Uitslag`. Laat deze stap altijd lopen: *geslaagd*,
    *mislukt*, *overgeslagen* en *time-out*:
 
    ```
    if(equals(actions('Script_uitvoeren')?['status'], 'Succeeded'), if(equals(actions('Lijst')?['status'], 'Succeeded'), join(variables('rapport'), ','), '!LEZEN'), concat('!SCRIPT:', uriComponent(take(string(coalesce(outputs('Script_uitvoeren')?['body'], '')), 500))))
    ```
 
-9. **Een e-mail verzenden vanuit een gedeeld postvak (V2)**, met de naam
+10. **Een e-mail verzenden vanuit een gedeeld postvak (V2)**, met de naam
    `Terugmelding`. Aan: `json(outputs('Bijlage'))?['terugmeld_aan']`. Onderwerp:
    `DIENSTROOSTER-TERUGMELDING`. Tekst:
 
@@ -88,7 +93,7 @@ uitvoeringsgeschiedenis.
    ```
 
    Zet er een **Voorwaarde** omheen: alleen als `terugmeld_code` niet leeg is.
-10. Handig, niet verplicht: een mail naar de gedeelde mailbox als `Uitslag` met `!`
+11. Handig, niet verplicht: een mail naar de gedeelde mailbox als `Uitslag` met `!`
     begint of `0#` bevat, en het opruimen van de verzonden items zoals in de oude
     stroom. Zet ook bij die stappen de beveiligde invoer en uitvoer aan, want in de
     verzonden items staan namen.
