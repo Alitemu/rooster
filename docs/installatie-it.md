@@ -184,6 +184,12 @@ niet is veranderd. Van 0.903.0 tot en met 2.1.0 is die gelijk gebleven; de weg
 van 2.0.2 terug naar 1.4.0 is getest. Ga je verder terug, zet dan de back-up
 van vóór de overstap terug.
 
+**Werkt een dienst met echte namen (vanaf 2.99.0)?** Ga dan niet verder terug dan
+2.33.0. Die versie zet de codenamen vanzelf terug. Een nog oudere versie doet
+dat niet en zou de namen leesbaar via Gmail versturen. Moet het toch, laat de
+beheerder dan eerst in de app *Terug naar codenamen* kiezen
+(`docs/stroom-met-namen.md`).
+
 Haal de regel `ROOSTER_VERSION` later weer weg. Zolang hij er staat, krijgt de
 server geen nieuwe versies.
 

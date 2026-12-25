@@ -24,6 +24,8 @@ import { personHasOtherDienst } from '@/lib/dienstAccess';
 import { writeAuditLog } from '@/lib/auditLog';
 import { isUniqueViolation } from '@/lib/api-errors';
 import { gereserveerdeCodenaamMelding } from '@/lib/codenaam';
+import { metDezeNaam, metDitAdres, NAAM_BESTAAT, vrijeSchuilnaam, type NaamDienst } from '@/lib/namen';
+import { controleerAdres, controleerNaam } from '@/lib/persoonNaam';
 import { bijgekomenDagen, getroffenRoosters, type GetroffenPeriode } from '@/lib/membershipRooster';
 
 export type LidFout = { ok: false; status: number; code: string; message: string };
@@ -120,6 +122,48 @@ export function voegLidToe(
     if (isUniqueViolation(error)) return fout(409, 'MEMBERSHIP_EXISTS', MELDING.BESTAAT);
     throw error;
   }
+}
+
+/**
+ * The same while the dienst works with names (2.99.0, lib/namen.ts): by voornaam, achternaam and e-mail address.
+ * The address says who it is: somebody who was there before is asked about first (`bevestigd`), so nobody is
+ * brought back with their saldo without the planner knowing. A new person also gets a codenaam of their own,
+ * for the way back.
+ */
+export function voegLidMetNaamToe(
+  pool: { id: string; type: string },
+  invoer: { voornaam: unknown; achternaam: unknown; email: unknown; bevestigd?: unknown },
+  vanaf: string,
+  tot: string,
+  actorId: string
+): { ok: true; membershipId: string; personId: string } | LidFout {
+  const dienst: NaamDienst = pool.type === 'AIOS' ? 'AIOS' : 'ACHTERWACHT';
+  const naam = controleerNaam(invoer.voornaam, invoer.achternaam);
+  if (!naam.ok) return fout(400, 'INVALID_INPUT', naam.melding);
+  const adres = controleerAdres(invoer.email);
+  if (!adres.ok) return fout(400, 'INVALID_INPUT', adres.melding);
+
+  const bekend = metDitAdres(dienst, adres.email);
+  if (bekend) {
+    if (invoer.bevestigd !== true) {
+      return fout(409, 'PERSOON_BESTAAT', `Dit e-mailadres hoort bij ${bekend.codenaam}. Wil je ${bekend.codenaam} opnieuw toevoegen, met het saldo van eerder?`);
+    }
+    return voegLidToe(pool, bekend.codenaam, vanaf, tot, actorId);
+  }
+  if (metDezeNaam(naam.naam)) {
+    return fout(409, 'NAAM_BESTAAT', `${NAAM_BESTAAT} Is het dezelfde persoon met een nieuw adres? Wijzig het adres dan bij Namen en adressen en voeg de persoon daarna toe.`);
+  }
+  return db
+    .transaction(() => {
+      const schuilnaam = vrijeSchuilnaam(dienst);
+      const uit = voegLidToe(pool, schuilnaam, vanaf, tot, actorId);
+      if (!uit.ok) return uit;
+      db.prepare('UPDATE dienstrooster_person SET codenaam = ?, schuilnaam = ?, voornaam = ?, achternaam = ?, email = ? WHERE id = ?').run(
+        naam.naam, schuilnaam, naam.voornaam, naam.achternaam, adres.email, uit.personId
+      );
+      return uit;
+    })
+    .immediate();
 }
 
 function fout(status: number, code: string, message: string): LidFout {

@@ -364,8 +364,8 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
           {!alleenPersoonId && (
           <input
             type="text"
-            aria-label="Filter op codenaam"
-            placeholder="Filter op codenaam"
+            aria-label="Filter op naam"
+            placeholder="Filter op naam"
             value={filterPerson}
             onChange={(e) => {
               setFilterPerson(e.target.value);

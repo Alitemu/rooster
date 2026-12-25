@@ -257,6 +257,13 @@ export function MailSettingsDialog({ isOpen, onClose, onChanged }: Props) {
             </p>
           )}
 
+          <p className="text-sm text-neutral-700">
+            Werken met echte namen en versleutelde mails stel je in bij{' '}
+            <a href={withBasePath('/planner/namen')} className="text-blue-700 underline">
+              Namen en adressen
+            </a>
+            .
+          </p>
           <h3 className="text-sm font-bold text-neutral-900 border-b pb-1">Gmail-account voor de achterwacht en de AIOS samen</h3>
           <div>
             <label htmlFor="mail-gebruiker" className="block text-sm font-semibold text-neutral-900 mb-1">
@@ -341,7 +348,7 @@ export function MailSettingsDialog({ isOpen, onClose, onChanged }: Props) {
                   className="w-full px-3 py-2 border rounded-lg text-sm"
                 />
                 <p className="text-xs text-neutral-500 mt-1">
-                  De AIOS hebben een eigen stroom met een eigen adressenlijst. Het Gmail-account hierboven verstuurt ook hun mail.
+                  De mailbox waar de stroom van de AIOS naar kijkt. Dat mag dezelfde zijn als die van de achterwacht. Het Gmail-account hierboven verstuurt ook hun mail.
                 </p>
                 <label htmlFor="aios-contact" className="block text-sm font-semibold text-neutral-900 mt-3 mb-1">
                   Contactadres van de planner van de AIOS

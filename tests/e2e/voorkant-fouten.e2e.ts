@@ -107,7 +107,7 @@ test('the codenaam filter keeps focus while the list reloads', async ({ page }) 
   await page.goto(`${getBaseUrl()}/planner/period/${testData.period.id}`);
   await openOnderdeel(page, /^Dienstrooster \(/);
   await page.getByRole('button', { name: '📋 Lijst' }).click();
-  const filter = page.getByLabel('Filter op codenaam');
+  const filter = page.getByLabel('Filter op naam');
   await expect(filter).toBeVisible();
   await filter.click();
   await page.keyboard.type('E2E', { delay: 120 });

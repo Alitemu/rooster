@@ -41,6 +41,25 @@ export interface StoredMailSettings {
   verzendlijstAan: string;
 }
 
+/** One setting by its key; undefined when it is not there. */
+export function leesInstelling(sleutel: string): string | undefined {
+  return get(sleutel);
+}
+
+/** Writes one setting, or removes it with null. */
+export function zetInstelling(sleutel: string, waarde: string | null, actorId: string | null): void {
+  if (waarde === null) {
+    db.prepare('DELETE FROM dienstrooster_app_setting WHERE sleutel = ?').run(sleutel);
+    return;
+  }
+  db.prepare(
+    `INSERT INTO dienstrooster_app_setting (sleutel, waarde, gewijzigd_op, gewijzigd_door)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(sleutel) DO UPDATE SET waarde = excluded.waarde, gewijzigd_op = excluded.gewijzigd_op,
+       gewijzigd_door = excluded.gewijzigd_door`
+  ).run(sleutel, waarde, new Date().toISOString(), actorId);
+}
+
 function get(sleutel: string): string | undefined {
   return (
     db.prepare('SELECT waarde FROM dienstrooster_app_setting WHERE sleutel = ?').get(sleutel) as

@@ -17,7 +17,9 @@ import nodemailer from 'nodemailer';
 import { db } from '@/db/client';
 import { clearMailFailure, getContactPlanner, getMailFailure, getStoredMailSettings, recordMailFailure, type MailFailure } from './appSettings';
 import { VERZENDLIJST_SUBJECT, verzendlijstFilename, verzendlijstJson, type Verzendlijst } from './verzendlijst';
-import { beginVerzending, stroomMeldtTerug, vergeetVerzending } from './verzending';
+import { beginVerzending, stroomMeldtTerug, vergeetVerzending, zetZonderAdres } from './verzending';
+import { metNamen } from './namen';
+import { versleuteldeMail } from './stroomBericht';
 import type { NieuweLinks } from './periodInvitations';
 
 interface MailConfig {
@@ -209,6 +211,11 @@ async function sendJsonMail(mail: {
   }
 }
 
+/** The test mail of the encrypted flow (lib/stroomProef.ts), to the achterwacht's flow mailbox. */
+export async function stuurVersleuteld(mail: { onderwerp: string; tekst: string; bestand: string; json: string }): Promise<{ ok: true } | { ok: false; message: string }> {
+  return sendJsonMail({ subject: mail.onderwerp, text: mail.tekst, filename: mail.bestand, json: mail.json });
+}
+
 /**
  * A mail from the Gmail account to an address the beheerder set, not the
  * flow's mailbox: the password reset (lib/wachtwoordHerstel.ts, to the Gmail
@@ -244,7 +251,15 @@ export async function sendDirectMail(mail: {
 export async function sendVerzendlijst(lijst: Verzendlijst, periodId: string | null = null, links: NieuweLinks | null = null): Promise<VerzendlijstMailResult> {
   const config = readConfig();
   const verzending = periodId && config ? beginVerzending(periodId, lijst, links) : null;
-  const result = await sendJsonMail({
+  const terugmelden = verzending && config ? { code: verzending.code, aan: config.user } : null;
+  // 2.99.0: with names in the app the list only leaves it encrypted, never readable (lib/stroomBericht.ts).
+  const mail = metNamen('ACHTERWACHT') ? versleuteldeMail(lijst, getContactPlanner(), terugmelden) : null;
+  if (mail?.ok && verzending) zetZonderAdres(verzending.id, mail.zonderAdres);
+  const result = mail
+    ? mail.ok
+      ? await sendJsonMail({ subject: mail.onderwerp, text: mail.tekst, filename: mail.bestand, json: mail.json })
+      : { ok: false as const, message: mail.message, notConfigured: undefined }
+    : await sendJsonMail({
     subject: VERZENDLIJST_SUBJECT,
     text:
       (lijst.soort === 'LINK_AANVRAAG'
@@ -252,7 +267,7 @@ export async function sendVerzendlijst(lijst: Verzendlijst, periodId: string | n
         : `Verzendlijst voor ${lijst.periode}: ${lijst.aantal} berichten in de bijlage.\n`) +
       'Deze mail is automatisch verstuurd door Dienstrooster voor de Power Automate-stroom.',
     filename: verzendlijstFilename(lijst.periode),
-    json: verzendlijstJson({ ...lijst, terugmeld_code: verzending?.code ?? null, terugmeld_aan: verzending && config ? config.user : null }),
+    json: verzendlijstJson({ ...lijst, terugmeld_code: terugmelden?.code ?? null, terugmeld_aan: terugmelden?.aan ?? null }),
   });
   if (!result.ok && verzending) vergeetVerzending(verzending.id);
   // Remembered for the warning on the period page (lib/appSettings.ts):

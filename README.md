@@ -32,9 +32,10 @@ eigen dienst, de beheerder ziet beide.
 - **Ruilen:** deelnemers ruilen onderling bij een definitief rooster. De
   collega keurt goed of wijst af. Bij de achterwacht ziet de aanvrager pas na
   de goedkeuring met wie.
-- **Mail:** de app bewaart geen e-mailadressen van deelnemers en mailt hen
-  niet zelf. Uitnodigingen, herinneringen en ruilmails gaan als verzendlijst
-  naar een Power Automate-stroom van de beheerder.
+- **Mail:** de app mailt deelnemers niet zelf. Uitnodigingen, herinneringen
+  en ruilmails gaan als verzendlijst naar een Power Automate-stroom van de
+  beheerder. Een dienst werkt met codenamen (de stroom zoekt de adressen op)
+  of met echte namen en adressen in de app (alles gaat versleuteld).
 - **Beheer:** een wijzigingsgeschiedenis van elke actie van planner en
   beheerder, een prullenbak voor periodes en een dagelijkse back-up, ook
   versleuteld per mail, die de beheerder in de app terugzet.
@@ -136,7 +137,8 @@ onderdeel (waarom een regel bestaat, wat er eerder misging) staat in
 `docs/development/`.
 
 Kernpunten:
-- **Geen echte namen/e-mailadressen:** uitsluitend pseudonieme codenamen
+- **Geen echte namen/e-mailadressen in de repository:** code, tests en
+  documentatie gebruiken codenamen en verzonnen namen op een voorbeelddomein
 - **Achterwacht en AIOS apart:** code die voor de achterwacht werkt, wordt
   niet aangepast voor de AIOS. Wat de AIOS nodig heeft, wordt gekopieerd naar
   eigen bestanden (`docs/development/diensten.md`)
@@ -294,7 +296,7 @@ bij de eerste periode in de app.
 - Persoonlijke toegangslinks (lange willekeurige token, SHA256-hash in de
   database). Een AIOS heeft een eigen soort link, die op /aios/ met een code
   eindigt
-- Geen e-mailadressen opgeslagen (pseudoniem)
+- E-mailadressen alleen van een dienst die met namen werkt (2.99.0), nooit zichtbaar voor deelnemers
 - Alleen-lezen toegang na de deadline
 - Een link verloopt na de laatste dag van zijn periode. De beheerder kan een
   link eerder intrekken
@@ -658,6 +660,10 @@ achterwacht. Alle onderdelen staan eerst dicht. Klik op een titel om het
 te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
+
+**Vanaf versie 2.99.0** kan een dienst met echte namen en e-mailadressen werken in plaats van met codenamen. De app vult de namen dan zelf in de mails in en stuurt alles versleuteld naar een nieuwe stroom. Het Excelbestand met adressen is dan niet meer nodig. De stroom meldt terug of het versturen is gelukt. Lukt het niet, dan staat bij *Versturen* waarom. Er verandert niets totdat de beheerder overstapt bij *Namen en adressen* (te vinden bij *Personeel beheren*). Terug naar codenamen kan ook. Zie [docs/stroom-met-namen.md](docs/stroom-met-namen.md). In een paar lijsten heet de kolom *Codenaam* nu *Naam*. *Link kwijt?* stuurt bij een dienst met namen alleen iets naar de persoon van wie het adres is.
+
+**Let op bij teruggaan:** werkt een dienst met namen, ga dan niet verder terug dan 2.33.0. Die versie zet de codenamen vanzelf terug.
 
 **Vanaf versie 2.33.0** wacht de mail over een wijziging met de hand in een definitief rooster een kwartier in plaats van twee minuten, bij de achterwacht en de AIOS. Zet je de dienst binnen dat kwartier terug, dan gaat er niets uit. De knop *Ongedaan maken* blijft twee minuten staan. Oude links van de AIOS vervallen nu ook zodra de stroom heeft gemeld dat die persoon de mail met de nieuwe link kreeg. Bij *Persoonlijke links* van de AIOS zie je welke link is vervangen. Ga je later terug naar deze versie vanaf een versie met echte namen, dan zet de app bij het starten eerst de codenamen terug. Zo gaan er geen namen leesbaar via Gmail.
 
@@ -1435,7 +1441,10 @@ image, zodat een installatie niets van GitHub nodig heeft behalve de image.
 
 ### E-mail versturen (Gmail en Power Automate)
 
-Dienstrooster slaat geen e-mailadressen op. Uitnodigingen, herinneringen
+Werkt een dienst met echte namen (vanaf 2.99.0), volg dan
+[docs/stroom-met-namen.md](docs/stroom-met-namen.md). De rest van dit stuk
+gaat over een dienst met codenamen. Van die mensen heeft de app geen
+e-mailadressen nodig. Uitnodigingen, herinneringen
 (ook de automatische) en meldingen over ruilverzoeken gaan als één
 verzendlijst naar je eigen mailbox. Een Power Automate-stroom zoekt daar elke
 codenaam op in jouw Excel-lijst en mailt de persoon.
@@ -1513,7 +1522,9 @@ de stroom al gebouwd?".
 - **Persoonlijke links** met SHA256-hashing (alleen de hash staat in de
   database)
 - **Audit-trail** van elke planner-/beheerdersactie
-- **Pseudoniem:** geen herleidbare persoonsgegevens in de database
+- **Namen:** een dienst werkt met codenamen of, vanaf 2.99.0, met echte namen en
+  e-mailadressen. Dan staan die in de database en in de back-ups. Naar Gmail gaat
+  alles dan versleuteld (`docs/stroom-met-namen.md`)
 
 ### Een collega die nog niet gestart is
 

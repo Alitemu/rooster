@@ -5,8 +5,8 @@
  * (lib/linkAanvraag.ts); the flow decides, from its own address list,
  * whether and to whom a link goes.
  *
- * The answer is the same whether the address is known or not - the app
- * can't know, and saying "unknown address" would let anyone test which
+ * The answer is the same whether the address is known or not: until the dienst works with names the app
+ * can't know (2.99.0, lib/namen.ts), and saying "unknown address" would let anyone test which
  * addresses belong to the ward. Only a malformed address, too many
  * requests or mail not being set up get their own answer.
  *
@@ -38,6 +38,7 @@ import {
 import { buildVerzendlijst } from '@/lib/verzendlijst';
 import { sendVerzendlijst, verzendlijstMailConfigured } from '@/lib/verzendlijstMail';
 import { linkAanvraagKandidaten } from '@/lib/linkAanvraag';
+import { metDitAdres, metNamen } from '@/lib/namen';
 import { isHerstelAdres, stuurHerstelMail } from '@/lib/wachtwoordHerstel';
 
 /** Per caller 3 an hour, in total 10 per 15 minutes (lib/rateLimit.ts). */
@@ -92,6 +93,18 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
 
     const now = new Date();
+    if (metNamen('ACHTERWACHT')) {
+      // The app knows the addresses itself (2.99.0). Not awaited: how long a known address takes would tell
+      // whoever asks that it is known. A mail that fails is on the planner's page (lib/appSettings.ts).
+      const persoon = metDitAdres('ACHTERWACHT', parsed.data.email);
+      const eigen = persoon && linkAanvraagKandidaten(now, persoon.id);
+      if (eigen?.periode && eigen.kandidaten.length > 0) {
+        void sendVerzendlijst(buildVerzendlijst({ soort: 'LINK_AANVRAAG', automatisch: true, periode: eigen.periode }, eigen.kandidaten, now), eigen.periodId).catch((error) =>
+          console.error('[link-aanvragen] versturen mislukt', error)
+        );
+      }
+      return NextResponse.json({ success: true });
+    }
     const { periode, kandidaten } = linkAanvraagKandidaten(now);
     // Nobody to send a link to (no active period, or no address for the
     // links yet): nothing goes out, and the answer stays the same.

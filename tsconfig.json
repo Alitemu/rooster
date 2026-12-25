@@ -67,6 +67,7 @@
   "exclude": [
     "node_modules",
     "tests/**",
-    "scripts/**"
+    "scripts/**",
+    "docs/**"
   ]
 }

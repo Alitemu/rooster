@@ -35,8 +35,8 @@ that says "CLAUDE.md, ..." points to a section that now lives there.
   (rosters, forms) stay out of the repository. An example address uses a
   reserved domain (`.test`, `.example`); app/geenEchteAdressen.test.ts fails
   on one that could be someone's (1.7.0).
-- Never ask for or show the Gmail app password: the beheerder enters it in
-  the app.
+- Never ask for or show the Gmail app password, nor the key of the flow
+  (2.99.0): the beheerder enters or copies those in the app.
 - **Version:** the header shows `versie` from package.json, right of the
   title - bump it when releasing. Three numbers only (npm and release.yml
   refuse a fourth): a new feature or changed behaviour raises the middle
@@ -89,7 +89,10 @@ that says "CLAUDE.md, ..." points to a section that now lives there.
 
 **Critical Conventions:**
 
-1. **No real names, emails, or phone numbers** - only `codenaam` (code name)
+1. **Names and e-mail addresses only through lib/namen.ts** (2.99.0): a
+   dienst works with codenamen, or with real names once the beheerder
+   switched it; then `codenaam` holds the name and `schuilnaam` the
+   codenaam. No phone numbers. In code, tests and docs only made-up ones.
 2. **Dates as ISO-8601 strings** - all dates stored/retrieved as `YYYY-MM-DD`
 3. **Sign convention:** 
    - Delta values: negative = fewer shifts, positive = more shifts
@@ -167,7 +170,7 @@ identifiers, DB fields, comments, and console/log output only.
 
 | Concept | Code | UI | Comments |
 |---------|------|----|----|
-| Person identifier | `person.codenaam` | staf01, aios01 (demo: Persoon-01) | Only pseudonym, no real names |
+| Person identifier | `person.codenaam` | staf01, aios01 (demo: Persoon-01), or the name ("Anna de Vries") of a dienst with names | "Naam" on screens that both kinds see |
 | Service counter | `AVOND`, `WEEKEND`, `FEESTDAG` | "avonddienst", "weekenddienst", "feestdagdienst" | Enums in code, words in UI |
 | Time window | `windowWeeks` | "venster (weken)" | Setting in UI, config in code |
 | Balance amount | Stored as delta, delta < 0 = fewer | "1 avonddienst minder" | Never show raw sign to user |
@@ -269,8 +272,9 @@ How to run them and what each one covers: docs/development/checks.md.
 | The AIOS's solver (contract, model, tests) | docs/development/aios-solver.md | aios-solver/ |
 | Links, passwords, beheerder, sessions | docs/development/auth.md | lib/auth-context.ts, lib/session.ts, lib/staffAccounts.ts |
 | Verzendlijst, reminders, swap mails, "Link kwijt?" | docs/development/mail.md | lib/verzendlijst.ts, lib/verzendlijstMail.ts, lib/meldingMail.ts, lib/autoReminders.ts |
+| Names and addresses, the encrypted verzendlijst, switching a dienst over | docs/development/mail.md (2.99.0), docs/namen-plan.md | lib/namen.ts, db/namenZetten.ts, lib/stroomBericht.ts, lib/stroomOverstap.ts |
 | Images, workflows, compose, sub-folder, backups (also by mail, and the restore), uploads, downloads, limits | docs/development/deployment.md | Dockerfile, docker-compose.yml, .github/workflows, lib/basePath.ts, lib/xlsxWrite.ts, lib/dbBackup*.ts |
-| Operator guides (Dutch) | README.md, docs/installatie-it.md (for the IT department), docs/verzendlijst-power-automate.md, docs/back-up-power-automate.md, docs/teststrategie.md (what to test when), docs/stappenplan-testen.md (the checklist for the user), docs/todo.md (wishes put off, with the reason) | - |
+| Operator guides (Dutch) | README.md, docs/installatie-it.md (for the IT department), docs/verzendlijst-power-automate.md, docs/stroom-met-namen.md, docs/back-up-power-automate.md, docs/teststrategie.md (what to test when), docs/stappenplan-testen.md (the checklist for the user), docs/todo.md (wishes put off, with the reason) | - |
 
 Traps that cost a day each time:
 - **`.gitignore` has `*backup*`** (database copies). A source file with
@@ -291,9 +295,14 @@ Traps that cost a day each time:
   (SEED_ON_START=planner), not with the migrations.
 - **Periods:** one period per day per pool; the ruleset is frozen when a
   period opens; while a generation runs, changes to the roster answer 409.
-- **Mail:** the app never stores a participant's e-mail address and never
-  mails participants itself; everything goes as a verzendlijst to the
-  operator's flow. It does keep the operator's own addresses, which the
+- **Mail:** the app never mails participants itself; everything goes as a
+  verzendlijst to the operator's flow. Of a dienst with names (2.99.0, the
+  user's choice) it keeps the participants' addresses, and its verzendlijst
+  only leaves encrypted: no name, address or link readable through Gmail,
+  and no fallback to the readable one. An address never reaches a
+  participant's screen (app/api/adresLek.test.ts). The Office Script that
+  decrypts it (docs/power-automate) and lib/stroomBericht.ts change together.
+  The app does keep the operator's own addresses, which the
   beheerder enters: the Gmail account, the contactadres per dienst and the
   address the backup goes to.
   The flow reports back by mail to that Gmail account, which the app only reads

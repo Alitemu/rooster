@@ -197,12 +197,14 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   teller (FEESTDAG included) with the slots generate-roster sends.
 - Tests for 2024-2035 including leap years
 
-### Back from a version with real names (2.33.0)
+### Names and addresses (2.99.0)
 
-`db/codenamenTerug.ts` runs when `db/client.ts` opens the database. When `dienstrooster_person` has a column
-`schuilnaam` (a later version put the real name in `codenaam` and the codenaam there), every codenaam comes
-back, also in the mails that wait. This version mails readable through Gmail, so it must happen before
-anything reads the table, and an error stops the start.
+`dienstrooster_person` has `voornaam`, `achternaam` (with the tussenvoegsel in front), `email` and `schuilnaam`,
+only for participants. While a dienst works with names (setting `namen.stand.<dienst>` = NAMEN), `codenaam` holds
+the whole name, so every query and list shows it, and `schuilnaam` keeps the codenaam. db/namenZetten.ts puts them
+in and back, also in mails that wait, and runs when db/client.ts opens the database: 2.33.0 puts the codenamen back
+by itself when it opens a database with a filled `schuilnaam` (it mails readable), so after a visit to it the names
+go in again. A restore of a 2.99.0 backup into 2.33.0 is refused, as any newer one is.
 
 ## Seed Script
 

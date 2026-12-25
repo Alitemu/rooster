@@ -118,7 +118,11 @@ async function createTables() {
       sessie_versie INTEGER NOT NULL DEFAULT 1,
       aangemaakt_op TEXT NOT NULL,
       wachtwoord_moet_wijzigen INTEGER NOT NULL DEFAULT 0,
-      dienst_type TEXT
+      dienst_type TEXT,
+      voornaam TEXT,
+      achternaam TEXT,
+      email TEXT,
+      schuilnaam TEXT
     );
 
     CREATE TABLE IF NOT EXISTS dienstrooster_person_access_link (
@@ -440,7 +444,8 @@ async function createTables() {
       laatste_controle_op TEXT,
       gewaarschuwd_op TEXT,
       link_soort TEXT,
-      link_grens INTEGER
+      link_grens INTEGER,
+      fout TEXT
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS verzending_code_uniq ON dienstrooster_verzending(code_hash);
@@ -809,11 +814,16 @@ const LATER_COLUMNS: Record<string, Record<string, string>> = {
   dienstrooster_verzending: {
     link_soort: 'TEXT',
     link_grens: 'INTEGER',
+    fout: 'TEXT',
   },
   dienstrooster_person: {
     sessie_versie: 'INTEGER NOT NULL DEFAULT 1',
     wachtwoord_moet_wijzigen: 'INTEGER NOT NULL DEFAULT 0',
     dienst_type: 'TEXT',
+    voornaam: 'TEXT',
+    achternaam: 'TEXT',
+    email: 'TEXT',
+    schuilnaam: 'TEXT',
   },
   dienstrooster_swap_request: {
     reden_afwijzing: 'TEXT',

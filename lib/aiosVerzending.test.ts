@@ -270,9 +270,9 @@ describe('what a report says', () => {
     const [v] = aiosVerzendingen(periodId);
     expect(v.aandacht).toBe(true);
     expect(uitslagTekst(v)).toBe(
-      '1 van de 4 mails verstuurd. Geen geldig adres in de adressenlijst: staf03. Versturen mislukt: staf02. Niet in het rapport van de stroom: staf04.'
+      '1 van de 4 mails verstuurd. Geen geldig adres voor: staf03. Versturen mislukt: staf02. Niet in het rapport van de stroom: staf04.'
     );
-    expect(raadTekst(v)).toContain('adressenlijst');
+    expect(raadTekst(v)).toContain('Vul het adres aan');
     expect(markeerAiosGecontroleerd(crypto.randomUUID(), v.id)).toBe(false);
     expect(markeerAiosGecontroleerd(periodId, v.id)).toBe(true);
     expect(aiosVerzendingen(periodId)[0].aandacht).toBe(false);

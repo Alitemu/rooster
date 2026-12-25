@@ -20,7 +20,8 @@ import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/li
 import { validateCodenaam } from '@/lib/codenaam';
 import { isValidIsoDate } from '@/lib/isoDate';
 import { deelnamefactorVoorLijst, periodeMetDatums } from '@/lib/deelnamefactor';
-import { synchroniseer, voegLidToe } from '@/lib/poolLeden';
+import { synchroniseer, voegLidMetNaamToe, voegLidToe } from '@/lib/poolLeden';
+import { metNamen } from '@/lib/namen';
 import { resolveRulesetConfig } from '@/lib/rosterBands';
 import { verdelingUitConfig, type Verdeling } from '@/lib/deelnamefactorVerdeling';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
@@ -115,6 +116,11 @@ function verdelingVan(poolId: string, periodId: string): Verdeling | null {
 
 interface AddMemberRequest {
   codenaam: string;
+  voornaam: string;
+  achternaam: string;
+  email: string;
+  /** The planner said yes to bringing back who has this address already. */
+  bevestigd: boolean;
   geldig_vanaf: string;
   geldig_tot: string;
 }
@@ -132,23 +138,28 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     const poolId = params.id;
     const body = (await parseJsonBody(req)) as Partial<AddMemberRequest>;
 
+    const pool = db.prepare('SELECT id, type FROM dienstrooster_pool WHERE id = ?').get(poolId) as
+      | { id: string; type: string }
+      | undefined;
+    // 2.99.0: with names in the app someone is added by name and address (lib/poolLeden.ts voegLidMetNaamToe).
+    const opNaam = pool !== undefined && metNamen(pool.type === 'AIOS' ? 'AIOS' : 'ACHTERWACHT');
+
     if (!body.geldig_vanaf || !body.geldig_tot) {
       const response: ApiErrorResponse = {
         success: false,
-        error: { code: 'INVALID_INPUT', message: 'Codenaam, geldig vanaf en geldig tot zijn verplicht' },
+        error: { code: 'INVALID_INPUT', message: `${opNaam ? 'Naam' : 'Codenaam'}, geldig vanaf en geldig tot zijn verplicht` },
       };
       return NextResponse.json(response, { status: 400 });
     }
 
-    const codenaamCheck = validateCodenaam(body.codenaam);
-    if (!codenaamCheck.valid) {
+    const codenaamCheck = opNaam ? null : validateCodenaam(body.codenaam);
+    if (codenaamCheck && !codenaamCheck.valid) {
       const response: ApiErrorResponse = {
         success: false,
         error: { code: 'INVALID_INPUT', message: codenaamCheck.message },
       };
       return NextResponse.json(response, { status: 400 });
     }
-    const codenaam = codenaamCheck.codenaam;
 
     if (!isValidIsoDate(body.geldig_vanaf) || !isValidIsoDate(body.geldig_tot)) {
       // Everything downstream compares these two as strings (ISO-8601 sorts
@@ -169,9 +180,6 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       return NextResponse.json(response, { status: 400 });
     }
 
-    const pool = db.prepare('SELECT id, type FROM dienstrooster_pool WHERE id = ?').get(poolId) as
-      | { id: string; type: string }
-      | undefined;
     if (!pool) {
       const response: ApiErrorResponse = {
         success: false,
@@ -180,7 +188,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       return NextResponse.json(response, { status: 404 });
     }
 
-    const result = voegLidToe(pool, codenaam, body.geldig_vanaf, body.geldig_tot, auth!.userId);
+    const result = codenaamCheck
+      ? voegLidToe(pool, codenaamCheck.codenaam, body.geldig_vanaf, body.geldig_tot, auth!.userId)
+      : voegLidMetNaamToe(pool, { voornaam: body.voornaam, achternaam: body.achternaam, email: body.email, bevestigd: body.bevestigd }, body.geldig_vanaf, body.geldig_tot, auth!.userId);
     if (!result.ok) {
       const response: ApiErrorResponse = { success: false, error: { code: result.code, message: result.message } };
       return NextResponse.json(response, { status: result.status });
@@ -188,6 +198,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     // Someone joining while a period is already open (lib/poolLeden.ts synchroniseer).
     synchroniseer(result.personId, poolId, [[body.geldig_vanaf, body.geldig_tot]]);
 
+    const { codenaam } = db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(result.personId) as { codenaam: string };
     const response: ApiSuccessResponse<{ id: string; person_id: string; codenaam: string }> = {
       success: true,
       data: { id: result.membershipId, person_id: result.personId, codenaam },

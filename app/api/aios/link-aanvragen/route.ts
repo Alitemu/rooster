@@ -16,6 +16,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJsonBody, internalErrorResponse } from '@/lib/api-errors';
+import { metDitAdres, metNamen } from '@/lib/namen';
 import { checkRateLimit, getClientIp, LINK_AANVRAAG_PER_DAG, rateLimitedResponseBody, recordAttempt } from '@/lib/rateLimit';
 import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
 import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
@@ -54,15 +55,23 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
 
     const now = new Date();
+    // 2.99.0: with names the app knows whose address it is, and only that person gets a link (lib/namen.ts).
+    const zelf = metNamen('AIOS');
+    const persoon = zelf ? metDitAdres('AIOS', parsed.data.email) : undefined;
+    if (zelf && !persoon) return NextResponse.json({ success: true });
+    let periodId: string | null = null;
     const contact = aiosContactAdres();
     const namen: string[] = [];
     const kandidaten: VerzendlijstBericht[] = db.transaction(() =>
       actieveAiosPeriodes().flatMap((period) => {
         const baseUrl = aiosMailBasisUrl(period.id);
         if (!baseUrl) return [];
+        const deelnemers = aiosDeelnemers(period).filter((d) => !persoon || d.id === persoon.id);
+        if (deelnemers.length === 0) return [];
         namen.push(period.naam);
+        periodId ??= period.id;
         const uitleg = aiosPeriodeUitleg(period, now);
-        return aiosDeelnemers(period).map((d) => ({
+        return deelnemers.map((d) => ({
           soort: 'LINK_AANVRAAG' as const,
           codenaam: d.codenaam,
           personen: verzendlijstPersonen(d.codenaam),
@@ -75,6 +84,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         }));
       })
     )();
+    if (persoon) {
+      // Not awaited: how long a known address takes would tell whoever asks that it is known.
+      if (kandidaten.length > 0) {
+        void verstuurAiosVerzendlijst(buildVerzendlijst({ soort: 'LINK_AANVRAAG', automatisch: true, periode: namen.join(' en ') }, kandidaten, now), periodId).catch((error) =>
+          console.error('[aios-link-aanvragen] versturen mislukt', error)
+        );
+      }
+      return NextResponse.json({ success: true });
+    }
     if (kandidaten.length > 0) {
       const result = await verstuurAiosVerzendlijst(
         buildVerzendlijst(

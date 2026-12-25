@@ -41,6 +41,13 @@ export const person = sqliteTable(
     // DIENST_TYPES). Only ACHTERWACHT is in production; AIOS is offered but
     // refused until it is. NULL for participants.
     dienst_type: text('dienst_type'),
+    // 2.99.0, participants only (lib/namen.ts). While their dienst works with names, `codenaam` holds the whole
+    // name ("Anna de Vries") and `schuilnaam` the codenaam of before; otherwise schuilnaam is null. achternaam
+    // starts with the tussenvoegsel. The address never goes to a participant's screen, nor readable to Gmail.
+    voornaam: text('voornaam'),
+    achternaam: text('achternaam'),
+    email: text('email'),
+    schuilnaam: text('schuilnaam'),
     aangemaakt_op: text('aangemaakt_op').notNull().$defaultFn(() => new Date().toISOString()),
   }
 );
@@ -1169,6 +1176,8 @@ export const verzending = sqliteTable(
     // once the flow says that person was mailed. Null: no links in it (or the AIOS, whose links never lapse).
     link_soort: text('link_soort', { enum: ['ROOSTER', 'RUIL'] }),
     link_grens: integer('link_grens'),
+    // 2.99.0: what the flow said went wrong before anything was sent (lib/terugmeldPostvak.ts stroomFout), in Dutch.
+    fout: text('fout'),
   },
   (table) => ({
     codeUniq: uniqueIndex('verzending_code_uniq').on(table.code_hash),

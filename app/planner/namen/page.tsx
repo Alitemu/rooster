@@ -1,0 +1,213 @@
+'use client';
+
+/**
+ * Namen en adressen (2.99.0, lib/namen.ts): everyone of the dienst with their name and e-mail address, for the
+ * planner, and below it the steps to work with names (components/NamenOverstap.tsx), for the beheerder.
+ *
+ * Reached from Personeel beheren and from Mailinstellingen. A row saves by itself, so a planner can stop halfway.
+ */
+
+import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { withBasePath } from '@/lib/basePath';
+import { foutTekst } from '@/lib/foutTekst';
+import type { NaamDienst, Persoon } from '@/lib/namen';
+import { LEGE_NAAM, type NaamInvoer } from '@/components/NaamVelden';
+import { NamenOverstap } from '@/components/NamenOverstap';
+
+interface Stand {
+  dienst: NaamDienst;
+  met_namen: boolean;
+  beheerder: boolean;
+  mensen: Persoon[];
+}
+
+const DIENST_TEKST: Record<NaamDienst, string> = { ACHTERWACHT: 'Achterwacht', AIOS: 'AIOS' };
+const VELD = 'w-full min-w-32 px-2 py-1 border rounded text-sm';
+
+const invoerVan = (p: Persoon): NaamInvoer => ({ voornaam: p.voornaam ?? '', achternaam: p.achternaam ?? '', email: p.email ?? '' });
+const compleet = (p: Persoon) => Boolean(p.voornaam && p.achternaam && p.email);
+
+function Rij({ dienst, metNamen, persoon, onOpgeslagen }: { dienst: NaamDienst; metNamen: boolean; persoon: Persoon; onOpgeslagen: (p: Persoon) => void }) {
+  const [invoer, setInvoer] = useState<NaamInvoer>(() => invoerVan(persoon) ?? LEGE_NAAM);
+  const [bezig, setBezig] = useState(false);
+  const [fout, setFout] = useState<string | null>(null);
+  const oud = invoerVan(persoon);
+  const gewijzigd = invoer.voornaam.trim() !== oud.voornaam || invoer.achternaam.trim() !== oud.achternaam || invoer.email.trim().toLowerCase() !== oud.email;
+
+  const opslaan = async () => {
+    setBezig(true);
+    setFout(null);
+    try {
+      const res = await fetch(withBasePath('/api/planner/namen'), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dienst, person_id: persoon.person_id, ...invoer }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.error?.message || 'Opslaan is mislukt.');
+      setInvoer(invoerVan(data.data));
+      onOpgeslagen(data.data);
+    } catch (err) {
+      setFout(foutTekst(err, 'Opslaan is mislukt.'));
+    } finally {
+      setBezig(false);
+    }
+  };
+  const veld = (naam: keyof NaamInvoer, label: string) => (
+    <input
+      type={naam === 'email' ? 'email' : 'text'}
+      autoComplete="off"
+      aria-label={`${label} van ${persoon.codenaam}`}
+      value={invoer[naam]}
+      onChange={(e) => setInvoer({ ...invoer, [naam]: e.target.value })}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && gewijzigd && !bezig) void opslaan();
+      }}
+      className={VELD}
+    />
+  );
+  return (
+    <tr data-testid="naam-rij" className="align-top">
+      <td className="px-3 py-2 text-sm">
+        <span className="font-medium">{metNamen ? (persoon.schuilnaam ?? persoon.codenaam) : persoon.codenaam}</span>
+        {!persoon.doet_mee && <span className="block text-xs text-neutral-500">doet niet meer mee</span>}
+      </td>
+      <td className="px-3 py-2">{veld('voornaam', 'Voornaam')}</td>
+      <td className="px-3 py-2">{veld('achternaam', 'Achternaam')}</td>
+      <td className="px-3 py-2">
+        {veld('email', 'E-mailadres')}
+        {fout && (
+          <p role="alert" className="mt-1 text-xs text-red-700">
+            {fout}
+          </p>
+        )}
+      </td>
+      <td className="px-3 py-2 text-sm whitespace-nowrap">
+        {gewijzigd ? (
+          <button type="button" onClick={opslaan} disabled={bezig} className="px-3 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-400">
+            {bezig ? 'Bezig…' : 'Opslaan'}
+          </button>
+        ) : compleet(persoon) ? (
+          <span className="text-green-700">Klaar</span>
+        ) : (
+          <span className="text-neutral-500">Nog niet ingevuld</span>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+export default function NamenPage() {
+  const router = useRouter();
+  const [dienst, setDienst] = useState<NaamDienst | null>(null);
+  const [stand, setStand] = useState<Stand | null>(null);
+  const [fout, setFout] = useState<string | null>(null);
+
+  const laad = useCallback(async (welke: NaamDienst | null) => {
+    try {
+      const res = await fetch(withBasePath(`/api/planner/namen${welke ? `?dienst=${welke}` : ''}`));
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) throw new Error(data?.error?.message || 'De namen konden niet geladen worden.');
+      setStand(data.data);
+      setFout(null);
+    } catch (err) {
+      setFout(foutTekst(err, 'De namen konden niet geladen worden.'));
+    }
+  }, []);
+
+  // Which dienst, from the address: read in the browser, so the page needs no Suspense for it.
+  useEffect(() => {
+    const gevraagd = new URLSearchParams(window.location.search).get('dienst');
+    setDienst(gevraagd === 'AIOS' || gevraagd === 'ACHTERWACHT' ? gevraagd : null);
+    void laad(gevraagd === 'AIOS' || gevraagd === 'ACHTERWACHT' ? gevraagd : null);
+  }, [laad]);
+
+  const mee = stand?.mensen.filter((m) => m.doet_mee) ?? [];
+  const klaar = mee.filter(compleet).length;
+
+  return (
+    <div className="container-main py-6 space-y-6">
+      <div className="card p-6 bg-gradient-to-r from-blue-50 to-neutral-50">
+        <button onClick={() => router.back()} className="text-sm text-blue-700 hover:underline">
+          ← Vorige
+        </button>
+        <h1 className="text-2xl font-bold text-neutral-900 mt-2 mb-1">Namen en adressen</h1>
+        {stand && <p className="text-neutral-600">{DIENST_TEKST[stand.dienst]}</p>}
+        {stand?.beheerder && (
+          <div className="mt-3 flex gap-2" role="group" aria-label="Dienst kiezen">
+            {(['ACHTERWACHT', 'AIOS'] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={stand.dienst === d}
+                onClick={() => {
+                  setDienst(d);
+                  void laad(d);
+                }}
+                className={`px-3 py-1.5 rounded border text-sm font-medium ${stand.dienst === d ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-neutral-300 hover:bg-neutral-50'}`}
+              >
+                {DIENST_TEKST[d]}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {fout && (
+        <div role="alert" className="card p-4 bg-red-50 border border-red-200 text-sm text-red-700">
+          {fout}
+        </div>
+      )}
+
+      {stand && (
+        <div className="card p-4 sm:p-6 space-y-4">
+          <p className="text-sm text-neutral-700" data-testid="namen-uitleg">
+            {stand.met_namen
+              ? 'De app gebruikt deze namen op alle schermen en in alle mails. De mails gaan naar de adressen hieronder. Een wijziging geldt meteen.'
+              : 'Vul van iedereen de naam en het e-mailadres in. Dat kan rustig aan: elke regel sla je apart op. Er verandert nog niets op de schermen of in de mails. Dat gebeurt pas als de beheerder overstapt op namen.'}
+          </p>
+          <p className="text-sm font-medium text-neutral-900" data-testid="namen-klaar">
+            {klaar} van de {mee.length} ingevuld
+          </p>
+          <div className="border rounded overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-neutral-100">
+                <tr>
+                  <th className="px-3 py-2 text-left text-sm font-medium">Codenaam</th>
+                  <th className="px-3 py-2 text-left text-sm font-medium">Voornaam</th>
+                  <th className="px-3 py-2 text-left text-sm font-medium">Tussenvoegsel en achternaam</th>
+                  <th className="px-3 py-2 text-left text-sm font-medium">E-mailadres</th>
+                  <th className="relative px-3 py-2 text-left text-sm font-medium">
+                    <span className="sr-only">Opslaan</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {stand.mensen.map((m) => (
+                  <Rij
+                    key={`${stand.dienst}-${m.person_id}-${stand.met_namen}`}
+                    dienst={stand.dienst}
+                    metNamen={stand.met_namen}
+                    persoon={m}
+                    onOpgeslagen={(p) => setStand((s) => s && { ...s, mensen: s.mensen.map((x) => (x.person_id === p.person_id ? p : x)) })}
+                  />
+                ))}
+                {stand.mensen.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-6 text-center text-sm text-neutral-500">
+                      Er is nog niemand. Voeg mensen toe bij Personeel beheren.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-neutral-600">Deelnemers zien deze e-mailadressen nergens in de app.</p>
+        </div>
+      )}
+
+      {stand?.beheerder && <NamenOverstap key={stand.dienst} dienst={stand.dienst} mensen={mee} onGewijzigd={() => laad(dienst ?? stand.dienst)} />}
+    </div>
+  );
+}

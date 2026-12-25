@@ -22,7 +22,7 @@ async function nalopen(page: Page, url: string, periodId: string) {
   // Above the sections: only the one that missed someone.
   const aandacht = page.getByTestId('verzendingen-aandacht');
   await expect(aandacht.locator('li')).toHaveCount(1);
-  await expect(aandacht).toContainText('1 van de 2 mails verstuurd. Geen geldig adres in de adressenlijst: staf02.');
+  await expect(aandacht).toContainText('1 van de 2 mails verstuurd. Geen geldig adres voor: staf02.');
 
   await openOnderdeel(page, 'Versturen');
   const lijst = page.getByTestId('verzendingen').locator('li');

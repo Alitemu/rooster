@@ -44,7 +44,7 @@ test('from Dienstdoende to one person, and Wijzigen there moves their dienst to 
   const diensten = page.getByTestId('persoon-diensten');
   await expect(diensten.getByRole('heading', { name: 'Diensten in deze periode' })).toBeVisible();
   // Only this person's diensten, without the codenaam filter of the tab Lijst.
-  await expect(diensten.getByLabel('Filter op codenaam')).toHaveCount(0);
+  await expect(diensten.getByLabel('Filter op naam')).toHaveCount(0);
   const rijen = diensten.locator('tbody tr');
   await expect(rijen).toHaveCount(2);
   for (const tekst of await rijen.allInnerTexts()) expect(tekst).toContain(persoon.codenaam);
@@ -108,7 +108,7 @@ test('what was there stays: Personeel beheren from the start page without a list
   await page.goto(periodePagina());
   await page.waitForLoadState('networkidle');
   const rooster = await openOnderdeel(page, 'Dienstrooster');
-  await expect(rooster.getByLabel('Filter op codenaam')).toBeVisible();
+  await expect(rooster.getByLabel('Filter op naam')).toBeVisible();
   const namen = new Set((await rooster.locator('tbody tr').allInnerTexts()).flatMap((t) => testData.users.filter((u) => t.includes(u.codenaam)).map((u) => u.codenaam)));
   expect(namen.size).toBe(testData.users.length);
 });

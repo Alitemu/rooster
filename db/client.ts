@@ -9,7 +9,7 @@ import fs from 'fs';
 import path from 'path';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
-import { zetCodenamenTerug } from './codenamenTerug';
+import { zetNamenBijStart } from './namenZetten';
 
 // Next.js sets this during `next build` (including its parallel page-data
 // collection workers). Using the literal value instead of importing from
@@ -173,9 +173,8 @@ if (process.env.NEXT_PHASE !== PHASE_PRODUCTION_BUILD && !schemaAlreadyExistsWit
 // Enable foreign keys, now that any table-recreating migrations have committed.
 withRetry(() => db.pragma('foreign_keys = ON'));
 
-// A database that a later version filled with real names (db/codenamenTerug.ts): this version mails readable, so
-// the codenamen come back before anything reads them.
-if (process.env.NEXT_PHASE !== PHASE_PRODUCTION_BUILD) withRetry(() => zetCodenamenTerug(db));
+// A visit to a version before 2.99.0 took the names out of a dienst that works with them (db/namenZetten.ts).
+if (process.env.NEXT_PHASE !== PHASE_PRODUCTION_BUILD) withRetry(() => zetNamenBijStart(db));
 
 // Resolved absolute path to the SQLite file - exported so anything that
 // needs to write beside the database (e.g. lib/preferencesBackup.ts) uses

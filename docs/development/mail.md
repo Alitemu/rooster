@@ -539,3 +539,27 @@ planner to click was designed first and dropped: the user wanted no click.
 - **No link in a mail** happens only without a request behind it (a swap mail, an automatic reminder) and without
   BASE_URL or a remembered address. Publishing, inviting and mailing again remember the address the planner uses,
   so a period that reached someone has one.
+
+## Names, addresses and an encrypted verzendlijst (2.99.0)
+
+A dienst works with codenamen (everything above) or with names; the beheerder switches it (lib/stroomOverstap.ts,
+components/NamenOverstap.tsx on /planner/namen). With names:
+
+- **The app fills in** names and addresses (lib/stroomBericht.ts vulNamenIn): the recipient's own name is their
+  voornaam, everyone else's the whole name, typed text is escaped. The roosterbureau's address is a setting per
+  dienst, the planner's is the contactadres. Whoever has no address is reported as `2` by the app itself.
+- **It only leaves encrypted.** sendVerzendlijst and verstuurAiosVerzendlijst ask metNamen(dienst); without a
+  readable key they send nothing and say why, never the readable list. AES-256-GCM, the format in lib/stroomBericht.ts
+  and docs/power-automate/dienstrooster-ontsleutelen.ts, held together by lib/stroomBericht.test.ts, which runs the
+  script without Node's crypto, as Excel does. Readable beside it: dienst, terugmeld_code, terugmeld_aan.
+- **Another subject** (DIENSTROOSTER-VERSLEUTELD), so the flow with the Excel list never picks it up and both can
+  stay on. Both diensten share one flow and one key: that is how the user's flow is.
+- **The report holds numbers**, `[[code|1#0,0#1]]`: the index in codenamen_json. When nothing could be sent:
+  `!SCRIPT:<what Power Automate said>` or `!LEZEN`, which stroomFout (lib/terugmeldPostvak.ts) puts into Dutch and
+  the mailing keeps in `fout`. An old failure still in the mailbox does not undo a later report that did send.
+- **The test mail** (lib/stroomProef.ts) belongs to no period and is kept in a setting. The switch waits for its
+  report, or for the beheerder's tick that it came: port 993 may be closed.
+- **"Link kwijt?"** finds the person by their address and mails only them, not awaited, so the time it takes does
+  not tell whether the address is known. An unknown address answers the same and sends nothing.
+- **An address never reaches a participant's screen**, nor a planner's outside /api/planner/namen
+  (app/api/adresLek.test.ts asks every GET).

@@ -218,7 +218,9 @@ code that imports the achterwacht's beyond the shared parts (login and
 sessions, the database, the mail account, the dienst checks, input checks,
 dates (since 1.2.0 also the date fields, components/DatumVeld.tsx with
 lib/datumInvoer.ts: new code for both, not achterwacht code reused), file
-formats, the HTTP call to a solver). Where the AIOS needed
+formats, the HTTP call to a solver; since 2.99.0 also names and addresses with
+the encrypted verzendlijst, lib/namen.ts, lib/persoonNaam.ts, lib/stroomBericht.ts
+and lib/stroomProef.ts: both diensten use one flow and one key). Where the AIOS needed
 the achterwacht's behaviour it has a copy (0.84.0): lib/aiosInvoer.ts
 (the deadline rules), lib/aiosVerzendlijst.ts (the verzendlijst, the same
 format for the AIOS's flow), lib/aiosTeksten.ts (status words, dates), the

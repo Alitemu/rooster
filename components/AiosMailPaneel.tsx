@@ -39,7 +39,7 @@ export function AiosMailPaneel() {
         </p>
       )}
       <p className="text-neutral-700">
-        De AIOS hebben een eigen Power Automate-stroom met een eigen adressenlijst. Hun verzendlijst gaat naar:{' '}
+        De verzendlijst van de AIOS gaat naar de Power Automate-stroom, in de mailbox:{' '}
         <strong>{status.verzendlijst_aan ?? 'nog niet ingesteld'}</strong>
       </p>
       {status.laatste_fout && <p className="text-red-800">Laatste keer mislukt: {status.laatste_fout.melding}</p>}

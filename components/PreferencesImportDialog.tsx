@@ -205,7 +205,7 @@ export function PreferencesImportButton({ periodId, periodStatus, onImported }: 
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="border-b">
-                          <th className="py-1 pr-2">Codenaam</th>
+                          <th className="py-1 pr-2">Naam</th>
                           <th className="py-1 pr-2">Datum</th>
                           <th className="py-1 pr-2">Dienst</th>
                           <th className="py-1 pr-2">Nu</th>

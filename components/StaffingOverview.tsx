@@ -209,7 +209,7 @@ export function StaffingOverview({ periodId }: Props) {
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-neutral-300 text-left">
-            <th className="px-4 py-2 font-medium">Codenaam</th>
+            <th className="px-4 py-2 font-medium">Naam</th>
             {header('AVOND', 'Avonddiensten')}
             {header('WEEKEND', 'Weekenddiensten')}
             {header('FEESTDAG', 'Feestdagdiensten')}

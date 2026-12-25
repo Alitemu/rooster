@@ -107,7 +107,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
       params_list.push(personId);
     }
 
-    // Free-text filter used by the "Filter op codenaam" input - a
+    // Free-text filter used by the "Filter op naam" input - a
     // partial, case-insensitive match, since the planner types as they
     // go rather than picking from a known id.
     if (codenaam) {

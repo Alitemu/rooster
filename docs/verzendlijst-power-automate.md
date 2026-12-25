@@ -1,5 +1,10 @@
 # Persoonlijke links automatisch mailen via Gmail en Power Automate
 
+> **Vanaf versie 2.99.0** kan een dienst met echte namen werken. Dan heb je geen
+> Excel-lijst nodig en gaat alles versleuteld naar een nieuwe stroom:
+> `docs/stroom-met-namen.md`. Dit document gaat over de stroom voor een dienst
+> die met codenamen werkt.
+
 Dienstrooster kent geen e-mailadressen, alleen codenamen (staf01, staf02
 ... voor de achterwacht en aios01, aios02 ... voor de AIOS). Het koppelen van codenaam aan e-mailadres gebeurt daarom
 buiten de app, in een Excel-lijst die alleen jij beheert. **Eén stroom bedient beide

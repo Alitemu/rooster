@@ -32,7 +32,7 @@ describe('through to one person and back', () => {
     const g = lees('components/AssignmentGrid.tsx');
     expect(g).toContain('if (alleenPersoonId) url += `&person_id=${encodeURIComponent(alleenPersoonId)}`;');
     expect(g).toContain("if (toonLegeDiensten(periodStatus) && !alleenPersoonId) url += '&met_lege=1';");
-    expect(g).toMatch(/\{!alleenPersoonId && \(\s*<input\s+type="text"\s+aria-label="Filter op codenaam"/);
+    expect(g).toMatch(/\{!alleenPersoonId && \(\s*<input\s+type="text"\s+aria-label="Filter op naam"/);
   });
 
   it('the tab Lijst is as it was: the dashboard gives no person, so the filter and the empty diensten stay', () => {

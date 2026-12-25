@@ -9,6 +9,7 @@ import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-cont
 import { poolDienstDenial } from '@/lib/dienstAccess';
 import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
 import { codenaamExcelZin, wijzigCodenaam } from '@/lib/codenaamWijzigen';
+import { metNamen } from '@/lib/namen';
 import type { ApiErrorResponse, ApiSuccessResponse } from '@/types';
 
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string; membershipId: string }> }): Promise<NextResponse> {
@@ -30,6 +31,10 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       return NextResponse.json(response, { status: 404 });
     }
 
+    if (metNamen('ACHTERWACHT')) {
+      const response: ApiErrorResponse = { success: false, error: { code: 'MET_NAMEN', message: 'De achterwacht werkt met namen. Wijzig de naam bij Namen en adressen.' } };
+      return NextResponse.json(response, { status: 409 });
+    }
     const body = (await parseJsonBody(req)) as { codenaam?: unknown };
     // Writes the audit log itself (lib/codenaamWijzigen.ts writeAuditLog).
     const uit = wijzigCodenaam(lid.person_id, body.codenaam, auth!.userId);

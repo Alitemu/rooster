@@ -407,6 +407,29 @@ overslaan:
   die al geweest is: dat kan als planner. Die wijziging komt ook in het
   venster.
 
+### Werken met namen (2.99.0)
+
+Doe dit eerst op de testinstallatie en met de nieuwe stroom uit
+`docs/stroom-met-namen.md`.
+
+- [ ] **G11.** *Personeel beheren*, *Namen en adressen*: vul één persoon in. Je ziet: *Klaar*,
+  en op de andere schermen nog de codenaam.
+- [ ] **G12.** Beheerder: maak de sleutel, zet hem in de stroom en stuur het
+  proefbericht. Na een kwartier staat er dat de stroom het heeft bevestigd.
+- [ ] **G13.** Zet een verkeerde sleutel in de stroom en stuur nog een proefbericht. Je
+  ziet: *Het is mislukt*, met de reden. Zet daarna de goede sleutel terug.
+- [ ] **G14.** Vul iedereen in en stap over. Vooraf zie je wie wie wordt. Daarna staan
+  overal de namen.
+- [ ] **G15.** Stuur een herinnering aan jezelf. De mail begint met je voornaam. In de
+  verzonden items van Gmail is de bijlage onleesbaar. Bij *Versturen* staat na een half
+  uur dat de mail is verstuurd.
+- [ ] **G16.** Vraag op de startpagina een link aan met je eigen adres en met een onbekend
+  adres. Het antwoord is gelijk. Alleen het eerste geeft een mail.
+- [ ] **G17.** Kies *Terug naar codenamen*. Overal staan de codenamen weer en een
+  herinnering komt via de oude stroom.
+- [ ] **G18.** Stap opnieuw over en zet daarna versie 2.33.0 terug. Je ziet: codenamen.
+  Werk weer bij naar 2.99.0. Je ziet: namen.
+
 ## Blok H. Op elk scherm
 
 - [ ] **H1.** Telefoon of venster van 375 px: geen zijwaarts scrollen op de

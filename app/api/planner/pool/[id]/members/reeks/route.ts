@@ -17,6 +17,7 @@ import { internalErrorResponse, parseJsonBody, unauthorizedResponse } from '@/li
 import { validateCodenaam } from '@/lib/codenaam';
 import { codenaamReeks } from '@/lib/codenaamReeks';
 import { isValidIsoDate } from '@/lib/isoDate';
+import { metNamen } from '@/lib/namen';
 import { synchroniseer, voegLidToe } from '@/lib/poolLeden';
 
 const fail = (status: number, code: string, message: string) => NextResponse.json({ success: false, error: { code, message } }, { status });
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 
     const pool = db.prepare('SELECT id, type FROM dienstrooster_pool WHERE id = ?').get(params.id) as { id: string; type: string } | undefined;
     if (!pool) return fail(404, 'POOL_NOT_FOUND', 'Pool niet gevonden');
+    if (metNamen(pool.type === 'AIOS' ? 'AIOS' : 'ACHTERWACHT')) return fail(409, 'MET_NAMEN', 'Deze dienst werkt met namen. Voeg mensen een voor een toe, met hun naam en e-mailadres.');
 
     const toegevoegd: string[] = [];
     const overgeslagen: Array<{ codenaam: string; reden: string }> = [];

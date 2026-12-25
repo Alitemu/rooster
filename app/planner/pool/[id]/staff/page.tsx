@@ -17,6 +17,7 @@
 'use client';
 
 import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { withBasePath } from '@/lib/basePath';
 import { localIsoDate } from '@/lib/localDate';
@@ -27,11 +28,14 @@ import { PARTTIMEDAGEN_TELLEN, verdelingTekst, type Verdeling } from '@/lib/deel
 import { DatumVeld, DatumTekst } from '@/components/DatumVeld';
 import { isoNaarInvoer } from '@/lib/datumInvoer';
 import { PeriodeOmlijsting } from '@/components/PeriodeOmlijsting';
+import { LEGE_NAAM, NaamVelden, type NaamInvoer } from '@/components/NaamVelden';
 
 interface Pool {
   id: string;
   naam: string;
   type: string;
+  /** Names instead of codenamen (2.99.0, lib/namen.ts): adding asks a name and an address. */
+  met_namen?: boolean;
 }
 
 interface StaffMember {
@@ -88,6 +92,9 @@ export default function PoolStaffPage() {
     geldig_vanaf: defaults.geldig_vanaf,
     geldig_tot: defaults.geldig_tot,
   });
+  const [nieuweNaam, setNieuweNaam] = useState<NaamInvoer>(LEGE_NAAM);
+  /** The address is somebody's who was here before: asked before they come back. */
+  const [bestaatVraag, setBestaatVraag] = useState<string | null>(null);
   const [addingMember, setAddingMember] = useState(false);
   // Each error shows where it was made: under Toevoegen, or under the row
   // being edited or removed. They all showed above the list, out of sight
@@ -236,23 +243,30 @@ export default function PoolStaffPage() {
     }
   };
 
-  const handleAddMember = async () => {
-    if (!newMember.codenaam.trim() || !newMember.geldig_vanaf || !newMember.geldig_tot) {
-      setAddError('Codenaam, geldig vanaf en geldig tot zijn verplicht');
+  const metNamen = pool?.met_namen === true;
+  const handleAddMember = async (bevestigd = false) => {
+    if ((!metNamen && !newMember.codenaam.trim()) || !newMember.geldig_vanaf || !newMember.geldig_tot) {
+      setAddError(`${metNamen ? 'Naam' : 'Codenaam'}, geldig vanaf en geldig tot zijn verplicht`);
       return;
     }
     setAddingMember(true);
     setAddError(null);
+    setBestaatVraag(null);
     try {
       const res = await fetch(withBasePath(`/api/planner/pool/${poolId}/members`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newMember),
+        body: JSON.stringify(metNamen ? { ...nieuweNaam, geldig_vanaf: newMember.geldig_vanaf, geldig_tot: newMember.geldig_tot, bevestigd } : newMember),
       });
       const data = await res.json();
+      if (data.error?.code === 'PERSOON_BESTAAT') {
+        setBestaatVraag(data.error.message);
+        return;
+      }
       if (!res.ok) throw new Error(data.error?.message || 'Toevoegen mislukt');
 
       setNewMember({ codenaam: '', geldig_vanaf: defaults.geldig_vanaf, geldig_tot: defaults.geldig_tot });
+      setNieuweNaam(LEGE_NAAM);
       await loadStaff({ silent: true });
     } catch (err) {
       setAddError(foutTekst(err, 'Toevoegen mislukt'));
@@ -437,6 +451,9 @@ export default function PoolStaffPage() {
         </button>
         <h1 className="text-2xl font-bold text-neutral-900 mt-2 mb-1">Personeel beheren</h1>
         <p className="text-neutral-600">{pool.naam}</p>
+        <Link href={`/planner/namen?dienst=${pool.type === 'AIOS' ? 'AIOS' : 'ACHTERWACHT'}`} className="mt-3 inline-block text-sm text-blue-700 underline">
+          Namen en adressen
+        </Link>
       </div>
 
       {pool.type === 'ACHTERWACHT' && (
@@ -455,7 +472,7 @@ export default function PoolStaffPage() {
               </li>
               <li>
                 <span className="font-medium">Midden in de periode:</span> zet bij Bewerken Geldig tot op de laatste dag vóór de
-                onderbreking. Kies daarna Toevoegen met dezelfde codenaam en de eerste dag terug als Geldig vanaf. De app neemt dezelfde
+                onderbreking. Kies daarna Toevoegen met {metNamen ? 'hetzelfde e-mailadres' : 'dezelfde codenaam'} en de eerste dag terug als Geldig vanaf. De app neemt dezelfde
                 persoon terug. De collega staat dan twee keer in de lijst en de dagen van beide regels tellen samen.
               </li>
               <li>
@@ -684,7 +701,7 @@ export default function PoolStaffPage() {
                               >
                                 Bewerken
                               </button>
-                              {pool?.type === 'ACHTERWACHT' && (
+                              {pool?.type === 'ACHTERWACHT' && !metNamen && (
                                 <button
                                   onClick={() => {
                                     setRowError(null);
@@ -809,7 +826,10 @@ export default function PoolStaffPage() {
               {verdelingTekst(verdelingLid.deelnamefactor_verdeling, verdelingLid.deelnamefactor_periode)} {PARTTIMEDAGEN_TELLEN}
             </p>
           )}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {metNamen ? (
+              <NaamVelden id="nieuw-lid" waarde={nieuweNaam} onChange={setNieuweNaam} />
+            ) : (
             <div>
               <label htmlFor="nieuw-lid-codenaam" className="block text-xs font-medium text-neutral-600 mb-1">Codenaam</label>
               <input
@@ -822,6 +842,7 @@ export default function PoolStaffPage() {
                 className="w-full px-2 py-2 border rounded text-sm"
               />
             </div>
+            )}
             <div>
               <label htmlFor="nieuw-lid-vanaf" className="block text-xs font-medium text-neutral-600 mb-1">Geldig vanaf</label>
               <DatumVeld
@@ -842,7 +863,7 @@ export default function PoolStaffPage() {
             </div>
             <div className="flex items-end">
               <button
-                onClick={handleAddMember}
+                onClick={() => handleAddMember()}
                 disabled={addingMember}
                 className="w-full px-3 py-2 rounded text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-400 transition-colors"
               >
@@ -850,6 +871,19 @@ export default function PoolStaffPage() {
               </button>
             </div>
           </div>
+          {bestaatVraag && (
+            <div role="alert" data-testid="persoon-bestaat" className="bg-amber-50 border border-amber-300 rounded p-3 text-sm text-amber-900 space-y-2">
+              <p>{bestaatVraag}</p>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => handleAddMember(true)} className="px-3 py-1 rounded bg-amber-700 text-white hover:bg-amber-800">
+                  Ja, opnieuw toevoegen
+                </button>
+                <button type="button" onClick={() => setBestaatVraag(null)} className="px-3 py-1 rounded border border-neutral-300 bg-white hover:bg-neutral-50">
+                  Annuleren
+                </button>
+              </div>
+            </div>
+          )}
           {addError && (
             <div ref={addErrorRef} role="alert" data-testid="toevoegen-fout" className="bg-red-50 border border-red-200 rounded p-3 text-sm text-red-700">
               {addError}
@@ -860,6 +894,8 @@ export default function PoolStaffPage() {
               ? `Geldig vanaf staat op het begin van de periode ${defaults.periode}. Geldig tot staat op 31 december 2099: deze persoon doet mee tot je een einddatum zet.`
               : 'Geldig vanaf staat op vandaag. Geldig tot staat op 31 december 2099: deze persoon doet mee tot je een einddatum zet.'}
           </p>
+          {!metNamen && (
+          <>
           <p className="text-xs text-neutral-500">
             Bestaat de codenaam al in een andere pool van deze dienst (bijv. iemand die eerder meedeed), dan
             wordt die persoon hergebruikt in plaats van dubbel aangemaakt. Een codenaam van de andere dienst kan
@@ -939,6 +975,8 @@ export default function PoolStaffPage() {
               </div>
             )}
           </div>
+          </>
+          )}
         </div>
       </div>
     </PeriodeOmlijsting>

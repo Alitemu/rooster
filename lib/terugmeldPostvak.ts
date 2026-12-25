@@ -5,7 +5,8 @@
  *
  * The flow runs at Microsoft and cannot reach the app on the internal network, so it mails: subject
  * TERUGMELD_SUBJECT, and in the text [[code|1staf01,0staf02]], the code of the mailing and the outcome per
- * codenaam. Only a mail with a code the app gave out counts; who sent it does not matter, as nobody else has
+ * codenaam. For an encrypted mailing (2.99.0) numbers, never names: [[code|1#0,0#1]], or [[code|!SCRIPT:...]] when
+ * nothing could be sent (stroomFout). Only a mail with a code the app gave out counts; who sent it does not matter, as nobody else has
  * the code. The mailbox is opened read-only: nothing is marked or removed.
  */
 
@@ -43,6 +44,27 @@ export function vindTerugmeldingen(tekst: string): Terugmelding[] {
     // uriComponent leaves an apostrophe as it is, and HTML may write that as an entity.
     uitslag: m[2].replace(/&nbsp;|\s/g, '').replace(/&#39;|&#x27;|&apos;/gi, "'"),
   }));
+}
+
+/**
+ * What the flow says went wrong before anything was sent (2.99.0), in words for the screen, or null for an
+ * ordinary report. The flow writes `!SCRIPT:` with what Power Automate said about the decryption, or `!LEZEN`
+ * when the decrypted list could not be read: then no details, they would hold the list itself.
+ */
+export function stroomFout(uitslag: string): string | null {
+  if (!uitslag.startsWith('!')) return null;
+  if (!uitslag.startsWith('!SCRIPT:')) return 'De stroom kon de ontsleutelde lijst niet lezen of niet afwerken. Bekijk in Power Automate de laatste uitvoering.';
+  let detail = uitslag.slice('!SCRIPT:'.length);
+  try {
+    detail = decodeURIComponent(detail);
+  } catch {
+    // Cut off halfway a character: as it came.
+  }
+  if (/sleutel klopt niet|bijlage is beschadigd/i.test(detail)) return 'De sleutel in de stroom is niet dezelfde als in de app. Een andere mogelijkheid is dat de bijlage onderweg beschadigd raakte. Zet de sleutel uit de app opnieuw in de stap Script uitvoeren.';
+  if (/64 tekens/.test(detail)) return 'In de stap Script uitvoeren staat geen goede sleutel. Kopieer hem opnieuw uit de app.';
+  if (/geen versleutelde bijlage/i.test(detail)) return 'De stroom gaf iets anders dan de bijlage aan het script. Controleer het veld bijlage in de stap Script uitvoeren.';
+  if (/BadGateway|GatewayTimeout|ServiceUnavailable|TooManyRequests|\b(429|502|503|504|524)\b|time[d ]*out/i.test(detail)) return 'Microsoft kon het script niet uitvoeren. Dat is meestal tijdelijk. Verstuur de mails later opnieuw.';
+  return `De stroom kon de bijlage niet ontsleutelen.${detail.trim() ? ` Power Automate meldt: ${detail.trim().slice(0, 200)}` : ''}`;
 }
 
 /** The shared Gmail account, or null: not set up, unreadable, or a test installation that may not touch it. */

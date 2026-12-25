@@ -36,7 +36,7 @@ const isAios = (rel: string) =>
  */
 const SHARED = new Set([
   'db/client.ts',
-  'db/codenamenTerug.ts',
+  'db/namenZetten.ts',
   'lib/api-errors.ts',
   'lib/appSettings.ts',
   'lib/auditLog.ts',
@@ -56,6 +56,10 @@ const SHARED = new Set([
   'components/BestandKiezer.tsx',
   'components/PeriodeVerwijderd.tsx',
   'lib/localDate.ts',
+  'lib/namen.ts',
+  'lib/persoonNaam.ts',
+  'lib/stroomBericht.ts',
+  'lib/stroomProef.ts',
   'lib/rateLimit.ts',
   'lib/requestFields.ts',
   'lib/seedPassword.ts',
@@ -89,6 +93,8 @@ const ACHTERWACHT_USES_AIOS: Record<string, string[]> = {
   'lib/poolLeden.ts': ['lib/aiosSync.ts', 'lib/aiosVerlofNaSluiten.ts'],
   // The hourly check runs the AIOS's reminders (for the voorkeuren, and for swap requests that wait) its swap mail queue and the reports of its flow, each task on its own (lib/taakUitvoerder.ts).
   'instrumentation-node.ts': ['lib/aiosAutoHerinneringen.ts', 'lib/aiosRuilen.ts', 'lib/aiosRuilMail.ts', 'lib/aiosVerzending.ts'],
+  // The switch to names is one screen for the beheerder, with the test mail of either dienst (2.99.0).
+  'lib/stroomOverstap.ts': ['lib/aiosMail.ts'],
   // Restoring a backup replaces the whole database, so it waits for any generation, the AIOS's included.
   'lib/dbBackupTerugzetten.ts': ['lib/aiosGenereren.ts'],
   // Every start makes sure the AIOS pool exists.

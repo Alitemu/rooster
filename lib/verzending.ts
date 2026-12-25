@@ -18,7 +18,7 @@ import { generateAccessToken, hashToken } from '@/lib/auth';
 import { getStoredMailSettings } from '@/lib/appSettings';
 import { localIsoMinute } from '@/lib/localDate';
 import { isoNaarInvoer } from '@/lib/datumInvoer';
-import { leesTerugmeldingen, postvakIngesteld, stuurWaarschuwing } from '@/lib/terugmeldPostvak';
+import { leesTerugmeldingen, postvakIngesteld, stroomFout, stuurWaarschuwing } from '@/lib/terugmeldPostvak';
 import { laatOudereLinksVervallen, type LinkSoort, type NieuweLinks } from '@/lib/periodInvitations';
 import type { Verzendlijst, VerzendlijstSoort } from '@/lib/verzendlijst';
 
@@ -59,12 +59,14 @@ const SOORT_TEKST: Partial<Record<VerzendlijstSoort, string>> = {
   RUIL_HERINNERING: 'Herinnering aan een ruilverzoek',
   RUIL_HERINNERING_BEVESTIGING: 'Bericht dat er een herinnering is gestuurd',
   RUIL_DOORGEVEN: 'Ruil naar het roosterbureau',
+  LINK_AANVRAAG: 'Aangevraagde persoonlijke link',
   ROOSTER_WIJZIGING: 'Wijziging in het rooster',
   DEADLINE_DEFINITIEF: 'Herinnering aan de planner',
 };
 
 /** Mails the app sends by itself to one person: about a swap, a change, or the planner's own reminder. */
 const LOS = new Set<VerzendlijstSoort>([
+  'LINK_AANVRAAG',
   'RUILVERZOEK',
   'RUIL_BEVESTIGING',
   'RUIL_UITKOMST',
@@ -89,6 +91,7 @@ interface Rij {
   controles: number;
   laatste_controle_op: string | null;
   gewaarschuwd_op: string | null;
+  fout: string | null;
   link_soort: LinkSoort | null;
   link_grens: number | null;
 }
@@ -110,7 +113,16 @@ export function vergeetVerzending(id: string): void {
   db.prepare('DELETE FROM dienstrooster_verzending WHERE id = ?').run(id);
 }
 
-/** "1staf01,0staf02" as the flow writes it, each codenaam URL-encoded. Only people of this mailing count. Pure. */
+/** These people were left out of the mailing: the app has no address for them (2.99.0, lib/stroomBericht.ts). */
+export function zetZonderAdres(id: string, codenamen: string[]): void {
+  if (codenamen.length === 0) return;
+  db.prepare('UPDATE dienstrooster_verzending SET uitslag_json = ? WHERE id = ?').run(JSON.stringify(Object.fromEntries(codenamen.map((c) => [c, '2']))), id);
+}
+
+/**
+ * "1staf01,0staf02" as the flow writes it, each codenaam URL-encoded, or "1#0,0#1" with the numbers of an
+ * encrypted mailing (2.99.0). Only people of this mailing count. Pure.
+ */
 export function leesUitslag(tekst: string, codenamen: string[]): Uitslag {
   const verwacht = new Set(codenamen);
   const uit: Uitslag = {};
@@ -119,7 +131,7 @@ export function leesUitslag(tekst: string, codenamen: string[]): Uitslag {
     if (uitkomst !== '0' && uitkomst !== '1' && uitkomst !== '2') continue;
     let naam: string;
     try {
-      naam = decodeURIComponent(deel.slice(1));
+      naam = /^#\d+$/.test(deel.slice(1)) ? (codenamen[Number(deel.slice(2))] ?? '') : decodeURIComponent(deel.slice(1));
     } catch {
       continue;
     }
@@ -141,6 +153,8 @@ export interface Verzending {
   verstuurd: number;
   mislukt: string[];
   niet_in_lijst: string[];
+  /** What stopped the whole mailing in the flow (2.99.0), in Dutch; null when it did send. */
+  fout: string | null;
   /** In the mailing, but not in the flow's report. */
   zonder_uitkomst: string[];
   /**
@@ -173,6 +187,7 @@ function lees(rij: Rij, eersteOp: string | null): Verzending {
     verstuurd,
     mislukt: met('0'),
     niet_in_lijst: met('2'),
+    fout: rij.fout,
     zonder_uitkomst: met(undefined),
     zonder_melding: gemeld ? null : eersteOp === null || rij.verstuurd_op < eersteOp ? 'GESTUURD' : rij.controles < CONTROLES_VOOR_WAARSCHUWING ? 'NOG' : 'NIET',
     aandacht: rij.afgehandeld_op === null && (gemeld ? verstuurd < codenamen.length : blijftUit(rij, eersteOp)),
@@ -224,22 +239,27 @@ export function meldTerug(code: string, tekst: string, now: Date = new Date()): 
   return db.transaction((): boolean => {
     const rij = db.prepare('SELECT * FROM dienstrooster_verzending WHERE code_hash = ? AND dienst = ?').get(hashToken(code), DIENST) as Rij | undefined;
     if (!rij) return false;
-    const nieuw = leesUitslag(tekst, JSON.parse(rij.codenamen_json) as string[]);
+    const codenamen = JSON.parse(rij.codenamen_json) as string[];
+    const fout = stroomFout(tekst);
+    // The mailbox is read again and again: an old failure says nothing once the flow ran again and did report.
+    if (fout && rij.gemeld_op !== null && rij.fout === null) return true;
+    // Nothing went out: everyone the app did send an address for was missed.
+    const nieuw: Uitslag = fout ? Object.fromEntries(codenamen.map((c) => [c, '0' as const])) : leesUitslag(tekst, codenamen);
     if (Object.keys(nieuw).length === 0) return false;
     const samen: Uitslag = rij.uitslag_json ? (JSON.parse(rij.uitslag_json) as Uitslag) : {};
     const oud = JSON.stringify(samen);
-    for (const [naam, uitkomst] of Object.entries(nieuw)) if (samen[naam] !== '1') samen[naam] = uitkomst;
-    if (JSON.stringify(samen) !== oud) {
+    for (const [naam, uitkomst] of Object.entries(nieuw)) if (samen[naam] !== '1' && !(fout && samen[naam] === '2')) samen[naam] = uitkomst;
+    if (JSON.stringify(samen) !== oud || rij.gemeld_op === null || fout !== rij.fout) {
       // The new link reached these people: the ones before it lapse (2.32.0). A name that is gone keeps its links.
       if (rij.link_soort && rij.link_grens !== null) {
-        const wie = db.prepare('SELECT id FROM dienstrooster_person WHERE codenaam = ?');
+        const wie = db.prepare('SELECT id FROM dienstrooster_person WHERE codenaam = ? OR schuilnaam = ? ORDER BY codenaam = ? DESC LIMIT 1');
         for (const [naam, uitkomst] of Object.entries(samen)) {
-          const persoon = uitkomst === '1' ? (wie.get(naam) as { id: string } | undefined) : undefined;
+          const persoon = uitkomst === '1' ? (wie.get(naam, naam, naam) as { id: string } | undefined) : undefined;
           if (persoon) laatOudereLinksVervallen(persoon.id, rij.period_id, rij.link_soort, rij.link_grens, now.toISOString());
         }
       }
       // Other news than what the planner looked at: worth a new look.
-      db.prepare('UPDATE dienstrooster_verzending SET gemeld_op = ?, uitslag_json = ?, afgehandeld_op = NULL WHERE id = ?').run(now.toISOString(), JSON.stringify(samen), rij.id);
+      db.prepare('UPDATE dienstrooster_verzending SET gemeld_op = ?, uitslag_json = ?, fout = ?, afgehandeld_op = NULL WHERE id = ?').run(now.toISOString(), JSON.stringify(samen), fout, rij.id);
       db.prepare('INSERT INTO dienstrooster_app_setting (sleutel, waarde, gewijzigd_op) VALUES (?, ?, ?) ON CONFLICT(sleutel) DO NOTHING').run(EERSTE, rij.verstuurd_op, now.toISOString());
     }
     return true;

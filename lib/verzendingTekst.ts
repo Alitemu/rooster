@@ -7,10 +7,11 @@ export function uitslagTekst(v: Verzending): string {
   if (v.zonder_melding === 'GESTUURD') return 'Naar de stroom gestuurd.';
   if (v.zonder_melding === 'NOG') return 'Naar de stroom gestuurd. Nog niet bevestigd.';
   if (v.zonder_melding === 'NIET') return 'De stroom heeft niet bevestigd dat deze mails zijn verstuurd.';
+  if (v.fout) return `Er is niets verstuurd. ${v.fout}`;
   if (v.verstuurd === v.aantal) return v.aantal === 1 ? 'De mail is verstuurd.' : `Alle ${v.aantal} mails zijn verstuurd.`;
   return [
     `${v.verstuurd} van de ${telwoord(v.aantal, 'mail', 'mails')} verstuurd.`,
-    v.niet_in_lijst.length > 0 && `Geen geldig adres in de adressenlijst: ${v.niet_in_lijst.join(', ')}.`,
+    v.niet_in_lijst.length > 0 && `Geen geldig adres voor: ${v.niet_in_lijst.join(', ')}.`,
     v.mislukt.length > 0 && `Versturen mislukt: ${v.mislukt.join(', ')}.`,
     v.zonder_uitkomst.length > 0 && `Niet in het rapport van de stroom: ${v.zonder_uitkomst.join(', ')}.`,
   ]
@@ -23,13 +24,15 @@ export function raadTekst(v: Verzending): string {
   if (!v.gemeld) {
     return 'Kijk in het postvak van de stroom of het rapport er staat. Staat het er niet, vraag de beheerder dan of de stroom in Power Automate nog aan staat.';
   }
+  // The mailing went out of the app but nobody got it (2.99.0).
+  if (v.fout) return v.los ? 'Laat deze mensen zelf weten waar de mail over ging.' : 'Is het opgelost? Stuur de mail dan opnieuw.';
   // A mail about a swap or a change can't be sent again from the app.
   if (v.los) {
     return v.niet_in_lijst.length > 0
-      ? 'Vul de adressenlijst van de stroom aan en laat deze mensen zelf weten waar de mail over ging.'
+      ? 'Vul het adres aan en laat deze mensen zelf weten waar de mail over ging.'
       : 'Laat deze mensen zelf weten waar de mail over ging.';
   }
   return v.niet_in_lijst.length > 0
-    ? 'Vul de adressenlijst van de stroom aan en stuur deze mensen de mail opnieuw.'
+    ? 'Vul het adres aan en stuur deze mensen de mail opnieuw.'
     : 'Kijk in het rapport van de stroom wat er misging en stuur deze mensen de mail opnieuw.';
 }

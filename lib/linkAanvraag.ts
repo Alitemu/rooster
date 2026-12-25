@@ -18,6 +18,9 @@
  * rate-limits requests hard for that reason; the unused links only ever
  * reach the flow's own mailbox, which receives every invitation anyway.
  *
+ * Once the achterwacht works with names (2.99.0) the app does know the addresses: then only the person whose
+ * address it is gets a link, in one bericht of their own, and an unknown address sends nothing.
+ *
  * The text says what the link is good for now: preferences until the
  * deadline, only looking at them once that has passed, the roster once
  * it is published.
@@ -56,10 +59,15 @@ export function periodeUitleg(period: ActivePeriod, now: Date = new Date()): str
  * invitations sent yet): the request's own Host header is never used,
  * anyone can forge it.
  */
-export function linkAanvraagKandidaten(now: Date = new Date()): { periode: string | null; kandidaten: VerzendlijstBericht[] } {
+export function linkAanvraagKandidaten(
+  now: Date = new Date(),
+  /** 2.99.0: only this person, when the app itself knows whose address it is (lib/namen.ts). */
+  alleen: string | null = null
+): { periode: string | null; periodId: string | null; kandidaten: VerzendlijstBericht[] } {
   const namen: string[] = [];
   const kandidaten: VerzendlijstBericht[] = [];
   const contact = getContactPlanner();
+  let periodId: string | null = null;
   for (const period of getActivePeriods('ACHTERWACHT')) {
     const baseUrl = mailBaseUrl(period.id);
     if (!baseUrl) continue;
@@ -70,14 +78,15 @@ export function linkAanvraagKandidaten(now: Date = new Date()): { periode: strin
          FROM dienstrooster_pool_membership pm
          JOIN dienstrooster_person p ON p.id = pm.person_id
          WHERE pm.pool_id = ? AND pm.geldig_vanaf <= ? AND pm.geldig_tot >= ?
-           AND p.actief = 1 AND p.rol = 'DEELNEMER'
+           AND p.actief = 1 AND p.rol = 'DEELNEMER' AND (? IS NULL OR p.id = ?)
          ORDER BY p.codenaam`
       )
-      .all(period.pool_id, period.eind_datum, period.start_datum) as Array<{ id: string; codenaam: string }>;
+      .all(period.pool_id, period.eind_datum, period.start_datum, alleen, alleen) as Array<{ id: string; codenaam: string }>;
     if (members.length === 0) continue;
 
     const uitleg = periodeUitleg(period, now);
     namen.push(period.naam);
+    periodId ??= period.id;
     for (const m of members) {
       kandidaten.push({
         soort: 'LINK_AANVRAAG' as const,
@@ -93,5 +102,5 @@ export function linkAanvraagKandidaten(now: Date = new Date()): { periode: strin
     }
   }
 
-  return { periode: namen.length > 0 ? namen.join(' en ') : null, kandidaten };
+  return { periode: namen.length > 0 ? namen.join(' en ') : null, periodId, kandidaten };
 }

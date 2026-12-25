@@ -1,8 +1,19 @@
 # Echte namen en e-mailadressen in de app (plan)
 
-**Status:** ontwerp, nog niets gebouwd. De FG is akkoord. Versie 1 begint als
-de proef met het Office Script geslaagd is (het script ontsleutelt in de
-stroom een bijlage die met de proefsleutel is versleuteld).
+**Status:** gebouwd in 2.99.0, versie 1 en 2 in één keer. Hoe het werkt staat in
+`docs/stroom-met-namen.md` en `docs/development/mail.md`. Versie 3 (opruimen)
+wacht tot beide diensten een periode met namen hebben gedraaid. Dit is het
+ontwerp van daarvoor. Wat anders is gebouwd:
+
+- **Twee standen, geen drie.** Een dienst werkt met codenamen (leesbaar) of met
+  namen (versleuteld). De tussenstand is vervallen, op verzoek van de gebruiker.
+- **Eén sleutel en één stroom voor beide diensten**, want de gebruiker heeft één
+  stroom. De versleuteling staat dus één keer in `lib/stroomBericht.ts`, gedeeld.
+- **Terug kan altijd**, ook met adressen in de app. Een naam gaat dan niet
+  leesbaar mee: de codenamen komen eerst terug, ook in mails die nog wachten.
+- **Een adres is uniek per dienst**, niet over beide. Een AIOS die staflid wordt,
+  is in de app twee personen.
+- **De stroom meldt terug** met nummers in plaats van codenamen.
 
 ## Waarom
 

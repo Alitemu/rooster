@@ -18,7 +18,9 @@ import { db } from '@/db/client';
 import { getStoredMailSettings } from './appSettings';
 import { VERZENDLIJST_SUBJECT, verzendlijstFilename, verzendlijstJson, type Verzendlijst } from './aiosVerzendlijst';
 import type { AiosNieuweLinks } from './aiosUitnodigen';
-import { aiosStroomMeldtTerug, beginAiosVerzending, vergeetAiosVerzending } from './aiosVerzending';
+import { aiosStroomMeldtTerug, beginAiosVerzending, vergeetAiosVerzending, zetAiosZonderAdres } from './aiosVerzending';
+import { metNamen } from './namen';
+import { versleuteldeMail } from './stroomBericht';
 
 const AAN = 'aios.mail.verzendlijst_aan';
 const LAATSTE_FOUT = 'aios.mail.laatste_fout';
@@ -195,6 +197,36 @@ function uitleg(error: unknown): string {
 
 export type AiosMailUitkomst = { ok: true; aantal: number } | { ok: false; message: string; nietIngesteld?: true };
 
+function maakTransport(config: MailConfig) {
+  return nodemailer.createTransport({
+    host: config.host,
+    port: config.port,
+    // 465 speaks TLS from the first byte; 587/25 must upgrade, never plain.
+    secure: config.port === 465,
+    requireTLS: config.port !== 465,
+    auth: { user: config.user, pass: config.pass },
+    connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 30_000,
+  });
+}
+
+/** The test mail of the encrypted flow (lib/stroomProef.ts), to the AIOS's flow mailbox. */
+export async function stuurAiosVersleuteld(mail: { onderwerp: string; tekst: string; bestand: string; json: string }): Promise<{ ok: true } | { ok: false; message: string }> {
+  const config = readConfig();
+  if (!config) return { ok: false, message: 'De mail voor de AIOS is nog niet ingesteld. Doe dat eerst bij Mailinstellingen.' };
+  const transport = maakTransport(config);
+  try {
+    await transport.sendMail({ from: config.user, to: config.to, subject: mail.onderwerp, text: mail.tekst, attachments: [{ filename: mail.bestand, content: mail.json, contentType: 'application/json' }] });
+    return { ok: true };
+  } catch (error) {
+    console.error('[aios-mail] proefbericht mislukt', error);
+    return { ok: false, message: uitleg(error) };
+  } finally {
+    transport.close();
+  }
+}
+
 /**
  * Sends one verzendlijst to the AIOS's flow. With `periodId` the app wants to hear what became of it
  * (2.31.0, lib/aiosVerzending.ts): every mail but a "Link kwijt?", where whoever asked is waiting for it. With
@@ -211,30 +243,34 @@ export async function verstuurAiosVerzendlijst(lijst: Verzendlijst, periodId: st
         : 'De mail voor de AIOS is nog niet ingesteld. Daarvoor zijn het Gmail-account bij Mailinstellingen en het adres van de stroom voor de AIOS nodig.',
     };
   }
-  const transport = nodemailer.createTransport({
-    host: config.host,
-    port: config.port,
-    // 465 speaks TLS from the first byte; 587/25 must upgrade, never plain.
-    secure: config.port === 465,
-    requireTLS: config.port !== 465,
-    auth: { user: config.user, pass: config.pass },
-    connectionTimeout: 15_000,
-    greetingTimeout: 15_000,
-    socketTimeout: 30_000,
-  });
   const verzending = periodId ? beginAiosVerzending(periodId, lijst, links) : null;
+  const terugmelden = verzending ? { code: verzending.code, aan: config.user } : null;
+  // 2.99.0: with names in the app the list only leaves it encrypted, never readable (lib/stroomBericht.ts).
+  const mail = metNamen('AIOS') ? versleuteldeMail(lijst, aiosContactAdres(), terugmelden) : null;
+  if (mail && !mail.ok) {
+    if (verzending) vergeetAiosVerzending(verzending.id);
+    zet(LAATSTE_FOUT, JSON.stringify({ op: new Date().toISOString(), melding: mail.message, soort: lijst.soort }), null);
+    return { ok: false, message: mail.message };
+  }
+  if (mail && verzending) zetAiosZonderAdres(verzending.id, mail.zonderAdres);
+  const transport = maakTransport(config);
   try {
     await transport.sendMail({
       from: config.user,
       to: config.to,
-      subject: VERZENDLIJST_SUBJECT,
+      subject: mail?.onderwerp ?? VERZENDLIJST_SUBJECT,
       text:
+        mail?.tekst ??
         (lijst.soort === 'LINK_AANVRAAG'
           ? 'Iemand vroeg op de startpagina een persoonlijke link aan. Adres en berichten staan in de bijlage.\n'
           : `Verzendlijst voor ${lijst.periode}: ${lijst.aantal} berichten in de bijlage.\n`) +
         'Deze mail is automatisch verstuurd door Dienstrooster voor de Power Automate-stroom van de AIOS.',
       attachments: [
-        { filename: verzendlijstFilename(lijst.periode), content: verzendlijstJson({ ...lijst, terugmeld_code: verzending?.code ?? null, terugmeld_aan: verzending ? config.user : null }), contentType: 'application/json' },
+        {
+          filename: mail?.bestand ?? verzendlijstFilename(lijst.periode),
+          content: mail?.json ?? verzendlijstJson({ ...lijst, terugmeld_code: terugmelden?.code ?? null, terugmeld_aan: terugmelden?.aan ?? null }),
+          contentType: 'application/json',
+        },
       ],
     });
     db.prepare('DELETE FROM dienstrooster_app_setting WHERE sleutel = ?').run(LAATSTE_FOUT);
