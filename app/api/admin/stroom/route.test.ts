@@ -123,13 +123,16 @@ describe('the steps to work with names', () => {
     expect((await doe('sleutel_maken')).data.proef).toBeNull();
   });
 
-  it('shows the key to the beheerder only, and never logs it', async () => {
+  it('lets only the beheerder make and see the key, and never logs it', async () => {
     const { data } = await doe('sleutel_maken');
     expect((await doe('sleutel_tonen')).data.sleutel).toBe(data.sleutel);
     for (const wie of [planner, plannerAios]) {
       expect((await doe('sleutel_tonen', {}, wie)).status).toBe(401);
+      expect((await doe('sleutel_maken', {}, wie)).status).toBe(401);
       expect((await standGet(verzoek(wie, 'GET', '/api/admin/stroom?dienst=ACHTERWACHT'))).status).toBe(401);
     }
+    // Refused, so the key is still the one the beheerder made.
+    expect((await doe('sleutel_tonen')).data.sleutel).toBe(data.sleutel);
     expect(await (await standGet(verzoek(beheer, 'GET', '/api/admin/stroom?dienst=ACHTERWACHT'))).text()).not.toContain(data.sleutel);
     const opgeslagen = JSON.stringify([db.prepare('SELECT * FROM dienstrooster_audit_log').all(), db.prepare('SELECT * FROM dienstrooster_app_setting').all()]);
     expect(opgeslagen).toContain('sleutel van de stroom bekeken');
