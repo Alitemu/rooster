@@ -78,6 +78,12 @@ async function main() {
       process.exit(1);
     }
 
+    // Kept for a participant who goes by their name now (2.100.0, lib/namen.ts codenaamBewaard).
+    if (db.prepare('SELECT 1 FROM dienstrooster_person WHERE schuilnaam = ? COLLATE NOCASE').get(naam.codenaam)) {
+      console.error(`${naam.codenaam} is nog van iemand die nu met een naam in de app staat. Kies een andere naam. Er is niets veranderd.`);
+      process.exit(1);
+    }
+
     const password = await readNewPassword();
     const problems = validatePasswordStrength(password);
     if (password === DEFAULT_TEST_PASSWORD) problems.push('Dit wachtwoord staat in de broncode en mag niet gebruikt worden');

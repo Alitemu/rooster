@@ -19,6 +19,7 @@
 import { db } from '@/db/client';
 import { hashPassword, validatePasswordStrength } from './auth';
 import { validateCodenaam } from './codenaam';
+import { codenaamBewaard } from './namen';
 import { DEFAULT_TEST_PASSWORD } from './seedPassword';
 import { revokeAllSessions } from './sessionVersion';
 
@@ -158,7 +159,7 @@ export async function createStaffAccount(
   if (problems.length > 0) return fail(400, 'WEAK_PASSWORD', problems.join(', '));
   // Staff log in without regard to case, so "Planner" next to "planner"
   // would make one of them unreachable.
-  const taken = () => Boolean(db.prepare('SELECT 1 FROM dienstrooster_person WHERE codenaam = ? COLLATE NOCASE').get(naam.codenaam));
+  const taken = () => Boolean(db.prepare('SELECT 1 FROM dienstrooster_person WHERE codenaam = ? COLLATE NOCASE').get(naam.codenaam)) || codenaamBewaard(naam.codenaam);
   if (taken()) return fail(409, 'CODENAAM_TAKEN', 'Deze codenaam is al in gebruik');
   const hash = await hashPassword(input.wachtwoord as string);
   const id = crypto.randomUUID();

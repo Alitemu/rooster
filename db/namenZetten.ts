@@ -10,15 +10,63 @@ import type Database from 'better-sqlite3';
 
 export type NaamDienst = 'ACHTERWACHT' | 'AIOS';
 const DIENSTEN: NaamDienst[] = ['ACHTERWACHT', 'AIOS'];
-const WACHTRIJ: Record<NaamDienst, string> = { ACHTERWACHT: 'dienstrooster_mail_queue', AIOS: 'dienstrooster_aios_mail_queue' };
 
 /** The setting that says a dienst works with names; its value is NAMEN. */
 export const standSleutel = (dienst: NaamDienst) => `namen.stand.${dienst}`;
 
-/** A participant who is or was in a pool of this dienst. */
-export const VAN_DIENST_SQL = `p.rol = 'DEELNEMER' AND EXISTS (
-  SELECT 1 FROM dienstrooster_pool_membership pm JOIN dienstrooster_pool pl ON pl.id = pm.pool_id
-  WHERE pm.person_id = p.id AND pl.type = ?)`;
+/**
+ * A participant of this dienst. Their own dienst_type says so since 2.100.0, set when they are added and when a
+ * membership is removed (lib/poolLeden.ts): somebody taken out of every pool stays findable, or their name could
+ * neither be erased nor put back to a codenaam. Without one, their memberships do.
+ */
+export const VAN_DIENST_SQL = `p.rol = 'DEELNEMER' AND COALESCE(p.dienst_type, (
+  SELECT pl.type FROM dienstrooster_pool_membership pm JOIN dienstrooster_pool pl ON pl.id = pm.pool_id
+  WHERE pm.person_id = p.id LIMIT 1)) = ?`;
+
+const veilig = (tekst: string) => tekst.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const LETTER = '[\\p{L}\\p{N}_-]';
+
+/**
+ * Puts another name in the place of a name in everything the app keeps besides the person: mailings and what
+ * became of them, waiting mails, notifications, the logboek, typed texts (2.100.0). As a whole name only, and
+ * never inside a longer name of somebody else ("Anna de Vries" in "Marie Anna de Vries"). Every text column is
+ * read, so a table added later takes part by itself. A name holds no quote or backslash (lib/persoonNaam.ts), so
+ * inside JSON it is written the same.
+ */
+export function vervangNamen(db: Database.Database, paren: Array<{ van: string; naar: string }>): void {
+  const echt = paren.filter((p) => p.van !== '' && p.van !== p.naar);
+  if (echt.length === 0) return;
+  const naar = new Map(echt.map((p) => [p.van, p.naar]));
+  const langer = (db.prepare(`SELECT codenaam, voornaam || ' ' || achternaam AS naam FROM dienstrooster_person`).all() as Array<{ codenaam: string; naam: string | null }>)
+    .flatMap((r) => [r.codenaam, r.naam ?? ''])
+    .filter((n) => !naar.has(n) && echt.some((p) => n.includes(p.van)));
+  const namen = [...naar.keys(), ...langer].sort((a, b) => b.length - a.length);
+  const patroon = new RegExp(`(?<!${LETTER})(?:${namen.map(veilig).join('|')})(?!${LETTER})`, 'gu');
+  const tabellen = db
+    .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'dienstrooster_%' AND name <> 'dienstrooster_person'`)
+    .all() as Array<{ name: string }>;
+  for (const { name: tabel } of tabellen) {
+    const kolommen = (db.prepare(`PRAGMA table_info(${tabel})`).all() as Array<{ name: string; type: string }>).filter((k) => k.type.toUpperCase() === 'TEXT');
+    for (const { name: kolom } of kolommen) {
+      const rijen = db
+        .prepare(`SELECT rowid AS rij, ${kolom} AS tekst FROM ${tabel} WHERE ${echt.map(() => `instr(${kolom}, ?) > 0`).join(' OR ')}`)
+        .all(...echt.map((p) => p.van)) as Array<{ rij: number; tekst: string }>;
+      const zet = db.prepare(`UPDATE ${tabel} SET ${kolom} = ? WHERE rowid = ?`);
+      for (const r of rijen) {
+        const nieuw = r.tekst.replace(patroon, (n) => naar.get(n) ?? n);
+        if (nieuw !== r.tekst) zet.run(nieuw, r.rij);
+      }
+    }
+  }
+}
+
+/** The next free codenaam (staf31, aios07): never one somebody has, or gets back later. */
+export function vrijeCodenaam(db: Database.Database, dienst: NaamDienst): string {
+  const voor = dienst === 'AIOS' ? 'aios' : 'staf';
+  const alle = db.prepare('SELECT codenaam, schuilnaam FROM dienstrooster_person').all() as Array<{ codenaam: string; schuilnaam: string | null }>;
+  const nummers = alle.flatMap((r) => [r.codenaam, r.schuilnaam ?? '']).map((n) => Number(n.match(new RegExp(`^${voor}(\\d{1,6})$`, 'i'))?.[1] ?? 0));
+  return `${voor}${String(Math.max(0, ...nummers) + 1).padStart(2, '0')}`;
+}
 
 /** Everyone of the dienst whose name is known and who still goes by a codenaam. Returns how many changed. */
 export function zetNamen(db: Database.Database, dienst: NaamDienst): number {
@@ -37,21 +85,29 @@ export function zetNamen(db: Database.Database, dienst: NaamDienst): number {
     .immediate();
 }
 
-/** The codenamen back, also in the mails of this dienst that wait: from here on they go out readable. */
+/**
+ * Puts the codenaam back for these people: in the person, and in the place of their name everywhere else. A
+ * codenaam somebody else took meanwhile (possible until 2.100.0) is replaced by a free one: the way back always works.
+ */
+export function zetCodenaamVoor(db: Database.Database, dienst: NaamDienst, mensen: Array<{ id: string; codenaam: string; schuilnaam: string }>): void {
+  const bezet = db.prepare('SELECT 1 FROM dienstrooster_person WHERE codenaam = ? COLLATE NOCASE AND id <> ?');
+  const zet = db.prepare('UPDATE dienstrooster_person SET codenaam = ?, schuilnaam = NULL WHERE id = ?');
+  const paren = mensen.map((m) => {
+    const naar = bezet.get(m.schuilnaam, m.id) ? vrijeCodenaam(db, dienst) : m.schuilnaam;
+    zet.run(naar, m.id);
+    return { van: m.codenaam, naar };
+  });
+  vervangNamen(db, paren);
+}
+
+/** The codenamen back, also in the mails that wait and in what is kept of the mailings: from here on mail goes out readable. */
 export function zetCodenamenTerug(db: Database.Database, dienst: NaamDienst): number {
   return db
     .transaction(() => {
       const mensen = db
-        // The longest name first: "Anna de Vries" is gone from a mail before "Anna de Vr" could match inside it.
-        .prepare(`SELECT p.id, p.codenaam, p.schuilnaam FROM dienstrooster_person p WHERE ${VAN_DIENST_SQL} AND p.schuilnaam IS NOT NULL ORDER BY length(p.codenaam) DESC`)
+        .prepare(`SELECT p.id, p.codenaam, p.schuilnaam FROM dienstrooster_person p WHERE ${VAN_DIENST_SQL} AND p.schuilnaam IS NOT NULL`)
         .all(dienst) as Array<{ id: string; codenaam: string; schuilnaam: string }>;
-      const inJson = (tekst: string) => JSON.stringify(tekst).slice(1, -1);
-      const zet = db.prepare('UPDATE dienstrooster_person SET codenaam = ?, schuilnaam = NULL WHERE id = ?');
-      const vervang = db.prepare(`UPDATE ${WACHTRIJ[dienst]} SET melding_json = replace(melding_json, ?, ?)`);
-      for (const m of mensen) {
-        zet.run(m.schuilnaam, m.id);
-        vervang.run(inJson(m.codenaam), inJson(m.schuilnaam));
-      }
+      zetCodenaamVoor(db, dienst, mensen);
       return mensen.length;
     })
     .immediate();

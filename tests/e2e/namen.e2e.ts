@@ -44,6 +44,30 @@ test('the planner fills in a name, and nothing else changes yet', async ({ page 
   await expect(page.getByTestId('namen-overstap')).toHaveCount(0);
 });
 
+test('the planner erases the name and address of somebody who left, after a question', async ({ page }) => {
+  const weg = data.users[0];
+  db.prepare('UPDATE dienstrooster_person SET voornaam = ?, achternaam = ?, email = ? WHERE id = ?').run(LANG.voornaam, LANG.achternaam, 'weg@ward.test', weg.id);
+  db.prepare(`UPDATE dienstrooster_pool_membership SET geldig_vanaf = '2020-01-01', geldig_tot = '2020-12-31' WHERE person_id = ?`).run(weg.id);
+  db.prepare('DELETE FROM dienstrooster_assignment WHERE person_id = ?').run(weg.id);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loginAsPlanner(page);
+  const antwoord = page.waitForResponse((r) => r.url().includes('/api/planner/namen'));
+  await page.goto(`${getBaseUrl()}/planner/namen`);
+  expect((await antwoord).headers()['cache-control']).toBe('no-store');
+  const rij = page.getByTestId('naam-rij').filter({ has: page.getByLabel(`Voornaam van ${weg.codenaam}`, { exact: true }) });
+  await expect(rij).toContainText(/wordt gewist op \d{2}-\d{2}-\d{4}/);
+  await rij.getByRole('button', { name: /wissen$/ }).click();
+  await expect(rij).toContainText('verdwijnen voorgoed');
+  await pastOpScherm(page);
+  await rij.getByRole('button', { name: 'Niet wissen' }).click();
+  expect(db.prepare('SELECT email FROM dienstrooster_person WHERE id = ?').get(weg.id)).toEqual({ email: 'weg@ward.test' });
+  await rij.getByRole('button', { name: /wissen$/ }).click();
+  await rij.getByRole('button', { name: 'Ja, wissen' }).click();
+  await expect(rij).toContainText('Geen naam en adres');
+  await expect(rij.getByLabel(`E-mailadres van ${weg.codenaam}`)).toHaveValue('');
+  expect(db.prepare('SELECT voornaam, achternaam, email FROM dienstrooster_person WHERE id = ?').get(weg.id)).toEqual({ voornaam: null, achternaam: null, email: null });
+});
+
 test('the beheerder makes the key, sees it once and reads what is missing', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await loginAsBeheerder(page);

@@ -445,7 +445,9 @@ async function createTables() {
       gewaarschuwd_op TEXT,
       link_soort TEXT,
       link_grens INTEGER,
-      fout TEXT
+      fout TEXT,
+      opnieuw_json TEXT,
+      pogingen INTEGER NOT NULL DEFAULT 0
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS verzending_code_uniq ON dienstrooster_verzending(code_hash);
@@ -815,6 +817,8 @@ const LATER_COLUMNS: Record<string, Record<string, string>> = {
     link_soort: 'TEXT',
     link_grens: 'INTEGER',
     fout: 'TEXT',
+    opnieuw_json: 'TEXT',
+    pogingen: 'INTEGER NOT NULL DEFAULT 0',
   },
   dienstrooster_person: {
     sessie_versie: 'INTEGER NOT NULL DEFAULT 1',

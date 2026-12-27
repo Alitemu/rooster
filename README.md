@@ -661,6 +661,8 @@ te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
 
+**Vanaf versie 2.100.0** wist de app de naam en het adres van iemand die niet meer meedoet vanzelf na 24 maanden. Bij *Namen en adressen* staat op welke dag dat gebeurt en kun je het ook eerder doen. De codenaam, het saldo en de feestdagdiensten over de jaren blijven. Wie uit de pool is verwijderd, blijft in die lijst staan en kun je weer toevoegen. Mislukt het script in de stroom, dan stuurt de app de mail zelf nog twee keer. Een codenaam die nog van iemand met een naam is, kun je niet aan een ander geven. Bij deze versie hoort een nieuwe stroom, zie [docs/stroom-met-namen.md](docs/stroom-met-namen.md).
+
 **Vanaf versie 2.99.0** kan een dienst met echte namen en e-mailadressen werken in plaats van met codenamen. De app vult de namen dan zelf in de mails in en stuurt alles versleuteld naar een nieuwe stroom. Het Excelbestand met adressen is dan niet meer nodig. De stroom meldt terug of het versturen is gelukt. Lukt het niet, dan staat bij *Versturen* waarom. Er verandert niets totdat de beheerder overstapt bij *Namen en adressen* (te vinden bij *Personeel beheren*). Terug naar codenamen kan ook. Zie [docs/stroom-met-namen.md](docs/stroom-met-namen.md). In een paar lijsten heet de kolom *Codenaam* nu *Naam*. *Link kwijt?* stuurt bij een dienst met namen alleen iets naar de persoon van wie het adres is.
 
 **Let op bij teruggaan:** werkt een dienst met namen, ga dan niet verder terug dan 2.33.0. Die versie zet de codenamen vanzelf terug.

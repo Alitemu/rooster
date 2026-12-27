@@ -557,6 +557,15 @@ components/NamenOverstap.tsx on /planner/namen). With names:
 - **The report holds numbers**, `[[code|1#0,0#1]]`: the index in codenamen_json. When nothing could be sent:
   `!SCRIPT:<what Power Automate said>` or `!LEZEN`, which stroomFout (lib/terugmeldPostvak.ts) puts into Dutch and
   the mailing keeps in `fout`. An old failure still in the mailbox does not undo a later report that did send.
+- **A failed script goes again by itself** (2.100.0, lib/verzending.ts and its AIOS copy). With `!SCRIPT:` nothing
+  went out, so the app sends the same encrypted attachment (`opnieuw_json`) with a new code, at most twice, half an
+  hour apart. Not with `!LEZEN`, a wrong key or a broken attachment, nor when the mailbox could not be read (a second
+  run may have succeeded), nor when something later made it out of date (`achterhaald`). The row is written before the
+  mail goes, and put back when Gmail refuses. The attachment is dropped on success, after a day and with a new key.
+  A failed mailing stays looked for until a day has passed, so a run started again by hand still counts.
+- **What the flow believes of the envelope:** only the attachment is signed. dienst and terugmeld_code are readable
+  and could be forged by who can mail as the Gmail account, so the flow reports only to its own fixed address, only a
+  code of 64 plain characters, and puts none of it in a mail. `terugmeld_aan` stays for the flow of 2.99.0.
 - **The test mail** (lib/stroomProef.ts) belongs to no period and is kept in a setting. The switch waits for its
   report, or for the beheerder's tick that it came: port 993 may be closed.
 - **"Link kwijt?"** finds the person by their address and mails only them, not awaited, so the time it takes does

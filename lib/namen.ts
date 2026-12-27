@@ -6,10 +6,12 @@
  * its Excel list) or with names (the app has the addresses, and what goes out is encrypted). The planner fills in
  * the names at any time; nothing changes until the beheerder switches the dienst over (`stapOver`), and that can
  * be undone (`terugNaarCodenamen`). An address never reaches a participant's screen (app/api/adresLek.test.ts).
+ * The name and address of somebody who left are erased after BEWAAR_MAANDEN, or sooner by hand (lib/namenWissen.ts).
  */
 
+import { addMonths, format, parseISO } from 'date-fns';
 import { db } from '@/db/client';
-import { standSleutel, VAN_DIENST_SQL, zetCodenamenTerug, zetNamen, type NaamDienst } from '@/db/namenZetten';
+import { standSleutel, VAN_DIENST_SQL, vervangNamen, vrijeCodenaam, zetCodenamenTerug, zetNamen, type NaamDienst } from '@/db/namenZetten';
 import { isUniqueViolation } from './api-errors';
 import { leesInstelling, zetInstelling } from './appSettings';
 import { writeAuditLog } from './auditLog';
@@ -32,7 +34,33 @@ export interface Persoon {
   email: string | null;
   /** In a pool of the dienst now or later: these need a name and an address before the dienst can switch. */
   doet_mee: boolean;
+  /** The day the name and address are erased by themselves (2.100.0); null while they take part or when there is nothing to erase. */
+  wissen_op: string | null;
 }
+
+/** How long a name and address stay after somebody left: the user's choice (2.100.0). */
+export const BEWAAR_MAANDEN = 24;
+
+/**
+ * The last day each person took part: the end of their last membership or their last dienst, or the day the
+ * planner last changed or removed a membership when that was later. So a wrong end date typed today erases nobody.
+ */
+function laatsteDagen(): Map<string, string> {
+  const rijen = db
+    .prepare(
+      `SELECT person_id, MAX(dag) AS dag FROM (
+         SELECT person_id, geldig_tot AS dag FROM dienstrooster_pool_membership
+         UNION ALL SELECT a.person_id, s.datum FROM dienstrooster_assignment a JOIN dienstrooster_shift_slot s ON s.id = a.slot_id
+         UNION ALL SELECT COALESCE(json_extract(nieuw_json, '$.person_id'), json_extract(oud_json, '$.person_id')), substr(tijdstip, 1, 10)
+           FROM dienstrooster_audit_log WHERE entiteit = 'pool_membership'
+         UNION ALL SELECT id, substr(aangemaakt_op, 1, 10) FROM dienstrooster_person
+       ) GROUP BY person_id`
+    )
+    .all() as Array<{ person_id: string | null; dag: string }>;
+  return new Map(rijen.flatMap((r) => (r.person_id ? [[r.person_id, r.dag]] : [])));
+}
+
+const heeftGegevens = (p: Pick<Persoon, 'voornaam' | 'achternaam' | 'email'>) => Boolean(p.voornaam || p.achternaam || p.email);
 
 export function personen(dienst: NaamDienst): Persoon[] {
   const rijen = db
@@ -43,9 +71,16 @@ export function personen(dienst: NaamDienst): Persoon[] {
            WHERE m.person_id = p.id AND q.type = ? AND m.geldig_tot >= ?) AS doet_mee
        FROM dienstrooster_person p WHERE ${VAN_DIENST_SQL} ORDER BY p.codenaam COLLATE NOCASE`
     )
-    .all(dienst, localIsoDate(), dienst) as Array<Omit<Persoon, 'doet_mee'> & { doet_mee: number }>;
-  return rijen.map((r) => ({ ...r, doet_mee: r.doet_mee === 1 }));
+    .all(dienst, localIsoDate(), dienst) as Array<Omit<Persoon, 'doet_mee' | 'wissen_op'> & { doet_mee: number }>;
+  const laatste = rijen.some((r) => !r.doet_mee) ? laatsteDagen() : null;
+  return rijen.map((r) => ({
+    ...r,
+    doet_mee: r.doet_mee === 1,
+    wissen_op: !r.doet_mee && laatste && heeftGegevens(r) ? wisDag(laatste.get(r.person_id)!) : null,
+  }));
 }
+
+const wisDag = (laatsteDag: string) => format(addMonths(parseISO(laatsteDag), BEWAAR_MAANDEN), 'yyyy-MM-dd');
 
 export const isCompleet = (p: Pick<Persoon, 'voornaam' | 'achternaam' | 'email'>) => Boolean(p.voornaam && p.achternaam && p.email);
 
@@ -61,6 +96,12 @@ export function metDezeNaam(naam: string, behalve: string | null = null): { id: 
     )
     .get(behalve, naam, naam) as { id: string } | undefined;
 }
+
+/** Whether this codenaam is kept for somebody who goes by their name now: they get it back (2.100.0). */
+export function codenaamBewaard(codenaam: string, behalve: string | null = null): boolean {
+  return Boolean(db.prepare('SELECT 1 FROM dienstrooster_person WHERE schuilnaam = ? COLLATE NOCASE AND id IS NOT ?').get(codenaam, behalve));
+}
+export const CODENAAM_BEWAARD = 'Deze codenaam is nog van iemand die nu met een naam in de app staat. Kies een andere codenaam.';
 
 /** The participant of this dienst with this address. Per dienst: an AIOS who becomes staff is two people here. */
 export function metDitAdres(dienst: NaamDienst, email: string, behalve: string | null = null): { id: string; codenaam: string } | undefined {
@@ -102,12 +143,18 @@ export function bewaarPersoon(
     if (ander) return fout(409, 'ADRES_BESTAAT', `Dit e-mailadres hoort al bij ${ander.codenaam}.`);
     email = adres.email;
   }
+  // Gone longer than the app keeps this: it would be erased again within the hour.
+  if (!oud.doet_mee && heeftGegevens({ voornaam, achternaam, email }) && wisDag(laatsteDagen().get(personId)!) <= localIsoDate()) {
+    return fout(409, 'BEWAARTERMIJN', `Deze persoon doet al langer dan ${BEWAAR_MAANDEN} maanden niet mee. De app bewaart daarvan geen naam en adres.`);
+  }
 
   try {
     db.transaction(() => {
       db.prepare('UPDATE dienstrooster_person SET voornaam = ?, achternaam = ?, email = ? WHERE id = ?').run(voornaam, achternaam, email, personId);
       if (namen) {
         db.prepare('UPDATE dienstrooster_person SET schuilnaam = COALESCE(schuilnaam, codenaam), codenaam = ? WHERE id = ?').run(`${voornaam} ${achternaam}`, personId);
+        // Mailings on their way are matched by name, and an old name that stays behind could never be erased (2.100.0).
+        if (oud.schuilnaam) vervangNamen(db, [{ van: oud.codenaam, naar: `${voornaam} ${achternaam}` }]);
       }
       // What changed, not to what: names and addresses do not pile up in the logboek.
       const gewijzigd = [oud.voornaam !== voornaam && 'voornaam', oud.achternaam !== achternaam && 'achternaam', oud.email !== email && 'e-mailadres'].filter(Boolean);
@@ -123,12 +170,7 @@ export function bewaarPersoon(
 }
 
 /** The next free codenaam (staf31, aios07) for someone who is added by name: the way back needs one. */
-export function vrijeSchuilnaam(dienst: NaamDienst): string {
-  const voor = dienst === 'AIOS' ? 'aios' : 'staf';
-  const alle = db.prepare('SELECT codenaam, schuilnaam FROM dienstrooster_person').all() as Array<{ codenaam: string; schuilnaam: string | null }>;
-  const nummers = alle.flatMap((r) => [r.codenaam, r.schuilnaam ?? '']).map((n) => Number(n.match(new RegExp(`^${voor}(\\d{1,6})$`, 'i'))?.[1] ?? 0));
-  return `${voor}${String(Math.max(0, ...nummers) + 1).padStart(2, '0')}`;
-}
+export const vrijeSchuilnaam = (dienst: NaamDienst) => vrijeCodenaam(db, dienst);
 
 /** What still has to happen before this dienst can work with names. The key and the test mail: lib/stroomBericht.ts. */
 export function ontbrekendeNamen(dienst: NaamDienst): string[] {

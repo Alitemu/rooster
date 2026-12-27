@@ -24,7 +24,7 @@ import { personHasOtherDienst } from '@/lib/dienstAccess';
 import { writeAuditLog } from '@/lib/auditLog';
 import { isUniqueViolation } from '@/lib/api-errors';
 import { gereserveerdeCodenaamMelding } from '@/lib/codenaam';
-import { metDezeNaam, metDitAdres, NAAM_BESTAAT, vrijeSchuilnaam, type NaamDienst } from '@/lib/namen';
+import { codenaamBewaard, CODENAAM_BEWAARD, metDezeNaam, metDitAdres, NAAM_BESTAAT, vrijeSchuilnaam, type NaamDienst } from '@/lib/namen';
 import { controleerAdres, controleerNaam } from '@/lib/persoonNaam';
 import { bijgekomenDagen, getroffenRoosters, type GetroffenPeriode } from '@/lib/membershipRooster';
 
@@ -36,6 +36,14 @@ const MELDING = {
   OVERLAP: 'Deze persoon heeft in deze pool al een lidmaatschap dat deze periode overlapt',
   BESTAAT: "Deze persoon heeft al precies zo'n lidmaatschap (zelfde periode) in deze pool",
 };
+
+/**
+ * Which dienst somebody belongs to, on the person itself (2.100.0, db/namenZetten.ts VAN_DIENST_SQL): when they are
+ * added, and before a membership is removed.
+ */
+export function legDienstVast(personId: string, poolId: string): void {
+  db.prepare(`UPDATE dienstrooster_person SET dienst_type = (SELECT type FROM dienstrooster_pool WHERE id = ?) WHERE id = ? AND rol = 'DEELNEMER'`).run(poolId, personId);
+}
 
 /** Adds one person (new or existing by codenaam) to the pool for vanaf..tot. The caller checked the codenaam and the dates. */
 export function voegLidToe(
@@ -80,6 +88,7 @@ export function voegLidToe(
         `Er is al iemand met de codenaam "${found.codenaam}". Bedoel je die persoon, schrijf de codenaam dan precies zo. Anders kies je een andere codenaam.`
       );
     }
+    if (!found && codenaamBewaard(codenaam)) return fout(409, 'CODENAAM_BEWAARD', CODENAAM_BEWAARD);
     let personId = found?.id;
     if (!personId) {
       personId = crypto.randomUUID();
@@ -89,6 +98,8 @@ export function voegLidToe(
         new Date().toISOString()
       );
     }
+
+    legDienstVast(personId, pool.id);
 
     // A person can only be one row in this pool at any given date - two
     // overlapping memberships would make generate-roster count them

@@ -1178,6 +1178,10 @@ export const verzending = sqliteTable(
     link_grens: integer('link_grens'),
     // 2.99.0: what the flow said went wrong before anything was sent (lib/terugmeldPostvak.ts stroomFout), in Dutch.
     fout: text('fout'),
+    // 2.100.0: the encrypted attachment, kept only until the flow confirmed or a day went by, so the app can send it
+    // again after the script failed; and how often it did.
+    opnieuw_json: text('opnieuw_json'),
+    pogingen: integer('pogingen').notNull().default(0),
   },
   (table) => ({
     codeUniq: uniqueIndex('verzending_code_uniq').on(table.code_hash),

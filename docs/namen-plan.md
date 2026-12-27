@@ -300,9 +300,9 @@ Als beide diensten in stand 3 staan en er één periode goed doorheen is:
 
 ## Open vragen
 
-1. **Bewaartermijn:** hoe lang blijft een adres staan na vertrek? Voorstel:
-   de app wist het adres twaalf maanden na het einde van het laatste
-   lidmaatschap. De naam blijft, voor de geschiedenis van de
-   feestdagdiensten. Hoort in de uitleg voor het kwaliteitssysteem.
+1. **Bewaartermijn:** beslist en gebouwd in 2.100.0. De app wist de naam en het
+   adres 24 maanden na de laatste dag. De codenaam blijft, voor de geschiedenis
+   van de feestdagdiensten. Zie `docs/stroom-met-namen.md`, *Iemand gaat weg*.
+   Hoort in de uitleg voor het kwaliteitssysteem.
 2. **Namen van collega's voor deelnemers:** wacht op je collega's in beide
    groepen (keuze 5). Nodig vóór versie 2.

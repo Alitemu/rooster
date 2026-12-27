@@ -39,6 +39,8 @@ export function maakStroomSleutel(actorId: string): string {
   const sleutel = crypto.randomBytes(32).toString('hex');
   const vernieuwd = leesInstelling(SLEUTEL) !== undefined;
   zetInstelling(SLEUTEL, encryptSetting(sleutel), actorId);
+  // What waits for another try was encrypted with the key before (2.100.0, lib/verzending.ts).
+  db.prepare('UPDATE dienstrooster_verzending SET opnieuw_json = NULL WHERE opnieuw_json IS NOT NULL').run();
   writeAuditLog({ actorId, entiteit: 'app_setting', entiteitId: SLEUTEL, actie: vernieuwd ? 'UPDATE' : 'CREATE', nieuw: { wijziging: vernieuwd ? 'sleutel van de stroom vernieuwd' : 'sleutel van de stroom gemaakt' } });
   return sleutel;
 }
@@ -131,6 +133,19 @@ export function vulNamenIn(lijst: Lijst, planner: string | null): { mails: Stroo
   return { mails, zonderAdres: [...zonderAdres] };
 }
 
+/** The mail around the attachment; the same whether it goes for the first time or again. */
+export function omslag(json: string): { onderwerp: string; tekst: string; bestand: string; json: string } {
+  return {
+    onderwerp: VERSLEUTELD_SUBJECT,
+    tekst: 'Versleutelde verzendlijst in de bijlage.\nDeze mail is automatisch verstuurd door Dienstrooster voor de Power Automate-stroom.',
+    bestand: VERSLEUTELD_BESTAND,
+    json,
+  };
+}
+
+/** The same attachment with another code, so an old failure in the mailbox says nothing about this try (2.100.0). */
+export const metNieuweCode = (json: string, code: string): string => JSON.stringify({ ...(JSON.parse(json) as object), terugmeld_code: code });
+
 export type VersleuteldeMail = { ok: true; onderwerp: string; tekst: string; bestand: string; json: string; zonderAdres: string[] } | { ok: false; message: string };
 
 /** The mail to the flow for one mailing, or why it cannot go out. Never falls back to the readable one. */
@@ -150,10 +165,7 @@ export function versleuteldeMail(lijst: Lijst, planner: string | null, terugmeld
   };
   return {
     ok: true,
-    onderwerp: VERSLEUTELD_SUBJECT,
-    tekst: 'Versleutelde verzendlijst in de bijlage.\nDeze mail is automatisch verstuurd door Dienstrooster voor de Power Automate-stroom.',
-    bestand: VERSLEUTELD_BESTAND,
-    json: JSON.stringify({ ...versleutel(JSON.stringify(inhoud), sleutel), dienst: lijst.dienst, terugmeld_code: terugmelden?.code ?? '', terugmeld_aan: terugmelden?.aan ?? '' }),
+    ...omslag(JSON.stringify({ ...versleutel(JSON.stringify(inhoud), sleutel), dienst: lijst.dienst, terugmeld_code: terugmelden?.code ?? '', terugmeld_aan: terugmelden?.aan ?? '' })),
     zonderAdres,
   };
 }

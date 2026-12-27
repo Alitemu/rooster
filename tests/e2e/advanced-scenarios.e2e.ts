@@ -212,13 +212,14 @@ test.describe('Error Handling - E2E', () => {
 
   test('an invalid personal link is rejected rather than showing a roster', async ({ page }) => {
     await page.goto(getPersonalLinkUrl('definitely-not-a-real-token'));
-    await page.waitForLoadState('networkidle');
 
+    // Waits for the message, not for a quiet network: Chromium calls an answer with no-store (2.100.0) unfinished
+    // for as long as the page did not read its body, and these pages only look at the status.
     // No roster may leak, and the page has to say something. In Dutch:
     // every user-facing string in this app is (CLAUDE.md), so matching
     // English words here only ever passed by never finding anything.
-    await expect(page.getByRole('tab', { name: 'Jouw rooster' })).toHaveCount(0);
     await expect(page.getByText(/ongeldig|verlopen|toegangsfout/i).first()).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Jouw rooster' })).toHaveCount(0);
   });
 
   test('the API refuses an invalid personal link', async ({ request }) => {
@@ -229,8 +230,6 @@ test.describe('Error Handling - E2E', () => {
   test('a non-existent period shows an error, not a blank dashboard', async ({ page }) => {
     await loginAsPlanner(page);
     await page.goto(`${getBaseUrl()}/planner/period/does-not-exist`);
-    await page.waitForLoadState('networkidle');
-
     await expect(page.getByText(/niet gevonden|mislukt|fout/i).first()).toBeVisible();
   });
 

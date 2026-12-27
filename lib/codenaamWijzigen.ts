@@ -16,6 +16,7 @@ import { db } from '@/db/client';
 import { gereserveerdeCodenaamMelding, validateCodenaam } from './codenaam';
 import { writeAuditLog } from './auditLog';
 import { isUniqueViolation } from './api-errors';
+import { codenaamBewaard, CODENAAM_BEWAARD } from './namen';
 import { zetHuidigeCodenaamInKopieen } from './preferencesBackup';
 
 export type CodenaamWijziging =
@@ -37,6 +38,7 @@ export function wijzigCodenaam(personId: string, ruw: unknown, actorId: string):
   if (gereserveerd) return fout(409, 'CODENAAM_GERESERVEERD', gereserveerd);
   const bezet = db.prepare('SELECT 1 FROM dienstrooster_person WHERE codenaam = ? COLLATE NOCASE AND id <> ?').get(nieuw, personId);
   if (bezet) return fout(409, 'CODENAAM_BESTAAT', `De codenaam ${nieuw} is al in gebruik. Kies een andere codenaam.`);
+  if (codenaamBewaard(nieuw, personId)) return fout(409, 'CODENAAM_BEWAARD', CODENAAM_BEWAARD);
   try {
     db.transaction(() => {
       db.prepare('UPDATE dienstrooster_person SET codenaam = ? WHERE id = ?').run(nieuw, personId);

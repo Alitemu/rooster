@@ -49,7 +49,8 @@ uitvoeringsgeschiedenis.
    het Gmail-adres. Onderwerpfilter: `DIENSTROOSTER-VERSLEUTELD`. Alleen met
    bijlagen: ja. Bijlagen opnemen: ja.
 2. **Variabele initialiseren**: `postvak` (tekst), het adres van de gedeelde
-   mailbox. Nog een: `rapport` (matrix), leeg.
+   mailbox. Nog een: `rapport` (matrix), leeg. En `appAdres` (tekst), het Gmail-adres
+   uit stap 1.
 3. **E-mail verplaatsen (V2)** naar een map voor verwerkte mails.
 4. **Samenstellen**, met de naam `Bijlage`. Laat deze stap ook lopen als het verplaatsen
    mislukt (*Uitvoeren na*):
@@ -85,14 +86,19 @@ uitvoeringsgeschiedenis.
    ```
 
 10. **Een e-mail verzenden vanuit een gedeeld postvak (V2)**, met de naam
-   `Terugmelding`. Aan: `json(outputs('Bijlage'))?['terugmeld_aan']`. Onderwerp:
+   `Terugmelding`. Aan: `variables('appAdres')`. Gebruik niet het adres
+   uit de bijlage: dan bepaalt de afzender van een nagemaakte mail waar de uitslag heen gaat. Onderwerp:
    `DIENSTROOSTER-TERUGMELDING`. Tekst:
 
    ```
    [[@{json(outputs('Bijlage'))?['terugmeld_code']}|@{outputs('Uitslag')}]]
    ```
 
-   Zet er een **Voorwaarde** omheen: alleen als `terugmeld_code` niet leeg is.
+   Zet er een **Voorwaarde** omheen. Alleen een echte code van de app mag terug:
+
+   ```
+   and(equals(length(json(outputs('Bijlage'))?['terugmeld_code']), 64), equals(length(uriComponent(json(outputs('Bijlage'))?['terugmeld_code'])), 64))
+   ```
 11. Handig, niet verplicht: een mail naar de gedeelde mailbox als `Uitslag` met `!`
     begint of `0#` bevat, en het opruimen van de verzonden items zoals in de oude
     stroom. Zet ook bij die stappen de beveiligde invoer en uitvoer aan, want in de
@@ -132,9 +138,26 @@ op dezelfde dag.
 | In de app staat | Wat je doet |
 |---|---|
 | De sleutel in de stroom is niet dezelfde als in de app | Zet de sleutel uit de app opnieuw in *Script uitvoeren* |
-| Excel was tijdelijk niet bereikbaar | Stuur de mail opnieuw |
+| Microsoft kon het script niet uitvoeren | Niets. De app stuurt de mail zelf nog twee keer naar de stroom. Kies in Power Automate niet *Opnieuw indienen*, anders krijgt iedereen de mail twee keer |
+| De app heeft het 2 keer opnieuw geprobeerd | Wacht tot het Office Script weer werkt en stuur de mail dan opnieuw |
 | Er is na een uur nog geen bevestiging | Kijk of de stroom aan staat en of de verbindingen nog werken |
 | Geen geldig adres voor iemand | Vul het adres aan bij *Namen en adressen* |
+
+## Iemand gaat weg
+
+- Wie niet meer meedoet, houdt nog **24 maanden** een naam en adres. De app telt
+  vanaf de laatste dag: het einde van het lidmaatschap, de laatste dienst of de
+  laatste keer dat de planner het lidmaatschap wijzigde of verwijderde. Daarna wist
+  de app de naam en het adres vanzelf.
+- Eerder wissen kan bij *Namen en adressen*, met *Wissen* achter de persoon. Dat kan
+  pas als die persoon niet meer meedoet en geen diensten meer heeft.
+- In oude roosters, het logboek en de berichten staat daarna de codenaam. Het saldo
+  en de feestdagdiensten over de jaren blijven bij die codenaam.
+- **Wat de app niet kan wissen:** de kopieën van de database op de server (tot 30
+  dagen), de back-ups die je zelf bewaart of die per mail zijn verstuurd en de mails
+  die al verstuurd zijn. Zet je een oude back-up terug, dan wist de app binnen een
+  uur opnieuw wie over de termijn is. Wie je met de hand had gewist, moet je
+  opnieuw wissen. Een voornaam in een getypte opmerking blijft ook staan.
 
 ## Veiligheid
 

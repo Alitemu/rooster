@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { DatumTekst } from '@/components/DatumVeld';
 import { withBasePath } from '@/lib/basePath';
 import { foutTekst } from '@/lib/foutTekst';
 import type { NaamDienst, Persoon } from '@/lib/namen';
@@ -32,28 +33,31 @@ function Rij({ dienst, metNamen, persoon, onOpgeslagen }: { dienst: NaamDienst; 
   const [invoer, setInvoer] = useState<NaamInvoer>(() => invoerVan(persoon) ?? LEGE_NAAM);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
+  const [wissen, setWissen] = useState(false);
   const oud = invoerVan(persoon);
   const gewijzigd = invoer.voornaam.trim() !== oud.voornaam || invoer.achternaam.trim() !== oud.achternaam || invoer.email.trim().toLowerCase() !== oud.email;
 
-  const opslaan = async () => {
+  const stuur = async (method: 'PUT' | 'DELETE', velden: Partial<NaamInvoer>, mislukt: string) => {
     setBezig(true);
     setFout(null);
     try {
       const res = await fetch(withBasePath('/api/planner/namen'), {
-        method: 'PUT',
+        method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dienst, person_id: persoon.person_id, ...invoer }),
+        body: JSON.stringify({ dienst, person_id: persoon.person_id, ...velden }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.success) throw new Error(data?.error?.message || 'Opslaan is mislukt.');
+      if (!res.ok || !data?.success) throw new Error(data?.error?.message || mislukt);
       setInvoer(invoerVan(data.data));
       onOpgeslagen(data.data);
     } catch (err) {
-      setFout(foutTekst(err, 'Opslaan is mislukt.'));
+      setFout(foutTekst(err, mislukt));
     } finally {
+      setWissen(false);
       setBezig(false);
     }
   };
+  const opslaan = () => stuur('PUT', invoer, 'Opslaan is mislukt.');
   const veld = (naam: keyof NaamInvoer, label: string) => (
     <input
       type={naam === 'email' ? 'email' : 'text'}
@@ -72,6 +76,11 @@ function Rij({ dienst, metNamen, persoon, onOpgeslagen }: { dienst: NaamDienst; 
       <td className="px-3 py-2 text-sm">
         <span className="font-medium">{metNamen ? (persoon.schuilnaam ?? persoon.codenaam) : persoon.codenaam}</span>
         {!persoon.doet_mee && <span className="block text-xs text-neutral-500">doet niet meer mee</span>}
+        {persoon.wissen_op && (
+          <span className="block text-xs text-neutral-500">
+            wordt gewist op <DatumTekst iso={persoon.wissen_op} />
+          </span>
+        )}
       </td>
       <td className="px-3 py-2">{veld('voornaam', 'Voornaam')}</td>
       <td className="px-3 py-2">{veld('achternaam', 'Achternaam')}</td>
@@ -88,6 +97,24 @@ function Rij({ dienst, metNamen, persoon, onOpgeslagen }: { dienst: NaamDienst; 
           <button type="button" onClick={opslaan} disabled={bezig} className="px-3 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-400">
             {bezig ? 'Bezig…' : 'Opslaan'}
           </button>
+        ) : persoon.wissen_op && wissen ? (
+          <div role="group" aria-label={`Naam en adres van ${persoon.codenaam} wissen`} className="max-w-56 whitespace-normal space-y-2">
+            <p className="text-xs text-neutral-700">
+              De naam en het adres verdwijnen voorgoed. In oude roosters staat dan de codenaam. Het saldo blijft bij die codenaam.
+            </p>
+            <button type="button" onClick={() => stuur('DELETE', {}, 'Wissen is mislukt.')} disabled={bezig} className="mr-2 px-3 py-1 rounded bg-red-700 text-white hover:bg-red-800 disabled:bg-neutral-500">
+              {bezig ? 'Bezig…' : 'Ja, wissen'}
+            </button>
+            <button type="button" onClick={() => setWissen(false)} disabled={bezig} className="px-3 py-1 rounded border hover:bg-neutral-50">
+              Niet wissen
+            </button>
+          </div>
+        ) : persoon.wissen_op ? (
+          <button type="button" onClick={() => setWissen(true)} aria-label={`Naam en adres van ${persoon.codenaam} wissen`} className="px-3 py-1 rounded border border-red-300 text-red-700 hover:bg-red-50">
+            Wissen
+          </button>
+        ) : !persoon.doet_mee ? (
+          <span className="text-neutral-500">Geen naam en adres</span>
         ) : compleet(persoon) ? (
           <span className="text-green-700">Klaar</span>
         ) : (
@@ -203,7 +230,9 @@ export default function NamenPage() {
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-neutral-600">Deelnemers zien deze e-mailadressen nergens in de app.</p>
+          <p className="text-xs text-neutral-600">
+            Deelnemers zien deze e-mailadressen nergens in de app. Wie niet meer meedoet, houdt nog 24 maanden een naam en adres. Daarna wist de app die vanzelf. Eerder wissen kan ook.
+          </p>
         </div>
       )}
 

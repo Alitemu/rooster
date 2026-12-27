@@ -7,8 +7,8 @@ import { sendVerzendlijst, mailConfigStatus } from './verzendlijstMail';
 import { bewaarAiosContactAdres, bewaarAiosStroomAdres, verstuurAiosVerzendlijst } from './aiosMail';
 import { saveContactPlanner } from './appSettings';
 import { hashToken } from './auth';
-import { meldTerug, verzendingen } from './verzending';
-import { aiosVerzendingen, meldAiosTerug } from './aiosVerzending';
+import { controleerVerzendingen, meldTerug, verzendingen } from './verzending';
+import { aiosVerzendingen, controleerAiosVerzendingen, meldAiosTerug } from './aiosVerzending';
 import { raadTekst, uitslagTekst } from './verzendingTekst';
 import { bewaarRoosterbureauAdres, maakStroomSleutel, stroomSleutel, VERSLEUTELD_SUBJECT, versleutel } from './stroomBericht';
 import { bekijkProef, proef, stuurProef } from './stroomProef';
@@ -233,6 +233,151 @@ describe('what the flow reports about an encrypted mailing', () => {
   ])('%s reads as %s', (tekst, verwacht) => {
     if (verwacht === null) expect(stroomFout(tekst)).toBeNull();
     else expect(stroomFout(tekst)).toContain(verwacht);
+  });
+});
+
+describe('a mailing whose script failed (2.100.0)', () => {
+  const BAD = `!SCRIPT:${encodeURIComponent('{"error":{"code":"BadGateway"}}')}`;
+  const SLEUTELFOUT = `!SCRIPT:${encodeURIComponent('De sleutel klopt niet of de bijlage is beschadigd.')}`;
+  const start = Date.now();
+  const na = (minuten: number) => new Date(start + minuten * 60_000);
+  const envelop = (n = -1) => JSON.parse(bijlageVan(smtp.received.at(n)!.raw)) as { terugmeld_code: string; gegevens: string };
+  const HERINNERING = () => lijst([bericht('Anna de Vries', 'Bo Bos', { soort: 'HERINNERING' }), bericht('Bo Bos', 'Bo Bos', { soort: 'HERINNERING' })], 'HERINNERING');
+  const stuur = async (l = HERINNERING()) => {
+    maakStroomSleutel(ACTOR);
+    await sendVerzendlijst(l, w.periode);
+    return envelop();
+  };
+  const nu = () => verzendingen(w.periode).at(-1)!;
+  const bewaard = () => (db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_verzending WHERE opnieuw_json IS NOT NULL').get() as { n: number }).n;
+
+  it('goes again by itself with another code, twice at most, and a later success still counts', async () => {
+    const eerste = await stuur();
+    imap.inbox = [stroomMail(eerste.terugmeld_code, BAD)];
+    await controleerVerzendingen(na(31));
+    expect(smtp.received).toHaveLength(2);
+    const tweede = envelop();
+    expect(tweede.gegevens).toBe(eerste.gegevens);
+    expect(tweede.terugmeld_code).not.toBe(eerste.terugmeld_code);
+    expect(nu()).toMatchObject({ gemeld: false, fout: null, pogingen: 1, zonder_melding: 'NOG', aandacht: false });
+    expect(uitslagTekst(nu())).toContain('poging 2 van 3');
+
+    // The old failure is still in the mailbox and says nothing about this try.
+    imap.inbox.push(stroomMail(tweede.terugmeld_code, BAD));
+    await controleerVerzendingen(na(62));
+    expect(smtp.received).toHaveLength(3);
+    const derde = envelop();
+    imap.inbox.push(stroomMail(derde.terugmeld_code, BAD));
+    await controleerVerzendingen(na(93));
+    expect(smtp.received).toHaveLength(3);
+    expect(nu()).toMatchObject({ gemeld: true, pogingen: 2, probeert_opnieuw: false, mislukt: ['Anna de Vries', 'Bo Bos'], aandacht: true });
+    expect(raadTekst(nu())).toBe('De app heeft het 2 keer opnieuw geprobeerd. Is het opgelost? Stuur de mail dan opnieuw.');
+
+    // Somebody ran the flow again by hand, hours later.
+    imap.inbox.push(stroomMail(derde.terugmeld_code, '1#0,1#1'));
+    await controleerVerzendingen(na(124));
+    expect(nu()).toMatchObject({ verstuurd: 2, fout: null, aandacht: false });
+    expect(bewaard()).toBe(0);
+  });
+
+  it('does not go again when a second run succeeded, for a wrong key, or when the mailbox cannot be read', async () => {
+    const goed = await stuur();
+    imap.inbox = [stroomMail(goed.terugmeld_code, BAD), stroomMail(goed.terugmeld_code, '1#0,1#1')];
+    await controleerVerzendingen(na(31));
+    expect(nu()).toMatchObject({ verstuurd: 2, pogingen: 0 });
+    const fout = await stuur();
+    imap.inbox = [stroomMail(fout.terugmeld_code, SLEUTELFOUT)];
+    await controleerVerzendingen(na(31));
+    expect(smtp.received).toHaveLength(2);
+    expect(bewaard()).toBe(0);
+    const derde = await stuur();
+    meldTerug(derde.terugmeld_code, BAD);
+    expect(verzendingen(w.periode)[0].probeert_opnieuw).toBe(true);
+    expect(raadTekst(verzendingen(w.periode)[0])).toContain('Verstuur de mail nu niet zelf');
+    const poort = process.env.IMAP_PORT;
+    process.env.IMAP_PORT = '1';
+    await controleerVerzendingen(na(31));
+    process.env.IMAP_PORT = poort;
+    expect(smtp.received).toHaveLength(3);
+  });
+
+  it('stays as it was when Gmail refuses, and goes at the next look', async () => {
+    const e = await stuur();
+    imap.inbox = [stroomMail(e.terugmeld_code, BAD)];
+    const poort = process.env.SMTP_PORT;
+    process.env.SMTP_PORT = '1';
+    await controleerVerzendingen(na(31));
+    process.env.SMTP_PORT = poort;
+    expect(nu()).toMatchObject({ pogingen: 0, probeert_opnieuw: true, aandacht: true });
+    await controleerVerzendingen(na(62));
+    expect(nu()).toMatchObject({ pogingen: 1, gemeld: false });
+  });
+
+  it('does not go again when it is out of date', async () => {
+    // The planner sent the same reminder again; the request was withdrawn; the roster was withdrawn.
+    for (const [soort, later] of [['HERINNERING', 'HERINNERING'], ['RUILVERZOEK', 'RUIL_INGETROKKEN'], ['ROOSTER_VOORLOPIG', 'ROOSTER_INGETROKKEN']] as const) {
+      smtp.received.length = 0;
+      const e = await stuur(lijst([bericht('Anna de Vries', 'Bo Bos', { soort })], soort));
+      await sendVerzendlijst(lijst([bericht('Anna de Vries', 'Bo Bos', { soort: later })], later), w.periode);
+      imap.inbox = [stroomMail(e.terugmeld_code, BAD)];
+      await controleerVerzendingen(na(31));
+      expect(smtp.received, soort).toHaveLength(2);
+    }
+    // Withdrawn and published again: "ingetrokken" now would send people the wrong way.
+    smtp.received.length = 0;
+    const weg = await stuur(lijst([bericht('Anna de Vries', 'Bo Bos', { soort: 'ROOSTER_INGETROKKEN' })], 'ROOSTER_INGETROKKEN'));
+    await sendVerzendlijst(lijst([bericht('Bo Bos', 'Bo Bos', { soort: 'ROOSTER_VOORLOPIG' })], 'ROOSTER_VOORLOPIG'), w.periode);
+    imap.inbox = [stroomMail(weg.terugmeld_code, BAD)];
+    await controleerVerzendingen(na(31));
+    expect(smtp.received).toHaveLength(2);
+  });
+
+  it('does go again when only some of them got it since, or when it is about something else', async () => {
+    const gevallen = [
+      // The reminder to both failed; one of them got it again by hand.
+      [HERINNERING(), lijst([bericht('Bo Bos', 'Bo Bos', { soort: 'HERINNERING' })], 'HERINNERING')],
+      // A withdrawn roster is told to the staff and to the roosterbureau in two mailings.
+      [
+        lijst([bericht('Anna de Vries', 'Bo Bos', { soort: 'ROOSTER_INGETROKKEN' })], 'ROOSTER_INGETROKKEN'),
+        lijst([bericht('Bo Bos', 'Bo Bos', { soort: 'ROOSTER_INGETROKKEN' })], 'ROOSTER_INGETROKKEN'),
+      ],
+      // Another request to the same person.
+      [lijst([bericht('Bo Bos', 'Anna de Vries')]), lijst([bericht('Bo Bos', 'Anna de Vries')])],
+    ];
+    for (const [eerst, later] of gevallen) {
+      smtp.received.length = 0;
+      const e = await stuur(eerst);
+      await sendVerzendlijst(later, w.periode);
+      imap.inbox = [stroomMail(e.terugmeld_code, BAD)];
+      await controleerVerzendingen(na(31));
+      expect(smtp.received, eerst.soort).toHaveLength(3);
+    }
+  });
+
+  it('is kept no longer than a day, nor past a new key', async () => {
+    await stuur();
+    expect(bewaard()).toBe(1);
+    maakStroomSleutel(ACTOR);
+    expect(bewaard()).toBe(0);
+    await stuur();
+    await controleerVerzendingen(na(25 * 60));
+    expect(bewaard()).toBe(0);
+  });
+
+  it('does the same for the AIOS', async () => {
+    maakStroomSleutel(ACTOR);
+    await verstuurAiosVerzendlijst(aiosLijst('V'), x.periode);
+    const aios = () => aiosVerzendingen(x.periode)[0];
+    for (const [n, minuut] of [[1, 31], [2, 62], [2, 93]] as const) {
+      imap.inbox.push(stroomMail(envelop().terugmeld_code, BAD));
+      await controleerAiosVerzendingen(na(minuut));
+      expect(aios().pogingen).toBe(n);
+    }
+    expect(smtp.received).toHaveLength(3);
+    expect(aios()).toMatchObject({ mislukt: ['Cas Kok'], aandacht: true });
+    imap.inbox.push(stroomMail(envelop().terugmeld_code, '1#0'));
+    await controleerAiosVerzendingen(na(124));
+    expect(aios()).toMatchObject({ verstuurd: 1, fout: null });
   });
 });
 

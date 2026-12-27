@@ -354,6 +354,12 @@ describe('the web server', () => {
   it('does not announce itself with an X-Powered-By header', () => {
     expect(readFileSync('next.config.js', 'utf8')).toMatch(/poweredByHeader:\s*false/);
   });
+
+  it('lets nobody keep an answer with names or addresses (2.100.0)', async () => {
+    const { default: config } = await import('./next.config.js');
+    const api = (await config.headers()).find((h: { source: string }) => h.source === '/api/:path*');
+    expect(api?.headers).toEqual([{ key: 'Cache-Control', value: 'no-store' }]);
+  });
 });
 
 describe('the build context and the start', () => {

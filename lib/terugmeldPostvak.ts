@@ -46,6 +46,23 @@ export function vindTerugmeldingen(tekst: string): Terugmelding[] {
   }));
 }
 
+const VASTE_FOUTEN = /sleutel klopt niet|bijlage is beschadigd|64 tekens|geen versleutelde bijlage/i;
+
+/**
+ * Whether sending the same mailing again makes sense (2.100.0): only when the script failed, because then the flow
+ * sent nothing at all, and not for a wrong key or attachment, which stays wrong.
+ */
+export function scriptOpnieuw(uitslag: string): boolean {
+  if (!uitslag.startsWith('!SCRIPT:')) return false;
+  let detail = uitslag;
+  try {
+    detail = decodeURIComponent(uitslag);
+  } catch {
+    // Cut off halfway a character: as it came.
+  }
+  return !VASTE_FOUTEN.test(detail);
+}
+
 /**
  * What the flow says went wrong before anything was sent (2.99.0), in words for the screen, or null for an
  * ordinary report. The flow writes `!SCRIPT:` with what Power Automate said about the decryption, or `!LEZEN`
@@ -63,7 +80,7 @@ export function stroomFout(uitslag: string): string | null {
   if (/sleutel klopt niet|bijlage is beschadigd/i.test(detail)) return 'De sleutel in de stroom is niet dezelfde als in de app. Een andere mogelijkheid is dat de bijlage onderweg beschadigd raakte. Zet de sleutel uit de app opnieuw in de stap Script uitvoeren.';
   if (/64 tekens/.test(detail)) return 'In de stap Script uitvoeren staat geen goede sleutel. Kopieer hem opnieuw uit de app.';
   if (/geen versleutelde bijlage/i.test(detail)) return 'De stroom gaf iets anders dan de bijlage aan het script. Controleer het veld bijlage in de stap Script uitvoeren.';
-  if (/BadGateway|GatewayTimeout|ServiceUnavailable|TooManyRequests|\b(429|502|503|504|524)\b|time[d ]*out/i.test(detail)) return 'Microsoft kon het script niet uitvoeren. Dat is meestal tijdelijk. Verstuur de mails later opnieuw.';
+  if (/BadGateway|GatewayTimeout|ServiceUnavailable|TooManyRequests|\b(429|502|503|504|524)\b|time[d ]*out/i.test(detail)) return 'Microsoft kon het script niet uitvoeren. Dat is meestal tijdelijk.';
   return `De stroom kon de bijlage niet ontsleutelen.${detail.trim() ? ` Power Automate meldt: ${detail.trim().slice(0, 200)}` : ''}`;
 }
 

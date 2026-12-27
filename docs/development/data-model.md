@@ -206,6 +206,15 @@ in and back, also in mails that wait, and runs when db/client.ts opens the datab
 by itself when it opens a database with a filled `schuilnaam` (it mails readable), so after a visit to it the names
 go in again. A restore of a 2.99.0 backup into 2.33.0 is refused, as any newer one is.
 
+Since 2.100.0:
+- A participant has a `dienst_type` too, set when they are added and before a membership is removed (lib/poolLeden.ts
+  legDienstVast). VAN_DIENST_SQL reads it first. Before, somebody taken out of the pool belonged to no dienst: not on
+  the list, not to be added again and left with their name on the way back.
+- Name and address go BEWAAR_MAANDEN (24, the user's choice) after the last day (lib/namen.ts laatsteDagen), hourly
+  (`namen-wissen` in instrumentation-node.ts), or by hand (lib/namenWissen.ts). `vervangNamen` puts the codenaam in
+  the place of the name in every text column of every table, so a new table takes part by itself.
+- A codenaam in `schuilnaam` is taken: every place that gives one out asks `codenaamBewaard`.
+
 ## Seed Script
 
 Every start (the demo seed, `--alleen-planner` and `--schema-only`) makes

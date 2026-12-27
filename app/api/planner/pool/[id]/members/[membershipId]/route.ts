@@ -16,7 +16,7 @@ import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/li
 import { writeAuditLog } from '@/lib/auditLog';
 import { isValidIsoDate } from '@/lib/isoDate';
 import { setPendingUndo } from '@/lib/pendingUndo';
-import { synchroniseer } from '@/lib/poolLeden';
+import { legDienstVast, synchroniseer } from '@/lib/poolLeden';
 import { bijgekomenDagen, lidmaatschapRoosterDenial } from '@/lib/membershipRooster';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 
@@ -187,6 +187,7 @@ export async function DELETE(
       .get(membership.person_id) as { codenaam: string } | undefined;
 
     db.transaction(() => {
+      legDienstVast(membership.person_id, poolId);
       db.prepare('DELETE FROM dienstrooster_pool_membership WHERE id = ?').run(membershipId);
       writeAuditLog({
         actorId: auth!.userId,

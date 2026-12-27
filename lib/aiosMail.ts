@@ -18,7 +18,7 @@ import { db } from '@/db/client';
 import { getStoredMailSettings } from './appSettings';
 import { VERZENDLIJST_SUBJECT, verzendlijstFilename, verzendlijstJson, type Verzendlijst } from './aiosVerzendlijst';
 import type { AiosNieuweLinks } from './aiosUitnodigen';
-import { aiosStroomMeldtTerug, beginAiosVerzending, vergeetAiosVerzending, zetAiosZonderAdres } from './aiosVerzending';
+import { aiosStroomMeldtTerug, beginAiosVerzending, bewaarAiosVoorOpnieuw, vergeetAiosVerzending, zetAiosZonderAdres } from './aiosVerzending';
 import { metNamen } from './namen';
 import { versleuteldeMail } from './stroomBericht';
 
@@ -252,7 +252,10 @@ export async function verstuurAiosVerzendlijst(lijst: Verzendlijst, periodId: st
     zet(LAATSTE_FOUT, JSON.stringify({ op: new Date().toISOString(), melding: mail.message, soort: lijst.soort }), null);
     return { ok: false, message: mail.message };
   }
-  if (mail && verzending) zetAiosZonderAdres(verzending.id, mail.zonderAdres);
+  if (mail && verzending) {
+    zetAiosZonderAdres(verzending.id, mail.zonderAdres);
+    bewaarAiosVoorOpnieuw(verzending.id, mail.json);
+  }
   const transport = maakTransport(config);
   try {
     await transport.sendMail({

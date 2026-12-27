@@ -271,6 +271,15 @@ export function startAutoReminderScheduler(): void {
         },
       },
       {
+        // Names and addresses of people who left long enough ago (2.100.0, lib/namenWissen.ts), before today's copy is made.
+        naam: 'namen-wissen',
+        doe: async () => {
+          const { wisVerlopenNamen } = await import('./lib/namenWissen');
+          const aantal = wisVerlopenNamen();
+          if (aantal > 0) console.warn(`[namen-wissen] naam en adres gewist: ${aantal}`);
+        },
+      },
+      {
         // Today's copy of the database, if there is none yet (lib/dbBackup.ts).
         naam: 'back-up',
         doe: async () => {

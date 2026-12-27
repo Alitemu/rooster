@@ -62,6 +62,8 @@ const nextConfig = {
         { key: 'Content-Security-Policy', value: contentSecurityPolicy },
       ],
     },
+    // Names, addresses and rosters: no browser or proxy keeps an answer of the app on its disk (2.100.0).
+    { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
   ],
 };
 

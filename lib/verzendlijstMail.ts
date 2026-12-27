@@ -17,7 +17,7 @@ import nodemailer from 'nodemailer';
 import { db } from '@/db/client';
 import { clearMailFailure, getContactPlanner, getMailFailure, getStoredMailSettings, recordMailFailure, type MailFailure } from './appSettings';
 import { VERZENDLIJST_SUBJECT, verzendlijstFilename, verzendlijstJson, type Verzendlijst } from './verzendlijst';
-import { beginVerzending, stroomMeldtTerug, vergeetVerzending, zetZonderAdres } from './verzending';
+import { beginVerzending, bewaarVoorOpnieuw, stroomMeldtTerug, vergeetVerzending, zetZonderAdres } from './verzending';
 import { metNamen } from './namen';
 import { versleuteldeMail } from './stroomBericht';
 import type { NieuweLinks } from './periodInvitations';
@@ -254,7 +254,10 @@ export async function sendVerzendlijst(lijst: Verzendlijst, periodId: string | n
   const terugmelden = verzending && config ? { code: verzending.code, aan: config.user } : null;
   // 2.99.0: with names in the app the list only leaves it encrypted, never readable (lib/stroomBericht.ts).
   const mail = metNamen('ACHTERWACHT') ? versleuteldeMail(lijst, getContactPlanner(), terugmelden) : null;
-  if (mail?.ok && verzending) zetZonderAdres(verzending.id, mail.zonderAdres);
+  if (mail?.ok && verzending) {
+    zetZonderAdres(verzending.id, mail.zonderAdres);
+    bewaarVoorOpnieuw(verzending.id, mail.json);
+  }
   const result = mail
     ? mail.ok
       ? await sendJsonMail({ subject: mail.onderwerp, text: mail.tekst, filename: mail.bestand, json: mail.json })

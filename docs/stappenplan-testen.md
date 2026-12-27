@@ -428,7 +428,10 @@ Doe dit eerst op de testinstallatie en met de nieuwe stroom uit
 - [ ] **G17.** Kies *Terug naar codenamen*. Overal staan de codenamen weer en een
   herinnering komt via de oude stroom.
 - [ ] **G18.** Stap opnieuw over en zet daarna versie 2.33.0 terug. Je ziet: codenamen.
-  Werk weer bij naar 2.99.0. Je ziet: namen.
+  Werk weer bij naar de versie die je had. Je ziet: namen.
+- [ ] **G19.** Geef iemand bij *Personeel beheren* een einddatum die voorbij is. Bij *Namen
+  en adressen* staat dan op welke dag de naam wordt gewist. Kies *Wissen*. Je ziet: overal
+  de codenaam, ook in de *Wijzigingsgeschiedenis*.
 
 ## Blok H. Op elk scherm
 
