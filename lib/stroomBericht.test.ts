@@ -145,9 +145,19 @@ describe('what leaves the app while a dienst works with names', () => {
     expect(open()).toMatchObject({ aantal: 1, berichten: [{ nr: 1, aan: 'bo@ward.test' }] });
     meldTerug(JSON.parse(bijlageVan(smtp.received[0].raw)).terugmeld_code, '1#1');
     expect(verzendingen(w.periode)[0]).toMatchObject({ verstuurd: 1, niet_in_lijst: ['Anna de Vries'], aandacht: true });
-    // Nobody left: nothing goes out and nothing waits for a report.
-    expect((await sendVerzendlijst(lijst([bericht('Anna de Vries', 'Bo Bos')]), w.periode)).ok).toBe(false);
+    // Nobody left: nothing goes out and nothing waits for a report. The message goes into the server's log: no name (2.101.0).
+    const uit = await sendVerzendlijst(lijst([bericht('Anna de Vries', 'Bo Bos')]), w.periode);
+    expect(uit).toMatchObject({ ok: false, message: expect.stringContaining('Namen en adressen') });
+    expect(JSON.stringify(uit)).not.toContain('Anna');
     expect(verzendingen(w.periode)).toHaveLength(1);
+  });
+});
+
+describe('the time in the message (2.101.0)', () => {
+  it('is when it was encrypted, however long the mail waited: the flow refuses an old one', async () => {
+    maakStroomSleutel(ACTOR);
+    await sendVerzendlijst({ ...lijst([bericht('Anna de Vries', 'Bo Bos')]), verstuurd_op: '2026-01-01T00:00:00.000Z' }, w.periode);
+    expect(Math.abs(Date.now() - Date.parse(open().verstuurd_op))).toBeLessThan(60_000);
   });
 });
 
@@ -225,6 +235,7 @@ describe('what the flow reports about an encrypted mailing', () => {
   it.each([
     ['1#0', null],
     ['!LEZEN', 'niet lezen'],
+    ['!OUD', 'na meer dan twee dagen'],
     [`!SCRIPT:${encodeURIComponent('{"error":{"code":"BadGateway"}}')}`, 'tijdelijk'],
     [`!SCRIPT:${encodeURIComponent('De sleutel moet 64 tekens zijn')}`, 'geen goede sleutel'],
     ['!SCRIPT:iets%20anders', 'Power Automate meldt: iets anders'],

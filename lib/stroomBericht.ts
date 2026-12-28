@@ -153,14 +153,16 @@ export function versleuteldeMail(lijst: Lijst, planner: string | null, terugmeld
   const sleutel = stroomSleutel();
   if (!sleutel) return { ok: false, message: 'De sleutel van de stroom ontbreekt of is niet meer te lezen. De beheerder maakt een nieuwe bij Namen en adressen en zet die in de stroom.' };
   const { mails, zonderAdres } = vulNamenIn(lijst, planner);
-  if (mails.length === 0) return { ok: false, message: `Er is niets verstuurd, want er staat geen e-mailadres in de app voor ${zonderAdres.join(', ')}.` };
+  // Without the name: whoever sends writes this in the server's log too (2.101.0).
+  if (mails.length === 0) return { ok: false, message: 'Er is niets verstuurd, want het e-mailadres ontbreekt in de app. Vul het aan bij Namen en adressen.' };
   const inhoud = {
     dienst: lijst.dienst,
     soort: lijst.soort,
     periode: lijst.periode,
     automatisch: lijst.automatisch,
     aantal: mails.length,
-    verstuurd_op: lijst.verstuurd_op,
+    // Now, not when the list was made: the flow refuses what is older than two days (2.101.0), and a mail may have waited longer.
+    verstuurd_op: new Date().toISOString(),
     berichten: mails,
   };
   return {

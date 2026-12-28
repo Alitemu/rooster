@@ -66,10 +66,12 @@ export function scriptOpnieuw(uitslag: string): boolean {
 /**
  * What the flow says went wrong before anything was sent (2.99.0), in words for the screen, or null for an
  * ordinary report. The flow writes `!SCRIPT:` with what Power Automate said about the decryption, or `!LEZEN`
- * when the decrypted list could not be read: then no details, they would hold the list itself.
+ * when the decrypted list could not be read: then no details, they would hold the list itself. `!OUD` (2.101.0): the
+ * attachment was encrypted more than two days ago, so somebody may have offered an old one again.
  */
 export function stroomFout(uitslag: string): string | null {
   if (!uitslag.startsWith('!')) return null;
+  if (uitslag === '!OUD') return 'De stroom kreeg deze mail pas na meer dan twee dagen en heeft hem daarom niet verstuurd.';
   if (!uitslag.startsWith('!SCRIPT:')) return 'De stroom kon de ontsleutelde lijst niet lezen of niet afwerken. Bekijk in Power Automate de laatste uitvoering.';
   let detail = uitslag.slice('!SCRIPT:'.length);
   try {

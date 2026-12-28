@@ -44,6 +44,27 @@ test('the planner fills in a name, and nothing else changes yet', async ({ page 
   await expect(page.getByTestId('namen-overstap')).toHaveCount(0);
 });
 
+test('a name an AIOS has too can be filled in, and the list says how it will read (2.101.0)', async ({ page }) => {
+  const aios = crypto.randomUUID();
+  const naam = `${LANG.voornaam} ${LANG.achternaam}`;
+  db.prepare(`INSERT INTO dienstrooster_person (id, codenaam, rol, dienst_type, aangemaakt_op) VALUES (?, ?, 'DEELNEMER', 'AIOS', '2026-01-01')`).run(aios, naam);
+  try {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await loginAsPlanner(page);
+    await page.goto(`${getBaseUrl()}/planner/namen`);
+    const wie = data.users[0].codenaam;
+    const rij = page.getByTestId('naam-rij').filter({ has: page.getByLabel(`Voornaam van ${wie}`, { exact: true }) });
+    await rij.getByLabel(`Voornaam van ${wie}`).fill(LANG.voornaam);
+    await rij.getByLabel(`Achternaam van ${wie}`).fill(LANG.achternaam);
+    await rij.getByLabel(`E-mailadres van ${wie}`).fill('anna@ward.test');
+    await rij.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(rij).toContainText(`op de schermen: ${naam} (staf)`);
+    await pastOpScherm(page);
+  } finally {
+    db.prepare('DELETE FROM dienstrooster_person WHERE id = ?').run(aios);
+  }
+});
+
 test('the planner erases the name and address of somebody who left, after a question', async ({ page }) => {
   const weg = data.users[0];
   db.prepare('UPDATE dienstrooster_person SET voornaam = ?, achternaam = ?, email = ? WHERE id = ?').run(LANG.voornaam, LANG.achternaam, 'weg@ward.test', weg.id);

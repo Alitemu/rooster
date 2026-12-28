@@ -563,12 +563,20 @@ components/NamenOverstap.tsx on /planner/namen). With names:
   run may have succeeded), nor when something later made it out of date (`achterhaald`). The row is written before the
   mail goes, and put back when Gmail refuses. The attachment is dropped on success, after a day and with a new key.
   A failed mailing stays looked for until a day has passed, so a run started again by hand still counts.
+- **The flow refuses what is older than two days** (2.101.0): an old message offered again would mail everyone again.
+  It reads `verstuurd_op` inside the encrypted part and reports `!OUD`. So versleuteldeMail puts the moment of
+  encrypting there, not when the list was made: a mail may have waited. Two days is longer than the app's own second
+  try (a day, the same attachment). A replay within those two days still goes out: the flow remembers nothing.
+- **No name in the server's log** (2.101.0): a mail that cannot go out for want of an address says only that.
 - **What the flow believes of the envelope:** only the attachment is signed. dienst and terugmeld_code are readable
   and could be forged by who can mail as the Gmail account, so the flow reports only to its own fixed address, only a
   code of 64 plain characters, and puts none of it in a mail. `terugmeld_aan` stays for the flow of 2.99.0.
 - **The test mail** (lib/stroomProef.ts) belongs to no period and is kept in a setting. The switch waits for its
   report, or for the beheerder's tick that it came: port 993 may be closed.
 - **"Link kwijt?"** finds the person by their address and mails only them, not awaited, so the time it takes does
-  not tell whether the address is known. An unknown address answers the same and sends nothing.
+  not tell whether the address is known. An unknown address answers the same and sends nothing. Only what goes out
+  counts (2.101.0, lib/rateLimit.ts neemLinkVoor): five a day per person and a hundred for both diensten, in silence,
+  beside the three an hour per caller. The totals above counted every request, so an outsider with made-up addresses
+  could keep everyone from their link; they still hold for a dienst with codenamen, where every request costs a mail.
 - **An address never reaches a participant's screen**, nor a planner's outside /api/planner/namen
   (app/api/adresLek.test.ts asks every GET).

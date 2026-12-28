@@ -240,7 +240,7 @@ export function NamenOverstap({ dienst, mensen, onGewijzigd }: { dienst: NaamDie
                     <li key={m.person_id} className="px-3 py-1.5 break-words">
                       {m.codenaam} wordt{' '}
                       <span className="font-medium">
-                        {m.voornaam} {m.achternaam}
+                        {m.scherm_naam}
                       </span>
                       , {m.email}
                     </li>

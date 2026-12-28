@@ -128,6 +128,29 @@ export function releaseAttempt(key: string): void {
 export const LINK_AANVRAAG_PER_DAG = { key: 'link-aanvraag:dag', max: 100, windowMs: 24 * 60 * 60 * 1000 } as const;
 
 /**
+ * "Link kwijt?" once a dienst works with names (2.101.0): the app knows whose address it is, so only a mail that
+ * goes out counts. Counting every request, as above, let an outsider lock everyone out with a hundred made-up
+ * addresses. Per person five a day, and a hundred for both diensten together to spare the Gmail account's limit, in
+ * a count of its own: the one above still fills up with the requests to a dienst with codenamen. Past either
+ * nothing goes out and the answer stays the same, or it would tell which addresses the app knows.
+ */
+export const LINK_PER_PERSOON = { key: (personId: string) => `link-aanvraag-persoon:${personId}`, max: 5, windowMs: 24 * 60 * 60 * 1000 } as const;
+export const LINK_NAMEN_PER_DAG = { key: 'link-aanvraag-namen:dag', max: 100, windowMs: 24 * 60 * 60 * 1000 } as const;
+
+/** Whether one more link may go to this person now, and counts it when it may. */
+export function neemLinkVoor(personId: string): boolean {
+  const eigen = LINK_PER_PERSOON.key(personId);
+  if (!checkRateLimit(eigen, LINK_PER_PERSOON.max).allowed) return false;
+  if (!checkRateLimit(LINK_NAMEN_PER_DAG.key, LINK_NAMEN_PER_DAG.max).allowed) {
+    console.warn(`[link-aanvragen] de limiet van ${LINK_NAMEN_PER_DAG.max} links per dag is bereikt`);
+    return false;
+  }
+  recordAttempt(eigen, LINK_PER_PERSOON.windowMs);
+  recordAttempt(LINK_NAMEN_PER_DAG.key, LINK_NAMEN_PER_DAG.windowMs);
+  return true;
+}
+
+/**
  * The beheerder's password reset ("Link kwijt?" with the Gmail address of
  * Mailinstellingen, lib/wachtwoordHerstel.ts) for a day, a count of its own
  * (2.25.2, the audit of 2.2.0). It used to share the participants' limits:

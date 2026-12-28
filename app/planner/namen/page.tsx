@@ -75,6 +75,9 @@ function Rij({ dienst, metNamen, persoon, onOpgeslagen }: { dienst: NaamDienst; 
     <tr data-testid="naam-rij" className="align-top">
       <td className="px-3 py-2 text-sm">
         <span className="font-medium">{metNamen ? (persoon.schuilnaam ?? persoon.codenaam) : persoon.codenaam}</span>
+        {persoon.scherm_naam !== null && persoon.scherm_naam !== `${persoon.voornaam} ${persoon.achternaam}` && (
+          <span className="block text-xs text-neutral-500">op de schermen: {persoon.scherm_naam}</span>
+        )}
         {!persoon.doet_mee && <span className="block text-xs text-neutral-500">doet niet meer mee</span>}
         {persoon.wissen_op && (
           <span className="block text-xs text-neutral-500">
@@ -231,7 +234,7 @@ export default function NamenPage() {
             </table>
           </div>
           <p className="text-xs text-neutral-600">
-            Deelnemers zien deze e-mailadressen nergens in de app. Wie niet meer meedoet, houdt nog 24 maanden een naam en adres. Daarna wist de app die vanzelf. Eerder wissen kan ook.
+            Deelnemers zien deze e-mailadressen nergens in de app. Wie niet meer meedoet, houdt nog 24 maanden een naam en adres. Daarna wist de app die vanzelf. Eerder wissen kan ook. Komt een naam ook bij de andere dienst voor, dan zet de app er (staf) of (AIOS) achter.
           </p>
         </div>
       )}

@@ -11,7 +11,7 @@
 
 import { addMonths, format, parseISO } from 'date-fns';
 import { db } from '@/db/client';
-import { standSleutel, VAN_DIENST_SQL, vervangNamen, vrijeCodenaam, zetCodenamenTerug, zetNamen, type NaamDienst } from '@/db/namenZetten';
+import { schermNaam, standSleutel, VAN_DIENST_SQL, vervangNamen, vrijeCodenaam, zetCodenamenTerug, zetNamen, type NaamDienst } from '@/db/namenZetten';
 import { isUniqueViolation } from './api-errors';
 import { leesInstelling, zetInstelling } from './appSettings';
 import { writeAuditLog } from './auditLog';
@@ -34,6 +34,8 @@ export interface Persoon {
   email: string | null;
   /** In a pool of the dienst now or later: these need a name and an address before the dienst can switch. */
   doet_mee: boolean;
+  /** The name as the screens show it once the dienst works with names: "(staf)" or "(AIOS)" behind it when the other dienst has it too (2.101.0). */
+  scherm_naam: string | null;
   /** The day the name and address are erased by themselves (2.100.0); null while they take part or when there is nothing to erase. */
   wissen_op: string | null;
 }
@@ -71,11 +73,12 @@ export function personen(dienst: NaamDienst): Persoon[] {
            WHERE m.person_id = p.id AND q.type = ? AND m.geldig_tot >= ?) AS doet_mee
        FROM dienstrooster_person p WHERE ${VAN_DIENST_SQL} ORDER BY p.codenaam COLLATE NOCASE`
     )
-    .all(dienst, localIsoDate(), dienst) as Array<Omit<Persoon, 'doet_mee' | 'wissen_op'> & { doet_mee: number }>;
+    .all(dienst, localIsoDate(), dienst) as Array<Omit<Persoon, 'doet_mee' | 'wissen_op' | 'scherm_naam'> & { doet_mee: number }>;
   const laatste = rijen.some((r) => !r.doet_mee) ? laatsteDagen() : null;
   return rijen.map((r) => ({
     ...r,
     doet_mee: r.doet_mee === 1,
+    scherm_naam: r.voornaam && r.achternaam ? schermNaam(db, dienst, r.person_id, `${r.voornaam} ${r.achternaam}`) : null,
     wissen_op: !r.doet_mee && laatste && heeftGegevens(r) ? wisDag(laatste.get(r.person_id)!) : null,
   }));
 }
@@ -87,14 +90,18 @@ export const isCompleet = (p: Pick<Persoon, 'voornaam' | 'achternaam' | 'email'>
 export type NaamFout = { ok: false; status: number; code: string; melding: string };
 const fout = (status: number, code: string, melding: string): NaamFout => ({ ok: false, status, code, melding });
 
-/** Somebody else with this name (whatever its capitals), also when it is filled in but not in use yet. */
-export function metDezeNaam(naam: string, behalve: string | null = null): { id: string } | undefined {
+/**
+ * Somebody else of this dienst with this name (whatever its capitals), also when it is filled in but not in use yet.
+ * The other dienst's people do not count (2.101.0): this planner cannot see or change them, so a refusal led nowhere.
+ * That the name is there too does show, by what schermNaam puts behind it.
+ */
+export function metDezeNaam(dienst: NaamDienst, naam: string, behalve: string | null = null): { id: string } | undefined {
   return db
     .prepare(
-      `SELECT id FROM dienstrooster_person
-       WHERE id IS NOT ? AND (codenaam = ? COLLATE NOCASE OR voornaam || ' ' || achternaam = ? COLLATE NOCASE) LIMIT 1`
+      `SELECT p.id FROM dienstrooster_person p
+       WHERE p.id IS NOT ? AND (p.codenaam = ? COLLATE NOCASE OR p.voornaam || ' ' || p.achternaam = ? COLLATE NOCASE) AND ${VAN_DIENST_SQL} LIMIT 1`
     )
-    .get(behalve, naam, naam) as { id: string } | undefined;
+    .get(behalve, naam, naam, dienst) as { id: string } | undefined;
 }
 
 /** Whether this codenaam is kept for somebody who goes by their name now: they get it back (2.100.0). */
@@ -133,7 +140,7 @@ export function bewaarPersoon(
   if (namen || !leeg(invoer.voornaam) || !leeg(invoer.achternaam)) {
     const naam = controleerNaam(invoer.voornaam, invoer.achternaam);
     if (!naam.ok) return fout(400, 'INVALID_INPUT', naam.melding);
-    if (metDezeNaam(naam.naam, personId)) return fout(409, 'NAAM_BESTAAT', NAAM_BESTAAT);
+    if (metDezeNaam(dienst, naam.naam, personId)) return fout(409, 'NAAM_BESTAAT', NAAM_BESTAAT);
     ({ voornaam, achternaam } = naam);
   }
   if (namen || !leeg(invoer.email)) {
@@ -152,9 +159,10 @@ export function bewaarPersoon(
     db.transaction(() => {
       db.prepare('UPDATE dienstrooster_person SET voornaam = ?, achternaam = ?, email = ? WHERE id = ?').run(voornaam, achternaam, email, personId);
       if (namen) {
-        db.prepare('UPDATE dienstrooster_person SET schuilnaam = COALESCE(schuilnaam, codenaam), codenaam = ? WHERE id = ?').run(`${voornaam} ${achternaam}`, personId);
+        const naam = schermNaam(db, dienst, personId, `${voornaam} ${achternaam}`);
+        db.prepare('UPDATE dienstrooster_person SET schuilnaam = COALESCE(schuilnaam, codenaam), codenaam = ? WHERE id = ?').run(naam, personId);
         // Mailings on their way are matched by name, and an old name that stays behind could never be erased (2.100.0).
-        if (oud.schuilnaam) vervangNamen(db, [{ van: oud.codenaam, naar: `${voornaam} ${achternaam}` }]);
+        if (oud.schuilnaam) vervangNamen(db, [{ van: oud.codenaam, naar: naam }]);
       }
       // What changed, not to what: names and addresses do not pile up in the logboek.
       const gewijzigd = [oud.voornaam !== voornaam && 'voornaam', oud.achternaam !== achternaam && 'achternaam', oud.email !== email && 'e-mailadres'].filter(Boolean);

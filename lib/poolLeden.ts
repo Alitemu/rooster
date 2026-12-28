@@ -15,6 +15,7 @@
  */
 
 import { db } from '@/db/client';
+import { schermNaam } from '@/db/namenZetten';
 import { syncAbsencesForPerson } from '@/lib/absenceSync';
 import { syncPatternsForPerson, type DagBereik } from '@/lib/parttimeSync';
 import { syncAiosPersoon } from '@/lib/aiosSync';
@@ -123,7 +124,8 @@ export function voegLidToe(
       entiteit: 'pool_membership',
       entiteitId: membershipId,
       actie: 'CREATE',
-      nieuw: { wijziging: 'lid toegevoegd', pool_id: pool.id, person_id: personId, codenaam, geldig_vanaf: vanaf, geldig_tot: tot },
+      // Who by id, not by name: names do not pile up in the logboek (2.101.0). The Excel of the period looks it up.
+      nieuw: { wijziging: 'lid toegevoegd', pool_id: pool.id, person_id: personId, geldig_vanaf: vanaf, geldig_tot: tot },
     });
     return { ok: true as const, membershipId, personId };
   });
@@ -161,7 +163,7 @@ export function voegLidMetNaamToe(
     }
     return voegLidToe(pool, bekend.codenaam, vanaf, tot, actorId);
   }
-  if (metDezeNaam(naam.naam)) {
+  if (metDezeNaam(dienst, naam.naam)) {
     return fout(409, 'NAAM_BESTAAT', `${NAAM_BESTAAT} Is het dezelfde persoon met een nieuw adres? Wijzig het adres dan bij Namen en adressen en voeg de persoon daarna toe.`);
   }
   return db
@@ -170,7 +172,7 @@ export function voegLidMetNaamToe(
       const uit = voegLidToe(pool, schuilnaam, vanaf, tot, actorId);
       if (!uit.ok) return uit;
       db.prepare('UPDATE dienstrooster_person SET codenaam = ?, schuilnaam = ?, voornaam = ?, achternaam = ?, email = ? WHERE id = ?').run(
-        naam.naam, schuilnaam, naam.voornaam, naam.achternaam, adres.email, uit.personId
+        schermNaam(db, dienst, uit.personId, naam.naam), schuilnaam, naam.voornaam, naam.achternaam, adres.email, uit.personId
       );
       return uit;
     })

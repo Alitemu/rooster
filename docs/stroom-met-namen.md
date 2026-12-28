@@ -70,7 +70,17 @@ uitvoeringsgeschiedenis.
    proberen *Exponentieel*, 4 keer, met een interval van `PT30S`.
 7. 🔒 **Samenstellen**, met de naam `Lijst`:
    `json(outputs('Script_uitvoeren')?['body/result'])`
-8. **Toepassen op elk** (`Berichten`) over `outputs('Lijst')?['berichten']`, zonder
+8. **Samenstellen**, met de naam `Te oud` (vanaf 2.101.0). Een bericht van meer dan twee dagen
+   oud wordt niet meer verstuurd. Anders kan iemand die bij de mailbox kan een oud bericht
+   opnieuw aanbieden en krijgt iedereen die mails nog een keer. De tijd staat in het
+   versleutelde deel, dus niemand kan hem aanpassen:
+
+   ```
+   less(ticks(outputs('Lijst')?['verstuurd_op']), ticks(addHours(utcNow(), -48)))
+   ```
+
+9. **Toepassen op elk** (`Berichten`) over
+   `if(outputs('Te_oud'), json('[]'), outputs('Lijst')?['berichten'])`, zonder
    gelijktijdigheid:
    - 🔒 **Een e-mail verzenden vanuit een gedeeld postvak (V2)**, met de naam `Versturen`.
      Aan: `items('Berichten')?['aan']`. Cc: `items('Berichten')?['cc']`. Onderwerp:
@@ -78,14 +88,14 @@ uitvoeringsgeschiedenis.
    - Bij *geslaagd*: **Toevoegen aan matrixvariabele** `rapport`:
      `concat('1#', string(items('Berichten')?['nr']))`
    - Bij *mislukt* en *time-out*: hetzelfde met `'0#'` in plaats van `'1#'`.
-9. **Samenstellen**, met de naam `Uitslag`. Laat deze stap altijd lopen: *geslaagd*,
+10. **Samenstellen**, met de naam `Uitslag`. Laat deze stap altijd lopen: *geslaagd*,
    *mislukt*, *overgeslagen* en *time-out*:
 
    ```
-   if(equals(actions('Script_uitvoeren')?['status'], 'Succeeded'), if(equals(actions('Lijst')?['status'], 'Succeeded'), join(variables('rapport'), ','), '!LEZEN'), concat('!SCRIPT:', uriComponent(take(string(coalesce(outputs('Script_uitvoeren')?['body'], '')), 500))))
+   if(equals(actions('Script_uitvoeren')?['status'], 'Succeeded'), if(equals(actions('Te_oud')?['status'], 'Succeeded'), if(equals(outputs('Te_oud'), true), '!OUD', join(variables('rapport'), ',')), '!LEZEN'), concat('!SCRIPT:', uriComponent(take(string(coalesce(outputs('Script_uitvoeren')?['body'], '')), 500))))
    ```
 
-10. **Een e-mail verzenden vanuit een gedeeld postvak (V2)**, met de naam
+11. **Een e-mail verzenden vanuit een gedeeld postvak (V2)**, met de naam
    `Terugmelding`. Aan: `variables('appAdres')`. Gebruik niet het adres
    uit de bijlage: dan bepaalt de afzender van een nagemaakte mail waar de uitslag heen gaat. Onderwerp:
    `DIENSTROOSTER-TERUGMELDING`. Tekst:
@@ -99,7 +109,7 @@ uitvoeringsgeschiedenis.
    ```
    and(equals(length(json(outputs('Bijlage'))?['terugmeld_code']), 64), equals(length(uriComponent(json(outputs('Bijlage'))?['terugmeld_code'])), 64))
    ```
-11. Handig, niet verplicht: een mail naar de gedeelde mailbox als `Uitslag` met `!`
+12. Handig, niet verplicht: een mail naar de gedeelde mailbox als `Uitslag` met `!`
     begint of `0#` bevat, en het opruimen van de verzonden items zoals in de oude
     stroom. Zet ook bij die stappen de beveiligde invoer en uitvoer aan, want in de
     verzonden items staan namen.
@@ -141,7 +151,16 @@ op dezelfde dag.
 | Microsoft kon het script niet uitvoeren | Niets. De app stuurt de mail zelf nog twee keer naar de stroom. Kies in Power Automate niet *Opnieuw indienen*, anders krijgt iedereen de mail twee keer |
 | De app heeft het 2 keer opnieuw geprobeerd | Wacht tot het Office Script weer werkt en stuur de mail dan opnieuw |
 | Er is na een uur nog geen bevestiging | Kijk of de stroom aan staat en of de verbindingen nog werken |
+| De stroom kreeg deze mail pas na meer dan twee dagen | De stroom stond uit of iemand bood een oud bericht opnieuw aan. Stuur de mail zo nodig opnieuw vanuit de app |
 | Geen geldig adres voor iemand | Vul het adres aan bij *Namen en adressen* |
+
+## Dezelfde naam bij de achterwacht en de AIOS
+
+Wordt een AIOS staflid, dan voeg je die persoon bij de achterwacht gewoon toe onder de
+eigen naam (vanaf 2.101.0). Het zijn in de app twee personen, elk met een eigen saldo.
+Bij wie de naam als tweede krijgt, zet de app er *(staf)* of *(AIOS)* achter. In de aanhef
+van een mail staat alleen de voornaam. Twee mensen met dezelfde naam binnen één dienst
+kan niet.
 
 ## Iemand gaat weg
 
@@ -153,6 +172,8 @@ op dezelfde dag.
   pas als die persoon niet meer meedoet en geen diensten meer heeft.
 - In oude roosters, het logboek en de berichten staat daarna de codenaam. Het saldo
   en de feestdagdiensten over de jaren blijven bij die codenaam.
+- Heeft iemand van de andere dienst precies dezelfde naam, dan blijft die naam in oude
+  berichten en in het logboek staan. De app kan daar niet zien wie van de twee bedoeld is.
 - **Wat de app niet kan wissen:** de kopieën van de database op de server (tot 30
   dagen), de back-ups die je zelf bewaart of die per mail zijn verstuurd en de mails
   die al verstuurd zijn. Zet je een oude back-up terug, dan wist de app binnen een
@@ -170,4 +191,7 @@ op dezelfde dag.
   back-upwachtwoord en lange wachtwoorden voor planners en beheerders.
 - Deelnemers zien nergens een e-mailadres.
 - Bij *Link kwijt?* stuurt de app alleen iets naar een adres dat ze kent. Het
-  antwoord op het scherm is altijd hetzelfde.
+  antwoord op het scherm is altijd hetzelfde. Eén persoon krijgt hoogstens vijf links
+  per dag. Verzonnen adressen tellen niet mee, dus daarmee houdt niemand anderen tegen.
+- Een oud bericht dat opnieuw bij de stroom komt, wordt na twee dagen geweigerd. Binnen
+  die twee dagen niet.

@@ -17,7 +17,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { parseJsonBody, internalErrorResponse } from '@/lib/api-errors';
 import { metDitAdres, metNamen } from '@/lib/namen';
-import { checkRateLimit, getClientIp, LINK_AANVRAAG_PER_DAG, rateLimitedResponseBody, recordAttempt } from '@/lib/rateLimit';
+import { checkRateLimit, getClientIp, LINK_AANVRAAG_PER_DAG, neemLinkVoor, rateLimitedResponseBody, recordAttempt } from '@/lib/rateLimit';
 import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
 import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
 import { actieveAiosPeriodes, aiosDeelnemers, aiosMailBasisUrl, aiosPeriodeUitleg, aiosPersoonlijkeLink } from '@/lib/aiosUitnodigen';
@@ -37,13 +37,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const parsed = bodySchema.safeParse(await parseJsonBody(req));
     if (!parsed.success) return fail(400, 'VALIDATION_ERROR', 'Vul een geldig e-mailadres in.');
 
+    // 2.99.0: with names the app knows whose address it is, and only that person gets a link (lib/namen.ts). Then
+    // only what goes out counts towards a limit for everyone (2.101.0, lib/rateLimit.ts neemLinkVoor).
+    const zelf = metNamen('AIOS');
     const callerKey = `aios-link-aanvraag:${getClientIp(req)}`;
     const totalKey = 'aios-link-aanvraag:alle';
-    for (const [key, max] of [
+    const limits: ReadonlyArray<readonly [string, number]> = [
       [callerKey, MAX_PER_CALLER],
       [totalKey, MAX_TOTAL],
       [LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.max],
-    ] as const) {
+    ];
+    for (const [key, max] of zelf ? limits.slice(0, 1) : limits) {
       const limit = checkRateLimit(key, max);
       if (!limit.allowed) return NextResponse.json(rateLimitedResponseBody(limit.retryAfterSeconds), { status: 429 });
     }
@@ -51,14 +55,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return fail(503, 'NOT_CONFIGURED', 'Een link aanvragen kan nu niet. Neem contact op met de planner.');
     }
     recordAttempt(callerKey, CALLER_WINDOW_MS);
-    recordAttempt(totalKey);
-    recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
+    if (!zelf) {
+      recordAttempt(totalKey);
+      recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
+    }
 
     const now = new Date();
-    // 2.99.0: with names the app knows whose address it is, and only that person gets a link (lib/namen.ts).
-    const zelf = metNamen('AIOS');
     const persoon = zelf ? metDitAdres('AIOS', parsed.data.email) : undefined;
-    if (zelf && !persoon) return NextResponse.json({ success: true });
+    if (zelf && !(persoon && neemLinkVoor(persoon.id))) return NextResponse.json({ success: true });
     let periodId: string | null = null;
     const contact = aiosContactAdres();
     const namen: string[] = [];

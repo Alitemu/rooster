@@ -34,7 +34,9 @@ const LETTER = '[\\p{L}\\p{N}_-]';
  * inside JSON it is written the same.
  */
 export function vervangNamen(db: Database.Database, paren: Array<{ van: string; naar: string }>): void {
-  const echt = paren.filter((p) => p.van !== '' && p.van !== p.naar);
+  // A name that is somebody's now stays: the other dienst may have an Anna de Vries of its own (2.101.0).
+  const vanIemand = db.prepare('SELECT 1 FROM dienstrooster_person WHERE codenaam = ?');
+  const echt = paren.filter((p) => p.van !== '' && p.van !== p.naar && !vanIemand.get(p.van));
   if (echt.length === 0) return;
   const naar = new Map(echt.map((p) => [p.van, p.naar]));
   const langer = (db.prepare(`SELECT codenaam, voornaam || ' ' || achternaam AS naam FROM dienstrooster_person`).all() as Array<{ codenaam: string; naam: string | null }>)
@@ -68,6 +70,21 @@ export function vrijeCodenaam(db: Database.Database, dienst: NaamDienst): string
   return `${voor}${String(Math.max(0, ...nummers) + 1).padStart(2, '0')}`;
 }
 
+const ACHTERVOEGSEL: Record<NaamDienst, string> = { ACHTERWACHT: ' (staf)', AIOS: ' (AIOS)' };
+
+/**
+ * How a name reads on the screens of its dienst (2.101.0). Names are somebody's own per dienst, but `codenaam` is
+ * unique over both: an AIOS who becomes staff is two people here (lib/dienstAccess.ts). Whoever gets the name second
+ * has their dienst behind it. Mail to the person says their voornaam either way. A name twice in one dienst stays
+ * as it is, and the database refuses it.
+ */
+export function schermNaam(db: Database.Database, dienst: NaamDienst, personId: string, naam: string): string {
+  const ander = db
+    .prepare(`SELECT ${VAN_DIENST_SQL} AS eigen FROM dienstrooster_person p WHERE p.codenaam = ? COLLATE NOCASE AND p.id <> ?`)
+    .get(dienst, naam, personId) as { eigen: number } | undefined;
+  return ander && !ander.eigen ? naam + ACHTERVOEGSEL[dienst] : naam;
+}
+
 /** Everyone of the dienst whose name is known and who still goes by a codenaam. Returns how many changed. */
 export function zetNamen(db: Database.Database, dienst: NaamDienst): number {
   return db
@@ -79,7 +96,7 @@ export function zetNamen(db: Database.Database, dienst: NaamDienst): number {
         )
         .all(dienst) as Array<{ id: string; codenaam: string; naam: string }>;
       const zet = db.prepare('UPDATE dienstrooster_person SET codenaam = ?, schuilnaam = ? WHERE id = ?');
-      for (const m of mensen) zet.run(m.naam, m.codenaam, m.id);
+      for (const m of mensen) zet.run(schermNaam(db, dienst, m.id, m.naam), m.codenaam, m.id);
       return mensen.length;
     })
     .immediate();

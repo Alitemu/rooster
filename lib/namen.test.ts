@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'child_process';
 import { db } from '@/db/client';
-import { zetNamenBijStart } from '@/db/namenZetten';
+import { schermNaam, zetNamenBijStart } from '@/db/namenZetten';
 import { bewaarPersoon, metNamen, ontbrekendeNamen, personen, stapOver, terugNaarCodenamen, vrijeSchuilnaam } from './namen';
 import { controleerAdres, controleerNaam } from './persoonNaam';
 import { voegLidMetNaamToe } from './poolLeden';
@@ -11,7 +11,8 @@ import { namenWereld, persoonRij, zetStand, type NamenWereld } from '@/tests/fix
  * The rules (2.99.0):
  * - filling in a name changes nothing on a screen or in a mail until the dienst switches over;
  * - switching puts every name in at once and keeps the codenaam, and back again restores it, also in mail that waits;
- * - nobody shares a name with anyone, nor an address with someone of their own dienst.
+ * - nobody shares a name or an address with someone of their own dienst; a name both diensten have says for one of
+ *   the two which dienst it is about (2.101.0).
  */
 const ACTOR = crypto.randomUUID();
 let w: NamenWereld;
@@ -117,6 +118,59 @@ describe('switching over and back', () => {
     expect(persoonRij(a.id)).toMatchObject({ codenaam: 'Anna de Vries', schuilnaam: 'staf901' });
     zetNamenBijStart(db);
     expect(persoonRij(a.id)).toMatchObject({ codenaam: 'Anna de Vries', schuilnaam: 'staf901' });
+  });
+});
+
+describe('one name in both diensten (2.101.0)', () => {
+  const STAF = { ...ANNA, email: 'anna.staf@ward.test' };
+  const voegToe = (dienst: 'ACHTERWACHT' | 'AIOS', wie: object, pool: string) => voegLidMetNaamToe({ id: pool, type: dienst }, { ...ANNA, ...wie }, '2099-01-01', '2099-12-31', ACTOR);
+
+  it('an AIOS who becomes staff is added under their own name, as somebody of their own', () => {
+    const ander = aios.mens('aios901', ANNA);
+    zetStand('AIOS', 'NAMEN');
+    zetStand('ACHTERWACHT', 'NAMEN');
+    zetNamenBijStart(db);
+    // The same address too: that person belongs to the other dienst and stays there.
+    const uit = voegToe('ACHTERWACHT', {}, w.pool);
+    expect(uit.ok).toBe(true);
+    const staf = (uit as { personId: string }).personId;
+    expect(staf).not.toBe(ander.id);
+    expect(persoonRij(staf)).toMatchObject({ codenaam: 'Anna de Vries (staf)', ...ANNA });
+    expect(persoonRij(ander.id).codenaam).toBe('Anna de Vries');
+    // Twice in the own dienst stays refused, whatever is behind the name.
+    expect(voegToe('ACHTERWACHT', { voornaam: 'anna', email: 'nog@ward.test' }, w.pool)).toMatchObject({ ok: false, code: 'NAAM_BESTAAT' });
+    // Another address: the name stays as it was, and nothing of the other one's changes.
+    expect(bewaarPersoon('ACHTERWACHT', staf, STAF, ACTOR).ok).toBe(true);
+    expect(persoonRij(staf).codenaam).toBe('Anna de Vries (staf)');
+    expect(personen('ACHTERWACHT').find((p) => p.person_id === staf)?.scherm_naam).toBe('Anna de Vries (staf)');
+  });
+
+  it('never hides two people with one name in the same dienst behind it', () => {
+    w.mens('Anna de Vries');
+    const tweede = w.mens('staf902');
+    expect(schermNaam(db, 'ACHTERWACHT', tweede.id, 'Anna de Vries')).toBe('Anna de Vries');
+    expect(schermNaam(db, 'AIOS', tweede.id, 'Anna de Vries')).toBe('Anna de Vries (AIOS)');
+  });
+
+  it('both diensten can switch, in either order, and back', () => {
+    const staf = w.mens('staf901', STAF);
+    const ander = aios.mens('aios901', ANNA);
+    expect(stapOver('ACHTERWACHT', ACTOR)).toMatchObject({ ok: true });
+    expect(stapOver('AIOS', ACTOR)).toMatchObject({ ok: true });
+    expect([persoonRij(staf.id).codenaam, persoonRij(ander.id).codenaam]).toEqual(['Anna de Vries', 'Anna de Vries (AIOS)']);
+    const melding = db.prepare(`INSERT INTO dienstrooster_notification (id, person_id, type, onderwerp, inhoud, gelezen, aangemaakt_op) VALUES (?, ?, 'RUIL_GOEDGEKEURD', 'o', ?, 0, '2026-01-01')`);
+    const [mStaf, mAios] = [crypto.randomUUID(), crypto.randomUUID()];
+    melding.run(mStaf, staf.id, 'Ruilen met Anna de Vries.');
+    melding.run(mAios, ander.id, 'Ruilen met Anna de Vries (AIOS).');
+    const tekst = (id: string) => (db.prepare('SELECT inhoud FROM dienstrooster_notification WHERE id = ?').get(id) as { inhoud: string }).inhoud;
+    try {
+      terugNaarCodenamen('ACHTERWACHT', ACTOR);
+      expect([tekst(mStaf), tekst(mAios)]).toEqual(['Ruilen met staf901.', 'Ruilen met Anna de Vries (AIOS).']);
+      terugNaarCodenamen('AIOS', ACTOR);
+      expect(tekst(mAios)).toBe('Ruilen met aios901.');
+    } finally {
+      db.prepare('DELETE FROM dienstrooster_notification WHERE id IN (?, ?)').run(mStaf, mAios);
+    }
   });
 });
 

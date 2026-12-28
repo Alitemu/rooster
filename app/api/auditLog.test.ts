@@ -222,7 +222,10 @@ describe('the audit log records a planner changing the pool', () => {
     const added = await call(addMember, 'POST', { id: ids.pool }, { codenaam, geldig_vanaf: '2029-01-01', geldig_tot: '2029-12-31' });
     expect(added.status).toBe(201);
     const membershipId = added.audit[0]?.entiteit_id;
-    expect(expectOneRow(added.audit, 'pool_membership', membershipId, 'CREATE')).toMatchObject({ codenaam });
+    // By id: no name in the logboek (2.101.0).
+    const nieuw = db.prepare('SELECT id FROM dienstrooster_person WHERE codenaam = ?').get(codenaam) as { id: string };
+    expect(expectOneRow(added.audit, 'pool_membership', membershipId, 'CREATE')).toMatchObject({ person_id: nieuw.id });
+    expect(added.audit[0].nieuw_json).not.toContain(codenaam);
     expect(added.audit[0].nieuw_json).not.toContain('deelnamefactor');
     expect(db.prepare('SELECT 1 FROM dienstrooster_pool_membership WHERE id = ?').get(membershipId)).toBeTruthy();
 

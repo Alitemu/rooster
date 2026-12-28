@@ -198,7 +198,6 @@ export async function DELETE(
           wijziging: 'lid verwijderd',
           pool_id: poolId,
           person_id: membership.person_id,
-          codenaam: person?.codenaam ?? null,
           geldig_vanaf: membership.geldig_vanaf,
           geldig_tot: membership.geldig_tot,
         },

@@ -119,6 +119,31 @@ describe('erasing by hand', () => {
     expect(persoonRij(a.id)).toEqual({ codenaam: 'staf901', schuilnaam: null, ...LEEG });
   });
 
+  it('leaves the same name of the other dienst alone (2.101.0)', () => {
+    const staf = w.mens('staf901', ANNA, '2025-12-31');
+    x.mens('aios901', ANNA);
+    zetStand('AIOS', 'NAMEN');
+    zetNamenBijStart(db);
+    const lijst = db.prepare('INSERT INTO dienstrooster_notification (id, person_id, type, onderwerp, inhoud, gelezen, aangemaakt_op) VALUES (?, ?, ?, ?, ?, 0, ?)');
+    lijst.run(crypto.randomUUID(), staf.id, 'RUIL_GOEDGEKEURD', 'o', 'Ruilen met Anna de Vries.', '2026-01-01');
+    expect(wisPersoon('ACHTERWACHT', staf.id, planner).ok).toBe(true);
+    expect(alles()).toContain('Ruilen met Anna de Vries.');
+  });
+
+  it('is not needed for the logboek: who came and went is there by id (2.101.0)', async () => {
+    zetStand('ACHTERWACHT', 'NAMEN');
+    const uit = voegLidMetNaamToe(pool(), ANNA, '2099-01-01', '2099-12-31', planner) as { personId: string };
+    await verwijder(uit.personId);
+    // Back again: now it is somebody who goes by their name already.
+    expect(voegLidMetNaamToe(pool(), { ...ANNA, bevestigd: true }, '2099-01-01', '2099-12-31', planner)).toMatchObject({ ok: true, personId: uit.personId });
+    await verwijder(uit.personId);
+    // Out of the pool, so the fixture does not clear this person away.
+    db.prepare('DELETE FROM dienstrooster_person WHERE id = ?').run(uit.personId);
+    const log = db.prepare(`SELECT oud_json, nieuw_json FROM dienstrooster_audit_log WHERE entiteit = 'pool_membership' AND COALESCE(json_extract(nieuw_json, '$.person_id'), json_extract(oud_json, '$.person_id')) = ?`).all(uit.personId);
+    expect(log).toHaveLength(4);
+    expect(JSON.stringify(log)).not.toMatch(/Anna|staf9/);
+  });
+
   it('leaves no earlier name behind either', () => {
     const a = w.mens('staf901', ANNA, '2025-12-31');
     over();

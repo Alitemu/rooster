@@ -215,6 +215,11 @@ Since 2.100.0:
   the place of the name in every text column of every table, so a new table takes part by itself.
 - A codenaam in `schuilnaam` is taken: every place that gives one out asks `codenaamBewaard`.
 
+Since 2.101.0 a name is unique per dienst for the planner, while `codenaam` stays unique in the table: an AIOS who
+becomes staff is two people here. db/namenZetten.ts schermNaam puts " (staf)" or " (AIOS)" behind the name of whoever
+gets it second, so every lookup by `codenaam` still finds one person. `vervangNamen` leaves a name alone that is still
+somebody's. The logboek says who came and went by `person_id`, not by name.
+
 ## Seed Script
 
 Every start (the demo seed, `--alleen-planner` and `--schema-only`) makes

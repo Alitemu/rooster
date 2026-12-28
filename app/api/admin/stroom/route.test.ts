@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
 import { saveContactPlanner } from '@/lib/appSettings';
-import { clearRateLimit, LINK_AANVRAAG_PER_DAG } from '@/lib/rateLimit';
+import { checkRateLimit, clearRateLimit, LINK_AANVRAAG_PER_DAG, LINK_NAMEN_PER_DAG, LINK_PER_PERSOON, recordAttempt } from '@/lib/rateLimit';
 import { bijlageVan, ontsleutelMetScript } from '@/tests/officeScript';
 import { startImapSink, stroomMail, type ImapSink } from '@/tests/imapSink';
 import { clearSmtpConfig, configureSmtp, startSmtpSink, waitForMails, type SmtpSink } from '@/tests/smtpSink';
@@ -66,7 +66,7 @@ afterEach(() => {
   bewaarAiosContactAdres('', beheer);
   w.ruimOp();
   x.ruimOp();
-  for (const k of ['link-aanvraag:alle', 'aios-link-aanvraag:alle', LINK_AANVRAAG_PER_DAG.key]) clearRateLimit(k);
+  for (const k of ['link-aanvraag:alle', 'aios-link-aanvraag:alle', LINK_AANVRAAG_PER_DAG.key, LINK_NAMEN_PER_DAG.key]) clearRateLimit(k);
 });
 
 const verzoek = (wie: string | null, method: string, pad: string, body?: unknown, ip = '10.0.0.1') =>
@@ -193,6 +193,47 @@ describe('"Link kwijt?" once the app knows the addresses', () => {
     expect(links()).toBe(1);
   });
 
+  it('an outsider with made-up addresses keeps nobody from their link (2.101.0)', async () => {
+    const a = w.mens('staf901', { voornaam: 'Anna', achternaam: 'de Vries', email: 'anna@ward.test' });
+    await overgestapt();
+    const vraag = (email: string, ip: string) => linkAanvragen(verzoek(null, 'POST', '/api/link-aanvragen', { email }, ip));
+    const proxy = process.env.TRUST_PROXY_HEADERS;
+    process.env.TRUST_PROXY_HEADERS = 'true';
+    const van = (email: string, n: number) =>
+      linkAanvragen(new NextRequest('http://localhost/api/link-aanvragen', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-real-ip': `10.9.${n >> 8}.${n & 255}` }, body: JSON.stringify({ email }) }));
+    try {
+      for (let i = 0; i < 120; i++) expect((await van(`verzonnen${i}@ward.test`, i)).status).toBe(200);
+      // The requests to a dienst with codenamen have filled their own limits as well.
+      for (let i = 0; i < 100; i++) {
+        recordAttempt('link-aanvraag:alle');
+        recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
+      }
+      expect(smtp.received).toHaveLength(0);
+      const antwoorden = new Set<string>();
+      for (let i = 0; i < LINK_PER_PERSOON.max + 2; i++) antwoorden.add(await (await van('anna@ward.test', 1000 + i)).text());
+      antwoorden.add(await (await van('wie@ward.test', 2000)).text());
+      await waitForMails(smtp, LINK_PER_PERSOON.max);
+      await new Promise((r) => setTimeout(r, 200));
+      // Five a day for one person, and past that the same answer.
+      expect(smtp.received).toHaveLength(LINK_PER_PERSOON.max);
+      expect(antwoorden.size).toBe(1);
+
+      // The Gmail account's day is spared too, in silence.
+      clearRateLimit(LINK_PER_PERSOON.key(a.id));
+      while (checkRateLimit(LINK_NAMEN_PER_DAG.key, LINK_NAMEN_PER_DAG.max).allowed) recordAttempt(LINK_NAMEN_PER_DAG.key, LINK_NAMEN_PER_DAG.windowMs);
+      expect((await van('anna@ward.test', 3000)).status).toBe(200);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(smtp.received).toHaveLength(LINK_PER_PERSOON.max);
+    } finally {
+      if (proxy === undefined) delete process.env.TRUST_PROXY_HEADERS;
+      else process.env.TRUST_PROXY_HEADERS = proxy;
+    }
+    // One caller stays limited.
+    for (let i = 0; i < 3; i++) await vraag('wie@ward.test', '');
+    expect((await vraag('wie@ward.test', '')).status).toBe(429);
+    clearRateLimit('link-aanvraag:unknown');
+  });
+
   it('does the same for the AIOS, which knows only its own people', async () => {
     x.mens('aios901', { voornaam: 'Cas', achternaam: 'Kok', email: 'cas@ward.test' });
     x.mens('aios902', { voornaam: 'Dee', achternaam: 'Dijk', email: 'dee@ward.test' });
@@ -204,10 +245,18 @@ describe('"Link kwijt?" once the app knows the addresses', () => {
     const vraag = (email: string, ip: string) => aiosLinkAanvragen(verzoek(null, 'POST', '/api/aios/link-aanvragen', { email }, ip));
     w.mens('staf901', { voornaam: 'Anna', achternaam: 'de Vries', email: 'anna@ward.test' });
     expect((await vraag('anna@ward.test', '10.0.2.1')).status).toBe(200);
+    // An unknown address counts for no one's limit but the caller's (2.101.0), and the full one of codenamen says nothing here.
+    expect(checkRateLimit('aios-link-aanvraag:alle', 1).allowed).toBe(true);
+    expect(checkRateLimit(LINK_NAMEN_PER_DAG.key, 1).allowed).toBe(true);
+    for (let i = 0; i < LINK_AANVRAAG_PER_DAG.max; i++) {
+      recordAttempt('aios-link-aanvraag:alle');
+      recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
+    }
     expect((await vraag('cas@ward.test', '10.0.2.2')).status).toBe(200);
     await waitForMails(smtp, 1);
     await new Promise((r) => setTimeout(r, 200));
     expect(smtp.received).toHaveLength(1);
     expect(JSON.parse(ontsleutelMetScript(data.sleutel, bijlageVan(smtp.received[0].raw))).berichten).toEqual([expect.objectContaining({ aan: 'cas@ward.test' })]);
+    expect(checkRateLimit(LINK_NAMEN_PER_DAG.key, 1).allowed).toBe(false);
   });
 });

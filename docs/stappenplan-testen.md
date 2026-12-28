@@ -432,6 +432,8 @@ Doe dit eerst op de testinstallatie en met de nieuwe stroom uit
 - [ ] **G19.** Geef iemand bij *Personeel beheren* een einddatum die voorbij is. Bij *Namen
   en adressen* staat dan op welke dag de naam wordt gewist. Kies *Wissen*. Je ziet: overal
   de codenaam, ook in de *Wijzigingsgeschiedenis*.
+- [ ] **G20.** Voeg bij de achterwacht iemand toe met dezelfde naam als een AIOS. Dat lukt.
+  Achter een van de twee namen staat *(staf)* of *(AIOS)*.
 
 ## Blok H. Op elk scherm
 

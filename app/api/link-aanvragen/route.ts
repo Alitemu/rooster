@@ -22,6 +22,9 @@
  * requests for other addresses can't use up the way back in. While the
  * totals are full that address is answered and the others are not; that
  * the Gmail account is the one is no secret worth a locked out beheerder.
+ *
+ * With names only the limit per caller holds for every request; what goes out has limits of its own
+ * (2.101.0, lib/rateLimit.ts neemLinkVoor).
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -32,6 +35,7 @@ import {
   getClientIp,
   HERSTEL_AANVRAAG_PER_DAG,
   LINK_AANVRAAG_PER_DAG,
+  neemLinkVoor,
   rateLimitedResponseBody,
   recordAttempt,
 } from '@/lib/rateLimit';
@@ -62,9 +66,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // (lib/wachtwoordHerstel.ts). The form also asks the AIOS's route, which
     // does not know this address.
     const herstel = isHerstelAdres(parsed.data.email);
+    const namen = metNamen('ACHTERWACHT');
     const callerKey = `link-aanvraag:${getClientIp(req)}`;
     const totalKey = 'link-aanvraag:alle';
-    const limits: ReadonlyArray<readonly [string, number]> = herstel
+    const limits: ReadonlyArray<readonly [string, number]> = herstel || namen
       ? [[callerKey, MAX_PER_CALLER]]
       : [
           [callerKey, MAX_PER_CALLER],
@@ -89,15 +94,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       }
       return NextResponse.json({ success: true });
     }
-    recordAttempt(totalKey);
-    recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
 
     const now = new Date();
-    if (metNamen('ACHTERWACHT')) {
+    if (namen) {
       // The app knows the addresses itself (2.99.0). Not awaited: how long a known address takes would tell
       // whoever asks that it is known. A mail that fails is on the planner's page (lib/appSettings.ts).
       const persoon = metDitAdres('ACHTERWACHT', parsed.data.email);
-      const eigen = persoon && linkAanvraagKandidaten(now, persoon.id);
+      const eigen = persoon && neemLinkVoor(persoon.id) ? linkAanvraagKandidaten(now, persoon.id) : null;
       if (eigen?.periode && eigen.kandidaten.length > 0) {
         void sendVerzendlijst(buildVerzendlijst({ soort: 'LINK_AANVRAAG', automatisch: true, periode: eigen.periode }, eigen.kandidaten, now), eigen.periodId).catch((error) =>
           console.error('[link-aanvragen] versturen mislukt', error)
@@ -105,6 +108,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       }
       return NextResponse.json({ success: true });
     }
+    recordAttempt(totalKey);
+    recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
     const { periode, kandidaten } = linkAanvraagKandidaten(now);
     // Nobody to send a link to (no active period, or no address for the
     // links yet): nothing goes out, and the answer stays the same.
