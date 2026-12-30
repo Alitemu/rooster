@@ -14,14 +14,14 @@ export interface AdresPersoon {
   email: string | null;
 }
 
+/** Letters that are no letter with an accent, so NFD leaves them; an address has them plain. */
+const LOSSE_LETTERS: Record<string, string> = { ø: 'o', ß: 'ss', æ: 'ae', œ: 'oe', ł: 'l', ı: 'i', đ: 'd', ð: 'd' };
 const kaal = (s: string) =>
   s
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/ø/g, 'o')
-    .replace(/ß/g, 'ss')
-    .replace(/æ/g, 'ae');
+    .replace(/[øßæœłıđð]/g, (l) => LOSSE_LETTERS[l]);
 const letters = (s: string) => kaal(s).replace(/[^a-z]/g, '');
 const naamVan = (p: AdresPersoon) => `${p.voornaam} ${p.achternaam}`;
 
