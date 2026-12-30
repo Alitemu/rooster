@@ -60,6 +60,7 @@
     "Mailinstellingen"
   ],
   "verwijderd": {
+    "planner": {"Codenaam van Persoon-# wijzigen": "2.102.0: elke dienst werkt met namen, een codenaam wijzig je niet en een reeks codenamen is er niet meer", "Codenaam van «codenaam» wijzigen": "2.102.0: elke dienst werkt met namen, een codenaam wijzig je niet en een reeks codenamen is er niet meer", "Codenaam wijzigen": "2.102.0: elke dienst werkt met namen, een codenaam wijzig je niet en een reeks codenamen is er niet meer", "Tot en met codenaam": "2.102.0: elke dienst werkt met namen, een codenaam wijzig je niet en een reeks codenamen is er niet meer", "Van codenaam": "2.102.0: elke dienst werkt met namen, een codenaam wijzig je niet en een reeks codenamen is er niet meer", "Voeg de reeks toe": "2.102.0: elke dienst werkt met namen, een codenaam wijzig je niet en een reeks codenamen is er niet meer"},
     "deelnemer-definitief": {
       "Vastzetten": "2.15.0: tabbladen in plaats van secties, een tabblad blijft vanzelf gekozen"
     },

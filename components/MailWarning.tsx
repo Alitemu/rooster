@@ -81,6 +81,12 @@ export function MailWarning({
 
   if (!status) return null;
 
+  // What holds the mail up and an account that is not there are two things to do, for two people sometimes: both show (2.102.0).
+  const zonderAccount = !status.uitgeschakeld && !status.ingesteld;
+  const accountTekst = status.wachtwoord_onleesbaar
+    ? 'Het opgeslagen app-wachtwoord kan niet meer gelezen worden. Uitnodigingen, herinneringen en ruilmails staan stil tot de beheerder het opnieuw invult.'
+    : 'Uitnodigingen, herinneringen en ruilmails staan stil. De beheerder stelt het Gmail-account in bij Mailinstellingen.';
+
   let titel: string;
   let tekst: string;
   if (status.uitgeschakeld) {
@@ -89,12 +95,10 @@ export function MailWarning({
       'Versturen staat uit op deze installatie (MAIL_UITGESCHAKELD in het serverbestand). Dat is bedoeld voor een testinstallatie.';
   } else if (status.tegengehouden) {
     titel = 'Er wordt geen mail verstuurd';
-    tekst = status.tegengehouden;
-  } else if (!status.ingesteld) {
+    tekst = zonderAccount ? `${status.tegengehouden} ${accountTekst}` : status.tegengehouden;
+  } else if (zonderAccount) {
     titel = 'Er wordt geen mail verstuurd';
-    tekst = status.wachtwoord_onleesbaar
-      ? 'Het opgeslagen app-wachtwoord kan niet meer gelezen worden. Uitnodigingen, herinneringen en ruilmails staan stil tot de beheerder het opnieuw invult.'
-      : 'Uitnodigingen, herinneringen en ruilmails staan stil. De beheerder stelt het Gmail-account in bij Mailinstellingen.';
+    tekst = accountTekst;
   } else if (status.laatste_fout) {
     const fout = status.laatste_fout;
     const wat = fout.soort.includes('HERINNERING') && fout.automatisch ? 'een automatische herinnering' : WAT[fout.soort] ?? 'een mail';
@@ -113,20 +117,24 @@ export function MailWarning({
         <p className="font-bold text-red-900">⚠️ {titel}</p>
         <p className="text-sm text-red-900 mt-1">{tekst}</p>
       </div>
-      {status.tegengehouden && !status.uitgeschakeld ? (
-        <a href={withBasePath('/planner/namen?dienst=ACHTERWACHT')} className="shrink-0 px-4 py-2 rounded font-medium bg-red-600 text-white hover:bg-red-700 transition-colors">
-          Namen en adressen openen
-        </a>
-      ) : onOpenSettings ? (
-        <button
-          onClick={onOpenSettings}
-          className="shrink-0 px-4 py-2 rounded font-medium bg-red-600 text-white hover:bg-red-700 transition-colors"
-        >
-          Mailinstellingen openen
-        </button>
-      ) : (
-        <p className="text-sm text-red-900">Vraag de beheerder om dit op te lossen.</p>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {status.tegengehouden && !status.uitgeschakeld && (
+          <a href={withBasePath('/planner/namen?dienst=ACHTERWACHT')} className="shrink-0 px-4 py-2 rounded font-medium bg-red-600 text-white hover:bg-red-700 transition-colors">
+            Namen en adressen openen
+          </a>
+        )}
+        {(!status.tegengehouden || status.uitgeschakeld || zonderAccount) &&
+          (onOpenSettings ? (
+            <button
+              onClick={onOpenSettings}
+              className="shrink-0 px-4 py-2 rounded font-medium bg-red-600 text-white hover:bg-red-700 transition-colors"
+            >
+              Mailinstellingen openen
+            </button>
+          ) : (
+            <p className="text-sm text-red-900">Vraag de beheerder om dit op te lossen.</p>
+          ))}
+      </div>
     </div>
   );
 }

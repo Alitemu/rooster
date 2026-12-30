@@ -62,11 +62,16 @@ async function openStaff(page: Page) {
 test('adding someone twice says so under Toevoegen, in sight', async ({ page }) => {
   await openStaff(page);
   const form = page.locator('div', { has: page.getByText('Nieuw personeelslid toevoegen') }).last();
-  await form.getByPlaceholder('bijv. staf31').fill(`Dubbel-${tag}`);
+  // The address is of somebody who is there already.
+  db.prepare('UPDATE dienstrooster_person SET email = ? WHERE codenaam = ?').run(`dubbel.${tag}@ward.test`, `Dubbel-${tag}`);
+  await form.getByLabel('Voornaam').fill('Dana');
+  await form.getByLabel('Tussenvoegsel en achternaam').fill('Dubbel');
+  await form.getByLabel('E-mailadres').fill(`dubbel.${tag}@ward.test`);
   const dates = form.locator('input[data-datumveld]');
   await dates.nth(0).fill('01-04-2099');
   await dates.nth(1).fill('01-05-2099');
   await form.getByRole('button', { name: 'Toevoegen' }).click();
+  await page.getByTestId('persoon-bestaat').getByRole('button', { name: 'Ja, opnieuw toevoegen' }).click();
 
   const fout = page.getByTestId('toevoegen-fout');
   await expect(fout).toHaveText(OVERLAP);

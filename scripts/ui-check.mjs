@@ -297,7 +297,7 @@ rec(
 
 // The file field takes a workbook only (lib/sheetUpload.ts), in the layout of the sjabloon.
 const sjabloonRows = [
-  ['Datum', 'Week', 'Diensttype', 'Codenaam'],
+  ['Datum', 'Week', 'Diensttype', 'Naam'],
   [rangeStart, 1, 'Avond', 'Persoon-01'],
   ['1999-01-01', 1, 'Avond', 'Persoon-02'], // well before the window - must be ignored
   [rangeStart, 1, 'Avond', ''], // a row of the sjabloon nobody filled in - left out without a word
@@ -306,7 +306,7 @@ const priorCountBefore = db.prepare('SELECT COUNT(*) c FROM dienstrooster_prior_
 await page.setInputFiles('input[type="file"]', {
   name: 'overloop.csv',
   mimeType: 'text/csv',
-  buffer: Buffer.from('Datum,Week,Diensttype,Codenaam\n2000-01-01,1,Avond,A'),
+  buffer: Buffer.from('Datum,Week,Diensttype,Naam\n2000-01-01,1,Avond,A'),
 });
 await page.waitForTimeout(400);
 rec('A CSV is refused with the way to the sjabloon', await page.locator('text=Alleen Excel-bestanden (.xlsx) kunnen worden ingelezen').isVisible().catch(() => false));

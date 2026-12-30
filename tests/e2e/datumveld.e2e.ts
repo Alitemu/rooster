@@ -17,7 +17,6 @@ const tag = uuid().slice(0, 6);
 let poolId = '';
 let rulesetId = '';
 let periodId = '';
-let personId = '';
 
 test.beforeAll(() => {
   rulesetId = uuid();
@@ -29,13 +28,12 @@ test.beforeAll(() => {
     `INSERT INTO dienstrooster_schedule_period (id, pool_id, naam, status, start_datum, eind_datum, deadline, aangemaakt_op)
      VALUES (?, ?, 'Datumperiode', 'OPEN', '2099-03-02', '2099-08-30', '2098-12-31T23:00', datetime('now'))`
   ).run(periodId, poolId);
-  personId = uuid();
-  db.prepare(`INSERT INTO dienstrooster_person (id, codenaam, rol, actief, aangemaakt_op) VALUES (?, ?, 'DEELNEMER', 1, datetime('now'))`).run(personId, `Datum-${tag}`);
 });
 
 test.afterAll(() => {
+  const lid = db.prepare('SELECT person_id FROM dienstrooster_pool_membership WHERE pool_id = ?').get(poolId) as { person_id: string } | undefined;
   db.prepare('DELETE FROM dienstrooster_pool_membership WHERE pool_id = ?').run(poolId);
-  db.prepare('DELETE FROM dienstrooster_person WHERE id = ?').run(personId);
+  if (lid) db.prepare('DELETE FROM dienstrooster_person WHERE id = ?').run(lid.person_id);
   db.prepare('DELETE FROM dienstrooster_schedule_period WHERE id = ?').run(periodId);
   db.prepare('DELETE FROM dienstrooster_pool WHERE id = ?').run(poolId);
   db.prepare('DELETE FROM dienstrooster_ruleset WHERE id = ?').run(rulesetId);
@@ -62,10 +60,12 @@ test('a date is typed and shown as dd-mm-jjjj and stored as YYYY-MM-DD', async (
   await expect(vanaf).not.toHaveAttribute('aria-invalid', 'true');
   await tot.fill('31-12-2099');
 
-  await page.locator('#nieuw-lid-codenaam').fill(`Datum-${tag}`);
+  await page.locator('#nieuw-lid-voornaam').fill('Dana');
+  await page.locator('#nieuw-lid-achternaam').fill(`Datum${tag}`);
+  await page.locator('#nieuw-lid-email').fill(`dana.${tag}@ward.test`);
   await page.getByRole('button', { name: 'Toevoegen', exact: true }).click();
   await expect
-    .poll(() => db.prepare('SELECT geldig_vanaf, geldig_tot FROM dienstrooster_pool_membership WHERE person_id = ? AND pool_id = ?').get(personId, poolId))
+    .poll(() => db.prepare('SELECT geldig_vanaf, geldig_tot FROM dienstrooster_pool_membership WHERE pool_id = ?').get(poolId))
     .toEqual({ geldig_vanaf: '2099-04-06', geldig_tot: '2099-12-31' });
 });
 

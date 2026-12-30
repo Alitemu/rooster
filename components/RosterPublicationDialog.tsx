@@ -409,7 +409,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
             <div className="mt-4 p-4 rounded-lg bg-blue-50 border border-blue-200" data-testid="mail-waarschuwing">
               {mailKlaar === false ? (
                 <p className="text-sm text-blue-900">
-                  Er gaat geen e-mail uit, omdat automatisch versturen nog niet is ingesteld. Iedereen
+                  Er gaat geen e-mail uit, omdat de mail nog niet werkt. Iedereen
                   ziet het rooster wel in de app.
                 </p>
               ) : (

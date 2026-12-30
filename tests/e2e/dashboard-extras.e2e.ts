@@ -162,8 +162,12 @@ test.describe('Periodepagina', () => {
     await page.waitForLoadState('networkidle');
     const exportSection = await section(page, 'Versturen');
     const status = exportSection.getByTestId('mail-status');
-    await expect(status).toContainText('Alleen de beheerder stelt de mail in.');
+    await expect(status).toContainText('Alleen de beheerder stelt het Gmail-account in.');
     await expect(exportSection.getByRole('button', { name: /Mailinstellingen/ })).toHaveCount(0);
+    // The beheerder too, as long as it does not work (2.102.0): the reminders below say "Hierboven staat wat daarvoor nog nodig is".
+    await loginAsBeheerder(page);
+    await page.reload();
+    await expect((await section(page, 'Versturen')).getByTestId('mail-status')).toContainText('Het Gmail-account is nog niet ingesteld.');
   });
 
   test('warns at the top of the page that no mail goes out: the beheerder opens Mailinstellingen from there', async ({ page }) => {
@@ -177,6 +181,9 @@ test.describe('Periodepagina', () => {
     const warning = page.getByRole('alert').filter({ hasText: 'Er wordt geen mail verstuurd' });
     await expect(warning).toBeVisible();
     await expect(warning).toContainText('Uitnodigingen, herinneringen en ruilmails staan stil');
+    // The key of the flow is missing here too: both show, the one does not hide the other (2.102.0).
+    await expect(warning).toContainText('De sleutel van de stroom ontbreekt');
+    await expect(warning.getByRole('link', { name: 'Namen en adressen openen' })).toBeVisible();
     // A planner is told to ask.
     await expect(warning).toContainText('Vraag de beheerder om dit op te lossen.');
     await expect(warning.getByRole('button', { name: 'Mailinstellingen openen' })).toHaveCount(0);

@@ -200,7 +200,7 @@ export function AiosRoosterbureauWijzigingen({ periodId, versie }: { periodId: s
             )}
             {!stand.mail_ingesteld && !klaar && (
               <p className="text-amber-900" data-testid="aios-roosterbureau-geen-mail">
-                Er kan geen e-mail naar het roosterbureau, omdat de mail voor de AIOS nog niet is ingesteld. Dat doe je bij de mailinstellingen van de AIOS.
+                Er kan geen e-mail naar het roosterbureau, omdat de mail voor de AIOS nog niet werkt. Bij Versturen staat wat daarvoor nog nodig is.
               </p>
             )}
             {uitslag && (

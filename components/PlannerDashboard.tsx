@@ -1450,7 +1450,8 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
             <RoosterbureauVersturen periodId={periodId} controleZin={mailControleZin(verzendlijstAan, meldtTerug)} />
           )}
         </div>
-        {!beheerder && (
+        {/* The beheerder too while the mail does not work: the panel below points here (2.102.0). */}
+        {(!beheerder || mailIngesteld === false) && (
           <div className="mt-4">
             <MailStatus refreshKey={`${mailSettingsKey}|${exportDialogOpen}`} />
           </div>

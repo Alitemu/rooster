@@ -164,9 +164,11 @@ test('nobody active: the button is off and says why; someone added after all tur
   await expect(openKnop(page)).toBeDisabled();
 
   // Added after all, in step 2: from the start of this period.
-  const nieuw = `Erbij-${tag}`;
+  const nieuw = `Erbij Jansen${tag}`;
   await page.getByRole('button', { name: '2. Personeel' }).click();
-  await page.locator('#nieuw-lid-codenaam').fill(nieuw);
+  await page.locator('#nieuw-lid-voornaam').fill('Erbij');
+  await page.locator('#nieuw-lid-achternaam').fill(`Jansen${tag}`);
+  await page.locator('#nieuw-lid-email').fill(`erbij.${tag}@ward.test`);
   await page.getByRole('button', { name: 'Toevoegen' }).click();
   await expect(page.getByRole('cell', { name: nieuw })).toBeVisible();
 
