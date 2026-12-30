@@ -116,7 +116,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.success) {
-          setMailKlaar(!!data.data.ingesteld && !data.data.uitgeschakeld);
+          setMailKlaar(!!data.data.ingesteld && !data.data.tegengehouden && !data.data.uitgeschakeld);
           setVerzendlijstAan(data.data.verzendlijst_aan ?? null);
           setMeldtTerug(data.data.meldt_terug === true);
         }

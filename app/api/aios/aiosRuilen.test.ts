@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
 import { ensureAiosShiftTypes } from '@/lib/aiosPool';
 import { aiosShiftTypes, persistAiosSlots } from '@/lib/aiosSlots';
-import { bewaarAiosStroomAdres } from '@/lib/aiosMail';
+import { bewaarAiosContactAdres, bewaarAiosStroomAdres } from '@/lib/aiosMail';
 import { aiosPersoonlijkeLink, aiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { aiosEenheden, aiosRuilKandidaten, aiosRuilOverzicht, aiosRuilQuotumBereikt, losseSleutel, MAX_AIOS_RUILVERZOEKEN_PER_DAG } from '@/lib/aiosRuilen';
 import { trekAiosPublicatieIn } from '@/lib/aiosPublicatie';
@@ -80,6 +80,7 @@ beforeAll(async () => {
   staf = buildWorld('ACHTERWACHT');
   w.planner = staff('PLANNER', 'AIOS');
   bewaarAiosStroomAdres(AAN_AIOS, w.planner);
+  bewaarAiosContactAdres('planner-aios@adres.test', w.planner);
   process.env.BASE_URL = 'http://localhost:3000';
   const ruleset = insert('dienstrooster_ruleset', { naam: `AiosRuil-${tag}`, config_json: '{}', aangemaakt_op: now });
   w.pool = insert('dienstrooster_pool', { naam: `AiosRuil-${tag}`, type: 'AIOS', ruleset_id: ruleset, aangemaakt_op: now });
@@ -121,6 +122,7 @@ beforeAll(async () => {
 afterAll(async () => {
   delete process.env.BASE_URL;
   bewaarAiosStroomAdres('', w.planner);
+  bewaarAiosContactAdres('', w.planner);
   clearSmtpConfig();
   await sink.close();
   deleteRowsAfter(snapshot);

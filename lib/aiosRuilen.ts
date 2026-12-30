@@ -511,7 +511,7 @@ function stuur(
   aan: { personId: string } | { codenaam: string },
   onderwerp: string,
   tekst: string,
-  opties: { anderen?: string[]; cc?: string[] } = {}
+  opties: { cc?: string[] } = {}
 ): boolean {
   void mailAiosRuil({ periodId: period.id, ruilId, soort, aan, onderwerp, tekst, ...opties });
   // What reaches an AIOS by mail is in their Meldingen too (2.18.0); the Roosterbureau has no page.
@@ -715,8 +715,7 @@ export function keurAiosRuilGoed(period: AiosUitnodigPeriode, personId: string, 
     'RUIL_UITKOMST',
     { personId: r.aanvrager_id },
     'Je ruil is goedgekeurd',
-    `Beste ${aiosNaamInMail(aanvrager)},\n\n${aiosNaamInMail(collega)} heeft je ruil goedgekeurd. Je rooster is aangepast.\n\nJij gaf: ${dienstTekst(ua)}\nJij kreeg: ${dienstTekst(ub)}${ingetrokkenRegel}\n\nHet Roosterbureau en de planner zijn hiervan op de hoogte gebracht.`,
-    { anderen: [collega] }
+    `Beste ${aiosNaamInMail(aanvrager)},\n\n${aiosNaamInMail(collega)} heeft je ruil goedgekeurd. Je rooster is aangepast.\n\nJij gaf: ${dienstTekst(ua)}\nJij kreeg: ${dienstTekst(ub)}${ingetrokkenRegel}\n\nHet Roosterbureau en de planner zijn hiervan op de hoogte gebracht.`
   );
   // The colleague who approved gets a confirmation as well.
   stuur(
@@ -725,8 +724,7 @@ export function keurAiosRuilGoed(period: AiosUitnodigPeriode, personId: string, 
     'RUIL_UITKOMST',
     { personId: r.respondent_id },
     'Je hebt een ruil goedgekeurd',
-    `Beste ${aiosNaamInMail(collega)},\n\nJe hebt het ruilverzoek van ${aiosNaamInMail(aanvrager)} goedgekeurd. Je rooster is aangepast.\n\nJij gaf: ${dienstTekst(ub)}\nJij kreeg: ${dienstTekst(ua)}\n\nHet Roosterbureau en de planner zijn hiervan op de hoogte gebracht.`,
-    { anderen: [aanvrager] }
+    `Beste ${aiosNaamInMail(collega)},\n\nJe hebt het ruilverzoek van ${aiosNaamInMail(aanvrager)} goedgekeurd. Je rooster is aangepast.\n\nJij gaf: ${dienstTekst(ub)}\nJij kreeg: ${dienstTekst(ua)}\n\nHet Roosterbureau en de planner zijn hiervan op de hoogte gebracht.`
   );
   // One bericht to the Roosterbureau, with the two who swapped and the Planner in the CC (the flow looks them up).
   stuur(
@@ -736,7 +734,7 @@ export function keurAiosRuilGoed(period: AiosUitnodigPeriode, personId: string, 
     { codenaam: DOORGEVEN_AAN },
     `Ruil in het rooster ${aiosPeriodeInOnderwerp(period.naam)}`,
     `Twee AIOS hebben geruild in het rooster voor ${period.naam}.\n\n${aiosNaamInMail(collega)} doet nu: ${dienstTekst(ua)}\n${aiosNaamInMail(aanvrager)} doet nu: ${dienstTekst(ub)}`,
-    { anderen: [aanvrager, collega], cc: [aanvrager, collega, DOORGEVEN_CC_PLANNER] }
+    { cc: [aanvrager, collega, DOORGEVEN_CC_PLANNER] }
   );
   return { ok: true, id: r.id, mail };
 }

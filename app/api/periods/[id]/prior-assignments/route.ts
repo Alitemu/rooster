@@ -223,7 +223,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     }
     const codenaam = optionalText(person_codenaam);
     if (!codenaam.ok) {
-      return badRequest('INVALID_INPUT', 'Codenaam moet tekst zijn');
+      return badRequest('INVALID_INPUT', 'Naam moet tekst zijn');
     }
 
     const period = db.prepare('SELECT start_datum FROM dienstrooster_schedule_period WHERE id = ?').get(id) as
@@ -258,7 +258,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
           success: false,
           error: {
             code: 'PERSON_NOT_FOUND',
-            message: `Persoon met codenaam ${person_codenaam} niet gevonden`,
+            message: `${person_codenaam} is niet gevonden`,
           },
         };
         return NextResponse.json(response, { status: 404 });

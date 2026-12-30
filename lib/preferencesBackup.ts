@@ -141,9 +141,9 @@ const IDS = /__([0-9a-f]{8}-[0-9a-f-]{27})__([0-9a-f]{8}-[0-9a-f-]{27})__/;
 /**
  * Writes the copies again that still carry an older codenaam, and says how many (2.27.0). A copy is replaced at
  * the next change of its preferences, so for a closed period the old codenaam stayed on the disk, in the
- * name and in every line, next to the id that says who it is now. For one person right after a change
- * of codenaam (lib/codenaamWijzigen.ts), and for everyone once an hour (instrumentation-node.ts): the names
- * changed before 2.27.0, and one that could not be written at once.
+ * name and in every line, next to the id that says who it is now. For one person whose name is erased
+ * (lib/namenWissen.ts), and for everyone once an hour (instrumentation-node.ts): the codenamen that became
+ * names, and one that could not be written at once.
  */
 export function zetHuidigeCodenaamInKopieen(personId?: string): number {
   if (!fs.existsSync(BACKUP_DIR)) return 0;

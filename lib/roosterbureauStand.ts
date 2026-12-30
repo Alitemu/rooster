@@ -16,8 +16,8 @@
  */
 
 import { db } from '@/db/client';
-import { buildVerzendlijst, naamInMail, verzendlijstPersonen, type VerzendlijstBericht } from './verzendlijst';
-import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
+import { buildVerzendlijst, naamInMail, type VerzendlijstBericht } from './verzendlijst';
+import { geenMail, sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
 import { DOORGEVEN_AAN, formatSwapDate } from './swapMailDetails';
 import { DIENST, NIEMAND } from './roosterTekst';
 
@@ -129,12 +129,10 @@ export function wijzigingRegel(w: Pick<RoosterbureauWijziging, 'datum' | 'teller
 }
 
 export function wijzigingenBericht(period: { naam: string }, wijzigingen: RoosterbureauWijziging[]): VerzendlijstBericht {
-  const codenamen = [...new Set(wijzigingen.flatMap((w) => [w.was, w.nu]).filter((c): c is string => Boolean(c)))];
   const een = wijzigingen.length === 1;
   return {
     soort: 'ROOSTER_ROOSTERBUREAU',
     codenaam: DOORGEVEN_AAN,
-    personen: verzendlijstPersonen(DOORGEVEN_AAN, codenamen).filter((c) => c !== DOORGEVEN_AAN),
     onderwerp: `Wijziging rooster achterwacht ${period.naam}`,
     tekst: `Het definitieve rooster van de achterwacht voor ${period.naam} is gewijzigd. Hieronder ${een ? 'staat de wijziging' : 'staan de wijzigingen'} sinds de vorige versie die je kreeg, elke dienst op een eigen regel.
 
@@ -148,15 +146,12 @@ export type WijzigingenResult =
   | { verstuurd: true; aantal: number }
   | { verstuurd: false; reden: 'NIET_INGESTELD' | 'ONBEKEND' | 'NIETS' | 'MISLUKT'; melding: string };
 
-export const GEEN_MAIL_ROOSTERBUREAU =
-  'Er kan geen e-mail naar het roosterbureau, omdat automatisch versturen nog niet is ingesteld. Dat doet de beheerder bij Mailinstellingen.';
-
 /**
  * Mails the roosterbureau the changes the planner saw (`slotIds`): only those that still differ, so a change
  * undone in the meantime is not sent and one made in the meantime waits for its own turn.
  */
 export async function sendRoosterbureauWijzigingen(period: { id: string; naam: string }, slotIds: string[]): Promise<WijzigingenResult> {
-  if (!verzendlijstMailConfigured()) return { verstuurd: false, reden: 'NIET_INGESTELD', melding: GEEN_MAIL_ROOSTERBUREAU };
+  if (!verzendlijstMailConfigured()) return { verstuurd: false, reden: 'NIET_INGESTELD', melding: geenMail('Er kan geen e-mail naar het roosterbureau') };
   const stand = roosterbureauStand(period.id);
   if (!stand.bekend) {
     return {

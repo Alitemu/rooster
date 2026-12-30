@@ -8,8 +8,7 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
 
 The AIOS have their own address setting (docs/aios-rooster.md, "Mail"), and since 0.105.0 the
 same flow can serve both: every verzendlijst carries `dienst` (`ACHTERWACHT` or `AIOS`),
-set by buildVerzendlijst in each copy, never by a caller, and the flow picks its rows by
-it (docs/verzendlijst-power-automate.md). The AIOS's mail
+set by buildVerzendlijst in each copy, never by a caller. The AIOS's mail
 goes through lib/aiosMail.ts, a copy of the sending here, to the address
 under `aios.mail.verzendlijst_aan`, from the same Gmail account. Their
 automatic reminders (lib/aiosAutoHerinneringen.ts, 0.73.0) are a copy of
@@ -84,22 +83,15 @@ roosterbureau sturen" (POST .../roosterbureau-mail under
 app/api/planner/period and app/api/aios/periode) sends it again to the
 roosterbureau alone, only for a definitief roster (409 NOT_FINAL), with
 an in-flight claim and an audit row; its text says the roster already
-went at "Definitief maken". The app itself knows no real names: without
-step 5 (or with the old Naam expression) the roosterbureau reads
-codenamen (or first names).
+went at "Definitief maken".
 What follows is the achterwacht's, unchanged for the AIOS
 (docs/development/diensten.md, "Copied, not changed").
 
-The app never stores a participant's e-mail address, so it never mails
-participants itself. (It does keep the operator's own: the Gmail account it
-sends from, the contactadres per dienst and the backup address, all entered
-by the beheerder.) It hands a "verzendlijst" (lib/verzendlijst.ts: fixed subject
-`DIENSTROOSTER-VERZENDLIJST` + a JSON attachment: summary fields plus
-`berichten`, each `{soort, codenaam, personen, onderwerp, tekst}`; `personen` = every codenaam
-the text names, longest first; since 2.12.0 each codenaam in onderwerp and tekst stands as
-`{[codenaam]}` (naamInMail), so the flow replaces the marker whole and never a word that holds a
-codenaam: see "Codenamen marked for the flow" below) to a Power Automate flow on the planner's
-side, which looks each codenaam up in its own Excel list and sends the
+The app never mails participants itself: it hands a "verzendlijst" to a Power Automate flow on the planner's side,
+encrypted, with the names and addresses in it (2.99.0; the only way since 2.102.0, see "Names, addresses and an
+encrypted verzendlijst" below). In the code a list is `berichten`, each `{soort, codenaam, onderwerp, tekst, html}`
+(lib/verzendlijst.ts, the AIOS's lib/aiosVerzendlijst.ts); every name in onderwerp and tekst is marked `{[codenaam]}`
+(naamInMail) and lib/stroomBericht.ts puts the names in, picks the address and encrypts. The flow sends the
 mail. The server sends that mail itself (lib/verzendlijstMail.ts) once an
 account is set up, in the app only ("Mailinstellingen" under Exporteren &
 communicatie, `/api/planner/mail-settings`, lib/appSettings.ts; saved and
@@ -244,7 +236,7 @@ soort, automatisch, periode, deadline, aantal, and for reminders
 nog_niets_ingevuld/nog_niet_ingediend - let the flow report back to the
 planner itself. runAutoReminders takes `onlyPeriodIds` for tests: the
 test database is shared across test files. Setup for the operator, in
-Dutch: docs/verzendlijst-power-automate.md.
+Dutch: docs/stroom-met-namen.md.
 
 The "Deeltijd" step's check ("my part-time days and absences are right")
 is stored on the submission row (`deeltijd_gecontroleerd_op`, migration
@@ -283,12 +275,9 @@ reminded within the day: 409 RECENT_HERINNERD with the time, the row asks
 them is recent (409 with `recent`), and the dialog asks the same way.
 
 "Link kwijt?" on the start page (components/LinkAanvraagForm.tsx, public
-POST /api/link-aanvragen, lib/linkAanvraag.ts): the app can't map an
-address to a codenaam, so it mails the flow a LINK_AANVRAAG verzendlijst
-with the typed address (`aanvraag_email`, trimmed, lower case) and a
-bericht for every participant of the active period in `kandidaten`, each
-with a fresh link (mailBaseUrl - never the request's Host header) and a
-line saying what it is good for now (periodeUitleg: preferences until the
+POST /api/link-aanvragen, lib/linkAanvraag.ts): the app finds the person by the address
+(lib/namen.ts metDitAdres) and mails only them, in the active period, with a
+fresh link (mailBaseUrl - never the request's Host header) and a line saying what it is good for now (periodeUitleg: preferences until the
 deadline, only looking once it passed or the period closed, the roster
 once published, and swapping only once that is definitief, 2.27.0; the
 AIOS's own copy is aiosPeriodeUitleg in lib/aiosUitnodigen.ts). The active period (lib/activePeriod.ts, one per pool) is the one
@@ -302,24 +291,15 @@ The planner's choice after audit 1.3.0 (1.4.0): "Link kwijt?" stays for
 the active period only. Once the next period's invitations went out, a lost
 link of the running, published roster is not offered; the old invitation
 link keeps working until that period ends.
-`berichten` stays empty on purpose: a flow that doesn't know this soort
-must send nothing rather than mail everyone. The flow looks the address
-up in its sheet and sends only that codenaam's bericht, to the sheet's
-address. The answer is the same for any address; rate-limited per caller
-(3 an hour) and in total (10 per 15 minutes), because every request mints a link
-for every participant and costs a Gmail send. Since 2.25.0 (the security audit) also at most
-100 a day, the achterwacht's and the AIOS's routes together
-(lib/rateLimit.ts LINK_AANVRAAG_PER_DAG, app/api/linkAanvraagDaglimiet.test.ts):
-the one Gmail account has a daily limit of about 500 that the invitations,
-reminders and the backup need too, and a few addresses at 3 an hour could use
-it up. The form asks both routes, so 100 is some 50 requests. The beheerder's
-password reset (the Gmail address of Mailinstellingen) counts per caller but not
-in those totals: since 2.25.2 (the audit of 2.2.0) it has 10 a day of its own
-(HERSTEL_AANVRAAG_PER_DAG), and past them it answers the same and sends nothing.
-Sharing the totals let anyone who filled them lock the beheerder out of the one
-way back in. The price: while the totals are full, that address is answered and
-the others get 429, which tells a prober the Gmail address; that address is no
-secret worth a locked out beheerder (lib/wachtwoordHerstel.test.ts). The address
+The answer is the same for any address and the mail is not awaited, so the time
+it takes does not tell either. Three requests an hour per caller. Only what goes
+out counts further (lib/rateLimit.ts neemLinkVoor): five a day per person and a
+hundred for both diensten, in silence, to spare the Gmail account's limit of
+about 500 a day. Until 2.101.0 every request counted, so an outsider with
+made-up addresses could keep everyone from their link. The beheerder's
+password reset (the Gmail address of Mailinstellingen) counts per caller and
+has 10 a day of its own (HERSTEL_AANVRAAG_PER_DAG); past them it answers the
+same and sends nothing. The address
 is never stored or logged.
 
 The page says the mail can take up to a quarter of an hour, before and after
@@ -435,13 +415,12 @@ The planner's wishes, after a voorlopig roster went round twice:
   "maandag", and only in the tekst (the subject was left alone, the guide split the text at "http" to spare
   the link). Now every codenaam in onderwerp and tekst of every verzendlijst stands as `{[staf07]}`:
   `naamInMail` in lib/verzendlijst.ts, its copy `aiosNaamInMail` in lib/aiosVerzendlijst.ts (empty for an
-  empty codenaam, never `{[]}`). The flow replaces `concat('{[', codenaam, ']}')` and then strips any `{[` and
-  `]}` left over (docs/verzendlijst-power-automate.md, step 4c point 4 and 4d). The planner's own reminder
+  empty codenaam, never `{[]}`). Until 2.102.0 the flow replaced the marker; now lib/stroomBericht.ts
+  does (vulNamenIn) and strips any left over. The planner's own reminder
   text (app/api/exports/reminders) is marked with `markeerCodenaam`: the codenaam as a whole word only. In
   meldingMail.deliver only the placeholders that hold a name of `genoemd` are marked; the in-app notice
   takes the same placeholders unmarked: a participant reads their inbox in the app, not through the flow.
-  The user's choice: visible, not an invisible character (which a mail client or an editor can lose). A flow
-  not changed at the install shows `{[staf07]}`: README, todo and the guide say so.
+  The user's choice: visible, not an invisible character (which a mail client or an editor can lose).
 - **The guard.** tests/smtpSink.ts verzendlijstPayload runs `naamMarkeringFouten` on every verzendlijst a
   test reads: a codenaam of `personen` unmarked as a whole word, or a marker naming someone not in
   `personen`, throws. So a new mail text that forgets the marker fails in every test that reads it.
@@ -542,18 +521,25 @@ planner to click was designed first and dropped: the user wanted no click.
 
 ## Names, addresses and an encrypted verzendlijst (2.99.0)
 
-A dienst works with codenamen (everything above) or with names; the beheerder switches it (lib/stroomOverstap.ts,
-components/NamenOverstap.tsx on /planner/namen). With names:
+Since 2.102.0 (the user's choice: no working with codenamen after an update) every dienst works with names. One that
+comes from before them is converted once, on /planner/namen (components/NamenOmzetten.tsx, lib/namen.ts zetOm): the
+planner fills everyone in, sees the whole list, codenaam to name with the address, and confirms it. What is sent along
+is the list as it was on the screen: a name or address changed since then is refused (LIJST_GEWIJZIGD). There is no way
+back in the app. Until then `mailTegengehouden(dienst)` stops everything that goes to the flow, for that dienst alone;
+the screens say it and link to the page. Swap mails wait in their queue and go when the list is confirmed. The backup by
+mail, the password reset and the test mail do not go to a participant and do not wait. A new installation starts with
+names and without participants.
 
+- **One way out.** The readable list and its subject DIENSTROOSTER-VERZENDLIJST are gone from the code, so no branch
+  can send a name readable. The old flow of the operator never gets anything again.
 - **The app fills in** names and addresses (lib/stroomBericht.ts vulNamenIn): the recipient's own name is their
   voornaam, everyone else's the whole name, typed text is escaped. The roosterbureau's address is a setting per
   dienst, the planner's is the contactadres. Whoever has no address is reported as `2` by the app itself.
-- **It only leaves encrypted.** sendVerzendlijst and verstuurAiosVerzendlijst ask metNamen(dienst); without a
-  readable key they send nothing and say why, never the readable list. AES-256-GCM, the format in lib/stroomBericht.ts
+- **It only leaves encrypted.** Without a readable key nothing goes and the planner reads why. AES-256-GCM, the format in lib/stroomBericht.ts
   and docs/power-automate/dienstrooster-ontsleutelen.ts, held together by lib/stroomBericht.test.ts, which runs the
   script without Node's crypto, as Excel does. Readable beside it: dienst, terugmeld_code, terugmeld_aan.
-- **Another subject** (DIENSTROOSTER-VERSLEUTELD), so the flow with the Excel list never picks it up and both can
-  stay on. Both diensten share one flow and one key: that is how the user's flow is.
+- **Another subject** (DIENSTROOSTER-VERSLEUTELD) than before 2.99.0, so a flow of then never picks it up. Both
+  diensten share one flow and one key: that is how the user's flow is.
 - **The report holds numbers**, `[[code|1#0,0#1]]`: the index in codenamen_json. When nothing could be sent:
   `!SCRIPT:<what Power Automate said>` or `!LEZEN`, which stroomFout (lib/terugmeldPostvak.ts) puts into Dutch and
   the mailing keeps in `fout`. An old failure still in the mailbox does not undo a later report that did send.
@@ -561,7 +547,8 @@ components/NamenOverstap.tsx on /planner/namen). With names:
   went out, so the app sends the same encrypted attachment (`opnieuw_json`) with a new code, at most twice, half an
   hour apart. Not with `!LEZEN`, a wrong key or a broken attachment, nor when the mailbox could not be read (a second
   run may have succeeded), nor when something later made it out of date (`achterhaald`). The row is written before the
-  mail goes, and put back when Gmail refuses. The attachment is dropped on success, after a day and with a new key.
+  mail goes, and put back when Gmail refuses. It is kept without the code of the first try
+  (2.102.0): that is a secret like the ones hashed in `code_hash`. The attachment is dropped on success, after a day and with a new key.
   A failed mailing stays looked for until a day has passed, so a run started again by hand still counts.
 - **The flow refuses what is older than two days** (2.101.0): an old message offered again would mail everyone again.
   It reads `verstuurd_op` inside the encrypted part and reports `!OUD`. So versleuteldeMail puts the moment of
@@ -571,12 +558,11 @@ components/NamenOverstap.tsx on /planner/namen). With names:
 - **What the flow believes of the envelope:** only the attachment is signed. dienst and terugmeld_code are readable
   and could be forged by who can mail as the Gmail account, so the flow reports only to its own fixed address, only a
   code of 64 plain characters, and puts none of it in a mail. `terugmeld_aan` stays for the flow of 2.99.0.
-- **The test mail** (lib/stroomProef.ts) belongs to no period and is kept in a setting. The switch waits for its
-  report, or for the beheerder's tick that it came: port 993 may be closed.
+- **The test mail** (lib/stroomProef.ts) belongs to no period and is kept in a setting. It goes whether or not the
+  names are in, so the flow can be tried first. lib/stroomInstellen.ts holds the steps of the beheerder.
 - **"Link kwijt?"** finds the person by their address and mails only them, not awaited, so the time it takes does
   not tell whether the address is known. An unknown address answers the same and sends nothing. Only what goes out
   counts (2.101.0, lib/rateLimit.ts neemLinkVoor): five a day per person and a hundred for both diensten, in silence,
-  beside the three an hour per caller. The totals above counted every request, so an outsider with made-up addresses
-  could keep everyone from their link; they still hold for a dienst with codenamen, where every request costs a mail.
+  beside the three an hour per caller.
 - **An address never reaches a participant's screen**, nor a planner's outside /api/planner/namen
   (app/api/adresLek.test.ts asks every GET).

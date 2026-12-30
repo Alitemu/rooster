@@ -4,7 +4,7 @@ import http from 'http';
 import type { AddressInfo } from 'net';
 import { db } from '@/db/client';
 import { getRosterGenerationJob } from '@/lib/rosterGenerationJobs';
-import { linkAanvraagKandidaten } from '@/lib/linkAanvraag';
+import { linkBerichten } from '@/lib/linkAanvraag';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, type SmtpSink } from '@/tests/smtpSink';
 import {
   answerText,
@@ -258,11 +258,10 @@ describe('"Link kwijt?" pairs everyone with a period of their own dienst', () =>
         `UPDATE dienstrooster_schedule_period SET uitgenodigd_op = ?, basis_url = 'http://localhost' WHERE id = ?`
       ).run(new Date().toISOString(), w.period);
     }
-    const { kandidaten } = linkAanvraagKandidaten();
     // The achterwacht's request carries the achterwacht's pools only, whatever an AIOS period says about its
     // invitations (0.106.0): the AIOS asks its own way (app/api/aios/link-aanvragen).
     for (const [mine, theirs] of PAIRS) {
-      const eigen = kandidaten.filter((k) => k.codenaam === worlds[mine].xCodenaam || k.codenaam === worlds[mine].yCodenaam);
+      const eigen = [worlds[mine].x, worlds[mine].y].flatMap((id) => linkBerichten(id).berichten);
       if (mine === 'AIOS') {
         expect(eigen, mine).toEqual([]);
         continue;

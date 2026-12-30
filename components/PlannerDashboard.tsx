@@ -154,7 +154,7 @@ function Section({
 }
 
 /** Why a button that sends is off (0.87.0). */
-const GEEN_MAIL = 'Versturen kan pas als de mail is ingesteld. Dat doet de beheerder bij Mailinstellingen.';
+const GEEN_MAIL = 'Versturen kan pas als de mail werkt. Bij het onderdeel Versturen staat wat daarvoor nog nodig is.';
 
 type SectionKey = OnderdeelSleutel;
 
@@ -400,7 +400,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
     fetch(withBasePath('/api/planner/mail-settings'))
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        setMailIngesteld(data?.success ? Boolean(data.data.ingesteld) : null);
+        setMailIngesteld(data?.success ? Boolean(data.data.ingesteld && !data.data.tegengehouden) : null);
         setVerzendlijstAan(data?.success ? (data.data.verzendlijst_aan ?? null) : null);
         setMeldtTerug(data?.data?.meldt_terug === true);
       })

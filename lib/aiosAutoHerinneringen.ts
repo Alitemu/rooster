@@ -220,8 +220,6 @@ export async function runAiosAutoHerinneringen(
             soort: laatste ? 'LAATSTE_HERINNERING' : 'HERINNERING',
             automatisch: true,
             periode: period.naam,
-            deadline: period.deadline,
-            groepen: { nog_niets_ingevuld: naar.length - bezig, nog_niet_ingediend: bezig },
           },
           berichten,
           now

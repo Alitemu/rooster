@@ -88,7 +88,7 @@ export function AiosAutoHerinneringen({ periodId, refreshKey }: { periodId: stri
 
   let regel: ReactNode;
   if (!status.mailIngesteld) {
-    regel = 'Staan uit, want de mail voor de AIOS is nog niet ingesteld. Zie Mail naar de AIOS hierboven.';
+    regel = 'Staan uit, want de mail voor de AIOS werkt nog niet. Zie Mail naar de AIOS hierboven.';
   } else if (!status.periodeOpen) {
     regel = 'Alleen zolang de periode open staat en de deadline nog niet voorbij is.';
   } else if (!status.aan) {

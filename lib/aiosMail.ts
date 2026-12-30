@@ -1,7 +1,6 @@
 /**
- * The AIOS's mail: the verzendlijst (lib/verzendlijst.ts, the contract
- * with the flow, used as it is) to the AIOS's own Power Automate flow
- * (docs/aios-rooster.md, "Mail").
+ * The AIOS's mail: the verzendlijst (lib/aiosVerzendlijst.ts), encrypted
+ * (lib/stroomBericht.ts), to the Power Automate flow both diensten share.
  *
  * A copy of the sending in lib/verzendlijstMail.ts, not a change to it:
  * the achterwacht's mail code stays as it is (docs/development/diensten.md,
@@ -16,11 +15,10 @@
 import nodemailer from 'nodemailer';
 import { db } from '@/db/client';
 import { getStoredMailSettings } from './appSettings';
-import { VERZENDLIJST_SUBJECT, verzendlijstFilename, verzendlijstJson, type Verzendlijst } from './aiosVerzendlijst';
+import type { Verzendlijst } from './aiosVerzendlijst';
 import type { AiosNieuweLinks } from './aiosUitnodigen';
 import { aiosStroomMeldtTerug, beginAiosVerzending, bewaarAiosVoorOpnieuw, vergeetAiosVerzending, zetAiosZonderAdres } from './aiosVerzending';
-import { metNamen } from './namen';
-import { versleuteldeMail } from './stroomBericht';
+import { mailTegengehouden, versleuteldeMail } from './stroomBericht';
 
 const AAN = 'aios.mail.verzendlijst_aan';
 const LAATSTE_FOUT = 'aios.mail.laatste_fout';
@@ -138,6 +136,8 @@ function readConfig(): MailConfig | null {
 /** What the AIOS's page shows about their mail. */
 export function aiosMailStatus(): {
   ingesteld: boolean;
+  /** Nothing may go to the flow yet, whatever the account: why (2.102.0, lib/stroomBericht.ts mailTegengehouden). */
+  tegengehouden: string | null;
   /** The Gmail account of Mailinstellingen is there. */
   account: boolean;
   uitgeschakeld: boolean;
@@ -153,6 +153,7 @@ export function aiosMailStatus(): {
   const account = getStoredMailSettings();
   return {
     ingesteld: readConfig() !== null,
+    tegengehouden: mailTegengehouden('AIOS'),
     account: Boolean(account?.wachtwoord),
     uitgeschakeld: uitgeschakeld(),
     verzendlijst_aan: aiosStroomAdres(),
@@ -164,8 +165,15 @@ export function aiosMailStatus(): {
   };
 }
 
+/** The sentence for a planner whose mail did not go: `wat`, and what has to happen first. */
+export function geenAiosMail(wat: string): string {
+  const tegen = mailTegengehouden('AIOS');
+  return tegen ? `${wat}. ${tegen}` : `${wat}, omdat de mail voor de AIOS nog niet is ingesteld. Dat doet de beheerder bij Mailinstellingen.`;
+}
+
+/** Whether a verzendlijst can go to the flow. */
 export function aiosMailIngesteld(): boolean {
-  return readConfig() !== null;
+  return readConfig() !== null && mailTegengehouden('AIOS') === null;
 }
 
 function uitleg(error: unknown): string {
@@ -233,6 +241,8 @@ export async function stuurAiosVersleuteld(mail: { onderwerp: string; tekst: str
  * `links` the older links of who got it lapse then (2.33.0).
  */
 export async function verstuurAiosVerzendlijst(lijst: Verzendlijst, periodId: string | null = null, links: AiosNieuweLinks | null = null): Promise<AiosMailUitkomst> {
+  const tegen = mailTegengehouden('AIOS');
+  if (tegen) return { ok: false, nietIngesteld: true, message: tegen };
   const config = readConfig();
   if (!config) {
     return {
@@ -245,14 +255,13 @@ export async function verstuurAiosVerzendlijst(lijst: Verzendlijst, periodId: st
   }
   const verzending = periodId ? beginAiosVerzending(periodId, lijst, links) : null;
   const terugmelden = verzending ? { code: verzending.code, aan: config.user } : null;
-  // 2.99.0: with names in the app the list only leaves it encrypted, never readable (lib/stroomBericht.ts).
-  const mail = metNamen('AIOS') ? versleuteldeMail(lijst, aiosContactAdres(), terugmelden) : null;
-  if (mail && !mail.ok) {
+  const mail = versleuteldeMail(lijst, aiosContactAdres(), terugmelden);
+  if (!mail.ok) {
     if (verzending) vergeetAiosVerzending(verzending.id);
     zet(LAATSTE_FOUT, JSON.stringify({ op: new Date().toISOString(), melding: mail.message, soort: lijst.soort }), null);
     return { ok: false, message: mail.message };
   }
-  if (mail && verzending) {
+  if (verzending) {
     zetAiosZonderAdres(verzending.id, mail.zonderAdres);
     bewaarAiosVoorOpnieuw(verzending.id, mail.json);
   }
@@ -261,20 +270,9 @@ export async function verstuurAiosVerzendlijst(lijst: Verzendlijst, periodId: st
     await transport.sendMail({
       from: config.user,
       to: config.to,
-      subject: mail?.onderwerp ?? VERZENDLIJST_SUBJECT,
-      text:
-        mail?.tekst ??
-        (lijst.soort === 'LINK_AANVRAAG'
-          ? 'Iemand vroeg op de startpagina een persoonlijke link aan. Adres en berichten staan in de bijlage.\n'
-          : `Verzendlijst voor ${lijst.periode}: ${lijst.aantal} berichten in de bijlage.\n`) +
-        'Deze mail is automatisch verstuurd door Dienstrooster voor de Power Automate-stroom van de AIOS.',
-      attachments: [
-        {
-          filename: mail?.bestand ?? verzendlijstFilename(lijst.periode),
-          content: mail?.json ?? verzendlijstJson({ ...lijst, terugmeld_code: terugmelden?.code ?? null, terugmeld_aan: terugmelden?.aan ?? null }),
-          contentType: 'application/json',
-        },
-      ],
+      subject: mail.onderwerp,
+      text: mail.tekst,
+      attachments: [{ filename: mail.bestand, content: mail.json, contentType: 'application/json' }],
     });
     db.prepare('DELETE FROM dienstrooster_app_setting WHERE sleutel = ?').run(LAATSTE_FOUT);
     // Sending works (again): swap mails that waited go now rather than at the next hourly run.

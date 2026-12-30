@@ -261,13 +261,21 @@ export function startAutoReminderScheduler(): void {
         },
       },
       {
-        // Copies of preferences under a codenaam someone no longer has (2.27.0, lib/preferencesBackup.ts). Only the
-        // achterwacht's: an AIOS's codenaam does not change.
+        // Copies of preferences under a name or codenaam someone no longer has (2.27.0, lib/preferencesBackup.ts).
         naam: 'voorkeurkopieen',
         doe: async () => {
           const { zetHuidigeCodenaamInKopieen } = await import('./lib/preferencesBackup');
           const aantal = zetHuidigeCodenaamInKopieen();
-          if (aantal > 0) console.warn(`[voorkeurkopieen] onder de huidige codenaam gezet: ${aantal}`);
+          if (aantal > 0) console.warn(`[voorkeurkopieen] onder de huidige naam gezet: ${aantal}`);
+        },
+      },
+      {
+        // The same for the AIOS (2.102.0, lib/aiosVoorkeurBackup.ts).
+        naam: 'aios-voorkeurkopieen',
+        doe: async () => {
+          const { zetHuidigeNaamInAiosKopieen } = await import('./lib/aiosVoorkeurBackup');
+          const aantal = zetHuidigeNaamInAiosKopieen();
+          if (aantal > 0) console.warn(`[aios-voorkeurkopieen] onder de huidige naam gezet: ${aantal}`);
         },
       },
       {

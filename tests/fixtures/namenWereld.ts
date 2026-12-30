@@ -21,6 +21,8 @@ export function namenWereld(dienst: NaamDienst): NamenWereld {
   const pool = crypto.randomUUID();
   const periode = crypto.randomUUID();
   const mensen: string[] = [];
+  // Codenamen still, as after an update from before the names: a database without anybody starts with names.
+  db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel LIKE 'namen.stand.%'`).run();
   db.prepare(`INSERT INTO dienstrooster_ruleset (id, naam, config_json, aangemaakt_op) VALUES (?, 'R', '{}', ?)`).run(ruleset, NU);
   db.prepare(`INSERT INTO dienstrooster_pool (id, naam, type, ruleset_id, aangemaakt_op) VALUES (?, 'Namenpool', ?, ?, ?)`).run(pool, dienst, ruleset, NU);
   db.prepare(

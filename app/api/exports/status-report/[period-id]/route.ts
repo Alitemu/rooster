@@ -51,7 +51,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ 'period-i
       {
         name: 'Status',
         columns: [
-          { header: 'Codenaam' },
+          { header: 'Naam' },
           { header: 'Status' },
           { header: 'Ingediend op' },
           { header: 'Geblokkeerde dagen' },

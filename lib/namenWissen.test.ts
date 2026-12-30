@@ -1,15 +1,18 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import fs from 'fs';
+import path from 'path';
 import { NextRequest } from 'next/server';
 import { addDays, format, subMonths } from 'date-fns';
 import { db } from '@/db/client';
 import { vervangNamen, zetNamenBijStart } from '@/db/namenZetten';
+import { AIOS_BACKUP_DIR, schrijfAiosVoorkeurBackup, zetHuidigeNaamInAiosKopieen } from './aiosVoorkeurBackup';
 import { localIsoDate } from './localDate';
-import { bewaarPersoon, personen, terugNaarCodenamen } from './namen';
+import { BACKUP_DIR, writePreferencesBackup, zetHuidigeCodenaamInKopieen } from './preferencesBackup';
+import { bewaarPersoon, personen } from './namen';
 import { wisPersoon, wisVerlopenNamen } from './namenWissen';
-import { voegLidMetNaamToe, voegLidToe } from './poolLeden';
-import { wijzigCodenaam } from './codenaamWijzigen';
+import { voegLidMetNaamToe } from './poolLeden';
 import { createStaffAccount } from './staffAccounts';
-import { beginVerzending, meldTerug, verzendingen } from './verzending';
+import { beginVerzending, verzendingen } from './verzending';
 import { buildVerzendlijst } from './verzendlijst';
 import { namenWereld, persoonRij, zetStand, type NamenWereld } from '@/tests/fixtures/namenWereld';
 import { deleteRowsAfter, rowidSnapshot, staff, staffCookie } from '@/tests/fixtures/dienstWorlds';
@@ -18,9 +21,9 @@ import { DELETE as wisRoute } from '@/app/api/planner/namen/route';
 
 /**
  * The rules (2.100.0):
- * - somebody taken out of every pool stays a person of their dienst: found, brought back and put back to a codenaam;
+ * - somebody taken out of every pool stays a person of their dienst: found, and brought back;
  * - a name and address can be erased once somebody left, and are by themselves after 24 months, everywhere;
- * - a codenaam that is kept for somebody is nobody else's, and the way back always works.
+ * - a codenaam that is kept for somebody is nobody else's login, and a name that is erased always leaves one.
  */
 let voor: Map<string, number>;
 let planner: string;
@@ -70,7 +73,7 @@ const dienstOp = (person: string, datum: string) => {
   db.prepare(`INSERT INTO dienstrooster_assignment (id, schedule_version_id, slot_id, person_id, bron, aangemaakt_op) VALUES (?, ?, ?, ?, 'MANUAL', '2026-01-01')`).run(crypto.randomUUID(), w.periode, slot, person);
 };
 const mailing = (codenaam: string) =>
-  beginVerzending(w.periode, buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'V' }, [{ soort: 'UITNODIGING', codenaam, personen: [], onderwerp: 'o', tekst: 't' }]));
+  beginVerzending(w.periode, buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'V' }, [{ soort: 'UITNODIGING', codenaam, onderwerp: 'o', tekst: 't' }]));
 
 describe('somebody taken out of the pool', () => {
   it('is still on the list and can be brought back by their address', async () => {
@@ -82,16 +85,6 @@ describe('somebody taken out of the pool', () => {
     const voeg = (extra: object) => voegLidMetNaamToe(pool(), { ...ANNA, ...extra }, '2099-01-01', '2099-12-31', planner);
     expect(voeg({})).toMatchObject({ ok: false, code: 'PERSOON_BESTAAT' });
     expect(voeg({ bevestigd: true })).toMatchObject({ ok: true, personId: a.id });
-  });
-
-  it('gets their codenaam back with everyone else, also in what is kept of the mailings', async () => {
-    const a = w.mens('staf901', ANNA);
-    over();
-    meldTerug(mailing('Anna de Vries').code, '0#0');
-    await verwijder(a.id);
-    terugNaarCodenamen('ACHTERWACHT', planner);
-    expect(persoonRij(a.id)).toMatchObject({ codenaam: 'staf901', schuilnaam: null });
-    expect(verzendingen(w.periode)[0].mislukt).toEqual(['staf901']);
   });
 });
 
@@ -173,6 +166,38 @@ describe('erasing by hand', () => {
   });
 });
 
+describe('the copies of the preferences on the server (2.102.0)', () => {
+  const soorten = [
+    ['ACHTERWACHT', () => w, BACKUP_DIR, writePreferencesBackup, zetHuidigeCodenaamInKopieen],
+    ['AIOS', () => x, AIOS_BACKUP_DIR, schrijfAiosVoorkeurBackup, zetHuidigeNaamInAiosKopieen],
+  ] as const;
+  it.each(soorten)('follow the name of the %s, and lose it when it is erased', (dienst, wereld, map, schrijf, werkBij) => {
+    // No longer with us, so the name can be erased too.
+    const p = wereld().mens('proef901', ANNA, '2025-12-31');
+    const kopieen = () => fs.readdirSync(map).filter((f) => f.includes(`__${p.id}__`));
+    try {
+      schrijf(p.id, wereld().periode);
+      expect(kopieen()[0]).toMatch(/^proef901__/);
+      zetStand(dienst, 'NAMEN');
+      zetNamenBijStart(db);
+      werkBij();
+      expect(kopieen()).toHaveLength(1);
+      expect(kopieen()[0]).toMatch(/^Anna_de_Vries__/);
+      expect(werkBij()).toBe(0);
+      // A change of preferences replaces the copy, whatever name is in front of it.
+      db.prepare("UPDATE dienstrooster_person SET codenaam = 'Anna Bakker' WHERE id = ?").run(p.id);
+      schrijf(p.id, wereld().periode);
+      expect(kopieen()).toHaveLength(1);
+      db.prepare("UPDATE dienstrooster_person SET codenaam = 'Anna de Vries' WHERE id = ?").run(p.id);
+      expect(wisPersoon(dienst, p.id, planner).ok).toBe(true);
+      expect(kopieen()).toHaveLength(1);
+      expect(kopieen()[0]).toMatch(/^proef901__/);
+    } finally {
+      for (const f of kopieen()) fs.rmSync(path.join(map, f), { force: true });
+    }
+  });
+});
+
 describe('erasing after 24 months', () => {
   it('counts from the last day, to the day, in both diensten', () => {
     const oud = w.mens('staf901', ANNA, maandenTerug(24));
@@ -210,20 +235,17 @@ describe('erasing after 24 months', () => {
 });
 
 describe('a codenaam that is kept', () => {
-  it('is given to nobody else, in either dienst or as a login', async () => {
+  it('is no login', async () => {
     w.mens('staf901', ANNA);
-    const ander = x.mens('aios901');
     over();
-    for (const p of [pool(), { id: x.pool, type: 'AIOS' }]) expect(voegLidToe(p, 'STAF901', '2099-01-01', '2099-12-31', planner)).toMatchObject({ ok: false, code: 'CODENAAM_BEWAARD' });
-    expect(wijzigCodenaam(ander.id, 'staf901', planner)).toMatchObject({ ok: false, code: 'CODENAAM_BEWAARD' });
     expect(await createStaffAccount(planner, { codenaam: 'staf901', rol: 'PLANNER', wachtwoord: 'Lang-genoeg-wachtwoord-1' })).toMatchObject({ ok: false, code: 'CODENAAM_TAKEN' });
   });
 
-  it('taken all the same by an earlier version: the way back gives a free one', () => {
-    const a = w.mens('staf901', ANNA);
+  it('taken all the same by an earlier version: erasing gives a free one', () => {
+    const a = w.mens('staf901', ANNA, '2025-12-31');
     over();
     w.mens('staf901');
-    expect(terugNaarCodenamen('ACHTERWACHT', planner)).toEqual({ ok: true, aantal: 1 });
+    expect(wisPersoon('ACHTERWACHT', a.id, planner).ok).toBe(true);
     expect(persoonRij(a.id)).toMatchObject({ codenaam: 'staf902', schuilnaam: null });
   });
 });

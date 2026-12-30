@@ -92,9 +92,13 @@ const ACHTERWACHT_USES_AIOS: Record<string, string[]> = {
   // and the leave on the days they come to take part on (2.27.0). Every route goes through lib/poolLeden.ts.
   'lib/poolLeden.ts': ['lib/aiosSync.ts', 'lib/aiosVerlofNaSluiten.ts'],
   // The hourly check runs the AIOS's reminders (for the voorkeuren, and for swap requests that wait) its swap mail queue and the reports of its flow, each task on its own (lib/taakUitvoerder.ts).
-  'instrumentation-node.ts': ['lib/aiosAutoHerinneringen.ts', 'lib/aiosRuilen.ts', 'lib/aiosRuilMail.ts', 'lib/aiosVerzending.ts'],
-  // The switch to names is one screen for the beheerder, with the test mail of either dienst (2.99.0).
-  'lib/stroomOverstap.ts': ['lib/aiosMail.ts'],
+  'instrumentation-node.ts': ['lib/aiosAutoHerinneringen.ts', 'lib/aiosRuilen.ts', 'lib/aiosRuilMail.ts', 'lib/aiosVerzending.ts', 'lib/aiosVoorkeurBackup.ts'],
+  // Erasing a name is one piece of code for both diensten; the copies on disk are each dienst's own (2.102.0).
+  'lib/namenWissen.ts': ['lib/aiosVoorkeurBackup.ts'],
+  // The key and the test mail of either dienst are one screen for the beheerder (2.99.0).
+  'lib/stroomInstellen.ts': ['lib/aiosMail.ts'],
+  // The names are one route for both diensten; what waited for them goes out once they are there (2.102.0).
+  'app/api/planner/namen/route.ts': ['lib/aiosRuilMail.ts'],
   // Restoring a backup replaces the whole database, so it waits for any generation, the AIOS's included.
   'lib/dbBackupTerugzetten.ts': ['lib/aiosGenereren.ts'],
   // Every start makes sure the AIOS pool exists.

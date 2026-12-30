@@ -193,7 +193,7 @@ describe('Status voorkeuren and the statusrapport', () => {
   it('downloads what the table shows, row for row', async () => {
     const [header, ...rows] = await statusReport();
     expect(header).toEqual([
-      'Codenaam',
+      'Naam',
       'Status',
       'Ingediend op',
       'Geblokkeerde dagen',

@@ -6,9 +6,9 @@ import Database from 'better-sqlite3';
 
 /**
  * The rules: a clean production start (SEED_ON_START=planner, the default)
- * gives the pool 30 participants, staf01 to staf30, and nothing filled in
- * for them: no preferences, no period, no balances, no links. Starting
- * again adds no one.
+ * has nobody in the pools (2.102.0: the planner adds everyone by name) and
+ * no period. Both diensten work with names from the first start of the app
+ * (lib/namen.test.ts). Until 2.101.0 it put staf01 to staf30 in the pool.
  *
  * An installation from before started with Persoon-01 .. Persoon-30: its
  * next start renames them stafNN once (lib/startParticipants.ts), the
@@ -43,7 +43,7 @@ function expectOneEmptyAiosPool(db: Database.Database) {
 }
 
 describe('seed.ts --alleen-planner', () => {
-  it('puts 30 participants in the pool without anything filled in, once', () => {
+  it('starts without participants, periods or anything else filled in', () => {
     fs.mkdirSync(dir, { recursive: true });
     for (const f of [file, `${file}-wal`, `${file}-shm`]) fs.rmSync(f, { force: true });
     try {
@@ -51,36 +51,15 @@ describe('seed.ts --alleen-planner', () => {
       seed(); // every start runs it; the second adds nothing
 
       const db = new Database(file, { readonly: true });
-      const deelnemers = db
-        .prepare(`SELECT id, codenaam, actief FROM dienstrooster_person WHERE rol = 'DEELNEMER' ORDER BY codenaam`)
-        .all() as Array<{ id: string; codenaam: string; actief: number }>;
-      expect(deelnemers.map((d) => d.codenaam)).toEqual(
-        Array.from({ length: 30 }, (_, i) => `staf${String(i + 1).padStart(2, '0')}`)
-      );
-      expect(deelnemers.every((d) => d.actief === 1)).toBe(true);
-
-      // Each one member of the only pool, full factor, from the first of this year.
-      const leden = db
-        .prepare(`SELECT person_id, pool_id, deelnamefactor, geldig_vanaf, geldig_tot FROM dienstrooster_pool_membership`)
-        .all() as Array<{ person_id: string; pool_id: string; deelnamefactor: number; geldig_vanaf: string; geldig_tot: string }>;
       const pool = (db.prepare(`SELECT id FROM dienstrooster_pool WHERE type = 'ACHTERWACHT'`).all() as Array<{ id: string }>).map(
         (p) => p.id
       );
       expect(pool).toHaveLength(1);
       expectOneEmptyAiosPool(db);
-      expect(leden).toHaveLength(30);
-      expect(new Set(leden.map((l) => l.person_id))).toEqual(new Set(deelnemers.map((d) => d.id)));
-      for (const lid of leden) {
-        expect(lid).toMatchObject({
-          pool_id: pool[0],
-          deelnamefactor: 1,
-          geldig_vanaf: `${new Date().getFullYear()}-01-01`,
-          geldig_tot: '2099-12-31',
-        });
-      }
-
       // Nothing filled in.
+      expect(count(db, `SELECT COUNT(*) AS n FROM dienstrooster_person WHERE rol = 'DEELNEMER'`)).toBe(0);
       for (const table of [
+        'dienstrooster_pool_membership',
         'dienstrooster_availability',
         'dienstrooster_submission',
         'dienstrooster_schedule_period',
@@ -107,9 +86,10 @@ describe('seed.ts --alleen-planner', () => {
     try {
       seed();
       // As an installation from before 0.25.0 left it: Persoon-NN, no setting,
-      // a correction booked on Persoon-03, and staf05 already someone else's.
+      // and staf05 already someone else's.
       let db = new Database(file);
-      db.prepare(`UPDATE dienstrooster_person SET codenaam = 'Persoon-' || substr(codenaam, 5) WHERE codenaam GLOB 'staf[0-9][0-9]'`).run();
+      const persoon = db.prepare(`INSERT INTO dienstrooster_person (id, codenaam, rol, actief, aangemaakt_op) VALUES (?, ?, 'DEELNEMER', 1, '2026-01-01T00:00:00.000Z')`);
+      for (let i = 1; i <= 30; i++) persoon.run(`p${i}`, `Persoon-${String(i).padStart(2, '0')}`);
       db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel = 'codenamen.staf_hernoemd'`).run();
       db.prepare(`UPDATE dienstrooster_person SET codenaam = 'Staf05' WHERE codenaam = 'Persoon-06'`).run();
       const ids = new Map(

@@ -10,10 +10,10 @@
  * the server (lib/importSjabloonBouwen.ts).
  */
 
-export const SALDO_KOP = ['Codenaam', 'Avonddiensten (saldo)', 'Weekenddiensten (saldo)'] as const;
+export const SALDO_KOP = ['Naam', 'Avonddiensten (saldo)', 'Weekenddiensten (saldo)'] as const;
 
 /** The roster download's own header, so that file goes back in as it is. */
-export const EERDERE_KOP = ['Datum', 'Week', 'Diensttype', 'Codenaam'] as const;
+export const EERDERE_KOP = ['Datum', 'Week', 'Diensttype', 'Naam'] as const;
 
 /** What the roster download and the sjabloon write in the Diensttype column. */
 export const TELLER_LABELS: Record<string, string> = {

@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
+import { lidInvoer } from '@/tests/lidInvoer';
 import { ensureAiosShiftTypes } from '@/lib/aiosPool';
 import { aiosShiftTypes, persistAiosSlots } from '@/lib/aiosSlots';
 import { aiosQuarter } from '@/lib/aiosQuarter';
@@ -280,7 +281,6 @@ describe('a quarter that takes preferences again', () => {
 });
 
 describe('an AIOS who comes to take part after closing', () => {
-  const codenaam = () => (db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(w.x) as { codenaam: string }).codenaam;
   const LATER = { verlof: ['10', '11', '12'], vrij: ['03', '17', '24'] };
   const nu = () => ({ verlof: verlofDagen(), vrij: vrijeDagen() });
   beforeEach(async () => {
@@ -289,7 +289,7 @@ describe('an AIOS who comes to take part after closing', () => {
     await deeltijd.nieuw('MA');
   });
   const erbij = () =>
-    klaar(lidErbij(verzoek('planner', 'POST', { codenaam: codenaam(), geldig_vanaf: '2097-06-01', geldig_tot: '2098-12-31' }), params({ id: w.pool })));
+    klaar(lidErbij(verzoek('planner', 'POST', { ...lidInvoer(w.x), geldig_vanaf: '2097-06-01', geldig_tot: '2098-12-31' }), params({ id: w.pool })));
 
   it.each(['GESLOTEN', 'GEGENEREERD', 'GEPUBLICEERD'])('brings their leave and part-time days along (%s)', async (status) => {
     zet('status', status);

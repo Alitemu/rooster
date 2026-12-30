@@ -66,9 +66,9 @@ export function usePeriodeOnderdelen(periodId: string | null): Stand | null {
           }
         | undefined;
       if (!actueel || !d) return;
-      const m = mail?.data as { uitgeschakeld?: boolean; ingesteld?: boolean; laatste_fout?: string | null } | undefined;
+      const m = mail?.data as { uitgeschakeld?: boolean; ingesteld?: boolean; tegengehouden?: string | null; laatste_fout?: string | null } | undefined;
       // The same rule as the notice about mail on the period page (components/MailWarning.tsx).
-      const mailMelding = Boolean(m && (m.uitgeschakeld || !m.ingesteld || m.laatste_fout));
+      const mailMelding = Boolean(m && (m.uitgeschakeld || !m.ingesteld || m.tegengehouden || m.laatste_fout));
       const statusTekst = periodeStatusTekst(d.status, Boolean(d.definitief_op));
       const aantalVoorstellen = Array.isArray(voorstellen?.data) ? voorstellen.data.length : null;
       const onderdelen = periodeOnderdelen({

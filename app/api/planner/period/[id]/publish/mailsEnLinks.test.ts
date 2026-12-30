@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import crypto from 'crypto';
 import { db } from '@/db/client';
+import { zetInstelling } from '@/lib/appSettings';
 import { createSessionToken, SESSION_COOKIE_NAME, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { getSessionVersion } from '@/lib/sessionVersion';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, type SmtpSink } from '@/tests/smtpSink';
@@ -490,6 +491,7 @@ describe('the planner\'s reminder once the deadline has passed', () => {
 
   it('goes once to Planner the day after the deadline, and says the roster is not made definitief by itself', async () => {
     configureSmtp(sink);
+    zetInstelling('mail.contact_planner', 'planner@adres.test', null);
     const p = periode();
     zet(p, { status: 'GEPUBLICEERD', gepubliceerd_op: new Date().toISOString(), definitief_deadline: gisteren() });
     expect(await stuurDefinitiefHerinneringen()).toBeGreaterThanOrEqual(1);

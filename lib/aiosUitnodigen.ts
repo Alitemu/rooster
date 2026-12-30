@@ -16,7 +16,7 @@ import { db } from '@/db/client';
 import { generateAccessToken, hashToken } from '@/lib/auth';
 import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
 import { deadlinePassed } from '@/lib/aiosInvoer';
-import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
+import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, deadlineTekst, type VerzendlijstBericht, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
 
 export interface AiosUitnodigPeriode {
   id: string;
@@ -151,7 +151,6 @@ export function aiosUitnodiging(period: AiosUitnodigPeriode, codenaam: string, l
   return {
     soort: 'UITNODIGING',
     codenaam,
-    personen: verzendlijstPersonen(codenaam),
     onderwerp: `Geef je voorkeuren door voor ${period.naam}`,
     tekst: `Beste ${aiosNaamInMail(codenaam)},
 
@@ -226,7 +225,6 @@ export function aiosHerinnering(
   return {
     soort,
     codenaam: ontvanger.codenaam,
-    personen: verzendlijstPersonen(ontvanger.codenaam),
     onderwerp,
     tekst:
       `Beste ${aiosNaamInMail(ontvanger.codenaam)},\n\n${kern}\n\n` +

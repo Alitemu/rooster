@@ -12,6 +12,7 @@ import { withBasePath } from '@/lib/basePath';
 
 interface Status {
   ingesteld: boolean;
+  tegengehouden: string | null;
   uitgeschakeld: boolean;
   gebruiker: string | null;
   verzendlijst_aan: string | null;
@@ -39,14 +40,21 @@ export function MailStatus({ refreshKey }: { refreshKey: string }) {
       <p className="font-medium text-neutral-900">Mail</p>
       {status.uitgeschakeld ? (
         <p className="text-red-800">Versturen staat uit op deze installatie (MAIL_UITGESCHAKELD).</p>
+      ) : status.tegengehouden ? (
+        <p className="text-amber-900">
+          {status.tegengehouden}{' '}
+          <a href={withBasePath('/planner/namen?dienst=ACHTERWACHT')} className="text-blue-700 underline">
+            Namen en adressen openen
+          </a>
+        </p>
       ) : status.ingesteld ? (
         <p className="text-neutral-700">
           De verzendlijst gaat naar <strong>{status.verzendlijst_aan}</strong>, verstuurd vanaf {status.gebruiker}.
         </p>
       ) : (
-        <p className="text-amber-900">De mail is nog niet ingesteld. Er gaan geen uitnodigingen, herinneringen of ruilmails uit.</p>
+        <p className="text-amber-900">De mail is nog niet ingesteld. Dat doet de beheerder bij Mailinstellingen. Tot die tijd gaan er geen uitnodigingen, herinneringen of ruilmails uit.</p>
       )}
-      <p className="text-neutral-600">Alleen de beheerder stelt de mail in.</p>
+      <p className="text-neutral-600">Alleen de beheerder stelt het Gmail-account in.</p>
     </div>
   );
 }

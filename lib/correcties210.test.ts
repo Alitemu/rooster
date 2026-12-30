@@ -59,16 +59,6 @@ describe('R2-04 and R2-05: the generation dialog', () => {
   });
 });
 
-describe('R2-07: a codenaam of the other dienst', () => {
-  it('the explanation says it cannot be reused, as the refusal does', () => {
-    for (const f of ['app/planner/pool/[id]/staff/page.tsx', 'components/SetupWizard.tsx']) {
-      const bron = lees(f).replace(/\s+/g, ' ');
-      expect(bron, f).toContain('Een codenaam van de andere dienst kan niet: kies dan een andere.');
-      expect(bron, f).not.toContain('iemand die eerder in een andere pool zat');
-    }
-  });
-});
-
 describe('R2-08 and R2-09: the AIOS planner', () => {
   it('no group of 30 that is not there, and the way to the holiday blocks', () => {
     const bron = lees('components/AiosRoosterMaken.tsx');

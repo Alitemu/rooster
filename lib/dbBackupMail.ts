@@ -23,7 +23,7 @@ import packageJson from '@/package.json';
 import { decryptSetting, encryptSetting } from './settingsCrypto';
 import { backupBestandsnaam, maakBackupBestand } from './dbBackupBestand';
 import { localIsoDate } from './localDate';
-import { sendDirectMail, verzendlijstMailConfigured } from './verzendlijstMail';
+import { sendDirectMail, gmailIngesteld } from './verzendlijstMail';
 
 export const BACKUP_ONDERWERP = 'DIENSTROOSTER-BACKUP';
 /** Gmail takes 25 MB per mail, and an attachment grows by a third on the way (base64). */
@@ -113,7 +113,7 @@ export function backupMailOverzicht(pad: string = BACKUP_MAIL_STATUS_PAD) {
     ingesteld: instellingen !== null,
     aan: instellingen?.aan ?? null,
     wachtwoord_leesbaar: instellingen ? instellingen.wachtwoord !== null : null,
-    mail_ingesteld: verzendlijstMailConfigured(),
+    mail_ingesteld: gmailIngesteld(),
     verstuurd_op: status.verstuurd_op,
     bestand: status.bestand,
     fout: status.fout,
@@ -164,7 +164,7 @@ export async function runBackupMail(
   if (instellingen.wachtwoord === null) {
     return mislukt('Het back-upwachtwoord is niet meer te lezen, bijvoorbeeld na het terugzetten op een nieuwe server. Vul het opnieuw in bij Back-up.');
   }
-  if (!verzendlijstMailConfigured()) {
+  if (!gmailIngesteld()) {
     return mislukt('Versturen is niet ingesteld. Stel eerst het Gmail-account in bij Mailinstellingen.');
   }
 

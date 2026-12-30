@@ -32,8 +32,8 @@
 
 import { roosterVan } from '@/lib/aiosRoosterVan';
 import { db } from '@/db/client';
-import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
-import { verstuurAiosVerzendlijst, aiosMailIngesteld, aiosContactAdres } from '@/lib/aiosMail';
+import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, buildVerzendlijst, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
+import { geenAiosMail, verstuurAiosVerzendlijst, aiosMailIngesteld, aiosContactAdres } from '@/lib/aiosMail';
 import { AIOS_LINK_VERVANGT, aiosDeelnemers, aiosLinkGrens, aiosMailBasisUrl, aiosPersoonlijkeLink, type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { laadAiosRooster, type AiosRooster } from '@/lib/aiosRooster';
 import { AIOS_GENERATIE_LOOPT, aiosGeneratieLoopt } from '@/lib/aiosGenereren';
@@ -235,7 +235,6 @@ export function aiosVoorlopigBericht(
   return {
     soort: 'ROOSTER_VOORLOPIG',
     codenaam,
-    personen: verzendlijstPersonen(codenaam),
     onderwerp: `Voorlopig rooster ${aiosPeriodeInOnderwerp(period.naam)}`,
     tekst: `Beste ${aiosNaamInMail(codenaam)},
 
@@ -278,7 +277,6 @@ export function aiosDefinitiefBericht(
   return {
     soort: 'ROOSTER_DEFINITIEF',
     codenaam,
-    personen: verzendlijstPersonen(codenaam),
     onderwerp: `Definitief rooster ${aiosPeriodeInOnderwerp(period.naam)}`,
     tekst: `Beste ${aiosNaamInMail(codenaam)},
 
@@ -297,7 +295,7 @@ async function mail(period: AiosUitnodigPeriode, soort: 'ROOSTER_VOORLOPIG' | 'R
   if (!aiosMailIngesteld()) {
     return {
       verstuurd: false,
-      melding: 'Er is geen e-mail verstuurd, omdat de mail voor de AIOS nog niet is ingesteld. Dat doe je bij de mailinstellingen van de AIOS.',
+      melding: geenAiosMail('Er is geen e-mail verstuurd'),
     };
   }
   const rooster = aiosMomentopname(period.id);
@@ -361,7 +359,6 @@ export function aiosIngetrokkenBericht(period: { naam: string }, codenaam: strin
   return {
     soort: 'ROOSTER_INGETROKKEN',
     codenaam,
-    personen: verzendlijstPersonen(codenaam),
     onderwerp: `${wasDefinitief ? 'Definitief' : 'Voorlopig'} rooster ${aiosPeriodeInOnderwerp(period.naam)} ingetrokken`,
     tekst: `Beste ${aiosNaamInMail(codenaam)},\n\n${aiosIngetrokkenTekst(period.naam, wasDefinitief)}\n\nHeb je vragen? ${aiosContactZin(contact)}`,
   };
@@ -372,7 +369,6 @@ export function aiosIngetrokkenRoosterbureauBericht(period: { naam: string }): V
   return {
     soort: 'ROOSTER_INGETROKKEN',
     codenaam: DOORGEVEN_AAN,
-    personen: [],
     onderwerp: `Definitief rooster ${aiosPeriodeInOnderwerp(period.naam)} ingetrokken`,
     tekst: `Het definitieve rooster ${roosterVan(period.naam)} is ingetrokken. Het rooster dat je kreeg, geldt niet meer.\n\nJe krijgt het hele rooster opnieuw zodra het weer definitief is.`,
   };
@@ -385,7 +381,7 @@ async function mailIngetrokken(period: AiosUitnodigPeriode, wasDefinitief: boole
   if (!aiosMailIngesteld()) {
     return {
       verstuurd: false,
-      melding: 'Er is geen e-mail verstuurd, omdat de mail voor de AIOS nog niet is ingesteld. Dat doe je bij de mailinstellingen van de AIOS.',
+      melding: geenAiosMail('Er is geen e-mail verstuurd'),
     };
   }
   const naam = db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?');
@@ -515,14 +511,13 @@ export async function maakAiosDefinitief(period: AiosUitnodigPeriode, bevestigd:
 
 /**
  * The mail to the codenaam Roosterbureau (2.10.0; as text since 2.11.0, the Excel attachment was dropped):
- * the definitieve roster, every dienst on a line of its own (lib/aiosRoosterTekst.ts). `personen` holds every
- * codenaam in it, so the flow puts the full names in (docs/verzendlijst-power-automate.md, stap 5).
+ * the definitieve roster, every dienst on a line of its own (lib/aiosRoosterTekst.ts). Every name in it
+ * is marked, and the app puts the full names in before it is encrypted (lib/stroomBericht.ts).
  */
 export function aiosRoosterbureauBericht(period: { naam: string; start_datum: string; eind_datum: string }, rooster: AiosRoosterTekst): VerzendlijstBericht {
   return {
     soort: 'ROOSTER_ROOSTERBUREAU',
     codenaam: DOORGEVEN_AAN,
-    personen: verzendlijstPersonen(DOORGEVEN_AAN, rooster.codenamen).filter((c) => c !== DOORGEVEN_AAN),
     onderwerp: `Definitief rooster ${aiosPeriodeInOnderwerp(period.naam)}`,
     tekst: `Het rooster ${roosterVan(period.naam)} is definitief. Hieronder staat het hele rooster, van ${formatSwapDate(period.start_datum)} tot en met ${formatSwapDate(period.eind_datum)}: elke dienst op een eigen regel, met de tijden en wie hem heeft.
 
@@ -541,7 +536,7 @@ export async function mailAiosRoosterbureau(period: AiosUitnodigPeriode): Promis
   if (!aiosMailIngesteld()) {
     return {
       verstuurd: false,
-      melding: 'Het roosterbureau heeft het rooster niet gekregen, omdat de mail voor de AIOS nog niet is ingesteld. Dat doe je bij de mailinstellingen van de AIOS.',
+      melding: geenAiosMail('Het roosterbureau heeft het rooster niet gekregen'),
     };
   }
   // What the mail says, read with its text: on success this is what the roosterbureau has (2.12.0).

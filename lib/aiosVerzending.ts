@@ -119,9 +119,9 @@ export function vergeetAiosVerzending(id: string): void {
   db.prepare('DELETE FROM dienstrooster_verzending WHERE id = ?').run(id);
 }
 
-/** Kept until the flow confirmed it, to send it again when the script fails (2.100.0). Encrypted, as it went out. */
+/** Kept until the flow confirmed it, to send it again when the script fails (2.100.0). Encrypted, as it went out, without the code: a retry gets its own. */
 export function bewaarAiosVoorOpnieuw(id: string, json: string): void {
-  db.prepare('UPDATE dienstrooster_verzending SET opnieuw_json = ? WHERE id = ?').run(json, id);
+  db.prepare('UPDATE dienstrooster_verzending SET opnieuw_json = ? WHERE id = ?').run(metNieuweCode(json, ''), id);
 }
 
 /** These people were left out of the mailing: the app has no address for them (2.99.0, lib/stroomBericht.ts). */

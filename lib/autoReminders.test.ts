@@ -202,7 +202,7 @@ describe('runAutoReminders', () => {
     }
   });
 
-  it('carries the summary for the planner in the verzendlijst itself: kind and counts', async () => {
+  it('is one mail to the flow that says what it is and how many', async () => {
     configureSmtp(sink);
     createFixture();
     await run(moment(1));
@@ -214,11 +214,7 @@ describe('runAutoReminders', () => {
       soort: 'LAATSTE_HERINNERING',
       automatisch: true,
       periode: 'Voorjaar 2099',
-      deadline: DEADLINE,
-      deadline_tekst: 'woensdag 11 maart 2099 om 17:00',
       aantal: 3,
-      nog_niets_ingevuld: 2,
-      nog_niet_ingediend: 1,
     });
     expect(lijst.berichten).toHaveLength(3);
   });

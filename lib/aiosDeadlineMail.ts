@@ -4,10 +4,10 @@
  * not changed"). Counts as a reminder for whoever has not handed in, so none follows the same day.
  */
 import { db } from '@/db/client';
-import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
+import { geenAiosMail, aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
 import type { AiosMailUitslag } from '@/lib/aiosPublicatie';
 import { AIOS_LINK_VERVANGT, aiosDeelnemers, aiosLinkGrens, aiosNogNietIngediend, aiosPeriodeStand, aiosPersoonlijkeLink, logAiosHerinneringen, type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
-import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, buildVerzendlijst, deadlineTekst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
+import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, buildVerzendlijst, deadlineTekst, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
 
 export type AiosDeadlineGroep = 'NIET_BEGONNEN' | 'BEZIG' | 'INGEDIEND';
 
@@ -27,7 +27,6 @@ export function aiosNieuweDeadlineBericht(
   return {
     soort: 'DEADLINE_GEWIJZIGD',
     codenaam: ontvanger.codenaam,
-    personen: verzendlijstPersonen(ontvanger.codenaam),
     onderwerp: `Nieuwe deadline voor je voorkeuren voor ${period.naam}`,
     tekst: `Beste ${aiosNaamInMail(ontvanger.codenaam)},
 
@@ -52,7 +51,7 @@ export async function mailAiosNieuweDeadline(period: AiosUitnodigPeriode, was: s
   if (!aiosMailIngesteld()) {
     return {
       verstuurd: false,
-      melding: 'Er is geen e-mail over de nieuwe deadline verstuurd, omdat de mail voor de AIOS nog niet is ingesteld. Dat doe je bij de mailinstellingen van de AIOS.',
+      melding: geenAiosMail('Er is geen e-mail over de nieuwe deadline verstuurd'),
     };
   }
   const open = new Map(aiosNogNietIngediend(period).map((o) => [o.id, o.groep]));
@@ -64,7 +63,7 @@ export async function mailAiosNieuweDeadline(period: AiosUitnodigPeriode, was: s
     ontvangers.map((o) => aiosNieuweDeadlineBericht(period, was, o, aiosPersoonlijkeLink(o.id, period.id, baseUrl), contact))
   )();
   const uit = await verstuurAiosVerzendlijst(
-    buildVerzendlijst({ soort: 'DEADLINE_GEWIJZIGD', automatisch: false, periode: period.naam, deadline: period.deadline }, berichten, now),
+    buildVerzendlijst({ soort: 'DEADLINE_GEWIJZIGD', automatisch: false, periode: period.naam }, berichten, now),
     period.id,
     { soort: 'ROOSTER', grens }
   );

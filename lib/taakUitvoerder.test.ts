@@ -52,6 +52,7 @@ describe('the hourly work of the server', () => {
     expect(bron.indexOf("naam: 'aios-ruilen-voorbij'")).toBeLessThan(bron.indexOf("naam: 'aios-ruilherinneringen'"));
     // The names changed before 2.27.0 have no other moment.
     expect(bron).toMatch(/naam: 'voorkeurkopieen',\s+doe: async \(\) => \{[^}]*\}[^}]*zetHuidigeCodenaamInKopieen\(\)/);
+    expect(bron).toMatch(/naam: 'aios-voorkeurkopieen',\s+doe: async \(\) => \{[^}]*\}[^}]*zetHuidigeNaamInAiosKopieen\(\)/);
     // The tasks of both diensten in one try is what held the AIOS's up.
     expect(bron).not.toMatch(/try \{[^}]*stuurAutomatischeRuilHerinneringen[^}]*stuurAutomatischeAiosRuilHerinneringen/s);
   });

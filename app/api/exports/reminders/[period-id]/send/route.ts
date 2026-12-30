@@ -23,10 +23,10 @@ import { aiosNotYetDenial } from '@/lib/aiosPeriod';
 import { trashedPeriodDenial } from '@/lib/periodTrash';
 import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
 import { getInvitationPeriod } from '@/lib/periodInvitations';
-import { buildVerzendlijst, markeerCodenaam, verzendlijstPersonen } from '@/lib/verzendlijst';
+import { buildVerzendlijst, markeerCodenaam } from '@/lib/verzendlijst';
 import { checkRemindersAllowed } from '@/lib/reminderGate';
-import { logRemindersSent, recentlyReminded, reminderGroupCounts } from '@/lib/autoReminders';
-import { sendVerzendlijst, verzendlijstMailConfigured } from '@/lib/verzendlijstMail';
+import { logRemindersSent, recentlyReminded } from '@/lib/autoReminders';
+import { geenMail, sendVerzendlijst, verzendlijstMailConfigured } from '@/lib/verzendlijstMail';
 import { claimVerzending, VERZENDING_BEZIG } from '@/lib/inFlight';
 
 const bodySchema = z.object({
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
     const period = getInvitationPeriod(params['period-id']);
     if (!period) return fail(404, 'NOT_FOUND', 'Periode niet gevonden');
     if (!verzendlijstMailConfigured()) {
-      return fail(409, 'NOT_CONFIGURED', 'Automatisch versturen is nog niet ingesteld. Dat doet de beheerder bij Mailinstellingen.');
+      return fail(409, 'NOT_CONFIGURED', geenMail('Er is niets verstuurd'));
     }
 
     const parsed = bodySchema.safeParse(await parseJsonBody(req));
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
     );
     const unknown = berichten.filter((b) => !members.has(b.codenaam)).map((b) => b.codenaam);
     if (unknown.length > 0) {
-      return fail(400, 'UNKNOWN_PERSON', `Deze codenamen doen niet mee in deze periode: ${unknown.join(', ')}.`);
+      return fail(400, 'UNKNOWN_PERSON', `Deze mensen doen niet mee in deze periode: ${unknown.join(', ')}.`);
     }
 
     // soort and personen set here rather than trusted from the client: a
@@ -123,8 +123,6 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
           soort: 'HERINNERING',
           automatisch: false,
           periode: period.naam,
-          deadline: period.deadline,
-          groepen: reminderGroupCounts(period.id, personIds),
         },
         berichten.map((b) => ({
           ...b,
@@ -132,7 +130,6 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
           onderwerp: markeerCodenaam(b.onderwerp, b.codenaam),
           tekst: markeerCodenaam(b.tekst, b.codenaam),
           soort: 'HERINNERING' as const,
-          personen: verzendlijstPersonen(b.codenaam),
         }))
       ),
       period.id

@@ -4,7 +4,7 @@ import { db } from '@/db/client';
 import { hashPassword, verifyPassword } from '@/lib/auth';
 import { createSessionToken, signPayload, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { getSessionVersion } from '@/lib/sessionVersion';
-import { checkRateLimit, clearRateLimit, HERSTEL_AANVRAAG_PER_DAG, LINK_AANVRAAG_PER_DAG, recordAttempt } from '@/lib/rateLimit';
+import { checkRateLimit, clearRateLimit, HERSTEL_AANVRAAG_PER_DAG, LINK_PER_DAG, recordAttempt } from '@/lib/rateLimit';
 import { DEFAULT_TEST_PASSWORD } from '@/lib/seedPassword';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, SMTP_SINK_USER, type SmtpSink } from '@/tests/smtpSink';
 import { POST as herstel } from '@/app/api/auth/wachtwoord-herstel/route';
@@ -76,8 +76,7 @@ afterEach(() => {
   sink.received.length = 0;
   clearRateLimit('wachtwoord-herstel:unknown');
   clearRateLimit('link-aanvraag:unknown');
-  clearRateLimit('link-aanvraag:alle');
-  clearRateLimit(LINK_AANVRAAG_PER_DAG.key);
+  clearRateLimit(LINK_PER_DAG.key);
   clearRateLimit(HERSTEL_AANVRAAG_PER_DAG.key);
   delete process.env.BASE_URL;
   db.prepare("DELETE FROM dienstrooster_app_setting WHERE sleutel = 'herstel.basis_url'").run();
@@ -221,6 +220,14 @@ describe('the mail', () => {
     expect(links.some((l) => leesHerstelToken(l)?.id === admin.id)).toBe(true);
   });
 
+  it('goes while the names of a dienst are not in yet: a beheerder is no participant (2.102.0)', async () => {
+    configureSmtp(sink);
+    process.env.BASE_URL = 'https://rooster.test';
+    db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel LIKE 'namen.stand.%' OR sleutel = 'stroom.sleutel'`).run();
+    await stuurHerstelMail();
+    expect(sink.received).toHaveLength(1);
+  });
+
   it('sends nothing when mail is not set up, switched off, or no address is known for the link', async () => {
     await stuurHerstelMail();
     configureSmtp(sink);
@@ -290,10 +297,8 @@ describe('"Link kwijt?"', () => {
   it("is not blocked when requests for other addresses have used up the totals (2.25.2)", async () => {
     configureSmtp(sink);
     process.env.BASE_URL = 'https://rooster.test';
-    // Somebody filled the quarter of an hour and the day, from elsewhere.
-    for (let i = 0; i < 10; i++) recordAttempt('link-aanvraag:alle');
-    for (let i = 0; i < LINK_AANVRAAG_PER_DAG.max; i++) recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
-    expect((await vraag(linkAanvraag, 'iemand@werk.example')).status).toBe(429);
+    // Somebody filled the participants' day.
+    for (let i = 0; i < LINK_PER_DAG.max; i++) recordAttempt(LINK_PER_DAG.key, LINK_PER_DAG.windowMs);
 
     const eigen = await vraag(linkAanvraag, SMTP_SINK_USER);
     expect(eigen.status).toBe(200);
@@ -317,8 +322,7 @@ describe('"Link kwijt?"', () => {
     configureSmtp(sink);
     process.env.BASE_URL = 'https://rooster.test';
     await vraag(linkAanvraag, SMTP_SINK_USER);
-    expect(checkRateLimit('link-aanvraag:alle', 1).allowed).toBe(true);
-    expect(checkRateLimit(LINK_AANVRAAG_PER_DAG.key, 1).allowed).toBe(true);
+    expect(checkRateLimit(LINK_PER_DAG.key, 1).allowed).toBe(true);
     expect(checkRateLimit(HERSTEL_AANVRAAG_PER_DAG.key, 1).allowed).toBe(false);
   });
 });

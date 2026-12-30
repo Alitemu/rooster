@@ -27,7 +27,7 @@ import { signPayload, verifyPayload } from '@/lib/session';
 import { revokeAllSessions } from '@/lib/sessionVersion';
 import { writeAuditLog } from '@/lib/auditLog';
 import { getStoredMailSettings } from '@/lib/appSettings';
-import { sendDirectMail, verzendlijstMailConfigured } from '@/lib/verzendlijstMail';
+import { sendDirectMail, gmailIngesteld } from '@/lib/verzendlijstMail';
 
 export const HERSTEL_GELDIG_SECONDEN = 30 * 60;
 const BASIS_URL_SLEUTEL = 'herstel.basis_url';
@@ -146,7 +146,7 @@ export function isHerstelAdres(adres: string): boolean {
  */
 export async function stuurHerstelMail(): Promise<void> {
   try {
-    if (!verzendlijstMailConfigured()) return;
+    if (!gmailIngesteld()) return;
     const gebruiker = getStoredMailSettings()?.gebruiker;
     const basis = herstelBasisUrl();
     if (!gebruiker || !basis) {

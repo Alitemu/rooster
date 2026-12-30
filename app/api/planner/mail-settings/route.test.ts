@@ -16,6 +16,8 @@ import {
   startSmtpSink,
   configureSmtp,
   configureSmtpServerOnly,
+  maakMailklaar,
+  mensenMetAdres,
   clearSmtpConfig,
   waitForMails,
   SMTP_SINK_GMAIL_USER,
@@ -84,6 +86,9 @@ function request(method: string, as: string, body?: unknown, kind: 'staff' | 'pe
   });
 }
 
+/** Somebody to mail, and all the flow needs (tests/smtpSink.ts): these tests are about the Gmail account. */
+const bericht = { soort: 'UITNODIGING' as const, codenaam: 'Mail-proefpersoon', onderwerp: 'o', tekst: 't' };
+let ontvanger: { weg: () => void };
 const goed = { gebruiker: SMTP_SINK_GMAIL_USER, wachtwoord: 'abcd efgh ijkl mnop', verzendlijst_aan: 'flow@ziekenhuis.test' };
 const stored = () =>
   db.prepare(`SELECT sleutel, waarde FROM dienstrooster_app_setting WHERE sleutel LIKE 'mail.%'`).all() as Array<{
@@ -93,10 +98,13 @@ const stored = () =>
 
 // Another test file may have left a failed send behind.
 beforeEach(() => {
+  maakMailklaar();
+  ontvanger = mensenMetAdres([bericht.codenaam]);
   db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel LIKE 'mail.%'`).run();
 });
 
 afterEach(() => {
+  ontvanger.weg();
   clearSmtpConfig();
   sink.received.length = 0;
   db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel LIKE 'mail.%'`).run();
@@ -129,7 +137,7 @@ describe('Mailinstellingen in de app', () => {
     expect(JSON.stringify(await (await GET(request('GET', planner))).json())).not.toContain(SMTP_SINK_GMAIL_PASSWORD);
 
     const sent = await sendVerzendlijst(
-      buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P', deadline: null }, [])
+      buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P' }, [bericht])
     );
     expect(sent.ok).toBe(true);
     await waitForMails(sink, 1);
@@ -199,18 +207,18 @@ describe('Mailinstellingen in de app', () => {
     try {
       expect((await (await GET(request('GET', planner))).json()).data.ingesteld).toBe(false);
       const loginsBefore = sink.logins.length;
-      expect((await sendVerzendlijst(buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P', deadline: null }, []))).ok).toBe(false);
+      expect((await sendVerzendlijst(buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P' }, [bericht]))).ok).toBe(false);
       expect(sink.logins).toHaveLength(loginsBefore);
 
       await PUT(request('PUT', planner, goed));
-      await sendVerzendlijst(buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P', deadline: null }, []));
+      await sendVerzendlijst(buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P' }, [bericht]));
       await waitForMails(sink, 1);
       expect(sink.received[0].to).toEqual(['flow@ziekenhuis.test']);
 
       const res = await DELETE(request('DELETE', planner));
       expect((await res.json()).data).toMatchObject({ ingesteld: false, gebruiker: null, verzendlijst_aan: null });
       expect(stored()).toHaveLength(0);
-      expect((await sendVerzendlijst(buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P', deadline: null }, []))).ok).toBe(false);
+      expect((await sendVerzendlijst(buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P' }, [bericht]))).ok).toBe(false);
       expect(sink.received).toHaveLength(1);
     } finally {
       delete process.env.SMTP_USER;
@@ -235,7 +243,7 @@ describe('Mailinstellingen in de app', () => {
       ingesteld: false,
       wachtwoord_onleesbaar: true,
     });
-    expect((await sendVerzendlijst(buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P', deadline: null }, []))).ok).toBe(false);
+    expect((await sendVerzendlijst(buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P' }, [bericht]))).ok).toBe(false);
   });
 
   it('sends nothing at all while MAIL_UITGESCHAKELD is set, even with working settings saved', async () => {
@@ -250,7 +258,7 @@ describe('Mailinstellingen in de app', () => {
         gebruiker: SMTP_SINK_GMAIL_USER,
       });
       const res = await sendVerzendlijst(
-        buildVerzendlijst({ soort: 'HERINNERING', automatisch: true, periode: 'P', deadline: null }, [])
+        buildVerzendlijst({ soort: 'HERINNERING', automatisch: true, periode: 'P' }, [bericht])
       );
       expect(res).toMatchObject({ ok: false, message: expect.stringContaining('MAIL_UITGESCHAKELD') });
       await new Promise((r) => setTimeout(r, 200));
@@ -377,7 +385,7 @@ describe('Mailinstellingen in de app', () => {
   it('remembers the last failed send until one succeeds, and never counts "not set up" as a failure', async () => {
     const planner = person('ADMIN');
     const lijst = (automatisch: boolean) =>
-      buildVerzendlijst({ soort: 'HERINNERING', automatisch, periode: 'P', deadline: null }, []);
+      buildVerzendlijst({ soort: 'HERINNERING', automatisch, periode: 'P' }, [bericht]);
     const fout = async () => (await (await GET(request('GET', planner))).json()).data.laatste_fout;
 
     // Nothing set up: nothing to remember, the page says that itself.
@@ -402,7 +410,7 @@ describe('Mailinstellingen in de app', () => {
   it('forgets an earlier failure once new settings are saved', async () => {
     configureSmtp(sink, { wachtwoord: 'verkeerd' });
     const planner = person('ADMIN');
-    await sendVerzendlijst(buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P', deadline: null }, []));
+    await sendVerzendlijst(buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P' }, [bericht]));
     expect((await (await GET(request('GET', planner))).json()).data.laatste_fout).not.toBeNull();
 
     expect((await PUT(request('PUT', planner, goed))).status).toBe(200);

@@ -9,7 +9,7 @@ import { normalizeBasePath } from './basePath';
 import { validateSingleLine } from './vrijeTekst';
 import { validateCodenaam, CODENAAM_MAX_LENGTH } from './codenaam';
 import { optionalFreeText, MAX_FREE_TEXT } from './freeText';
-import { tekstNaarHtml } from './verzendlijst';
+import { vulNamenIn } from './stroomBericht';
 import { parseJsonBody, MAX_JSON_BODY_BYTES } from './api-errors';
 import { readFirstSheet, XlsxError } from './xlsx';
 import { buildXlsx } from '@/tests/fixtures/buildXlsx';
@@ -188,10 +188,19 @@ describe('optionalFreeText (swap toelichting, rejection reason)', () => {
   });
 });
 
-describe('tekstNaarHtml: a mail body that is only ever text', () => {
+describe('a mail body is only ever text, whatever a participant typed', () => {
+  // The names between {[ and ]} are filled in; that is tested in lib/stroomBericht.test.ts.
+  const tekstNaarHtml = (tekst: string) =>
+    vulNamenIn({ dienst: 'ACHTERWACHT', soort: 'RUILVERZOEK', automatisch: false, periode: 'P', verstuurd_op: '', berichten: [{ codenaam: 'Planner', onderwerp: 'o', tekst }] }, 'planner@adres.test').mails[0].html;
+
+  it('turns a link into harmless text and keeps the line breaks', () => {
+    expect(tekstNaarHtml('<a href="https://x.test">Klik</a> & zo\r\nregel')).toBe('&lt;a href=&quot;https://x.test&quot;&gt;Klik&lt;/a&gt; &amp; zo<br>regel');
+  });
+
   it('leaves no markup of its own and reads back as the same text', () => {
     fc.assert(
       fc.property(fc.oneof(trickyString(80), fc.string({ unit: 'binary', maxLength: 80 })), (tekst) => {
+        fc.pre(!/\{\[[^\]]*\]\}/.test(tekst));
         const html = tekstNaarHtml(tekst);
         expect(html.replace(/<br>/g, '')).not.toMatch(/[<>"']/);
         const back = html

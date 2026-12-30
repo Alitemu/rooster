@@ -3,9 +3,9 @@
  * the screen previews them before importing (app/planner/period/[id]/
  * prior-assignments/page.tsx; POST .../import-csv checks them again).
  *
- * The header row is Datum, Week, Diensttype, Codenaam, as the roster
+ * The header row is Datum, Week, Diensttype, Naam, as the roster
  * download and the sjabloon write it (/api/exports/assignments/[period-id]); only Datum,
- * Diensttype and Codenaam matter here, the week follows from the date.
+ * Diensttype and Naam matter here, the week follows from the date.
  * Rows outside the carry-over window are counted and left out, so the
  * planner never has to cut the right week out of the file.
  *

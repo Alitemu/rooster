@@ -19,7 +19,7 @@ import { db } from '@/db/client';
 import { legAiosStandVast } from '@/lib/aiosRoosterbureauStand';
 import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
 import { AIOS_LINK_VERVANGT, aiosLinkGrens, aiosMailBasisUrl, aiosPersoonlijkeLink, type AiosNieuweLinks } from '@/lib/aiosUitnodigen';
-import { AIOS_LINK_WAARSCHUWING, aiosContactZin, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
+import { AIOS_LINK_WAARSCHUWING, aiosContactZin, buildVerzendlijst, type VerzendlijstSoort } from '@/lib/aiosVerzendlijst';
 
 export interface AiosRuilMail {
   periodId: string;
@@ -31,9 +31,7 @@ export interface AiosRuilMail {
   onderwerp: string;
   /** Without the link. */
   tekst: string;
-  /** Other codenamen the text names, for the flow's `personen`. */
-  anderen?: string[];
-  /** Codenamen the flow puts in the CC (the app never holds an address). */
+  /** Who is in the CC, by codenaam. */
   cc?: string[];
   /** Not before this moment: a change the planner may still take back (lib/aiosWijzigingMelding.ts). ISO. */
   wachtTot?: string;
@@ -84,7 +82,6 @@ async function lever(mail: AiosRuilMail): Promise<Aflevering> {
       {
         soort: mail.soort,
         codenaam,
-        personen: verzendlijstPersonen(codenaam, [...(mail.anderen ?? []), ...(mail.cc ?? [])]),
         onderwerp: mail.onderwerp,
         tekst,
         ...(mail.cc && mail.cc.length > 0 ? { cc: mail.cc } : {}),

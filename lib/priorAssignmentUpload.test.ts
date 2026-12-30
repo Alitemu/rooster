@@ -9,7 +9,7 @@ import { priorRowsInWindow } from './priorAssignmentUpload';
  */
 
 const RANGE: [string, string] = ['2026-12-28', '2027-01-03'];
-const HEADER = ['Datum', 'Week', 'Diensttype', 'Codenaam'];
+const HEADER = ['Datum', 'Week', 'Diensttype', 'Naam'];
 
 describe('priorRowsInWindow', () => {
   it('keeps the window, counts what lies outside it', () => {

@@ -4,8 +4,8 @@
  * (lib/verzending.ts, lib/aiosVerzending.ts).
  *
  * The flow runs at Microsoft and cannot reach the app on the internal network, so it mails: subject
- * TERUGMELD_SUBJECT, and in the text [[code|1staf01,0staf02]], the code of the mailing and the outcome per
- * codenaam. For an encrypted mailing (2.99.0) numbers, never names: [[code|1#0,0#1]], or [[code|!SCRIPT:...]] when
+ * TERUGMELD_SUBJECT, and in the text [[code|1#0,0#1]]: the code of the mailing and the outcome per number, never
+ * a name, or [[code|!SCRIPT:...]] when
  * nothing could be sent (stroomFout). Only a mail with a code the app gave out counts; who sent it does not matter, as nobody else has
  * the code. The mailbox is opened read-only: nothing is marked or removed.
  */
@@ -16,7 +16,7 @@ import PostalMime from 'postal-mime';
 import { db } from '@/db/client';
 import { getStoredMailSettings } from '@/lib/appSettings';
 
-/** Must match the subject the flow gives its mail (docs/verzendlijst-power-automate.md, stap 4f). */
+/** Must match the subject the flow gives its mail (docs/stroom-met-namen.md, step 11). */
 export const TERUGMELD_SUBJECT = 'DIENSTROOSTER-TERUGMELDING';
 /** Why the last look failed, kept until one succeeds: the planner sees why nothing is confirmed. */
 const FOUT = 'mail.postvak_fout';

@@ -258,7 +258,7 @@ export function MailSettingsDialog({ isOpen, onClose, onChanged }: Props) {
           )}
 
           <p className="text-sm text-neutral-700">
-            Werken met echte namen en versleutelde mails stel je in bij{' '}
+            De sleutel voor de stroom, het adres van het roosterbureau en het proefbericht staan bij{' '}
             <a href={withBasePath('/planner/namen')} className="text-blue-700 underline">
               Namen en adressen
             </a>

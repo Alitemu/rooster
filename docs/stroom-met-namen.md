@@ -1,22 +1,52 @@
-# De stroom met namen (vanaf versie 2.99.0)
+# Mail versturen via Gmail en Power Automate
 
-Vanaf versie 2.99.0 kan een dienst met echte namen en e-mailadressen werken in
-plaats van met codenamen. De app vult de namen dan zelf in de mails in en
-stuurt alles **versleuteld** naar de stroom. Het Excelbestand met adressen is
-niet meer nodig. Gmail ziet geen namen, adressen of persoonlijke links.
+De app stuurt zelf geen mail naar deelnemers. Ze maakt de mails klaar met naam en
+adres, versleutelt ze en stuurt ze via Gmail naar één stroom in Power Automate. De
+stroom verstuurt ze vanuit de gedeelde mailbox. Gmail ziet geen namen, adressen of
+persoonlijke links. Eén stroom bedient de achterwacht en de AIOS, met dezelfde sleutel.
 
-Dit is een nieuwe stroom naast de oude. De oude stroom uit
-`docs/verzendlijst-power-automate.md` blijft staan en mag aan blijven: hij
-luistert naar een ander onderwerp. Zo kun je altijd terug.
+> **Kom je van een versie voor 2.102.0?** Dan werkten je diensten misschien nog met
+> codenamen en een Excelbestand met adressen. Dat kan niet meer. Een dienst verstuurt
+> pas weer mail als van iedereen de naam en het adres in de app staan en je de lijst
+> hebt bevestigd. Begin bij *Codenamen omzetten in namen*.
 
-| | Oude stroom | Nieuwe stroom |
-|---|---|---|
-| Onderwerp van de mail | `DIENSTROOSTER-VERZENDLIJST` | `DIENSTROOSTER-VERSLEUTELD` |
-| Adressen | Excelbestand | in de app |
-| Bijlage | leesbaar | versleuteld |
-| Werkt voor | een dienst met codenamen | een dienst met namen |
+## Codenamen omzetten in namen
 
-Eén nieuwe stroom bedient de achterwacht en de AIOS, met dezelfde sleutel.
+Alleen nodig als je bijwerkt van een versie waarin een dienst nog codenamen had. Een
+nieuwe installatie werkt meteen met namen. De planner van de dienst kan dit doen, de
+beheerder ook.
+
+1. Maak een back-up (beheerder, *Back-up*).
+2. Open *Namen en adressen*. Vul per persoon de voornaam, het tussenvoegsel met de
+   achternaam en het e-mailadres in. Kopieer de adressen uit het oude Excelbestand, typ
+   ze niet over. Wat je in een eerdere versie al had ingevuld, staat er nog. Er
+   verandert nog niets op de schermen.
+3. Is iedereen compleet, kies dan *Bekijk de lijst*. Je ziet van iedereen welke
+   codenaam welke naam wordt, met het adres. Leg die lijst één keer naast het oude
+   Excelbestand. Een adres dat geldig is maar van iemand anders, ziet alleen jij.
+4. Klopt alles, kies dan *De lijst klopt, zet om*. Alle codenamen van die dienst worden
+   in één keer namen, ook in oude roosters en berichten. Het rooster, de voorkeuren, het
+   saldo en de links blijven bij dezelfde persoon. In het logboek blijven oude regels
+   zoals ze waren.
+
+Tot die tijd verstuurt de app voor deze dienst niets: geen uitnodigingen,
+herinneringen, ruilmails of *Link kwijt?*. Ruilmails wachten en gaan daarna alsnog, als ze
+niet ouder zijn dan zeven dagen. De andere dienst merkt er niets van. De back-up per mail
+en het herstel van het wachtwoord van de beheerder gaan gewoon door.
+
+Wie weg is en geen naam in de app heeft, houdt in oude roosters de codenaam.
+
+**Terug naar codenamen kan niet in de app.** De enige weg terug is versie 2.33.0
+installeren. Die zet de codenamen vanzelf terug zodra ze start en stuurt weer leesbare
+mails naar de oude stroom. Houd de oude stroom en het Excelbestand daarom nog een paar
+weken. Oude berichten in de app en in het logboek kunnen dan nog wel namen noemen. Ga
+nooit verder terug dan 2.33.0: een oudere versie zet de codenamen niet terug en zou echte
+namen leesbaar via Gmail versturen. Ga je daarna weer vooruit, dan staan de
+namen er vanzelf weer.
+
+De oude stroom luistert naar het onderwerp `DIENSTROOSTER-VERZENDLIJST`, deze stroom naar
+`DIENSTROOSTER-VERSLEUTELD`. Ze kunnen dus naast elkaar aan staan met hetzelfde
+Gmail-account. De app stuurt nooit meer iets naar de oude.
 
 ## Zo loopt een mail
 
@@ -30,7 +60,25 @@ Eén nieuwe stroom bedient de achterwacht en de AIOS, met dezelfde sleutel.
    vervolgens elk uur tot een dag voorbij is. Bij *Versturen* staat of het
    gelukt is, wie geen mail kreeg of waarom er niets is verstuurd.
 
-## Stap 1. Het Office Script
+## Stap 1. Gmail klaarzetten
+
+Gebruik een apart Gmail-account, alleen voor Dienstrooster.
+
+1. Zet in dat Google-account *Verificatie in 2 stappen* aan (*Beveiliging*).
+2. Maak daarna een *app-wachtwoord* aan (*Beveiliging*, *Verificatie in 2 stappen*,
+   *App-wachtwoorden*). Google toont 16 letters in groepjes van vier.
+3. Log in de app in als beheerder en kies *Account en beheer*, *Mailinstellingen*. Vul het
+   Gmail-adres, het app-wachtwoord en per dienst het adres in waar de stroom op let.
+   Gebruik voor beide diensten hetzelfde adres: het is één stroom.
+4. Vul ook per dienst het contactadres van de planner in. Dat staat onderaan de mails.
+
+Bij *Opslaan* logt de app meteen in bij Gmail. Lukt dat niet, dan zie je waarom. Het
+wachtwoord wordt versleuteld bewaard en nooit meer getoond.
+
+De server moet naar buiten kunnen verbinden met `smtp.gmail.com` op poort 465 voor het
+versturen en met `imap.gmail.com` op poort 993 voor de bevestigingen van de stroom.
+
+## Stap 2. Het Office Script
 
 1. Maak een Excelbestand op een plek waar de stroom bij kan. Het bestand blijft
    leeg: het is alleen nodig om het script te kunnen starten.
@@ -38,7 +86,7 @@ Eén nieuwe stroom bedient de achterwacht en de AIOS, met dezelfde sleutel.
 3. Plak de hele inhoud van
    `docs/power-automate/dienstrooster-ontsleutelen.ts` en sla het op.
 
-## Stap 2. De stroom
+## Stap 3. De stroom
 
 Maak een *Geautomatiseerde cloudstroom* met deze stappen. Zet bij elke stap met
 een slotje (🔒) in *Instellingen* de *Beveiligde invoer* en *Beveiligde uitvoer*
@@ -50,7 +98,7 @@ uitvoeringsgeschiedenis.
    bijlagen: ja. Bijlagen opnemen: ja.
 2. **Variabele initialiseren**: `postvak` (tekst), het adres van de gedeelde
    mailbox. Nog een: `rapport` (matrix), leeg. En `appAdres` (tekst), het Gmail-adres
-   uit stap 1.
+   uit punt 1.
 3. **E-mail verplaatsen (V2)** naar een map voor verwerkte mails.
 4. **Samenstellen**, met de naam `Bijlage`. Laat deze stap ook lopen als het verplaatsen
    mislukt (*Uitvoeren na*):
@@ -64,7 +112,7 @@ uitvoeringsgeschiedenis.
    *BadGateway* en met deze stap ervoor werkte het. Kies ook hier *Exponentieel*, 4
    keer, met een interval van `PT20S`.
 6. 🔒 **Script uitvoeren** (Excel Online), met de naam `Script uitvoeren`. Kies het bestand
-   en het script uit stap 1. Laat deze stap ook lopen als *Werkbladen ophalen* mislukt
+   en het script uit stap 2. Laat deze stap ook lopen als *Werkbladen ophalen* mislukt
    (*Uitvoeren na*). `sleutel`: de sleutel uit de app. `bijlage`:
    `outputs('Bijlage')`. Kies bij *Instellingen* het beleid voor opnieuw
    proberen *Exponentieel*, 4 keer, met een interval van `PT30S`.
@@ -110,38 +158,56 @@ uitvoeringsgeschiedenis.
    and(equals(length(json(outputs('Bijlage'))?['terugmeld_code']), 64), equals(length(uriComponent(json(outputs('Bijlage'))?['terugmeld_code'])), 64))
    ```
 12. Handig, niet verplicht: een mail naar de gedeelde mailbox als `Uitslag` met `!`
-    begint of `0#` bevat, en het opruimen van de verzonden items zoals in de oude
-    stroom. Zet ook bij die stappen de beveiligde invoer en uitvoer aan, want in de
+    begint of `0#` bevat, en een stap die de verzonden items naar een eigen map
+    verplaatst. Zet ook bij die stappen de beveiligde invoer en uitvoer aan, want in de
     verzonden items staan namen.
 
-## Stap 3. Overstappen in de app
+**Een gedeelde mailbox** vraagt twee rechten voor het account van de stroom: *Volledige
+toegang* en *Verzenden als*. Dat regelt de beheerder van Exchange. Iedereen met toegang tot
+die mailbox kan de verzonden mails lezen. Houd die groep klein.
 
-Maak eerst een back-up (beheerder, *Back-up*). Doe de twee diensten liever niet
-op dezelfde dag.
+## Stap 4. De sleutel en het proefbericht
 
-1. **Namen en adressen.** Open *Personeel beheren* en kies *Namen en adressen*.
-   Vul per persoon de voornaam, de achternaam (met tussenvoegsel) en het
-   e-mailadres in. Kopieer de adressen uit het Excelbestand, typ ze niet over.
-   Er verandert nog niets op de schermen of in de mails.
-2. **Sleutel maken** (beheerder, onderaan die pagina). Zet hem in de stap *Script
-   uitvoeren*.
-3. Vul het adres van het roosterbureau in.
-4. **Proefbericht sturen.** Dat gaat naar het contactadres van de planner. Kies na
-   een kwartier *Kijk of er een bevestiging is*.
-5. **Overstappen op namen.** De app laat eerst zien wie wie wordt, met welk
-   adres. Leg die lijst één keer naast het Excelbestand. Een adres dat geldig is
-   maar van iemand anders, ziet alleen jij.
+Dit doet de beheerder, onderaan *Namen en adressen*. Het kan al voordat de codenamen zijn
+omgezet, dus test de stroom eerst.
 
-## Terug
+1. **Sleutel maken.** Zet hem in de stap *Script uitvoeren*. Beide diensten gebruiken
+   dezelfde sleutel.
+2. Vul per dienst het adres van het roosterbureau in.
+3. **Proefbericht sturen.** Dat gaat naar het contactadres van de planner. Kies na een
+   kwartier *Kijk of er een bevestiging is*.
 
-- **Terug naar codenamen** staat onderaan *Namen en adressen*. Iedereen krijgt
-  zijn codenaam terug en de mails gaan weer naar de oude stroom.
-- **Terug naar versie 2.33.0** kan ook. Die versie zet de codenamen vanzelf
-  terug zodra hij start. Ga niet verder terug dan 2.33.0 zonder eerst in de app
-  *Terug naar codenamen* te kiezen: een oudere versie zou de echte namen
-  leesbaar via Gmail versturen.
-- Wie je met een naam hebt toegevoegd, heeft een nieuwe codenaam gekregen en
-  staat nog niet in het Excelbestand. Zet die persoon er dan bij.
+Bovenaan dat onderdeel staat wat er nog ontbreekt.
+
+**Een tweede installatie om te testen** mag hetzelfde Gmail-account en dezelfde stroom
+gebruiken als de sleutel ook dezelfde is. Met een eigen sleutel heeft ze een eigen stroom
+nodig. Laat die op een ander adres letten, anders krijgt elke stroom ook de mails van de
+andere en kan hij ze niet openen.
+
+## Wat er gemaild wordt
+
+- **Uitnodigingen en herinneringen** voor de voorkeuren. Herinneringen gaan vanzelf 7 dagen
+  en 1 dag voor de deadline, tussen 09:00 en 10:00, alleen naar wie nog niet heeft
+  ingediend. Wie in de 24 uur ervoor al een herinnering kreeg, wordt overgeslagen.
+- **Het rooster.** Bij voorlopig publiceren krijgt iedereen de eigen diensten, met de datum
+  waarop het rooster definitief wordt. Bij *Definitief maken* krijgt iedereen de eigen
+  diensten opnieuw, met wat er veranderde. Het roosterbureau krijgt dan het hele rooster, met
+  elke dienst op een eigen regel. Trek je het rooster in, dan krijgt iedereen daar bericht van.
+- **Ruilen.** Zolang een ruil niet is goedgekeurd, noemt geen enkele mail de ander. Na het
+  goedkeuren krijgt het roosterbureau een bevestiging met beide namen. De twee collega's en de
+  planner staan in de CC en zien daar elkaars adres. Een verzoek dat na 6 tot 7 dagen nog
+  openstaat, krijgt vanzelf een herinnering.
+- **Link kwijt?** Op de startpagina vult iemand het eigen e-mailadres in. Alleen wie met dat
+  adres in de app staat en meedoet in de actieve periode, krijgt een nieuwe link. Het antwoord op
+  het scherm is altijd hetzelfde.
+
+Lukt het versturen naar Gmail niet, dan wachten ruilmails en probeert de app het elk uur
+opnieuw. Na zeven dagen vervalt zo'n mail.
+
+**Twee links per periode.** Per persoon per periode werken er hoogstens twee links: de nieuwste
+uit een mail over het rooster en de nieuwste uit een mail over ruilen. Een oudere vervalt
+pas als de stroom heeft gemeld dat de mail met de nieuwe is aangekomen. Alleen *Link kwijt?*
+voegt een link toe zonder oudere te laten vervallen.
 
 ## Als er iets misgaat
 
@@ -172,8 +238,8 @@ kan niet.
   pas als die persoon niet meer meedoet en geen diensten meer heeft.
 - In oude roosters, het logboek en de berichten staat daarna de codenaam. Het saldo
   en de feestdagdiensten over de jaren blijven bij die codenaam.
-- Heeft iemand van de andere dienst precies dezelfde naam, dan blijft die naam in oude
-  berichten en in het logboek staan. De app kan daar niet zien wie van de twee bedoeld is.
+- Heeft iemand van de andere dienst precies dezelfde naam, dan blijft die gewoon
+  staan, ook in oude berichten. De app houdt de twee uit elkaar aan *(staf)* of *(AIOS)*.
 - **Wat de app niet kan wissen:** de kopieën van de database op de server (tot 30
   dagen), de back-ups die je zelf bewaart of die per mail zijn verstuurd en de mails
   die al verstuurd zijn. Zet je een oude back-up terug, dan wist de app binnen een
@@ -189,7 +255,12 @@ kan niet.
   maakte of bekeek, nooit de sleutel zelf.
 - De namen en adressen staan in de database en in elke back-up. Kies een lang
   back-upwachtwoord en lange wachtwoorden voor planners en beheerders.
-- Deelnemers zien nergens een e-mailadres.
+- **Een back-up terugzetten brengt ook de sleutel van toen terug.** Heb je sindsdien een
+  nieuwe gemaakt, dan kan de stroom de mails niet meer openen. Kies na het terugzetten
+  *Sleutel tonen* en vergelijk hem met die in de stroom. Zet je de back-up terug op een nieuwe server
+  zonder het bestand `.session_secret`, dan is de sleutel niet meer te lezen. Maak dan een nieuwe en
+  zet die in de stroom.
+- Deelnemers zien in de app nergens een e-mailadres.
 - Bij *Link kwijt?* stuurt de app alleen iets naar een adres dat ze kent. Het
   antwoord op het scherm is altijd hetzelfde. Eén persoon krijgt hoogstens vijf links
   per dag. Verzonnen adressen tellen niet mee, dus daarmee houdt niemand anderen tegen.

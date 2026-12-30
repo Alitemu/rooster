@@ -158,7 +158,7 @@ test('an AIOS marks a block, finds no geblokkeerd on a feestdag, asks and hands 
   // Versturen, as the achterwacht's page has it (2.16.0). Without the mail the sending is off and says why (0.87.0).
   await openAiosSectie(page, 'Versturen');
   await expect(page.getByRole('button', { name: /Deadlineherinnering versturen/ })).toBeDisabled();
-  await expect(page.getByTestId('aios-mail-nog-niet')).toContainText('kan pas als de mail voor de AIOS is ingesteld');
+  await expect(page.getByTestId('aios-mail-nog-niet')).toContainText('kan pas als de mail voor de AIOS werkt');
   await page.getByRole('button', { name: /Uitnodigingen en herinneringen/ }).click();
   const uitnodigen = page.getByRole('button', { name: /Uitnodigingen versturen/ });
   await expect(uitnodigen).toBeDisabled();
@@ -169,9 +169,10 @@ test('an AIOS marks a block, finds no geblokkeerd on a feestdag, asks and hands 
   // 2.18.0: the beheerder sets the AIOS's mail up in Mailinstellingen in their menu, as for the achterwacht; not here.
   await expect(page.getByTestId('aios-versturen').getByRole('button', { name: /Mailinstellingen/ })).toHaveCount(0);
   await expect(page.getByTestId('aios-versturen').getByLabel('Verzendlijst van de AIOS sturen naar')).toHaveCount(0);
-  await expect(page.getByText('Mail naar de AIOS', { exact: true })).toHaveCount(0);
+  // What the mail still waits for (2.102.0): the texts above point here.
+  await expect(page.getByText('Mail naar de AIOS', { exact: true })).toBeVisible();
   // The AIOS's own automatic reminders, off while their mail is not set up.
-  await expect(page.getByTestId('aios-auto-herinneringen')).toContainText('de mail voor de AIOS is nog niet ingesteld');
+  await expect(page.getByTestId('aios-auto-herinneringen')).toContainText('de mail voor de AIOS werkt nog niet');
 
   // The requests as a workbook, with this AIOS's 4 nachten in it (Downloads, 2.16.0).
   await openAiosSectie(page, 'Downloads');

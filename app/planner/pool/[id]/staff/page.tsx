@@ -23,10 +23,8 @@ import { withBasePath } from '@/lib/basePath';
 import { localIsoDate } from '@/lib/localDate';
 import { newMembershipDefaults, type MembershipDefaults, type PeriodForDefaults } from '@/lib/membershipDefaults';
 import { foutTekst } from '@/lib/foutTekst';
-import { codenaamReeks } from '@/lib/codenaamReeks';
 import { PARTTIMEDAGEN_TELLEN, verdelingTekst, type Verdeling } from '@/lib/deelnamefactorVerdeling';
 import { DatumVeld, DatumTekst } from '@/components/DatumVeld';
-import { isoNaarInvoer } from '@/lib/datumInvoer';
 import { PeriodeOmlijsting } from '@/components/PeriodeOmlijsting';
 import { LEGE_NAAM, NaamVelden, type NaamInvoer } from '@/components/NaamVelden';
 
@@ -35,7 +33,6 @@ interface Pool {
   naam: string;
   type: string;
   /** Names instead of codenamen (2.99.0, lib/namen.ts): adding asks a name and an address. */
-  met_namen?: boolean;
 }
 
 interface StaffMember {
@@ -57,9 +54,8 @@ interface StaffMember {
 const todayISO = () => localIsoDate();
 
 /**
- * A box under a row (Codenaam wijzigen, the question about a roster, an error) spans the whole table,
- * which scrolls sideways on a phone: its text ran off the screen, the sentence about the Excel list of
- * the mail flow included (2.9.1, audit of 2.9.0 in the browser). Held at the left edge and no wider than
+ * A box under a row (the question about a roster, an error) spans the whole table,
+ * which scrolls sideways on a phone: its text ran off the screen (2.9.1, audit of 2.9.0 in the browser). Held at the left edge and no wider than
  * the screen, it stays readable at 375 px; on a wide screen it fills the row as before.
  */
 const ONDER_DE_RIJ = 'sticky left-0 max-w-[calc(100vw-5rem)]';
@@ -88,7 +84,6 @@ export default function PoolStaffPage() {
   // Geldig tot (lib/membershipDefaults.ts).
   const [defaults, setDefaults] = useState<MembershipDefaults>(() => newMembershipDefaults([], poolId, todayISO()));
   const [newMember, setNewMember] = useState({
-    codenaam: '',
     geldig_vanaf: defaults.geldig_vanaf,
     geldig_tot: defaults.geldig_tot,
   });
@@ -139,12 +134,6 @@ export default function PoolStaffPage() {
   const [groepFout, setGroepFout] = useState<string | null>(null);
   const [groepVraag, setGroepVraag] = useState<string | null>(null);
   const [groepMelding, setGroepMelding] = useState<string | null>(null);
-
-  // A reeks of codenamen at once (lib/codenaamReeks.ts), with the same dates as one new member.
-  const [reeks, setReeks] = useState({ van: '', tot: '' });
-  const [reeksBezig, setReeksBezig] = useState(false);
-  const [reeksFout, setReeksFout] = useState<string | null>(null);
-  const [reeksUitkomst, setReeksUitkomst] = useState<{ toegevoegd: string[]; overgeslagen: Array<{ codenaam: string; reden: string }> } | null>(null);
 
   // No GET /api/planner/pools/[id] exists (only PATCH) - the list endpoint
   // already carries naam for every pool, so find this one in it rather
@@ -243,10 +232,9 @@ export default function PoolStaffPage() {
     }
   };
 
-  const metNamen = pool?.met_namen === true;
   const handleAddMember = async (bevestigd = false) => {
-    if ((!metNamen && !newMember.codenaam.trim()) || !newMember.geldig_vanaf || !newMember.geldig_tot) {
-      setAddError(`${metNamen ? 'Naam' : 'Codenaam'}, geldig vanaf en geldig tot zijn verplicht`);
+    if (!newMember.geldig_vanaf || !newMember.geldig_tot) {
+      setAddError('Naam, geldig vanaf en geldig tot zijn verplicht');
       return;
     }
     setAddingMember(true);
@@ -256,7 +244,7 @@ export default function PoolStaffPage() {
       const res = await fetch(withBasePath(`/api/planner/pool/${poolId}/members`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(metNamen ? { ...nieuweNaam, geldig_vanaf: newMember.geldig_vanaf, geldig_tot: newMember.geldig_tot, bevestigd } : newMember),
+        body: JSON.stringify({ ...nieuweNaam, ...newMember, bevestigd }),
       });
       const data = await res.json();
       if (data.error?.code === 'PERSOON_BESTAAT') {
@@ -265,35 +253,13 @@ export default function PoolStaffPage() {
       }
       if (!res.ok) throw new Error(data.error?.message || 'Toevoegen mislukt');
 
-      setNewMember({ codenaam: '', geldig_vanaf: defaults.geldig_vanaf, geldig_tot: defaults.geldig_tot });
+      setNewMember({ geldig_vanaf: defaults.geldig_vanaf, geldig_tot: defaults.geldig_tot });
       setNieuweNaam(LEGE_NAAM);
       await loadStaff({ silent: true });
     } catch (err) {
       setAddError(foutTekst(err, 'Toevoegen mislukt'));
     } finally {
       setAddingMember(false);
-    }
-  };
-
-  const handleReeks = async () => {
-    setReeksBezig(true);
-    setReeksFout(null);
-    setReeksUitkomst(null);
-    try {
-      const res = await fetch(withBasePath(`/api/planner/pool/${poolId}/members/reeks`), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...reeks, geldig_vanaf: newMember.geldig_vanaf, geldig_tot: newMember.geldig_tot }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || 'Toevoegen mislukt');
-      setReeksUitkomst(data.data);
-      if (data.data.toegevoegd.length > 0) setReeks({ van: '', tot: '' });
-      await loadStaff({ silent: true });
-    } catch (err) {
-      setReeksFout(foutTekst(err, 'Toevoegen mislukt'));
-    } finally {
-      setReeksBezig(false);
     }
   };
 
@@ -331,33 +297,6 @@ export default function PoolStaffPage() {
       setGroepFout(foutTekst(err, 'Opslaan mislukt'));
     } finally {
       setGroepBezig(false);
-    }
-  };
-
-  // Een codenaam wijzigen (2.9.0, lib/codenaamWijzigen.ts): one row at a time; after saving, the line about
-  // the Excel list of the mail flow stays until the planner closes it.
-  const [naamWijzigen, setNaamWijzigen] = useState<{ membershipId: string; codenaam: string } | null>(null);
-  const [naamBezig, setNaamBezig] = useState(false);
-  const [naamMelding, setNaamMelding] = useState<string | null>(null);
-  const handleCodenaam = async () => {
-    if (!naamWijzigen) return;
-    setNaamBezig(true);
-    setRowError(null);
-    try {
-      const res = await fetch(withBasePath(`/api/planner/pool/${poolId}/members/${naamWijzigen.membershipId}/codenaam`), {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ codenaam: naamWijzigen.codenaam }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || 'Wijzigen mislukt');
-      setNaamWijzigen(null);
-      setNaamMelding(data.data.excel);
-      await loadStaff({ silent: true });
-    } catch (err) {
-      setRowError({ membershipId: naamWijzigen.membershipId, message: foutTekst(err, 'Wijzigen mislukt') });
-    } finally {
-      setNaamBezig(false);
     }
   };
 
@@ -472,7 +411,7 @@ export default function PoolStaffPage() {
               </li>
               <li>
                 <span className="font-medium">Midden in de periode:</span> zet bij Bewerken Geldig tot op de laatste dag vóór de
-                onderbreking. Kies daarna Toevoegen met {metNamen ? 'hetzelfde e-mailadres' : 'dezelfde codenaam'} en de eerste dag terug als Geldig vanaf. De app neemt dezelfde
+                onderbreking. Kies daarna Toevoegen met hetzelfde e-mailadres en de eerste dag terug als Geldig vanaf. De app neemt dezelfde
                 persoon terug. De collega staat dan twee keer in de lijst en de dagen van beide regels tellen samen.
               </li>
               <li>
@@ -584,15 +523,6 @@ export default function PoolStaffPage() {
           </div>
         )}
 
-        {naamMelding && (
-          <div role="status" data-testid="codenaam-excel" className="bg-amber-50 border border-amber-300 rounded p-3 text-sm text-amber-900 flex items-start justify-between gap-3">
-            <p>De codenaam is gewijzigd. {naamMelding}</p>
-            <button type="button" onClick={() => setNaamMelding(null)} className="shrink-0 px-2 py-0.5 rounded border border-amber-400 bg-white text-xs font-medium">
-              Sluiten
-            </button>
-          </div>
-        )}
-
         {staffLoading ? (
           <div className="border rounded p-4 text-sm text-neutral-600 text-center">Personeel laden...</div>
         ) : (
@@ -701,19 +631,6 @@ export default function PoolStaffPage() {
                               >
                                 Bewerken
                               </button>
-                              {pool?.type === 'ACHTERWACHT' && !metNamen && (
-                                <button
-                                  onClick={() => {
-                                    setRowError(null);
-                                    setNaamMelding(null);
-                                    setNaamWijzigen({ membershipId: member.id, codenaam: member.codenaam });
-                                  }}
-                                  className="text-xs font-medium text-blue-600 hover:text-blue-800"
-                                  aria-label={`Codenaam van ${member.codenaam} wijzigen`}
-                                >
-                                  Codenaam wijzigen
-                                </button>
-                              )}
                               <button
                                 onClick={() => handleRemoveMembership(member.id)}
                                 className="text-xs font-medium text-red-600 hover:text-red-800"
@@ -724,42 +641,6 @@ export default function PoolStaffPage() {
                           )}
                         </td>
                       </tr>
-                      {naamWijzigen?.membershipId === member.id && (
-                        <tr>
-                          <td colSpan={7} className="px-4 pb-3">
-                            <div className={`${ONDER_DE_RIJ} bg-blue-50 border border-blue-200 rounded p-3 text-sm space-y-2`} data-testid="codenaam-wijzigen">
-                              <label htmlFor="nieuwe-codenaam" className="block text-xs font-medium text-neutral-700">
-                                Nieuwe codenaam voor {member.codenaam}
-                              </label>
-                              <div className="flex flex-wrap gap-2">
-                                <input
-                                  id="nieuwe-codenaam"
-                                  type="text"
-                                  value={naamWijzigen.codenaam}
-                                  maxLength={40}
-                                  onChange={(e) => setNaamWijzigen({ membershipId: member.id, codenaam: e.target.value })}
-                                  className="px-2 py-1 border rounded text-sm w-48"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={handleCodenaam}
-                                  disabled={naamBezig || !naamWijzigen.codenaam.trim()}
-                                  className="px-3 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-400"
-                                >
-                                  {naamBezig ? 'Bezig…' : 'Opslaan'}
-                                </button>
-                                <button type="button" onClick={() => setNaamWijzigen(null)} className="px-3 py-1 rounded border border-neutral-300 bg-white hover:bg-neutral-50">
-                                  Annuleren
-                                </button>
-                              </div>
-                              <p className="text-xs text-neutral-700">
-                                Links, voorkeuren, roosters en saldo blijven gewoon bij deze persoon. De mailflow vindt het mailadres via de
-                                codenaam in het Excelbestand. Pas de codenaam daar dus ook aan.
-                              </p>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
                       {bevestigVraag?.membershipId === member.id && (
                         <tr>
                           <td colSpan={7} className="px-4 pb-3">
@@ -827,22 +708,7 @@ export default function PoolStaffPage() {
             </p>
           )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {metNamen ? (
-              <NaamVelden id="nieuw-lid" waarde={nieuweNaam} onChange={setNieuweNaam} />
-            ) : (
-            <div>
-              <label htmlFor="nieuw-lid-codenaam" className="block text-xs font-medium text-neutral-600 mb-1">Codenaam</label>
-              <input
-                id="nieuw-lid-codenaam"
-                type="text"
-                value={newMember.codenaam}
-                onChange={(e) => setNewMember({ ...newMember, codenaam: e.target.value })}
-                // The codenamen of the pool's dienst (lib/startParticipants.ts).
-                placeholder={pool?.type === 'AIOS' ? 'bijv. aios01' : 'bijv. staf31'}
-                className="w-full px-2 py-2 border rounded text-sm"
-              />
-            </div>
-            )}
+            <NaamVelden id="nieuw-lid" waarde={nieuweNaam} onChange={setNieuweNaam} />
             <div>
               <label htmlFor="nieuw-lid-vanaf" className="block text-xs font-medium text-neutral-600 mb-1">Geldig vanaf</label>
               <DatumVeld
@@ -894,89 +760,13 @@ export default function PoolStaffPage() {
               ? `Geldig vanaf staat op het begin van de periode ${defaults.periode}. Geldig tot staat op 31 december 2099: deze persoon doet mee tot je een einddatum zet.`
               : 'Geldig vanaf staat op vandaag. Geldig tot staat op 31 december 2099: deze persoon doet mee tot je een einddatum zet.'}
           </p>
-          {!metNamen && (
-          <>
-          <p className="text-xs text-neutral-500">
-            Bestaat de codenaam al in een andere pool van deze dienst (bijv. iemand die eerder meedeed), dan
-            wordt die persoon hergebruikt in plaats van dubbel aangemaakt. Een codenaam van de andere dienst kan
-            niet: kies dan een andere.
+          <p className="text-xs text-neutral-600">
+            Deed iemand eerder mee en staat die bij{' '}
+            <Link href={`/planner/namen?dienst=${pool.type === 'AIOS' ? 'AIOS' : 'ACHTERWACHT'}`} className="text-blue-700 underline">
+              Namen en adressen
+            </Link>{' '}
+            nog zonder naam? Vul daar eerst de naam en het adres in. Dan vindt de app die persoon terug, met het saldo van toen.
           </p>
-
-          <div className="border-t border-neutral-200 pt-4 space-y-3" data-testid="reeks">
-            <p className="text-sm font-medium text-neutral-800">Een reeks toevoegen</p>
-            <p className="text-xs text-neutral-600">
-              Meerdere mensen tegelijk, met de Geldig vanaf en Geldig tot van hierboven. Wie al in de pool staat, wordt overgeslagen.
-            </p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div>
-                <label htmlFor="reeks-van" className="block text-xs font-medium text-neutral-600 mb-1">Van codenaam</label>
-                <input
-                  id="reeks-van"
-                  type="text"
-                  value={reeks.van}
-                  onChange={(e) => setReeks({ ...reeks, van: e.target.value })}
-                  placeholder={pool?.type === 'AIOS' ? 'eerste van de reeks, zoals aios31' : 'eerste van de reeks, zoals staf31'}
-                  className="w-full px-2 py-2 border rounded text-sm"
-                />
-              </div>
-              <div>
-                <label htmlFor="reeks-tot" className="block text-xs font-medium text-neutral-600 mb-1">Tot en met codenaam</label>
-                <input
-                  id="reeks-tot"
-                  type="text"
-                  value={reeks.tot}
-                  onChange={(e) => setReeks({ ...reeks, tot: e.target.value })}
-                  placeholder={pool?.type === 'AIOS' ? 'laatste van de reeks, zoals aios40' : 'laatste van de reeks, zoals staf40'}
-                  className="w-full px-2 py-2 border rounded text-sm"
-                />
-              </div>
-              <div className="flex items-end">
-                <button
-                  type="button"
-                  onClick={handleReeks}
-                  disabled={reeksBezig || !reeks.van.trim() || !reeks.tot.trim() || !codenaamReeks(reeks.van, reeks.tot).ok}
-                  className="w-full px-3 py-2 rounded text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-400 transition-colors"
-                >
-                  {reeksBezig ? 'Bezig…' : 'Voeg de reeks toe'}
-                </button>
-              </div>
-            </div>
-            {reeks.van.trim() && reeks.tot.trim() && (() => {
-              const r = codenaamReeks(reeks.van, reeks.tot);
-              if (!r.ok) return <p className="text-xs text-red-700" data-testid="reeks-voorbeeld">{r.message}</p>;
-              const n = r.codenamen.length;
-              const voorbeeld = n <= 4 ? r.codenamen.join(', ') : `${r.codenamen.slice(0, 2).join(', ')} … ${r.codenamen.slice(-2).join(', ')}`;
-              return (
-                <p className="text-xs text-neutral-700" data-testid="reeks-voorbeeld">
-                  {n === 1 ? '1 codenaam' : `${n} codenamen`}: {voorbeeld}, van {isoNaarInvoer(newMember.geldig_vanaf)} tot {isoNaarInvoer(newMember.geldig_tot)}.
-                </p>
-              );
-            })()}
-            {reeksFout && (
-              <div role="alert" className="bg-red-50 border border-red-200 rounded p-3 text-sm text-red-700">{reeksFout}</div>
-            )}
-            {reeksUitkomst && (
-              <div role="status" data-testid="reeks-uitkomst" className="bg-green-50 border border-green-200 rounded p-3 text-sm text-green-900 space-y-1">
-                <p>
-                  {reeksUitkomst.toegevoegd.length === 1 ? '1 persoon toegevoegd' : `${reeksUitkomst.toegevoegd.length} personen toegevoegd`}.
-                </p>
-                {reeksUitkomst.overgeslagen.length > 0 && (
-                  <>
-                    <p>Overgeslagen:</p>
-                    <ul className="list-disc pl-5">
-                      {reeksUitkomst.overgeslagen.map((o) => (
-                        <li key={o.codenaam}>
-                          {o.codenaam}: {o.reden}
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-          </>
-          )}
         </div>
       </div>
     </PeriodeOmlijsting>

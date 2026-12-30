@@ -13,6 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
+import { lidInvoer } from '@/tests/lidInvoer';
 import { POST as nieuwVerlof } from '@/app/api/person/[id]/absences/route';
 import { DELETE as verlofWeg, PATCH as verlofAnders } from '@/app/api/person/[id]/absences/[absenceId]/route';
 import { POST as nieuwPatroon } from '@/app/api/person/[id]/parttime-patterns/route';
@@ -289,7 +290,6 @@ describe('while the period is open', () => {
 });
 
 describe('someone who comes to take part after closing', () => {
-  const codenaam = (id: string) => (db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(id) as { codenaam: string }).codenaam;
   const lidmaatschap = (persoon: string) =>
     (db.prepare('SELECT id FROM dienstrooster_pool_membership WHERE person_id = ? AND pool_id = ? ORDER BY geldig_tot DESC').get(persoon, v.pool) as { id: string }).id;
   const wijzigLid = (body: Rij) => v.lukt(lidAnders(verzoek('planner', 'PATCH', body), params({ id: v.pool, membershipId: lidmaatschap(p) })));
@@ -301,7 +301,7 @@ describe('someone who comes to take part after closing', () => {
     await deeltijd.nieuw('MA');
   });
   const erbij = (vanaf = '2098-01-01') =>
-    v.lukt(lidErbij(verzoek('planner', 'POST', { codenaam: codenaam(p), geldig_vanaf: vanaf, geldig_tot: '2098-12-31' }), params({ id: v.pool })));
+    v.lukt(lidErbij(verzoek('planner', 'POST', { ...lidInvoer(p), geldig_vanaf: vanaf, geldig_tot: '2098-12-31' }), params({ id: v.pool })));
 
   it('brings their leave and part-time days along, and the solver knows them', async () => {
     const id = await maart();

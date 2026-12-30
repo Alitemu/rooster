@@ -4,7 +4,7 @@ import { db } from '@/db/client';
 import { hashToken } from '@/lib/auth';
 import { createSessionToken, SESSION_COOKIE_NAME, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { getSessionVersion } from '@/lib/sessionVersion';
-import { VERZENDLIJST_SUBJECT } from './verzendlijst';
+import { VERSLEUTELD_SUBJECT } from './stroomBericht';
 import {
   startSmtpSink,
   configureSmtp,
@@ -144,7 +144,7 @@ describe('verzendlijst over SMTP', () => {
     const [mail] = sink.received;
     expect(mail.to).toEqual(['stroom@example.test']);
     expect(mail.from).toBe('rooster@example.test');
-    expect(mail.raw).toMatch(new RegExp(`^Subject: ${VERZENDLIJST_SUBJECT}\\r?$`, 'm'));
+    expect(mail.raw).toMatch(new RegExp(`^Subject: ${VERSLEUTELD_SUBJECT}\\r?$`, 'm'));
 
     const berichten = attachment(mail.raw);
     expect(berichten.map((b) => b.codenaam).sort()).toEqual([codenaam(f.a), codenaam(f.b)].sort());
@@ -164,10 +164,7 @@ describe('verzendlijst over SMTP', () => {
       soort: 'UITNODIGING',
       automatisch: false,
       periode: 'Voorjaar 2099',
-      deadline: '2099-02-01T17:00',
       aantal: 2,
-      nog_niets_ingevuld: null,
-      nog_niet_ingediend: null,
     });
   });
 
@@ -183,17 +180,13 @@ describe('verzendlijst over SMTP', () => {
       { params: Promise.resolve({ 'period-id': f.periodId }) }
     );
     expect(res.status).toBe(200);
-    // soort and personen are set by the server: a reminder names only its recipient.
     expect(attachment(sink.received[0].raw)).toEqual([
       { ...berichten[0], soort: 'HERINNERING', personen: [codenaam(f.a)], html: 'Hoi, je link: https://x/person/abc' },
     ]);
-    // Nobody handed in or started in this fixture: all in the first group.
     expect(verzendlijstPayload(sink.received[0].raw)).toMatchObject({
       soort: 'HERINNERING',
       automatisch: false,
       aantal: 1,
-      nog_niets_ingevuld: 1,
-      nog_niet_ingediend: 0,
     });
   });
 

@@ -52,11 +52,34 @@ export function schrijfAiosVoorkeurBackup(personId: string, periodId: string): s
   ];
 
   fs.mkdirSync(AIOS_BACKUP_DIR, { recursive: true });
-  const prefix = `${slug(person.codenaam)}__${periodId}__${personId}__`;
+  const ids = `__${periodId}__${personId}__`;
   for (const bestaand of fs.readdirSync(AIOS_BACKUP_DIR)) {
-    if (bestaand.startsWith(prefix) && bestaand.endsWith('.csv')) fs.rmSync(path.join(AIOS_BACKUP_DIR, bestaand), { force: true });
+    // By the two ids: the name in front of them can have changed (2.102.0).
+    if (bestaand.includes(ids) && bestaand.endsWith('.csv')) fs.rmSync(path.join(AIOS_BACKUP_DIR, bestaand), { force: true });
   }
-  const file = path.join(AIOS_BACKUP_DIR, `${prefix}${slug(period.naam)}__${opgeslagen.replace(/:/g, '-')}.csv`);
+  const file = path.join(AIOS_BACKUP_DIR, `${slug(person.codenaam)}${ids}${slug(period.naam)}__${opgeslagen.replace(/:/g, '-')}.csv`);
   fs.writeFileSync(file, regels.join('\n') + '\n', 'utf-8');
   return file;
+}
+
+const IDS = /__([0-9a-f]{8}-[0-9a-f-]{27})__([0-9a-f]{8}-[0-9a-f-]{27})__/;
+
+/**
+ * Writes the copies again that carry a name or codenaam the AIOS no longer has, and says how many (2.102.0): once an
+ * hour for everyone (instrumentation-node.ts), and at once for somebody whose name is erased (lib/namenWissen.ts).
+ * A copy of zetHuidigeCodenaamInKopieen (lib/preferencesBackup.ts).
+ */
+export function zetHuidigeNaamInAiosKopieen(personId?: string): number {
+  if (!fs.existsSync(AIOS_BACKUP_DIR)) return 0;
+  const persoonVan = db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?');
+  let opnieuw = 0;
+  for (const bestand of fs.readdirSync(AIOS_BACKUP_DIR)) {
+    const [, periode, eigenaar] = IDS.exec(bestand) ?? [];
+    if (!eigenaar || (personId !== undefined && eigenaar !== personId)) continue;
+    const persoon = persoonVan.get(eigenaar) as { codenaam: string } | undefined;
+    if (!persoon) continue;
+    if (personId === undefined && bestand.startsWith(`${slug(persoon.codenaam)}__${periode}__`)) continue;
+    if (schrijfAiosVoorkeurBackup(eigenaar, periode)) opnieuw++;
+  }
+  return opnieuw;
 }

@@ -93,7 +93,7 @@ export function AutoReminderPanel({ periodId, refreshKey }: Props) {
 
   let regel: React.ReactNode;
   if (!status.mailIngesteld) {
-    regel = 'Staan uit, want versturen is nog niet ingesteld. Dat doet de beheerder bij Mailinstellingen.';
+    regel = 'Staan uit, want de mail werkt nog niet. Hierboven staat wat daarvoor nog nodig is.';
   } else if (!status.periodeOpen) {
     regel = 'Alleen zolang de periode open staat en de deadline nog niet voorbij is.';
   } else if (!status.aan) {

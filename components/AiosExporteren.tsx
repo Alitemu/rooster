@@ -30,7 +30,7 @@ interface Props {
   onChanged: () => void;
 }
 
-const GEEN_MAIL = 'De mail voor de AIOS is nog niet ingesteld. Dat doet de beheerder. Downloaden kan wel.';
+const GEEN_MAIL = 'De mail voor de AIOS werkt nog niet. Bij het onderdeel Versturen staat wat daarvoor nog nodig is. Downloaden kan wel.';
 const KNOP = 'px-4 py-2 rounded font-medium bg-neutral-200 text-neutral-900 hover:bg-neutral-300 transition-colors';
 
 export function AiosExporteren({ period, stand, onChanged }: Props) {
@@ -99,12 +99,12 @@ export function AiosExporteren({ period, stand, onChanged }: Props) {
         </div>
         {stand && !stand.mail_ingesteld && (
           <p className="text-sm text-amber-900" data-testid="aios-mail-nog-niet">
-            Uitnodigingen en herinneringen versturen kan pas als de mail voor de AIOS is ingesteld. Dat doet de beheerder. Tot die tijd
+            Uitnodigingen en herinneringen versturen kan pas als de mail voor de AIOS werkt. Hieronder staat wat daarvoor nog nodig is. Tot die tijd
             kun je met Uitnodigingen downloaden de persoonlijke links zelf rondsturen.
           </p>
         )}
         {/* A planner sees how the mail stands; the beheerder sets it up in Mailinstellingen, as for the achterwacht. */}
-        {!beheerder && <AiosMailPaneel />}
+        {(!beheerder || stand?.mail_ingesteld === false) && <AiosMailPaneel />}
         <AiosVerzendingen periodId={period.id} refreshKey={`${period.status}|${definitief}|${stand?.uitgenodigd_op}|${dialoog.open}|${sleutel}`} />
         <AiosAutoHerinneringen
           periodId={period.id}

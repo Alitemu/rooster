@@ -26,7 +26,7 @@ import { verschuifDagen, verschuif } from './demoKalender.mjs';
 // compare against exactly the same string - a second copy would drift, and
 // the half that drifts is the warning.
 import { DEFAULT_TEST_PASSWORD } from '../lib/seedPassword';
-import { markStafRenamed, renamePersoonToStaf, stafCodenaam } from '../lib/startParticipants';
+import { renamePersoonToStaf, stafCodenaam } from '../lib/startParticipants';
 import { ensureAiosPool } from '../lib/aiosPool';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1291,40 +1291,6 @@ function createNotificationTemplates() {
 }
 
 /**
- * How many participants a clean production start (--alleen-planner) puts in
- * the pool: about a ward's size, so the planner renames, adds or switches
- * off rather than typing in every one.
- */
-const BARE_START_PARTICIPANTS = 30;
-
-/**
- * staf01 .. staf30 in the pool, as the staff page would add them: the
- * person and a membership from the first of this year with no end in
- * sight, factor 1. No access link (the invitations issue those), no
- * preferences, part-time patterns, balances or holiday history. The names
- * say the achterwacht (lib/startParticipants.ts); an installation from
- * before had Persoon-01 .. Persoon-30, renamed once at its next start.
- */
-function addBareStartParticipants(poolId: string, now: string): void {
-  const vanaf = `${new Date().getFullYear()}-01-01`;
-  const person = db.prepare(
-    `INSERT INTO dienstrooster_person (id, codenaam, rol, actief, aangemaakt_op) VALUES (?, ?, 'DEELNEMER', 1, ?)`
-  );
-  const membership = db.prepare(
-    `INSERT INTO dienstrooster_pool_membership (id, person_id, pool_id, deelnamefactor, geldig_vanaf, geldig_tot)
-     VALUES (?, ?, ?, 1.0, ?, '2099-12-31')`
-  );
-  db.transaction(() => {
-    for (let i = 1; i <= BARE_START_PARTICIPANTS; i++) {
-      const id = uuid();
-      person.run(id, stafCodenaam(i), now);
-      membership.run(uuid(), id, poolId, vanaf);
-    }
-    markStafRenamed(db, now);
-  })();
-}
-
-/**
  * A production start (--alleen-planner, --schema-only): Persoon-NN becomes
  * stafNN once (lib/startParticipants.ts). Not the demo data, which the
  * browser checks read as Persoon-01 .. Persoon-31.
@@ -1360,10 +1326,8 @@ async function seed() {
     }
 
     // --alleen-planner (SEED_ON_START=planner): a clean production start.
-    // The beheerder account, the ruleset, pool, shift types, notice wording
-    // and BARE_START_PARTICIPANTS participants in the pool, ready to be
-    // renamed or switched off; no period, preferences, balances or demo
-    // part-time patterns.
+    // The beheerder account, the ruleset, pool, shift types and notice
+    // wording. No participants (2.102.0): the planner adds them by name.
     const alleenPlanner = process.argv.includes('--alleen-planner');
 
     // The entrypoint runs --alleen-planner on every start. A database the
@@ -1444,9 +1408,9 @@ async function seed() {
       const codenaam = `Persoon-${String(i).padStart(2, '0')}`;
 
       db.prepare(`
-        INSERT INTO dienstrooster_person (id, codenaam, rol, actief, aangemaakt_op)
-        VALUES (?, ?, ?, ?, ?)
-      `).run(staffId, codenaam, 'DEELNEMER', 1, now);
+        INSERT INTO dienstrooster_person (id, codenaam, schuilnaam, voornaam, achternaam, email, rol, actief, dienst_type, aangemaakt_op)
+        VALUES (?, ?, ?, ?, 'Demo', ?, 'DEELNEMER', 1, 'ACHTERWACHT', ?)
+      `).run(staffId, codenaam, stafCodenaam(i), codenaam, `${codenaam.toLowerCase()}@demo.test`, now);
 
       // Create access links for staff.
       //
@@ -1462,6 +1426,13 @@ async function seed() {
         INSERT INTO dienstrooster_person_access_link (id, person_id, token_hash, aangemaakt_op)
         VALUES (?, ?, ?, ?)
       `).run(uuid(), staffId, tokenHash, now);
+    }
+
+    // These people have names, so both diensten work with them (db/namenZetten.ts does this for an installation without anybody).
+    if (!alleenPlanner) {
+      for (const dienst of ['ACHTERWACHT', 'AIOS']) {
+        db.prepare(`INSERT INTO dienstrooster_app_setting (sleutel, waarde, gewijzigd_op) VALUES (?, 'NAMEN', ?)`).run(`namen.stand.${dienst}`, now);
+      }
     }
 
     // 3. Create ruleset
@@ -1541,9 +1512,8 @@ async function seed() {
 
     if (alleenPlanner) {
       createNotificationTemplates();
-      addBareStartParticipants(poolId, now);
       console.log(
-        `\n✅ Beheerder account, pool, shift types, notice wording and ${BARE_START_PARTICIPANTS} participants created (no preferences, no period).`
+        '\n✅ Beheerder account, pool, shift types and notice wording created (no participants, no period).'
       );
       if (adminAdded) {
         console.log(

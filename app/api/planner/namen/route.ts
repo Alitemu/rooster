@@ -1,5 +1,7 @@
 /**
  * GET /api/planner/namen?dienst=ACHTERWACHT|AIOS - everyone of the dienst with their name and address (2.99.0).
+ * POST { dienst, lijst } - the codenamen become names, once the planner confirmed the list on the screen (2.102.0,
+ *      lib/namen.ts zetOm). For good.
  * PUT { dienst, person_id, voornaam, achternaam, email } - what the planner typed for one person (lib/namen.ts).
  * DELETE { dienst, person_id } - erases the name and address of somebody who left (lib/namenWissen.ts, 2.100.0).
  *
@@ -9,8 +11,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContextFromRequest, requireAdminAccess, requirePlannerAccess } from '@/lib/auth-context';
 import { internalErrorResponse, parseJsonBody, unauthorizedResponse } from '@/lib/api-errors';
 import { eigenDienstDenial } from '@/lib/dienstAccess';
-import { bewaarPersoon, metNamen, personen, type NaamDienst } from '@/lib/namen';
+import { bewaarPersoon, metNamen, personen, zetOm, type NaamDienst } from '@/lib/namen';
 import { wisPersoon } from '@/lib/namenWissen';
+import { flushAiosMailWachtrij } from '@/lib/aiosRuilMail';
+import { flushMailQueue } from '@/lib/meldingMail';
 import { badRequest } from '@/lib/requestFields';
 
 const isDienst = (v: unknown): v is NaamDienst => v === 'ACHTERWACHT' || v === 'AIOS';
@@ -27,6 +31,24 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ success: true, data: { dienst, met_namen: metNamen(dienst), beheerder: requireAdminAccess(auth), mensen: personen(dienst) } });
   } catch (error) {
     return internalErrorResponse('planner-namen', error);
+  }
+}
+
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  try {
+    const auth = getAuthContextFromRequest(req);
+    if (!requirePlannerAccess(auth)) return unauthorizedResponse();
+    const body = await parseJsonBody<Record<string, unknown>>(req);
+    if (!isDienst(body.dienst)) return badRequest('INVALID_INPUT', KIES);
+    const andere = eigenDienstDenial(auth!, body.dienst);
+    if (andere) return andere;
+    const uit = zetOm(body.dienst, body.lijst, auth!.userId);
+    if (!uit.ok) return NextResponse.json({ success: false, error: { code: uit.code, message: uit.melding } }, { status: uit.status });
+    // Swap mails that waited for the names go out now, not at the next hourly run. Not awaited: that may take a while.
+    void (body.dienst === 'AIOS' ? flushAiosMailWachtrij() : flushMailQueue());
+    return NextResponse.json({ success: true, data: { aantal: uit.aantal } });
+  } catch (error) {
+    return internalErrorResponse('planner-namen-omzetten', error);
   }
 }
 

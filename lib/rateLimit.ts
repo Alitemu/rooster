@@ -117,36 +117,25 @@ export function releaseAttempt(key: string): void {
 }
 
 /**
- * "Link kwijt?" for a day, the achterwacht's and the AIOS's routes together
- * (2.25.0, the security audit). Every request costs a mail from the one Gmail
- * account the app shares, whose daily limit (about 500) the invitations,
- * reminders and the backup need too, and issues a fresh link for every
- * participant. Without a day's cap a few addresses at 3 an hour could use the
- * whole limit up. The form asks both routes, so 100 is some 50 requests: far
- * more than a ward asks in a day.
- */
-export const LINK_AANVRAAG_PER_DAG = { key: 'link-aanvraag:dag', max: 100, windowMs: 24 * 60 * 60 * 1000 } as const;
-
-/**
- * "Link kwijt?" once a dienst works with names (2.101.0): the app knows whose address it is, so only a mail that
- * goes out counts. Counting every request, as above, let an outsider lock everyone out with a hundred made-up
- * addresses. Per person five a day, and a hundred for both diensten together to spare the Gmail account's limit, in
- * a count of its own: the one above still fills up with the requests to a dienst with codenamen. Past either
- * nothing goes out and the answer stays the same, or it would tell which addresses the app knows.
+ * "Link kwijt?": the app knows whose address it is, so only a mail that goes out counts (2.101.0). Counting every
+ * request let an outsider lock everyone out with a hundred made-up addresses. Per person five a day, and a hundred
+ * for both diensten together to spare the Gmail account's limit (about 500 a day), which the invitations, reminders
+ * and the backup need too. Past either nothing goes out and the answer stays the same, or it would tell which
+ * addresses the app knows.
  */
 export const LINK_PER_PERSOON = { key: (personId: string) => `link-aanvraag-persoon:${personId}`, max: 5, windowMs: 24 * 60 * 60 * 1000 } as const;
-export const LINK_NAMEN_PER_DAG = { key: 'link-aanvraag-namen:dag', max: 100, windowMs: 24 * 60 * 60 * 1000 } as const;
+export const LINK_PER_DAG = { key: 'link-aanvraag:dag', max: 100, windowMs: 24 * 60 * 60 * 1000 } as const;
 
 /** Whether one more link may go to this person now, and counts it when it may. */
 export function neemLinkVoor(personId: string): boolean {
   const eigen = LINK_PER_PERSOON.key(personId);
   if (!checkRateLimit(eigen, LINK_PER_PERSOON.max).allowed) return false;
-  if (!checkRateLimit(LINK_NAMEN_PER_DAG.key, LINK_NAMEN_PER_DAG.max).allowed) {
-    console.warn(`[link-aanvragen] de limiet van ${LINK_NAMEN_PER_DAG.max} links per dag is bereikt`);
+  if (!checkRateLimit(LINK_PER_DAG.key, LINK_PER_DAG.max).allowed) {
+    console.warn(`[link-aanvragen] de limiet van ${LINK_PER_DAG.max} links per dag is bereikt`);
     return false;
   }
   recordAttempt(eigen, LINK_PER_PERSOON.windowMs);
-  recordAttempt(LINK_NAMEN_PER_DAG.key, LINK_NAMEN_PER_DAG.windowMs);
+  recordAttempt(LINK_PER_DAG.key, LINK_PER_DAG.windowMs);
   return true;
 }
 

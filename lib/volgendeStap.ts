@@ -57,7 +57,7 @@ export function volgendeStap(p: PeriodeStand, nu: Date = new Date()): VolgendeSt
   switch (p.status) {
     case 'OPEN': {
       if (!p.uitgenodigd_op) {
-        if (p.mail_ingesteld === false) return stap('De uitnodigingen kunnen pas weg als de beheerder de mail heeft ingesteld.');
+        if (p.mail_ingesteld === false) return stap('De uitnodigingen kunnen pas weg als de mail werkt. Bij het onderdeel Versturen staat wat daarvoor nog nodig is.');
         return stap('Verstuur de uitnodigingen. Tot dan weet niemand dat de periode open is.', 'uitnodigingen');
       }
       if (deadlinePassed(p.deadline, nu)) return stap('De deadline is verstreken. Sluit de periode om het rooster te maken.', 'sluiten');
@@ -80,7 +80,7 @@ export function volgendeStap(p: PeriodeStand, nu: Date = new Date()): VolgendeSt
       const wie =
         open === 1 ? `1 van de ${totaal} deelnemers heeft de voorkeuren nog niet bevestigd.` : `${open} van de ${totaal} deelnemers hebben hun voorkeuren nog niet bevestigd.`;
       // Without mail no reminder can go out (its button is off): the line says so instead of pointing there.
-      if (p.mail_ingesteld === false) return stap(`${wie} De deadline is ${deadline}. Herinneringen kunnen pas weg als de beheerder de mail heeft ingesteld.`);
+      if (p.mail_ingesteld === false) return stap(`${wie} De deadline is ${deadline}. Herinneringen kunnen pas weg als de mail werkt. Bij het onderdeel Versturen staat wat daarvoor nog nodig is.`);
       return stap(`${wie} De deadline is ${deadline}. Stuur zo nodig een herinnering.`, 'herinneringen');
     }
     case 'GESLOTEN':

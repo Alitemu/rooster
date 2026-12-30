@@ -1,8 +1,7 @@
 /**
  * The achterwacht's roster as plain text for the mail to the roosterbureau (2.11.0): every dienst on a line
- * of its own, per ISO week, in date order ("maandag 4 januari 2027, avonddienst: staf07"). The operator's
- * flow swaps every codenaam for the person's full name (docs/verzendlijst-power-automate.md, stap 5), so the
- * text names each codenaam on its own and returns them all for the bericht's `personen`.
+ * of its own, per ISO week, in date order ("maandag 4 januari 2027, avonddienst: staf07"). Everyone
+ * goes in marked (lib/verzendlijst.ts naamInMail), so the roosterbureau reads today's name.
  *
  * Built from the slots, not the assignments: a dienst nobody has still gets its line ("nog niemand"), so the
  * roosterbureau sees the whole roster and not a list with holes it cannot see.
@@ -23,8 +22,6 @@ export const NIEMAND = 'nog niemand';
 export interface RoosterTekst {
   /** The lines, a blank line between two weeks. */
   regels: string[];
-  /** Every codenaam in the text, once. */
-  codenamen: string[];
 }
 
 export function achterwachtRoosterTekst(periodId: string): RoosterTekst {
@@ -48,7 +45,6 @@ export function achterwachtRoosterTekst(periodId: string): RoosterTekst {
   }>;
 
   const regels: string[] = [];
-  const codenamen = new Set<string>();
   let week = '';
   for (const r of rows) {
     const dezeWeek = `${r.iso_jaar}-${r.iso_week}`;
@@ -59,7 +55,6 @@ export function achterwachtRoosterTekst(periodId: string): RoosterTekst {
     }
     const feestdag = r.feestdag_naam ? ` (${r.feestdag_naam})` : '';
     regels.push(`${formatSwapDate(r.datum)}${feestdag}, ${DIENST[r.teller] ?? r.teller.toLowerCase()}: ${r.codenaam ? naamInMail(r.codenaam) : NIEMAND}`);
-    if (r.codenaam) codenamen.add(r.codenaam);
   }
-  return { regels, codenamen: [...codenamen] };
+  return { regels };
 }

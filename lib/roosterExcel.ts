@@ -24,7 +24,7 @@ export function achterwachtRoosterBlad(periodId: string): XlsxSheet {
     .all(periodId) as Array<{ datum: string; iso_week: number; teller: string; codenaam: string }>;
   return {
     name: 'Rooster',
-    columns: [{ header: 'Datum' }, { header: 'Week' }, { header: 'Diensttype' }, { header: 'Codenaam' }],
+    columns: [{ header: 'Datum' }, { header: 'Week' }, { header: 'Diensttype' }, { header: 'Naam' }],
     rows: rows.map((r) => [{ date: r.datum }, r.iso_week, TELLER_LABELS[r.teller] || r.teller, r.codenaam]),
   };
 }

@@ -132,13 +132,7 @@ such a change could not be saved there at all.
 components/wizardPersoneel.test.ts and tests/e2e/wizard-personeel.e2e.ts
 hold it.
 
-Several at once (0.901.0), all through lib/poolLeden.ts, so a reeks adds
-nobody the single form would refuse (capitals, an account, the other
-dienst, an overlap):
-- *Een reeks toevoegen*: aios01 tot en met aios30 (lib/codenaamReeks.ts:
-  one beginning, the width of the first number, at most 100), with the dates
-  of the single form. Who can't be added is skipped and named, the rest is
-  added (POST .../members/reeks).
+Several at once (0.901.0), all through lib/poolLeden.ts:
 - *Selecteren en zetten*: a tick per row and "Iedereen selecteren", then a
   new Geldig vanaf and/or tot for the selection (PATCH .../members/selectie).
   All or none: one that would end before it starts, overlap another of the
@@ -759,17 +753,14 @@ differently. The days are also blocked like every absence (lib/absenceSync.ts).
 - Dekking is held at generation (2.29.0, lib/vastBereik.ts): a range removed after the roster is made asks
   nothing more of them in it, as a Geldig tot moved out does not.
 
-## Een codenaam wijzigen (2.9.0)
+## Adding somebody, and their name (2.102.0)
 
-PATCH /api/planner/pool/[id]/members/[membershipId]/codenaam (lib/codenaamWijzigen.ts), planner and
-beheerder, the achterwacht's pools only. A DEELNEMER only; validateCodenaam as at Toevoegen; unique without
-regard to capitals (lib/poolLeden.ts reuses a person that way); never Planner, the flow's row for the
-planner's mails. Written to the audit log with the old and the new codenaam. Everything the app keeps hangs on
-the person's id, so links, sessions, preferences, rosters and saldo stay. The mail flow's Excel list maps
-codenaam to address: the screen tells the planner to change it there too. Files already downloaded or
-mailed keep the old codenaam. The CSV copies of the preferences on the server follow (2.27.0,
-zetHuidigeCodenaamInKopieen in lib/preferencesBackup.ts, at the rename and hourly): the old codenaam stayed
-beside the new one there, which tied the two together.
+Always by voornaam, achternaam and address (lib/poolLeden.ts voegLidMetNaamToe). The address says who it is: somebody
+who was there before comes back with their saldo, after a yes. A name is changed on Namen en adressen
+(lib/namen.ts bewaarPersoon), for everyone at once. Adding a list of codenamen (0.901.0) and changing a codenaam (2.9.0)
+are gone with the codenamen. The CSV copies of the preferences on the server follow the name
+(zetHuidigeCodenaamInKopieen in lib/preferencesBackup.ts, for the AIOS zetHuidigeNaamInAiosKopieen in
+lib/aiosVoorkeurBackup.ts): hourly, and at once when a name is erased. Until 2.102.0 the AIOS's kept the old one.
 
 ## Niet in dienst the whole period: 0 and 0 (2.9.1)
 

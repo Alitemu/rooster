@@ -43,7 +43,7 @@ interface Props {
   initialType?: AiosExportType;
 }
 
-const GEEN_MAIL = 'De mail voor de AIOS is nog niet ingesteld. Dat doet de beheerder. Downloaden kan wel.';
+const GEEN_MAIL = 'De mail voor de AIOS werkt nog niet. Bij het onderdeel Versturen staat wat daarvoor nog nodig is. Downloaden kan wel.';
 
 const VERSTUUR_KEUZE =
   'w-full p-4 text-left border-2 border-neutral-200 rounded hover:border-blue-500 hover:bg-blue-50 transition-colors disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:border-neutral-200 disabled:hover:bg-transparent';
@@ -139,7 +139,7 @@ export function AiosExportDialog({ periodId, periodName, deadline, periodStatus,
     fetch(withBasePath('/api/aios/mail-instellingen'))
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!afgebroken) setMailKan(Boolean(data?.data?.ingesteld) && !data?.data?.uitgeschakeld);
+        if (!afgebroken) setMailKan(Boolean(data?.data?.ingesteld) && !data?.data?.tegengehouden && !data?.data?.uitgeschakeld);
       })
       .catch(() => {
         if (!afgebroken) setMailKan(false);

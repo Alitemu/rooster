@@ -136,9 +136,12 @@ test('a change that reaches a period with a roster is asked in the row, and save
 test('a member added in the wizard gets the open end', async ({ page }) => {
   await loginAsPlanner(page);
   await openPersoneel(page);
-  const nieuw = `Wiz-nieuw-${tag}`;
+  const achternaam = `Nieuw${tag.replace(/[0-9]/g, (c) => 'ghijklmnop'[Number(c)])}`;
+  const nieuw = `Wiz ${achternaam}`;
   const formulier = page.locator('div', { has: page.getByText('Nieuw personeelslid toevoegen', { exact: true }) }).last();
-  await formulier.locator('input[type="text"]:not([data-datumveld])').fill(nieuw);
+  await formulier.getByLabel('Voornaam', { exact: true }).fill('Wiz');
+  await formulier.getByLabel('Tussenvoegsel en achternaam').fill(achternaam);
+  await formulier.getByLabel('E-mailadres').fill(`wiz.${tag}@ward.test`);
   const datums = formulier.locator('input[data-datumveld]');
   await expect(datums.nth(0)).toHaveValue('02-02-2098');
   await expect(datums.nth(1)).toHaveValue('31-12-2099');

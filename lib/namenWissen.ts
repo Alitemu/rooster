@@ -13,6 +13,7 @@ import { writeAuditLog } from './auditLog';
 import { dienstenVan } from './dienstAccess';
 import { localIsoDate } from './localDate';
 import { personen, type NaamDienst, type NaamFout, type Persoon } from './namen';
+import { zetHuidigeNaamInAiosKopieen } from './aiosVoorkeurBackup';
 import { zetHuidigeCodenaamInKopieen } from './preferencesBackup';
 
 const fout = (status: number, code: string, melding: string): NaamFout => ({ ok: false, status, code, melding });
@@ -26,7 +27,8 @@ function wis(dienst: NaamDienst, p: Persoon, actorId: string, wijziging: string)
     writeAuditLog({ actorId, entiteit: 'person', entiteitId: p.person_id, actie: 'DELETE', nieuw: { wijziging } });
   }).immediate();
   try {
-    zetHuidigeCodenaamInKopieen(p.person_id);
+    if (dienst === 'AIOS') zetHuidigeNaamInAiosKopieen(p.person_id);
+    else zetHuidigeCodenaamInKopieen(p.person_id);
   } catch (error) {
     // The hourly check writes them again (instrumentation-node.ts).
     console.error('[namen] reservekopieën van de voorkeuren niet bijgewerkt', error);

@@ -23,7 +23,7 @@ import { getContactPlanner } from './appSettings';
 import { mailBaseUrl } from './baseUrl';
 import { renderNotificationTemplate, renderTemplate } from './notifications';
 import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
-import { buildVerzendlijst, contactZin, naamInMail, verzendlijstPersonen, type VerzendlijstSoort } from './verzendlijst';
+import { buildVerzendlijst, contactZin, naamInMail, type VerzendlijstSoort } from './verzendlijst';
 import { DOORGEVEN_AAN, DOORGEVEN_CC_PLANNER, swapDoorgevenBericht, type SwapShift } from './swapMailDetails';
 import { legStandVast } from './roosterbureauStand';
 
@@ -92,8 +92,8 @@ async function deliver(mail: Mail): Promise<Delivery> {
   const link = baseUrl
     ? `${melding.linkIntro}\n${issuePersonLink(melding.personId, melding.periodId, baseUrl, 'RUIL')}\n\n${LINK_WAARSCHUWING}\n\n${LINK_VERVANGT.RUIL}`
     : 'Open Dienstrooster via de persoonlijke link uit je uitnodiging.';
-  // A placeholder that is a codenaam of this mail (the reader's, or one of `anderen`) goes in marked for the
-  // flow (2.12.0, lib/verzendlijst.ts naamInMail); the same placeholders unmarked are the in-app notice's.
+  // A placeholder that is a codenaam of this mail (the reader's, or one of `anderen`) goes in marked
+  // (2.12.0, lib/verzendlijst.ts naamInMail); the same placeholders unmarked are the in-app notice's.
   const genoemd = new Set([person.codenaam, ...melding.anderen].filter((c) => c.length > 0));
   const placeholders = {
     ...Object.fromEntries(Object.entries(melding.placeholders).map(([k, v]) => [k, genoemd.has(v) ? naamInMail(v) : v])),
@@ -115,7 +115,6 @@ async function deliver(mail: Mail): Promise<Delivery> {
       {
         soort: melding.soort,
         codenaam: person.codenaam,
-        personen: verzendlijstPersonen(person.codenaam, melding.anderen),
         onderwerp: rendered.onderwerp,
         // The templates use **bold** for the in-app view; a plain-text
         // mail would show the asterisks.
@@ -183,14 +182,11 @@ async function deliverDoorgeven(mail: DoorgevenMail): Promise<Delivery> {
     aangeboden,
     gevraagd,
   });
-  // The two who swapped: the flow writes them out in full. Longest
-  // first, like verzendlijstPersonen. They are in the CC with the Planner,
-  // by codenaam: the flow looks up the addresses, the app holds none.
-  const personen = verzendlijstPersonen(swap.aanvrager, [swap.collega]);
+  // The two who swapped are in the CC with the Planner.
   const cc = [swap.aanvrager, swap.collega, DOORGEVEN_CC_PLANNER];
   const result = await sendVerzendlijst(
     buildVerzendlijst({ soort: 'RUIL_DOORGEVEN', automatisch: true, periode: swap.periode }, [
-      { soort: 'RUIL_DOORGEVEN' as const, codenaam: DOORGEVEN_AAN, personen, onderwerp, tekst, cc },
+      { soort: 'RUIL_DOORGEVEN' as const, codenaam: DOORGEVEN_AAN, onderwerp, tekst, cc },
     ]),
     swap.periode_id
   );

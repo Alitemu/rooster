@@ -93,7 +93,7 @@ dus er gaat niets echt weg.
   geweigerd met een Nederlandse melding.
 - [ ] **C2.** Personeel toevoegen en een geldigheidsperiode aanpassen. Een
   collega die halverwege start, verschijnt in de keuzelijst bij handmatig
-  toewijzen. Een codenaam van de andere dienst wordt geweigerd.
+  toewijzen. Toevoegen gaat met voornaam, achternaam en e-mailadres.
 - [ ] **C2a.** Een collega die nog niet gestart is en nog geen toegang heeft: zie
   in de README *Een collega die nog niet gestart is*. Je ziet: de voorkeuren
   uit het Excel-bestand staan na *Controleren* en *Toepassen* in het rooster.
@@ -106,7 +106,7 @@ dus er gaat niets echt weg.
   kolommen noemt. Het gedownloade rooster (Excel) kan bij *Eerdere toewijzingen*
   terug.
 - [ ] **C3b.** Importeer een beginsaldo en kies daarna in stap *Saldi* een tweede
-  bestand met dezelfde codenaam. Je ziet: een waarschuwing met de naam, die zegt
+  bestand met dezelfde naam. Je ziet: een waarschuwing met de naam, die zegt
   dat de waarden worden overschreven en dat een leeg vakje 0 wordt. *Annuleren*
   neemt niets mee, *Ja, overschrijven* wel.
 - [ ] **C3c.** Open een periode die al open is en kies in de lijst het onderdeel
@@ -186,10 +186,10 @@ dus er gaat niets echt weg.
   de kolom *Uitkomst* per soort "goed" of in rood "1 te veel" of "2 tekort",
   met een rood ▲ of ▼ bij de balk. Wijzig met de hand een dienst zodat iemand er
   één te veel heeft: de balk loopt dan een halve dienst voorbij het vak. Bij wie
-  een deel van de periode meedraait, staat één keer onder de codenaam *naar rato*
+  een deel van de periode meedraait, staat één keer onder de naam *naar rato*
   met een percentage. Met een saldo staat er bijvoorbeeld *basis naar rato 1 of 2,
   2 diensten minder uit het saldo*.
-- [ ] **C9d.** Klik in *Dienstdoende* op een codenaam. Je ziet: de pagina van die
+- [ ] **C9d.** Klik in *Dienstdoende* op een naam. Je ziet: de pagina van die
   persoon, met links nog steeds de lijst met onderdelen en in de blauwe balk de
   periode. Bovenaan staan alleen de diensten van die persoon, met *Wijzigen*.
   Wissel een dienst naar iemand die al op het maximum zit: de dienst verdwijnt uit
@@ -227,9 +227,9 @@ dus er gaat niets echt weg.
   van die dienst, niet bovenaan. In die regel staat *Ruilverzoek loopt*. Bij
   een voorlopig rooster staat er geen knop.
 - [ ] **D1e.** Kijk in dat venster bij *Dienst die je wilt* (2.27.0). Je ziet: de
-  datums in groepen, zoals *Niets aangegeven voor die dag*, zonder codenaam. In
+  datums in groepen, zoals *Niets aangegeven voor die dag*, zonder naam. In
   *Ruilverzoeken bekijken* staat *Jij → een collega*. Na de goedkeuring in D2
-  staat daar de codenaam.
+  staat daar de naam.
 - [ ] **D1d.** Op een breed scherm staat *Dienst ruilen* dicht bij de dienst,
   niet helemaal rechts. Bij *Afdrukken* staat *Ruilverzoeken bekijken* niet
   op papier, ook de kop niet.
@@ -246,7 +246,7 @@ dus er gaat niets echt weg.
   rooster van beiden.
 - [ ] **D3.** Een ruil afwijzen en een ruil laten intrekken door het rooster
   (bijvoorbeeld na een wijziging). De uitkomst is in woorden en "ingetrokken".
-  Bij een afwijzing ziet de aanvrager geen codenaam (2.27.0).
+  Bij een afwijzing ziet de aanvrager geen naam (2.27.0).
 - [ ] **D4.** Afwezigheid opgeven en weer weghalen. De datums zijn eerst leeg. Na
   een begindatum staat de einddatum op de dag erna. Parttimedagen kloppen met
   de factor in *Personeel beheren*.
@@ -254,7 +254,7 @@ dus er gaat niets echt weg.
   soort *Niet in dienst* voor de helft van de periode. Je ziet: onder het
   formulier staat uitgelegd dat het streefbereik naar rato kleiner wordt. Na
   *Toevoegen* zijn die dagen geblokkeerd. Als planner bij *Status voorkeuren*:
-  onder de codenaam staat *Niet in dienst* met de datums, en het streefbereik
+  onder de naam staat *Niet in dienst* met de datums, en het streefbereik
   van deze persoon is ongeveer de helft van dat van de anderen. Kies
   *Weghalen* en dan *Ja, weghalen*. Je ziet: het streefbereik is weer zoals
   dat van de anderen.
@@ -262,15 +262,11 @@ dus er gaat niets echt weg.
   medewerker opnieuw *Afwezigheid opgeven*. Je ziet: de afwezigheid is alleen
   nog te bekijken, er is geen formulier meer. Laat de medewerker als planner
   bij *Status voorkeuren* nog wel *Niet in dienst* weghalen: dat kan.
-- [ ] **D7.** Bij *Personeel beheren*: kies *Codenaam wijzigen* bij een staflid en
-  geef een andere codenaam. Je ziet: de nieuwe codenaam in de lijst en een
-  melding dat je de codenaam ook in het Excelbestand van de mailflow moet
-  aanpassen. Probeer de codenaam van een ander staflid in kleine letters en
-  *Planner* en *Roosterbureau*. Je ziet: alle drie worden geweigerd. Probeer
-  *Roosterbureau* ook bij *Toevoegen*: geweigerd. Open op een telefoon
-  *Codenaam wijzigen*: het vak en de zin over het Excelbestand staan in beeld.
-  Open bovenaan *Een collega die niet de hele periode in dienst is*: de uitleg
-  staat er.
+- [ ] **D7.** Bij *Personeel beheren*: voeg iemand toe met een e-mailadres dat al van een
+  collega is die weg is. Je ziet: de vraag of je die persoon opnieuw wilt toevoegen, met het
+  saldo van eerder. Probeer een naam die al bestaat en de naam *Planner*. Je ziet: allebei
+  worden geweigerd. Open bovenaan *Een collega die niet de hele periode in dienst is*: de
+  uitleg staat er.
 - [ ] **D8.** Vul in de wizard bij stap 3 een streefbereik avond van 6 tot 8 in.
   Je ziet: een rode regel dat het streefbereik altijd *x of x+1* is, en
   *Volgende* gaat niet door. Met 6 en 7 gaat het wel. Probeer hetzelfde bij
@@ -367,13 +363,8 @@ overslaan:
   1 weekenddienst"), niet "ongeveer 3". Bij de AIOS staat "Het rooster voor AIOS
   2027 Q2", niet "van de AIOS voor AIOS".
 
-- [ ] **G7.** Op de echte stroom, na de aanpassing uit *Had je de stroom al
-  gebouwd?* (2.31.0): stuur een herinnering aan jezelf. Bij *Versturen* staat
-  eerst "Naar de stroom gestuurd." Na een half uur staat er vanzelf
-  dat de mail is verstuurd. Zet daarna de stroom uit en stuur er nog een. Na
-  ongeveer een uur komt er één waarschuwing in het postvak van de stroom en
-  staat het bovenaan de pagina van de periode. Met *Ik heb het gecontroleerd*
-  gaat dat weg. Zet de stroom weer aan.
+- [ ] **G7.** Stuur een herinnering aan jezelf en keur een ruil goed. Je ziet: in onderwerp
+  en tekst staat de naam, nergens `{[` of `]}`. Een woord als *maandag* is heel gebleven.
 - [ ] **G8.** Verschuif de deadline nadat de uitnodigingen zijn verstuurd (achterwacht en
   AIOS, 2.32.0). Vooraf staat er dat iedereen een mail krijgt. In de mail staan de nieuwe
   en de oude deadline en wat die persoon nog moet doen.
@@ -407,27 +398,29 @@ overslaan:
   die al geweest is: dat kan als planner. Die wijziging komt ook in het
   venster.
 
-### Werken met namen (2.99.0)
+### Namen en de versleutelde stroom (2.102.0)
 
-Doe dit eerst op de testinstallatie en met de nieuwe stroom uit
-`docs/stroom-met-namen.md`.
+Doe dit eerst op de testinstallatie en met de stroom uit
+`docs/stroom-met-namen.md`. G11 en G14 kunnen alleen op een installatie die nog codenamen
+heeft, bijvoorbeeld een teruggezette back-up van voor de overstap.
 
 - [ ] **G11.** *Personeel beheren*, *Namen en adressen*: vul één persoon in. Je ziet: *Klaar*,
-  en op de andere schermen nog de codenaam.
+  en op de andere schermen nog de codenaam. Bovenaan staat wie er nog ontbreekt. Bij
+  *Versturen* staat dat de app nog niets verstuurt.
 - [ ] **G12.** Beheerder: maak de sleutel, zet hem in de stroom en stuur het
   proefbericht. Na een kwartier staat er dat de stroom het heeft bevestigd.
 - [ ] **G13.** Zet een verkeerde sleutel in de stroom en stuur nog een proefbericht. Je
   ziet: *Het is mislukt*, met de reden. Zet daarna de goede sleutel terug.
-- [ ] **G14.** Vul iedereen in en stap over. Vooraf zie je wie wie wordt. Daarna staan
-  overal de namen.
+- [ ] **G14.** Vul iedereen in en kies *Bekijk de lijst*. Je ziet wie wie wordt, met het adres.
+  Wijzig in een ander tabblad een adres en kies *De lijst klopt, zet om*. Je ziet: de lijst is
+  intussen gewijzigd. Loop hem opnieuw na en bevestig. Daarna staan overal de namen.
 - [ ] **G15.** Stuur een herinnering aan jezelf. De mail begint met je voornaam. In de
   verzonden items van Gmail is de bijlage onleesbaar. Bij *Versturen* staat na een half
   uur dat de mail is verstuurd.
 - [ ] **G16.** Vraag op de startpagina een link aan met je eigen adres en met een onbekend
   adres. Het antwoord is gelijk. Alleen het eerste geeft een mail.
-- [ ] **G17.** Kies *Terug naar codenamen*. Overal staan de codenamen weer en een
-  herinnering komt via de oude stroom.
-- [ ] **G18.** Stap opnieuw over en zet daarna versie 2.33.0 terug. Je ziet: codenamen.
+- [ ] **G17.** Bij de oude stroom komt niets meer binnen.
+- [ ] **G18.** Zet op de testinstallatie versie 2.33.0 terug. Je ziet: codenamen.
   Werk weer bij naar de versie die je had. Je ziet: namen.
 - [ ] **G19.** Geef iemand bij *Personeel beheren* een einddatum die voorbij is. Bij *Namen
   en adressen* staat dan op welke dag de naam wordt gewist. Kies *Wissen*. Je ziet: overal

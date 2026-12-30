@@ -177,10 +177,10 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
         // What is still to come, not what was done (2.24.0: it said "Publiceren kan" on a published roster).
         <p className="text-sm text-neutral-800">
           {!gepubliceerd
-            ? 'De mail voor de AIOS is nog niet ingesteld. Publiceren kan, maar dan gaat er geen mail.'
+            ? 'De mail voor de AIOS werkt nog niet. Publiceren kan, maar dan gaat er geen mail.'
             : !stand.definitief_op
-              ? 'De mail voor de AIOS is nog niet ingesteld. Definitief maken kan, maar dan gaat er geen mail.'
-              : 'De mail voor de AIOS is nog niet ingesteld, dus er gaat geen mail.'}
+              ? 'De mail voor de AIOS werkt nog niet. Definitief maken kan, maar dan gaat er geen mail.'
+              : 'De mail voor de AIOS werkt nog niet, dus er gaat geen mail.'}
         </p>
       )}
       {c.problemen.length > 0 && (
@@ -226,15 +226,15 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
             {zeker === 'publiceren' &&
               (stand.mail_ingesteld
                 ? 'Alle AIOS krijgen nu tegelijk een mail met hun voorlopige diensten.'
-                : 'De AIOS zien hun voorlopige diensten in de app. Er gaat geen mail, want de mail voor de AIOS is nog niet ingesteld.')}
+                : 'De AIOS zien hun voorlopige diensten in de app. Er gaat geen mail, want de mail voor de AIOS werkt nog niet.')}
             {zeker === 'definitief' &&
               (stand.mail_ingesteld
                 ? 'Alle AIOS krijgen nu tegelijk een mail met hun definitieve diensten. Het roosterbureau krijgt direct het hele rooster per e-mail, met elke dienst op een eigen regel.'
-                : 'Het rooster wordt definitief. Er gaat geen mail naar de AIOS en het roosterbureau, want de mail voor de AIOS is nog niet ingesteld.')}
+                : 'Het rooster wordt definitief. Er gaat geen mail naar de AIOS en het roosterbureau, want de mail voor de AIOS werkt nog niet.')}
             {zeker === 'opnieuw' &&
               (stand.mail_ingesteld
                 ? 'Alle AIOS krijgen de mail met hun diensten nog een keer, ook wie hem al had.'
-                : 'Er gaat geen mail, want de mail voor de AIOS is nog niet ingesteld.')}
+                : 'Er gaat geen mail, want de mail voor de AIOS werkt nog niet.')}
             {zeker === 'intrekken' && (
               <span data-testid="aios-intrekken-mail">
                 Het rooster gaat terug naar gemaakt. Alle diensten blijven staan. De AIOS zien het niet meer en krijgen daarover een melding in de app

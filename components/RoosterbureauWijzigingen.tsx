@@ -199,7 +199,7 @@ export function RoosterbureauWijzigingen({ periodId }: { periodId: string }) {
             )}
             {!stand.mail_ingesteld && !klaar && (
               <p className="text-amber-900" data-testid="roosterbureau-geen-mail">
-                Er kan geen e-mail naar het roosterbureau, omdat automatisch versturen nog niet is ingesteld. Dat doet de beheerder bij Mailinstellingen.
+                Er kan geen e-mail naar het roosterbureau, omdat de mail nog niet werkt. Bij het onderdeel Versturen staat wat daarvoor nog nodig is.
               </p>
             )}
             {uitslag && (

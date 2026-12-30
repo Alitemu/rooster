@@ -36,7 +36,7 @@ test('the next step follows the period from open to definitief, and its button g
 
   // Open, nobody invited: send the invitations, or, without mail, wait for the beheerder.
   let stap = await open(page);
-  await expect(stap).toContainText(/Verstuur de uitnodigingen|pas weg als de beheerder de mail heeft ingesteld/);
+  await expect(stap).toContainText(/Verstuur de uitnodigingen|pas weg als de mail werkt/);
 
   // Invited and the deadline passed: close. The button goes to Periode sluiten in the header and closes nothing.
   zet({ uitgenodigd_op: new Date().toISOString(), deadline: new Date(Date.now() - 86400000).toISOString().slice(0, 16) });

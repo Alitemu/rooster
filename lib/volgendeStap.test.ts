@@ -26,8 +26,8 @@ describe('volgendeStap', () => {
     expect(met({})).toEqual({ tekst: 'Verstuur de uitnodigingen. Tot dan weet niemand dat de periode open is.', doel: 'uitnodigingen', knop: 'Naar de uitnodigingen' });
   });
 
-  it('open without mail: the invitations wait for the beheerder, and there is nowhere to go', () => {
-    expect(met({ mail_ingesteld: false })).toMatchObject({ tekst: expect.stringContaining('pas weg als de beheerder de mail heeft ingesteld'), doel: null, knop: null });
+  it('open without mail: the invitations wait for it, and Versturen says what is missing', () => {
+    expect(met({ mail_ingesteld: false })).toMatchObject({ tekst: expect.stringContaining('pas weg als de mail werkt'), doel: null, knop: null });
   });
 
   it('invited, before the deadline: who has not confirmed, the deadline and the reminders', () => {
@@ -51,7 +51,7 @@ describe('volgendeStap', () => {
 
   it('invited without mail: no reminder to point to, and it says why', () => {
     const s = met({ uitgenodigd_op: 'x', mail_ingesteld: false, submission_stats: { not_started: 3, in_progress: 0, confirmed: 28 } });
-    expect(s).toMatchObject({ doel: null, knop: null, tekst: expect.stringMatching(/Herinneringen kunnen pas weg als de beheerder de mail heeft ingesteld\.$/) });
+    expect(s).toMatchObject({ doel: null, knop: null, tekst: expect.stringMatching(/Herinneringen kunnen pas weg als de mail werkt\./) });
   });
 
   it('invited and everyone confirmed: close now or wait for the deadline', () => {

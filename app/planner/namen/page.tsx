@@ -2,7 +2,8 @@
 
 /**
  * Namen en adressen (2.99.0, lib/namen.ts): everyone of the dienst with their name and e-mail address, for the
- * planner, and below it the steps to work with names (components/NamenOverstap.tsx), for the beheerder.
+ * planner. On top, while the dienst still has codenamen, turning those into names (components/NamenOmzetten.tsx);
+ * below, for the beheerder, the flow that mails them (components/StroomInstellen.tsx).
  *
  * Reached from Personeel beheren and from Mailinstellingen. A row saves by itself, so a planner can stop halfway.
  */
@@ -14,7 +15,8 @@ import { withBasePath } from '@/lib/basePath';
 import { foutTekst } from '@/lib/foutTekst';
 import type { NaamDienst, Persoon } from '@/lib/namen';
 import { LEGE_NAAM, type NaamInvoer } from '@/components/NaamVelden';
-import { NamenOverstap } from '@/components/NamenOverstap';
+import { NamenOmzetten } from '@/components/NamenOmzetten';
+import { StroomInstellen } from '@/components/StroomInstellen';
 
 interface Stand {
   dienst: NaamDienst;
@@ -29,7 +31,7 @@ const VELD = 'w-full min-w-32 px-2 py-1 border rounded text-sm';
 const invoerVan = (p: Persoon): NaamInvoer => ({ voornaam: p.voornaam ?? '', achternaam: p.achternaam ?? '', email: p.email ?? '' });
 const compleet = (p: Persoon) => Boolean(p.voornaam && p.achternaam && p.email);
 
-function Rij({ dienst, metNamen, persoon, onOpgeslagen }: { dienst: NaamDienst; metNamen: boolean; persoon: Persoon; onOpgeslagen: (p: Persoon) => void }) {
+function Rij({ dienst, persoon, metNamen, onOpgeslagen }: { dienst: NaamDienst; persoon: Persoon; metNamen: boolean; onOpgeslagen: (p: Persoon) => void }) {
   const [invoer, setInvoer] = useState<NaamInvoer>(() => invoerVan(persoon) ?? LEGE_NAAM);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
@@ -74,8 +76,8 @@ function Rij({ dienst, metNamen, persoon, onOpgeslagen }: { dienst: NaamDienst; 
   return (
     <tr data-testid="naam-rij" className="align-top">
       <td className="px-3 py-2 text-sm">
-        <span className="font-medium">{metNamen ? (persoon.schuilnaam ?? persoon.codenaam) : persoon.codenaam}</span>
-        {persoon.scherm_naam !== null && persoon.scherm_naam !== `${persoon.voornaam} ${persoon.achternaam}` && (
+        <span className="font-medium">{metNamen ? persoon.codenaam : (persoon.schuilnaam ?? persoon.codenaam)}</span>
+        {!metNamen && persoon.scherm_naam !== null && persoon.scherm_naam !== `${persoon.voornaam} ${persoon.achternaam}` && (
           <span className="block text-xs text-neutral-500">op de schermen: {persoon.scherm_naam}</span>
         )}
         {!persoon.doet_mee && <span className="block text-xs text-neutral-500">doet niet meer mee</span>}
@@ -130,8 +132,8 @@ function Rij({ dienst, metNamen, persoon, onOpgeslagen }: { dienst: NaamDienst; 
 
 export default function NamenPage() {
   const router = useRouter();
-  const [dienst, setDienst] = useState<NaamDienst | null>(null);
   const [stand, setStand] = useState<Stand | null>(null);
+  const [omgezet, setOmgezet] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
 
   const laad = useCallback(async (welke: NaamDienst | null) => {
@@ -149,7 +151,6 @@ export default function NamenPage() {
   // Which dienst, from the address: read in the browser, so the page needs no Suspense for it.
   useEffect(() => {
     const gevraagd = new URLSearchParams(window.location.search).get('dienst');
-    setDienst(gevraagd === 'AIOS' || gevraagd === 'ACHTERWACHT' ? gevraagd : null);
     void laad(gevraagd === 'AIOS' || gevraagd === 'ACHTERWACHT' ? gevraagd : null);
   }, [laad]);
 
@@ -172,7 +173,7 @@ export default function NamenPage() {
                 type="button"
                 aria-pressed={stand.dienst === d}
                 onClick={() => {
-                  setDienst(d);
+                  setOmgezet(false);
                   void laad(d);
                 }}
                 className={`px-3 py-1.5 rounded border text-sm font-medium ${stand.dienst === d ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-neutral-300 hover:bg-neutral-50'}`}
@@ -190,12 +191,29 @@ export default function NamenPage() {
         </div>
       )}
 
+      {stand && !stand.met_namen && (
+        <NamenOmzetten
+          key={stand.dienst}
+          dienst={stand.dienst}
+          mensen={stand.mensen}
+          onGewijzigd={async (gelukt) => {
+            setOmgezet(gelukt);
+            await laad(stand.dienst);
+          }}
+        />
+      )}
+      {omgezet && (
+        <div role="status" className="card p-4 bg-green-50 border border-green-200 text-sm text-green-900">
+          De codenamen zijn omgezet. De app gebruikt nu overal de namen.
+        </div>
+      )}
+
       {stand && (
         <div className="card p-4 sm:p-6 space-y-4">
           <p className="text-sm text-neutral-700" data-testid="namen-uitleg">
             {stand.met_namen
               ? 'De app gebruikt deze namen op alle schermen en in alle mails. De mails gaan naar de adressen hieronder. Een wijziging geldt meteen.'
-              : 'Vul van iedereen de naam en het e-mailadres in. Dat kan rustig aan: elke regel sla je apart op. Er verandert nog niets op de schermen of in de mails. Dat gebeurt pas als de beheerder overstapt op namen.'}
+              : 'Vul van iedereen de naam en het e-mailadres in. Dat kan rustig aan: elke regel sla je apart op. Er verandert nog niets op de schermen. Dat gebeurt pas als je de lijst hebt bevestigd.'}
           </p>
           <p className="text-sm font-medium text-neutral-900" data-testid="namen-klaar">
             {klaar} van de {mee.length} ingevuld
@@ -204,7 +222,7 @@ export default function NamenPage() {
             <table className="w-full">
               <thead className="bg-neutral-100">
                 <tr>
-                  <th className="px-3 py-2 text-left text-sm font-medium">Codenaam</th>
+                  <th className="px-3 py-2 text-left text-sm font-medium">{stand.met_namen ? 'Op de schermen' : 'Codenaam'}</th>
                   <th className="px-3 py-2 text-left text-sm font-medium">Voornaam</th>
                   <th className="px-3 py-2 text-left text-sm font-medium">Tussenvoegsel en achternaam</th>
                   <th className="px-3 py-2 text-left text-sm font-medium">E-mailadres</th>
@@ -216,10 +234,10 @@ export default function NamenPage() {
               <tbody className="divide-y">
                 {stand.mensen.map((m) => (
                   <Rij
-                    key={`${stand.dienst}-${m.person_id}-${stand.met_namen}`}
+                    key={`${stand.dienst}-${m.person_id}`}
                     dienst={stand.dienst}
-                    metNamen={stand.met_namen}
                     persoon={m}
+                    metNamen={stand.met_namen}
                     onOpgeslagen={(p) => setStand((s) => s && { ...s, mensen: s.mensen.map((x) => (x.person_id === p.person_id ? p : x)) })}
                   />
                 ))}
@@ -239,7 +257,7 @@ export default function NamenPage() {
         </div>
       )}
 
-      {stand?.beheerder && <NamenOverstap key={stand.dienst} dienst={stand.dienst} mensen={mee} onGewijzigd={() => laad(dienst ?? stand.dienst)} />}
+      {stand?.beheerder && <StroomInstellen key={stand.dienst} dienst={stand.dienst} />}
     </div>
   );
 }

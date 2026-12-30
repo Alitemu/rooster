@@ -45,7 +45,7 @@ import {
   contactZin,
   buildVerzendlijst,
   deadlineTekst,
-  naamInMail, verzendlijstPersonen,
+  naamInMail,
   type VerzendlijstBericht,
   type VerzendlijstSoort,
 } from './verzendlijst';
@@ -116,21 +116,6 @@ export function reminderRecipients(period: AutoPeriod, now: Date): Ontvanger[] {
     codenaam: r.codenaam,
     groep: r.status === 'BEZIG' ? 'BEZIG' : 'NIET_BEGONNEN',
   }));
-}
-
-/** How many of these people haven't entered anything, and how many haven't handed in. */
-export function reminderGroupCounts(
-  periodId: string,
-  personIds: string[]
-): { nog_niets_ingevuld: number; nog_niet_ingediend: number } {
-  const statusOf = db.prepare(
-    'SELECT status FROM dienstrooster_submission WHERE person_id = ? AND schedule_period_id = ?'
-  );
-  let bezig = 0;
-  for (const id of personIds) {
-    if ((statusOf.get(id, periodId) as { status: string } | undefined)?.status === 'BEZIG') bezig++;
-  }
-  return { nog_niets_ingevuld: personIds.length - bezig, nog_niet_ingediend: bezig };
 }
 
 /**
@@ -206,7 +191,6 @@ export function reminderBericht(
   return {
     soort,
     codenaam: ontvanger.codenaam,
-    personen: verzendlijstPersonen(ontvanger.codenaam),
     onderwerp,
     tekst:
       `Beste ${naamInMail(ontvanger.codenaam)},\n\n${kern}\n\n${slot}` +
@@ -349,8 +333,6 @@ export async function runAutoReminders(
             soort: laatste ? 'LAATSTE_HERINNERING' : 'HERINNERING',
             automatisch: true,
             periode: period.naam,
-            deadline: period.deadline,
-            groepen: { nog_niets_ingevuld: nietBegonnen.length, nog_niet_ingediend: bezig.length },
           },
           berichten,
           now

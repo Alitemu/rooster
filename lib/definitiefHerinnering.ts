@@ -19,7 +19,6 @@ export function definitiefHerinneringBericht(periode: string, deadline: string):
   return {
     soort: 'DEADLINE_DEFINITIEF',
     codenaam: DOORGEVEN_CC_PLANNER,
-    personen: [],
     onderwerp: `Rooster ${periode}: de deadline voor opmerkingen is voorbij`,
     tekst:
       `De deadline voor opmerkingen over het voorlopige rooster van ${periode} was ${formatSwapDate(deadline)}.\n\n` +

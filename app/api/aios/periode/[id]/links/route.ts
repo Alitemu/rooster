@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     return xlsxDownload(
       {
         name: 'Links AIOS',
-        columns: [{ header: 'Codenaam' }, { header: 'Persoonlijke link' }, { header: 'Deadline' }],
+        columns: [{ header: 'Naam' }, { header: 'Persoonlijke link' }, { header: 'Deadline' }],
         rows: links.map(([codenaam, link]) => [codenaam, link, deadline]),
       },
       'links-aios',

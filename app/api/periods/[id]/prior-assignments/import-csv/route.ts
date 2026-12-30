@@ -159,7 +159,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
           const person = personStmt.get(codenaam) as { id: string } | undefined;
           // Someone of the other dienst is no one to this planner (lib/dienstAccess.ts).
           if (!person || !staffMayAccessPerson(auth!, person.id)) {
-            errors.push(`Rij ${rowNum} (${isoNaarInvoer(datum)}): onbekende codenaam "${codenaam}", als Onbekend verwerkt`);
+            errors.push(`Rij ${rowNum} (${isoNaarInvoer(datum)}): onbekende naam "${codenaam}", als Onbekend verwerkt`);
           } else {
             personId = person.id;
           }

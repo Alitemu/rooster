@@ -26,7 +26,7 @@ import { GET as absences } from './person/[id]/absences/route';
 import { dienstenVan, PERSON_IN_PERIOD, PERSON_IN_POOL, personHasOtherDienst, staffMayAccessPerson } from '@/lib/dienstAccess';
 import { isAiosPerson } from '@/lib/aiosPeriod';
 import { reminderMoment, runAutoReminders } from '@/lib/autoReminders';
-import { linkAanvraagKandidaten } from '@/lib/linkAanvraag';
+import { linkBerichten } from '@/lib/linkAanvraag';
 import type { AuthContext } from '@/lib/auth-context';
 
 /**
@@ -274,10 +274,8 @@ describe("the achterwacht's reminders and \"Link kwijt?\" never reach an AIOS pe
   });
 
   it("offers none of the AIOS's participants a link", () => {
-    const namen = linkAanvraagKandidaten().kandidaten.map((k) => k.codenaam);
-    expect(namen).toContain(staf.xCodenaam);
-    expect(namen).not.toContain(aios.xCodenaam);
-    expect(namen).not.toContain(aios.yCodenaam);
+    expect(linkBerichten(staf.x).berichten.map((b) => b.codenaam)).toEqual([staf.xCodenaam]);
+    for (const id of [aios.x, aios.y]) expect(linkBerichten(id).berichten).toEqual([]);
   });
 });
 

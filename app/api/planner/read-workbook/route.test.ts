@@ -156,7 +156,7 @@ describe('the roster download, back into "Eerdere toewijzingen"', () => {
   it('reads a workbook Excel saved itself: text dates and day numbers alike', async () => {
     const book = buildXlsx(
       [
-        ['Datum', 'Week', 'Diensttype', 'Codenaam'],
+        ['Datum', 'Week', 'Diensttype', 'Naam'],
         [46384, 53, 'Avond', 'Bert'],
         ['29-12-2026', 53, 'avonddienst', 'Bert'],
       ],
@@ -182,7 +182,7 @@ describe('POST /api/planner/read-workbook', () => {
   });
 
   it('refuses what is not a workbook with a Dutch message, and no file at all', async () => {
-    const csv = await read(Buffer.from('Datum;Week;Diensttype;Codenaam\n2026-12-29;53;Avond;Bert').toString('base64'));
+    const csv = await read(Buffer.from('Datum;Week;Diensttype;Naam\n2026-12-29;53;Avond;Bert').toString('base64'));
     expect(csv.status).toBe(400);
     expect(csv.body.error.message).toBe('Dit is geen Excel-bestand (.xlsx).');
     for (const bestand of [undefined, '', 42, ['x'], { a: 1 }]) {

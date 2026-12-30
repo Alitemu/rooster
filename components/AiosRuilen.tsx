@@ -142,7 +142,7 @@ export function AiosRuilen({
         }),
         'Dat is mislukt.'
       );
-      setMelding({ fout: false, tekst: data.mail ? gelukt : `${gelukt} Er ging geen mail: de mail voor de AIOS is nog niet ingesteld.` });
+      setMelding({ fout: false, tekst: data.mail ? gelukt : `${gelukt} Er ging geen mail: de mail voor de AIOS werkt nog niet.` });
       laad();
       if (geruild) onGeruild();
     } catch (err) {

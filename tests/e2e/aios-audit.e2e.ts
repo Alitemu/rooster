@@ -269,8 +269,10 @@ test('Personeel beheren: the factor from the part-time days, nog onbekend until 
   const achterwacht = (db.prepare(`SELECT id FROM dienstrooster_pool WHERE type = 'ACHTERWACHT' ORDER BY rowid LIMIT 1`).get() as { id: string }).id;
   await page.goto(`${getBaseUrl()}/planner/pool/${achterwacht}/staff`);
   await expect(page.getByLabel('Deelnamefactor')).toHaveCount(0);
-  const nieuw = `audit-ach-${stamp}`;
-  await page.getByPlaceholder('bijv. staf31').fill(nieuw);
+  const nieuw = 'Audit Achterwachtproef';
+  await page.getByLabel('Voornaam', { exact: true }).fill('Audit');
+  await page.getByLabel('Tussenvoegsel en achternaam').fill('Achterwachtproef');
+  await page.getByLabel('E-mailadres').fill('audit.achterwacht@ward.test');
   await page.getByRole('button', { name: 'Toevoegen' }).click();
   await expect(factor(nieuw)).toHaveText('nog onbekend');
   const rij = db.prepare(`SELECT pm.deelnamefactor FROM dienstrooster_pool_membership pm JOIN dienstrooster_person p ON p.id = pm.person_id WHERE p.codenaam = ?`).get(nieuw) as {

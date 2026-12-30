@@ -303,7 +303,6 @@ describe('het rooster naar het roosterbureau', () => {
     expect(lijst.berichten).toHaveLength(1);
     const [b] = lijst.berichten;
     expect(b.codenaam).toBe('Roosterbureau');
-    // Every codenaam in the text, so the flow swaps each for the full name.
     expect([...b.personen].sort()).toEqual([`A-${f.tag}`, `B-${f.tag}`]);
     expect(b.onderwerp).toBe('Definitief rooster achterwacht Voorjaar');
     expect(b.tekst).toContain('van maandag 4 januari 2055 tot en met zondag 17 januari 2055');
@@ -315,7 +314,7 @@ describe('het rooster naar het roosterbureau', () => {
       `dinsdag 12 januari 2055, avonddienst: {[B-${f.tag}]}`,
     ]);
     // Below each other in the mail too, not after each other.
-    expect(b.html).toContain(`avonddienst: {[A-${f.tag}]}<br><br>Week 2<br>dinsdag 12 januari 2055`);
+    expect(b.html).toContain(`avonddienst: A-${f.tag}<br><br>Week 2<br>dinsdag 12 januari 2055`);
     expect(b).not.toHaveProperty('bijlage');
   });
 

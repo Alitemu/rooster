@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
+import { lidInvoer } from '@/tests/lidInvoer';
 import { createSessionToken, SESSION_COOKIE_NAME, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { getSessionVersion } from '@/lib/sessionVersion';
 import { GET, POST } from './route';
@@ -8,11 +9,9 @@ import { PATCH } from './[membershipId]/route';
 
 /**
  * The hard rules:
- * - only a participant can become a pool member. The route reuses an
- *   existing person by codenaam, and used to do so for any account - so
- *   typing the planner's own login name added the planner to the pool,
- *   where the solver counted them in the headcount and bands like anyone
- *   else.
+ * - people are added by name and address only (2.102.0), and the address
+ *   says who somebody is. That of somebody the dienst knows asks first, and
+ *   then brings that person back; a name the dienst has is refused.
  * - someone who joins while a period is already open gets their existing
  *   absences applied to it straight away. The period's own backfill ran
  *   when it opened, before this membership existed.
@@ -24,7 +23,7 @@ function createPerson(rol: 'DEELNEMER' | 'PLANNER'): { id: string; codenaam: str
   const id = crypto.randomUUID();
   const codenaam = `M-${id.slice(0, 8)}`;
   db.prepare(
-    `INSERT INTO dienstrooster_person (id, codenaam, rol, actief, aangemaakt_op) VALUES (?, ?, ?, 1, datetime('now'))`
+    `INSERT INTO dienstrooster_person (id, codenaam, rol, actief, dienst_type, aangemaakt_op) VALUES (?, ?, ?, 1, 'ACHTERWACHT', datetime('now'))`
   ).run(id, codenaam, rol);
   created.people.push(id);
   return { id, codenaam };
@@ -66,12 +65,12 @@ function plannerCookie(plannerId: string): string {
   return `${SESSION_COOKIE_NAME}=${token}`;
 }
 
-function addMember(plannerId: string, poolId: string, codenaam: string, extra: Record<string, unknown> = {}) {
+function addMember(plannerId: string, poolId: string, wie: Record<string, unknown>, extra: Record<string, unknown> = {}) {
   return POST(
     new NextRequest(`http://localhost/api/planner/pool/${poolId}/members`, {
       method: 'POST',
       headers: { Cookie: plannerCookie(plannerId), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ codenaam, geldig_vanaf: '2027-01-01', geldig_tot: '2027-12-31', ...extra }),
+      body: JSON.stringify({ ...wie, geldig_vanaf: '2027-01-01', geldig_tot: '2027-12-31', ...extra }),
     }),
     { params: Promise.resolve({ id: poolId }) }
   );
@@ -108,51 +107,30 @@ afterEach(() => {
 });
 
 describe('POST /api/planner/pool/[id]/members', () => {
-  it('refuses a codenaam that belongs to a planner account', async () => {
+  it('adds nobody by codenaam', async () => {
     const planner = createPerson('PLANNER');
-    const otherPlanner = createPerson('PLANNER');
     const { poolId } = createPool();
-
-    const res = await addMember(planner.id, poolId, otherPlanner.codenaam);
-    expect(res.status).toBe(409);
-    expect((await res.json()).error.code).toBe('STAFF_ACCOUNT');
-    const count = db
-      .prepare('SELECT COUNT(*) AS c FROM dienstrooster_pool_membership WHERE person_id = ?')
-      .get(otherPlanner.id) as { c: number };
-    expect(count.c).toBe(0);
+    const res = await addMember(planner.id, poolId, { codenaam: createPerson('DEELNEMER').codenaam });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toBe('Voornaam is verplicht.');
+    expect(db.prepare('SELECT 1 FROM dienstrooster_pool_membership WHERE pool_id = ?').get(poolId)).toBeUndefined();
   });
 
-  it('still reuses an existing participant by codenaam', async () => {
+  it('brings somebody back by their address, only after the yes', async () => {
     const planner = createPerson('PLANNER');
     const participant = createPerson('DEELNEMER');
     const { poolId } = createPool();
+    const { bevestigd, ...invoer } = lidInvoer(participant.id);
 
-    const res = await addMember(planner.id, poolId, participant.codenaam);
+    const vraag = await addMember(planner.id, poolId, invoer);
+    expect(vraag.status).toBe(409);
+    const { error } = await vraag.json();
+    expect(error.code).toBe('PERSOON_BESTAAT');
+    expect(error.message).toContain(participant.codenaam);
+
+    const res = await addMember(planner.id, poolId, { ...invoer, bevestigd });
     expect(res.status).toBe(201);
     expect((await res.json()).data.person_id).toBe(participant.id);
-  });
-
-  // Audit 13: re-adding someone with their codenaam typed in other capitals
-  // made a second person. Their carry-over, feestdagdiensten over the years
-  // and the flow's row for their mail stayed with the first; the planner
-  // saw two people who looked like one.
-  it('refuses a codenaam that differs from an existing one only in capitals', async () => {
-    const planner = createPerson('PLANNER');
-    const participant = createPerson('DEELNEMER');
-    const staff = createPerson('PLANNER');
-    const { poolId } = createPool();
-    const before = (db.prepare('SELECT COUNT(*) AS c FROM dienstrooster_person').get() as { c: number }).c;
-
-    const res = await addMember(planner.id, poolId, participant.codenaam.toLowerCase());
-    expect(res.status).toBe(409);
-    const body = await res.json();
-    expect(body.error.code).toBe('CODENAAM_HOOFDLETTERS');
-    expect(body.error.message).toBe(
-      `Er is al iemand met de codenaam "${participant.codenaam}". Bedoel je die persoon, schrijf de codenaam dan precies zo. Anders kies je een andere codenaam.`
-    );
-    // Nor a participant who looks like a planner's login.
-    expect((await addMember(planner.id, poolId, staff.codenaam.toLowerCase())).status).toBe(409);
-    expect((db.prepare('SELECT COUNT(*) AS c FROM dienstrooster_person').get() as { c: number }).c).toBe(before);
   });
 
   it("applies the new member's existing absence to a period that is already open", async () => {
@@ -164,7 +142,7 @@ describe('POST /api/planner/pool/[id]/members', () => {
        VALUES (?, ?, '2027-03-01', '2027-03-03', 'VAKANTIE', ?, datetime('now'))`
     ).run(crypto.randomUUID(), participant.id, participant.id);
 
-    expect((await addMember(planner.id, poolId, participant.codenaam)).status).toBe(201);
+    expect((await addMember(planner.id, poolId, lidInvoer(participant.id))).status).toBe(201);
 
     const row = db
       .prepare('SELECT blocking_level, source FROM dienstrooster_availability WHERE person_id = ? AND slot_id = ?')
@@ -182,7 +160,7 @@ describe('the deelnamefactor of a member is not typed in', () => {
     const participant = createPerson('DEELNEMER');
     const { poolId } = createPool();
 
-    const res = await addMember(planner.id, poolId, participant.codenaam, { deelnamefactor: 0.3 });
+    const res = await addMember(planner.id, poolId, lidInvoer(participant.id), { deelnamefactor: 0.3 });
     expect(res.status).toBe(201);
     const body = await res.json();
     expect(body.data).not.toHaveProperty('deelnamefactor');
@@ -219,7 +197,7 @@ describe('the deelnamefactor of a member is not typed in', () => {
     const planner = createPerson('PLANNER');
     const participant = createPerson('DEELNEMER');
     const { poolId, periodId } = createPool();
-    expect((await addMember(planner.id, poolId, participant.codenaam)).status).toBe(201);
+    expect((await addMember(planner.id, poolId, lidInvoer(participant.id))).status).toBe(201);
     db.prepare(`UPDATE dienstrooster_schedule_period SET uitgenodigd_op = datetime('now') WHERE id = ?`).run(periodId);
     db.prepare(
       `INSERT INTO dienstrooster_parttime_pattern (id, person_id, weekdag, frequentie, geldig_vanaf, geldig_tot, aangemaakt_door, aangemaakt_op)
@@ -246,7 +224,7 @@ describe('the deelnamefactor of a member is not typed in', () => {
     const planner = createPerson('PLANNER');
     const participant = createPerson('DEELNEMER');
     const { poolId } = createPool();
-    expect((await addMember(planner.id, poolId, participant.codenaam)).status).toBe(201);
+    expect((await addMember(planner.id, poolId, lidInvoer(participant.id))).status).toBe(201);
     const periode = (naam: string, start: string, eind: string, status: string, extra = '') =>
       db
         .prepare(
@@ -290,7 +268,7 @@ describe('the deelnamefactor of a member is not typed in', () => {
     const planner = createPerson('PLANNER');
     const participant = createPerson('DEELNEMER');
     const { poolId } = createPool();
-    expect((await addMember(planner.id, poolId, participant.codenaam)).status).toBe(201);
+    expect((await addMember(planner.id, poolId, lidInvoer(participant.id))).status).toBe(201);
     const periode = (naam: string, start: string, eind: string, bevroren: string | null) =>
       db
         .prepare(

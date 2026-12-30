@@ -74,7 +74,6 @@ const LINK = 'https://rooster.test/person/geheim';
 const bericht = (wie: string, ander: string, extra: Partial<VerzendlijstBericht> = {}): VerzendlijstBericht => ({
   soort: 'RUILVERZOEK',
   codenaam: wie,
-  personen: [wie, ander],
   onderwerp: `Ruilen met ${naamInMail(ander)}`,
   tekst: `Beste ${naamInMail(wie)},\n\n${naamInMail(ander)} vraagt om te ruilen. <b>Let op</b>\n\n${LINK}`,
   ...extra,
@@ -99,6 +98,7 @@ describe('what leaves the app while a dienst works with names', () => {
   });
 
   it('is nothing at all without a key, and the planner reads why', async () => {
+    db.prepare("DELETE FROM dienstrooster_app_setting WHERE sleutel = 'stroom.sleutel'").run();
     for (const uit of [
       await sendVerzendlijst(lijst([bericht('Anna de Vries', 'Bo Bos')]), w.periode),
       await verstuurAiosVerzendlijst(aiosLijst('V'), x.periode),
@@ -107,7 +107,7 @@ describe('what leaves the app while a dienst works with names', () => {
       expect((uit as { message: string }).message).toContain('sleutel');
     }
     expect(smtp.received).toHaveLength(0);
-    expect(mailConfigStatus().laatste_fout?.melding).toContain('sleutel');
+    expect(mailConfigStatus().tegengehouden).toContain('sleutel');
     expect([...verzendingen(w.periode), ...aiosVerzendingen(x.periode)]).toEqual([]);
   });
 
@@ -150,6 +150,32 @@ describe('what leaves the app while a dienst works with names', () => {
     expect(uit).toMatchObject({ ok: false, message: expect.stringContaining('Namen en adressen') });
     expect(JSON.stringify(uit)).not.toContain('Anna');
     expect(verzendingen(w.periode)).toHaveLength(1);
+  });
+});
+
+describe('a dienst whose codenamen are not names yet (2.102.0)', () => {
+  it('mails nothing, a key or not, and says where to go; the other dienst just mails', async () => {
+    maakStroomSleutel(ACTOR);
+    zetStand('ACHTERWACHT', 'CODENAMEN');
+    const uit = await sendVerzendlijst(lijst([bericht('Anna de Vries', 'Bo Bos')]), w.periode);
+    expect(uit).toMatchObject({ ok: false, message: expect.stringContaining('Namen en adressen') });
+    expect(mailConfigStatus()).toMatchObject({ tegengehouden: expect.stringContaining('Namen en adressen') });
+    expect([smtp.received.length, verzendingen(w.periode).length]).toEqual([0, 0]);
+    expect((await verstuurAiosVerzendlijst(aiosLijst('V'), x.periode)).ok).toBe(true);
+
+    zetStand('AIOS', 'CODENAMEN');
+    zetStand('ACHTERWACHT', 'NAMEN');
+    expect((await verstuurAiosVerzendlijst(aiosLijst('V'), x.periode)).ok).toBe(false);
+    expect((await sendVerzendlijst(lijst([bericht('Anna de Vries', 'Bo Bos')]), w.periode)).ok).toBe(true);
+    expect(smtp.received).toHaveLength(2);
+  });
+
+  it('still sends the test mail: that is how the beheerder tries the flow first', async () => {
+    maakStroomSleutel(ACTOR);
+    zetStand('ACHTERWACHT', 'CODENAMEN');
+    expect((await stuurProef('ACHTERWACHT', 'planner@ward.test', SMTP_SINK_USER, stuurVersleuteld, ACTOR)).ok).toBe(true);
+    expect(smtp.received).toHaveLength(1);
+    expect(smtp.received[0].raw).toContain(`Subject: ${VERSLEUTELD_SUBJECT}`);
   });
 });
 
@@ -363,6 +389,15 @@ describe('a mailing whose script failed (2.100.0)', () => {
       await controleerVerzendingen(na(31));
       expect(smtp.received, eerst.soort).toHaveLength(3);
     }
+  });
+
+  it('is kept without the code its report comes back with, in both diensten (2.102.0)', async () => {
+    const code = (await stuur()).terugmeld_code;
+    await verstuurAiosVerzendlijst(aiosLijst('V'), x.periode);
+    const codes = [code, envelop().terugmeld_code];
+    const rijen = db.prepare('SELECT opnieuw_json FROM dienstrooster_verzending WHERE opnieuw_json IS NOT NULL').all() as Array<{ opnieuw_json: string }>;
+    expect(rijen).toHaveLength(2);
+    for (const r of rijen) for (const c of codes) expect(r.opnieuw_json).not.toContain(c);
   });
 
   it('is kept no longer than a day, nor past a new key', async () => {

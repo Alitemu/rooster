@@ -11,8 +11,8 @@
  */
 
 import { db } from '@/db/client';
-import { aiosNaamInMail, buildVerzendlijst, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
-import { verstuurAiosVerzendlijst, aiosMailIngesteld } from '@/lib/aiosMail';
+import { aiosNaamInMail, buildVerzendlijst, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
+import { geenAiosMail, verstuurAiosVerzendlijst, aiosMailIngesteld } from '@/lib/aiosMail';
 import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
 import { aiosPeriodeInOnderwerp, formatSwapDate } from '@/lib/aiosTeksten';
 import { DOORGEVEN_AAN } from '@/lib/aiosRuilen';
@@ -138,12 +138,10 @@ export function aiosWijzigingRegel(w: Pick<AiosRoosterbureauWijziging, 'datum' |
 }
 
 export function aiosWijzigingenBericht(period: { naam: string }, wijzigingen: AiosRoosterbureauWijziging[]): VerzendlijstBericht {
-  const codenamen = [...new Set(wijzigingen.flatMap((w) => [w.was, w.nu]).filter((c): c is string => Boolean(c)))];
   const een = wijzigingen.length === 1;
   return {
     soort: 'ROOSTER_ROOSTERBUREAU',
     codenaam: DOORGEVEN_AAN,
-    personen: verzendlijstPersonen(DOORGEVEN_AAN, codenamen).filter((c) => c !== DOORGEVEN_AAN),
     onderwerp: `Wijziging rooster ${aiosPeriodeInOnderwerp(period.naam)}`,
     tekst: `Het definitieve rooster van de AIOS voor ${period.naam} is gewijzigd. Hieronder ${een ? 'staat de wijziging' : 'staan de wijzigingen'} sinds de vorige versie die je kreeg, elke dienst op een eigen regel.
 
@@ -157,12 +155,9 @@ export type AiosWijzigingenUitslag =
   | { verstuurd: true; aantal: number }
   | { verstuurd: false; reden: 'NIET_INGESTELD' | 'ONBEKEND' | 'NIETS' | 'MISLUKT'; melding: string };
 
-export const AIOS_GEEN_MAIL_ROOSTERBUREAU =
-  'Er kan geen e-mail naar het roosterbureau, omdat de mail voor de AIOS nog niet is ingesteld. Dat doe je bij de mailinstellingen van de AIOS.';
-
 /** Mails the roosterbureau the changes the planner saw (`slotIds`) that still differ. */
 export async function mailAiosRoosterbureauWijzigingen(period: { id: string; naam: string }, slotIds: string[]): Promise<AiosWijzigingenUitslag> {
-  if (!aiosMailIngesteld()) return { verstuurd: false, reden: 'NIET_INGESTELD', melding: AIOS_GEEN_MAIL_ROOSTERBUREAU };
+  if (!aiosMailIngesteld()) return { verstuurd: false, reden: 'NIET_INGESTELD', melding: geenAiosMail('Er kan geen e-mail naar het roosterbureau') };
   const stand = aiosRoosterbureauStand(period.id);
   if (!stand.bekend) {
     return {

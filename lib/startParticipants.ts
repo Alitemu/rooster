@@ -1,5 +1,6 @@
 /**
- * The codenamen of the participants a production start puts in the pool.
+ * The codenamen of the participants a production start put in the pool until 2.101.0. A new installation has
+ * nobody (2.102.0): the planner adds everyone by name.
  *
  * The achterwacht's participants are staf01, staf02, ... and the AIOS's
  * aios01, aios02, ... (the planner's choice when the AIOS roster came, so a
@@ -17,15 +18,8 @@ export function stafCodenaam(n: number): string {
   return `staf${String(n).padStart(2, '0')}`;
 }
 
-/** Set once the rename has run (or a fresh start began with staf names), so it never runs again. */
+/** Set once the rename has run, so it never runs again. */
 export const STAF_HERNOEMD_SETTING = 'codenamen.staf_hernoemd';
-
-export function markStafRenamed(db: Database.Database, now: string): void {
-  db.prepare(
-    `INSERT INTO dienstrooster_app_setting (sleutel, waarde, gewijzigd_op, gewijzigd_door) VALUES (?, ?, ?, NULL)
-     ON CONFLICT(sleutel) DO NOTHING`
-  ).run(STAF_HERNOEMD_SETTING, now, now);
-}
 
 /**
  * Persoon-NN -> stafNN, once. Only a participant named exactly so (two
@@ -62,7 +56,7 @@ export function renamePersoonToStaf(db: Database.Database, now: string): string[
       rename.run(nieuw, c.id);
       renamed.push(`${c.codenaam} -> ${nieuw}`);
     }
-    markStafRenamed(db, now);
+    db.prepare('INSERT INTO dienstrooster_app_setting (sleutel, waarde, gewijzigd_op, gewijzigd_door) VALUES (?, ?, ?, NULL)').run(STAF_HERNOEMD_SETTING, now, now);
   })();
   return renamed;
 }

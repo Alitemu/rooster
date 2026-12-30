@@ -14,7 +14,7 @@ import { resolveBaseUrl } from '@/lib/baseUrl';
 import { writeAuditLog } from '@/lib/auditLog';
 import { buildVerzendlijst } from '@/lib/aiosVerzendlijst';
 import { aiosFout, laadAiosPeriode } from '@/lib/aiosRoute';
-import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
+import { geenAiosMail, aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
 import { claimAiosVerzending, AIOS_VERZENDING_BEZIG } from '@/lib/aiosInFlight';
 import {
   aiosAnderePeriodeActief,
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       return aiosFout(
         409,
         'NOT_CONFIGURED',
-        'De mail voor de AIOS is nog niet ingesteld. Daarvoor zijn het Gmail-account bij Mailinstellingen en het adres van de stroom voor de AIOS nodig.'
+        geenAiosMail('Er is niets verstuurd')
       );
     }
     const nietNu = aiosMailMag(period);
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       deelnemers.map((d) => aiosUitnodiging(period, d.codenaam, aiosPersoonlijkeLink(d.id, period.id, baseUrl), contact))
     )();
     const result = await verstuurAiosVerzendlijst(
-      buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: period.naam, deadline: period.deadline }, berichten),
+      buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: period.naam }, berichten),
       period.id,
       // Each one's older roster links lapse once the flow confirms their mail (2.33.0, lib/aiosVerzending.ts).
       { soort: 'ROOSTER', grens }

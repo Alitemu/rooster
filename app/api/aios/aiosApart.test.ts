@@ -1,13 +1,14 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
+import { lidInvoer } from '@/tests/lidInvoer';
 import { ensureAiosShiftTypes } from '@/lib/aiosPool';
 import { aiosShiftTypes, persistAiosSlots } from '@/lib/aiosSlots';
 import { aiosQuarter } from '@/lib/aiosQuarter';
 import { bewaarAiosStroomAdres } from '@/lib/aiosMail';
 import { runAutoReminders } from '@/lib/autoReminders';
 import { reminderMoment } from '@/lib/aiosAutoHerinneringen';
-import { linkAanvraagKandidaten } from '@/lib/linkAanvraag';
+import { linkBerichten } from '@/lib/linkAanvraag';
 import { purgePeriodNow, softDeletePeriod } from '@/lib/periodTrash';
 import { zetAiosDeadline } from '@/lib/aiosStatus';
 import { aiosPeriodeUitleg, aiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
@@ -228,7 +229,7 @@ describe('leave and part-time days of an AIOS', () => {
   it('reach the open AIOS period when the AIOS planner adds an AIOS to the pool or extends Geldig tot', async () => {
     // Part-time days from before: z was in the pool earlier, w's Geldig tot ends before the quarter.
     const nieuw = (naam: string) => {
-      const id = insert('dienstrooster_person', { codenaam: `aiosapart-${naam}-${tag}`, rol: 'DEELNEMER', actief: 1, aangemaakt_op: now });
+      const id = insert('dienstrooster_person', { codenaam: `aiosapart-${naam}-${tag}`, rol: 'DEELNEMER', actief: 1, dienst_type: 'AIOS', aangemaakt_op: now });
       insert('dienstrooster_parttime_pattern', { person_id: id, weekdag: 'WO', frequentie: 'ELKE_WEEK', geldig_vanaf: '2097-01-01', geldig_tot: '2097-12-31', aangemaakt_door: id, aangemaakt_op: now });
       return id;
     };
@@ -237,7 +238,7 @@ describe('leave and part-time days of an AIOS', () => {
     const lid = insert('dienstrooster_pool_membership', { person_id: w, pool_id: aios.pool, deelnamefactor: 1, geldig_vanaf: '2096-01-01', geldig_tot: '2097-01-31' });
     expect(markeringen(z, 'PARTTIME')).toEqual([]);
     const toegevoegd = await lidToevoegen(
-      req(`planner/pool/${aios.pool}/members`, 'POST', staffCookie(aios.planner), { codenaam: `aiosapart-z-${tag}`, geldig_vanaf: '2097-01-01', geldig_tot: '2097-12-31' }),
+      req(`planner/pool/${aios.pool}/members`, 'POST', staffCookie(aios.planner), { ...lidInvoer(z), geldig_vanaf: '2097-01-01', geldig_tot: '2097-12-31' }),
       ctx({ id: aios.pool })
     );
     expect(toegevoegd.status, await toegevoegd.clone().text()).toBe(201);
@@ -365,11 +366,12 @@ describe("the AIOS's mail goes to their own flow", () => {
   });
 
   it('"Link kwijt?" sends the AIOS\'s flow the AIOS\'s links, and the achterwacht\'s holds none of them', async () => {
+    const adresVan = (id: string) => (db.prepare('SELECT email FROM dienstrooster_person WHERE id = ?').get(id) as { email: string }).email;
     const res = await linkAanvragen(
       new NextRequest('http://localhost/api/aios/link-aanvragen', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'iemand@example.test' }),
+        body: JSON.stringify({ email: adresVan(aios.x) }),
       })
     );
     expect(res.status, await res.clone().text()).toBe(200);
@@ -379,7 +381,8 @@ describe("the AIOS's mail goes to their own flow", () => {
     const lijst = JSON.stringify(verzendlijstPayload(sink.received[0].raw));
     expect(lijst).toContain(aios.codenaam);
     expect(lijst).not.toContain(staf.xCodenaam);
-    expect(JSON.stringify(linkAanvraagKandidaten())).not.toContain(aios.codenaam);
+    // The achterwacht's route finds nobody with the address of an AIOS.
+    expect(linkBerichten(aios.x)?.berichten ?? []).toEqual([]);
   });
 
   it('"Link kwijt?" says what the link opens now: the roster once it is there, swapping once it is definitief (2.27.0)', () => {

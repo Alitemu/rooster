@@ -180,8 +180,6 @@ describe('POST /api/planner/period/[id]/remind', () => {
     expect(res.status).toBe(200);
     const lijst = verzendlijstPayload(sink.received[0].raw);
     expect(lijst.berichten.map((b) => b.codenaam).sort()).toEqual([codenaam(f.nietBegonnen), codenaam(f.bezig)].sort());
-    expect(lijst.nog_niets_ingevuld).toBe(1);
-    expect(lijst.nog_niet_ingediend).toBe(1);
     expect(remindersLogged(f.periodId).sort()).toEqual([f.nietBegonnen, f.bezig].sort());
   });
 

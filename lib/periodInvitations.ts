@@ -13,7 +13,7 @@ import { db } from '@/db/client';
 import { TELLERS, type MemberTarget, type Teller } from '@/lib/rosterBands';
 import { bereikInWoorden } from '@/lib/bereikInWoorden';
 import { generateAccessToken, hashToken } from './auth';
-import { contactZin, deadlineTekst, naamInMail, verzendlijstPersonen, type VerzendlijstBericht } from './verzendlijst';
+import { contactZin, deadlineTekst, naamInMail, type VerzendlijstBericht } from './verzendlijst';
 
 export interface InvitationPeriod {
   id: string;
@@ -183,7 +183,6 @@ export function invitationBericht(
   return {
     soort: 'UITNODIGING',
     codenaam,
-    personen: verzendlijstPersonen(codenaam),
     onderwerp: `Geef je voorkeuren door voor ${period.naam}`,
     tekst: `Beste ${naamInMail(codenaam)},
 

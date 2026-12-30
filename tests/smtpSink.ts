@@ -6,8 +6,14 @@
 
 import { SMTPServer } from 'smtp-server';
 import type { AddressInfo } from 'net';
-import { deleteMailSettings, saveMailSettings } from '@/lib/appSettings';
-import type { Verzendlijst, VerzendlijstBerichtUit } from '@/lib/verzendlijst';
+import crypto from 'crypto';
+import { db } from '@/db/client';
+import { standSleutel, type NaamDienst } from '@/db/namenZetten';
+import { aiosContactAdres } from '@/lib/aiosMail';
+import { deleteMailSettings, getContactPlanner, saveMailSettings, zetInstelling } from '@/lib/appSettings';
+import { roosterbureauAdres, stroomSleutel, type StroomMail } from '@/lib/stroomBericht';
+import { encryptSetting } from '@/lib/settingsCrypto';
+import { bijlageVan } from './officeScript';
 
 export const SMTP_SINK_USER = 'rooster@example.test';
 export const SMTP_SINK_PASSWORD = 'app-wachtwoord';
@@ -111,6 +117,24 @@ export function configureSmtp(
     },
     null
   );
+  maakMailklaar();
+}
+
+/**
+ * What both diensten need before anything goes to the flow (lib/stroomBericht.ts): names, a key and addresses. Whoever
+ * a test adds gets an address, and "Vn-" with their codenaam as voornaam, so the greeting to the reader and the
+ * name of a colleague are told apart (`verzendlijstPayload`). The trigger lives in this connection only.
+ */
+export function maakMailklaar() {
+  for (const dienst of ['ACHTERWACHT', 'AIOS'] as const) {
+    zetInstelling(standSleutel(dienst), 'NAMEN', null);
+    if (!roosterbureauAdres(dienst)) zetInstelling(`namen.roosterbureau.${dienst}`, `roosterbureau-${dienst.toLowerCase()}@adres.test`, null);
+  }
+  if (!stroomSleutel()) zetInstelling('stroom.sleutel', encryptSetting(crypto.randomBytes(32).toString('hex')), null);
+  const vul = `UPDATE dienstrooster_person SET email = COALESCE(email, lower(id) || '@adres.test'), voornaam = COALESCE(voornaam, 'Vn-' || codenaam) WHERE rol = 'DEELNEMER'`;
+  db.exec(`${vul};
+    CREATE TEMP TRIGGER IF NOT EXISTS test_adres AFTER INSERT ON main.dienstrooster_person WHEN NEW.rol = 'DEELNEMER'
+    BEGIN ${vul} AND id = NEW.id; END;`);
 }
 
 /**
@@ -132,44 +156,76 @@ export function clearSmtpConfig() {
   deleteMailSettings();
 }
 
-/** The whole verzendlijst (summary fields and berichten), decoded from a raw MIME message. */
-export function verzendlijstPayload(raw: string): Verzendlijst {
-  const part = raw.split(/\r?\n--/).find((p) => /Content-Type: application\/json/i.test(p));
-  if (!part) throw new Error('no JSON attachment');
-  const [headers, ...rest] = part.split(/\r?\n\r?\n/);
-  const body = rest.join('\n\n').trim();
-  const text = /Content-Transfer-Encoding: base64/i.test(headers)
-    ? Buffer.from(body.replace(/\s+/g, ''), 'base64').toString('utf8')
-    : body;
-  const lijst = JSON.parse(text) as Verzendlijst;
-  const fouten = [...lijst.berichten, ...(lijst.kandidaten ?? [])].flatMap(naamMarkeringFouten);
-  if (fouten.length > 0) throw new Error(`codenamen in de mail niet gemarkeerd (2.12.0):\n${fouten.join('\n')}`);
-  return lijst;
+export interface GelezenBericht {
+  /** That of the mailing: the flow gets no kind per mail. */
+  soort: string;
+  codenaam: string;
+  /** The reader first, then who the mail names: participants only. */
+  personen: string[];
+  html: string;
+  onderwerp: string;
+  tekst: string;
+  cc?: string[];
+}
+export interface GelezenLijst {
+  dienst: NaamDienst;
+  soort: string;
+  automatisch: boolean;
+  periode: string;
+  aantal: number;
+  verstuurd_op: string;
+  terugmeld_code: string | null;
+  terugmeld_aan: string | null;
+  berichten: GelezenBericht[];
 }
 
-const woord = (c: string) => new RegExp(`(?<![\\p{L}\\p{N}_-])${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_-])`, 'u');
+/** The mails as the flow gets them, opened with the key of the app. */
+export function stroomInhoud(raw: string): Omit<GelezenLijst, 'berichten' | 'terugmeld_code' | 'terugmeld_aan'> & { berichten: StroomMail[] } {
+  const { formaat, iv, gegevens } = JSON.parse(bijlageVan(raw)) as { formaat: string; iv: string; gegevens: string };
+  const ruw = Buffer.from(gegevens, 'base64');
+  const open = crypto.createDecipheriv('aes-256-gcm', Buffer.from(stroomSleutel()!, 'hex'), Buffer.from(iv, 'base64'));
+  open.setAAD(Buffer.from(formaat, 'ascii'));
+  open.setAuthTag(ruw.subarray(-16));
+  return JSON.parse(Buffer.concat([open.update(ruw.subarray(0, -16)), open.final()]).toString('utf8'));
+}
+
+const naarTekst = (html: string) =>
+  html.replace(/<br>/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const heelWoord = (namen: string[]) =>
+  new RegExp(`(?<![\\p{L}\\p{N}_-])(?:${namen.map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}_-])`, 'gu');
 
 /**
- * Every codenaam a mail names is marked for the flow, `{[staf07]}` (lib/verzendlijst.ts naamInMail): none of
- * `personen` stands unmarked in the onderwerp or the tekst, and no marker names someone outside `personen` (the flow would leave it as it is). Checked on every verzendlijst a test
- * reads, so a mail added later that forgets the marker fails in its own test.
+ * A verzendlijst as the app made it, read back from the encrypted mail: who it is for by codenaam, 'Planner' or
+ * 'Roosterbureau', and every name in it as `{[codenaam]}` again. Fails when the reader's own whole name stands in
+ * their mail: that text forgot the marker (lib/verzendlijst.ts naamInMail), or it had said their voornaam.
  */
-export function naamMarkeringFouten(b: { codenaam: string; onderwerp: string; tekst: string; personen?: string[] }): string[] {
-  const personen = b.personen ?? [];
-  const fouten: string[] = [];
-  for (const veld of ['onderwerp', 'tekst'] as const) {
-    const tekst = b[veld];
-    for (const m of tekst.matchAll(/\{\[([^\]]*)\]\}/g)) {
-      if (!personen.includes(m[1])) fouten.push(`${b.codenaam} ${veld}: {[${m[1]}]} staat niet in personen`);
-    }
-    const zonder = tekst.replace(/\{\[[^\]]*\]\}/g, ' ');
-    for (const p of personen) if (woord(p).test(zonder)) fouten.push(`${b.codenaam} ${veld}: ${p} zonder markering`);
-  }
-  return fouten;
+export function verzendlijstPayload(raw: string): GelezenLijst {
+  const { berichten, ...rest } = stroomInhoud(raw);
+  const { terugmeld_code, terugmeld_aan } = JSON.parse(bijlageVan(raw)) as { terugmeld_code: string; terugmeld_aan: string };
+  const mensen = db.prepare(`SELECT codenaam, voornaam, email FROM dienstrooster_person WHERE rol = 'DEELNEMER'`).all() as Array<{ codenaam: string; voornaam: string; email: string }>;
+  const planner = rest.dienst === 'AIOS' ? aiosContactAdres() : getContactPlanner();
+  const wie = (adres: string) =>
+    adres === roosterbureauAdres(rest.dienst) ? 'Roosterbureau' : adres === planner ? 'Planner' : (mensen.find((m) => m.email === adres)?.codenaam ?? adres);
+  const namen = mensen.map((m) => m.codenaam).sort((a, b) => b.length - a.length);
+  const lees = (b: StroomMail): GelezenBericht => {
+    const codenaam = wie(b.aan);
+    const zelf = mensen.find((m) => m.codenaam === codenaam);
+    const terug = (tekst: string) => {
+      if (zelf && heelWoord([zelf.codenaam]).test(tekst.replace(heelWoord([zelf.voornaam]), ''))) throw new Error(`de eigen naam van ${codenaam} is niet gemarkeerd: ${tekst}`);
+      return tekst
+        .split(zelf ? heelWoord([zelf.voornaam]) : /$^/)
+        .map((stuk) => (namen.length ? stuk.replace(heelWoord(namen), '{[$&]}') : stuk))
+        .join(`{[${codenaam}]}`);
+    };
+    const [onderwerp, tekst] = [terug(b.onderwerp), terug(naarTekst(b.html))];
+    const personen = [...new Set([codenaam, ...[...`${onderwerp} ${tekst}`.matchAll(/\{\[([^\]]*)\]\}/g)].map((m) => m[1])])].filter((c) => mensen.some((m) => m.codenaam === c));
+    return { soort: rest.soort, codenaam, personen, html: b.html, onderwerp, tekst, ...(b.cc ? { cc: b.cc.split(';').map(wie) } : {}) };
+  };
+  return { ...rest, terugmeld_code: terugmeld_code || null, terugmeld_aan: terugmeld_aan || null, berichten: berichten.map(lees) };
 }
 
 /** Just the berichten of a verzendlijst. */
-export function verzendlijstAttachment(raw: string): VerzendlijstBerichtUit[] {
+export function verzendlijstAttachment(raw: string): GelezenBericht[] {
   return verzendlijstPayload(raw).berichten;
 }
 
@@ -182,4 +238,15 @@ export async function waitForMails(sink: SmtpSink, count: number, timeoutMs = 50
     }
     await new Promise((r) => setTimeout(r, 20));
   }
+}
+
+/** Participants with an address for a test that mails without a pool; `weg` takes them out again. */
+export function mensenMetAdres(codenamen: string[]): { weg: () => void } {
+  const zet = db.prepare(`INSERT INTO dienstrooster_person (id, codenaam, rol, actief, aangemaakt_op) VALUES (?, ?, 'DEELNEMER', 1, datetime('now'))`);
+  const ids = codenamen.map((codenaam) => {
+    const id = crypto.randomUUID();
+    zet.run(id, codenaam);
+    return id;
+  });
+  return { weg: () => ids.forEach((id) => db.prepare('DELETE FROM dienstrooster_person WHERE id = ?').run(id)) };
 }

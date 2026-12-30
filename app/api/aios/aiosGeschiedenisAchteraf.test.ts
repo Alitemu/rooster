@@ -47,7 +47,7 @@ const zetStatus = (id: string, s: string) => db.prepare('UPDATE dienstrooster_sc
 const naam = (p: 'A' | 'B') => `Achteraf-${p}-${tag}`;
 const cn = (n: 'x' | 'z') => `achteraf-${n}-${tag}`;
 const KOP = [
-  'Codenaam',
+  'Naam',
   'Nachten',
   'Avonden door de week',
   'Avonden in het weekend',

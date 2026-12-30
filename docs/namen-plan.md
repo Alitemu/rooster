@@ -1,16 +1,16 @@
 # Echte namen en e-mailadressen in de app (plan)
 
 **Status:** gebouwd in 2.99.0, versie 1 en 2 in één keer. Hoe het werkt staat in
-`docs/stroom-met-namen.md` en `docs/development/mail.md`. Versie 3 (opruimen)
-wacht tot beide diensten een periode met namen hebben gedraaid. Dit is het
-ontwerp van daarvoor. Wat anders is gebouwd:
+`docs/stroom-met-namen.md` en `docs/development/mail.md`. Versie 3 (opruimen) is
+gebouwd in 2.102.0: na een update werkt een dienst alleen nog met namen, op verzoek
+van de gebruiker. Dit is het ontwerp van daarvoor. Wat anders is gebouwd:
 
 - **Twee standen, geen drie.** Een dienst werkt met codenamen (leesbaar) of met
   namen (versleuteld). De tussenstand is vervallen, op verzoek van de gebruiker.
 - **Eén sleutel en één stroom voor beide diensten**, want de gebruiker heeft één
   stroom. De versleuteling staat dus één keer in `lib/stroomBericht.ts`, gedeeld.
-- **Terug kan altijd**, ook met adressen in de app. Een naam gaat dan niet
-  leesbaar mee: de codenamen komen eerst terug, ook in mails die nog wachten.
+- **Terug kan alleen door 2.33.0 te installeren** (sinds 2.102.0). Die versie zet de
+  codenamen vanzelf terug.
 - **Een adres is uniek per dienst**, niet over beide. Een AIOS die staflid wordt,
   is in de app twee personen.
 - **De stroom meldt terug** met nummers in plaats van codenamen.
@@ -188,7 +188,7 @@ Voor beide diensten, elk in de eigen bestanden.
   versleutelt ontsleutelt het script tot precies dezelfde tekst, voor beide
   diensten.
 
-**De stromen** (docs/verzendlijst-power-automate.md)
+**De stromen**
 
 - Na het ophalen van de bijlage: een voorwaarde op de bestandsnaam. Bij
   `verzendlijst.versleuteld.json` de stap "Script uitvoeren" met de sleutel en

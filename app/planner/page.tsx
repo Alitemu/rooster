@@ -60,6 +60,8 @@ interface Pool {
   naam: string;
   type: string;
   member_count: number;
+  /** False: the codenamen of its dienst still have to become names (2.102.0). */
+  met_namen: boolean;
 }
 
 interface TrashedPeriod {
@@ -476,6 +478,19 @@ export default function PlannerHomePage() {
           </button>
         </div>
       )}
+
+      {/* 2.102.0: a dienst from before the names mails nothing until its planner confirmed who is who (lib/namen.ts zetOm). */}
+      {[...new Set(pools.filter((p) => !p.met_namen).map((p) => p.type))].map((type) => (
+        <div key={type} role="alert" data-testid="namen-waarschuwing" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-2">
+          <p>
+            <span className="font-semibold">{type === 'AIOS' ? 'AIOS' : 'Achterwacht'}: </span>
+            de codenamen moeten nog namen worden. Tot die tijd verstuurt de app voor deze dienst geen mails.
+          </p>
+          <Link href={`/planner/namen?dienst=${type === 'AIOS' ? 'AIOS' : 'ACHTERWACHT'}`} className="btn-secondary">
+            Namen invullen
+          </Link>
+        </div>
+      ))}
 
       {showCreate && (
         <div className="card card-padding space-y-4">

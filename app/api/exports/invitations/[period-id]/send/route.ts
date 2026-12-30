@@ -27,7 +27,7 @@ import {
   linkGrens,
   rememberBaseUrl,
 } from '@/lib/periodInvitations';
-import { sendVerzendlijst, verzendlijstMailConfigured } from '@/lib/verzendlijstMail';
+import { geenMail, sendVerzendlijst, verzendlijstMailConfigured } from '@/lib/verzendlijstMail';
 import { claimVerzending, VERZENDING_BEZIG } from '@/lib/inFlight';
 import { buildVerzendlijst } from '@/lib/verzendlijst';
 import { checkInvitationsAllowed } from '@/lib/reminderGate';
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
     const period = getInvitationPeriod(params['period-id']);
     if (!period) return fail(404, 'NOT_FOUND', 'Periode niet gevonden');
     if (!verzendlijstMailConfigured()) {
-      return fail(409, 'NOT_CONFIGURED', 'Automatisch versturen is nog niet ingesteld. Dat doet de beheerder bij Mailinstellingen.');
+      return fail(409, 'NOT_CONFIGURED', geenMail('Er is niets verstuurd'));
     }
 
     // Checked before any link is issued (lib/reminderGate.ts).
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ 'period-
 
     const result = await sendVerzendlijst(
       buildVerzendlijst(
-        { soort: 'UITNODIGING', automatisch: false, periode: period.naam, deadline: period.deadline },
+        { soort: 'UITNODIGING', automatisch: false, periode: period.naam },
         berichten
       ),
       period.id,

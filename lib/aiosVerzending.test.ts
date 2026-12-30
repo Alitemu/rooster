@@ -8,7 +8,7 @@ import { aiosLinkGrens, aiosPersoonlijkeLink } from './aiosUitnodigen';
 import { meldTerug } from './verzending';
 import { raadTekst, uitslagTekst } from './aiosVerzendingTekst';
 import { postvakFout, vindTerugmeldingen } from './terugmeldPostvak';
-import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, SMTP_SINK_USER, type SmtpSink } from '@/tests/smtpSink';
+import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, mensenMetAdres, SMTP_SINK_USER, type SmtpSink } from '@/tests/smtpSink';
 import { startImapSink, stroomMail, type ImapSink } from '@/tests/imapSink';
 
 /**
@@ -30,6 +30,7 @@ const na = (minuten: number) => new Date(START + minuten * MIN);
 let periodId: string;
 let poolId: string;
 let rulesetId: string;
+let mensen: { weg: () => void };
 
 beforeAll(async () => {
   smtp = await startSmtpSink();
@@ -46,6 +47,7 @@ function ruimOp() {
 
 beforeEach(() => {
   configureSmtp(smtp);
+  mensen = mensenMetAdres(['staf01', 'staf02', 'staf03', 'staf04', 'aios01']);
   smtp.received.length = 0;
   Object.assign(imap, { inbox: [], spam: [], logins: 0, wijzigingen: [], zoekopdrachten: [] });
   ruimOp();
@@ -62,6 +64,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   clearSmtpConfig();
+  mensen.weg();
   ruimOp();
   db.prepare('DELETE FROM dienstrooster_schedule_period WHERE id = ?').run(periodId);
   db.prepare('DELETE FROM dienstrooster_pool WHERE id = ?').run(poolId);
@@ -72,7 +75,7 @@ afterEach(() => {
 async function verstuur(codenamen = ['staf01', 'staf02'], soort: VerzendlijstSoort = 'HERINNERING', op = na(0)): Promise<string> {
   const lijst = buildVerzendlijst(
     { soort, automatisch: false, periode: 'Voorjaar 2099' },
-    codenamen.map((codenaam) => ({ soort, codenaam, personen: [codenaam], onderwerp: 'Herinnering', tekst: 'Hallo' }))
+    codenamen.map((codenaam) => ({ soort, codenaam, onderwerp: 'Herinnering', tekst: 'Hallo' }))
   );
   expect((await verstuurAiosVerzendlijst(lijst, periodId)).ok).toBe(true);
   const { terugmeld_code, terugmeld_aan } = verzendlijstPayload(smtp.received.at(-1)!.raw);
@@ -94,7 +97,7 @@ describe('the code in the verzendlijst', () => {
   });
 
   it('stays out of a mail without a period (Link kwijt?): who asked is waiting for it and says so', async () => {
-    const lijst = buildVerzendlijst({ soort: 'LINK_AANVRAAG', automatisch: true, periode: 'Voorjaar 2099' }, []);
+    const lijst = buildVerzendlijst({ soort: 'LINK_AANVRAAG', automatisch: true, periode: 'Voorjaar 2099' }, [{ soort: 'HERINNERING', codenaam: 'staf01', onderwerp: 'x', tekst: 'y' }]);
     await verstuurAiosVerzendlijst(lijst);
     expect(verzendlijstPayload(smtp.received.at(-1)!.raw)).toMatchObject({ terugmeld_code: null, terugmeld_aan: null });
     expect(aiosVerzendingen(periodId)).toEqual([]);
@@ -102,7 +105,7 @@ describe('the code in the verzendlijst', () => {
 
   it('is forgotten when the mailing did not go out', async () => {
     configureSmtp(smtp, { wachtwoord: 'verkeerd' });
-    const lijst = buildVerzendlijst({ soort: 'HERINNERING', automatisch: false, periode: 'Voorjaar 2099' }, []);
+    const lijst = buildVerzendlijst({ soort: 'HERINNERING', automatisch: false, periode: 'Voorjaar 2099' }, [{ soort: 'HERINNERING', codenaam: 'staf01', onderwerp: 'x', tekst: 'y' }]);
     expect((await verstuurAiosVerzendlijst(lijst, periodId)).ok).toBe(false);
     expect(aiosVerzendingen(periodId)).toEqual([]);
   });
@@ -287,7 +290,7 @@ describe('what a report says', () => {
 
   it("is not taken by the achterwacht: a code belongs to one dienst", async () => {
     const lijst = buildVerzendlijst({ soort: 'HERINNERING', automatisch: false, periode: 'Voorjaar 2099' }, [
-      { soort: 'HERINNERING', codenaam: 'aios01', personen: ['aios01'], onderwerp: 'x', tekst: 'y' },
+      { soort: 'HERINNERING', codenaam: 'aios01', onderwerp: 'x', tekst: 'y' },
     ]);
     const { code } = beginAiosVerzending(periodId, lijst);
     expect(meldTerug(code, '1aios01')).toBe(false);
@@ -373,7 +376,7 @@ describe('the older links lapse once the mail is known to have gone (2.33.0)', (
       for (const id of [a, b]) aiosPersoonlijkeLink(id, periodId, 'https://rooster.test', 'ROOSTER');
       const lijst = buildVerzendlijst(
         { soort: 'HERINNERING', automatisch: false, periode: 'Voorjaar 2099' },
-        [naam('a'), naam('b')].map((codenaam) => ({ soort: 'HERINNERING' as const, codenaam, personen: [codenaam], onderwerp: 'x', tekst: 'y' }))
+        [naam('a'), naam('b')].map((codenaam) => ({ soort: 'HERINNERING' as const, codenaam, onderwerp: 'x', tekst: 'y' }))
       );
       const { code } = beginAiosVerzending(periodId, lijst, { soort: 'ROOSTER', grens });
       expect([werkend(a), werkend(b)]).toEqual([2, 2]);
@@ -398,7 +401,7 @@ describe('the older links lapse once the mail is known to have gone (2.33.0)', (
       const grens = aiosLinkGrens();
       aiosPersoonlijkeLink(id, periodId, 'https://rooster.test');
       const lijst = buildVerzendlijst({ soort: 'HERINNERING', automatisch: false, periode: 'Voorjaar 2099' }, [
-        { soort: 'HERINNERING', codenaam: naam, personen: [naam], onderwerp: 'x', tekst: 'y' },
+        { soort: 'HERINNERING', codenaam: naam, onderwerp: 'x', tekst: 'y' },
       ]);
       const { code } = beginAiosVerzending(periodId, lijst, { soort: 'ROOSTER', grens });
       db.prepare('UPDATE dienstrooster_person_access_link SET ingetrokken_op = ? WHERE person_id = ? AND rowid > ?').run(na(0).toISOString(), id, grens);

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
+import { zetInstelling } from '@/lib/appSettings';
 import { hashToken } from '@/lib/auth';
 import { createSessionToken, SESSION_COOKIE_NAME, PERSON_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { getSessionVersion } from '@/lib/sessionVersion';
@@ -302,11 +303,10 @@ describe('mail about swap requests', () => {
     expect(linkOwner(bevestiging.tekst)).toBe(f.aanvrager);
     expectAnonymous(bevestiging, [f.collega]);
 
-    // Each mail is its own verzendlijst, summarised as one automatic message
-    // without a deadline.
+    // Each mail is its own verzendlijst.
     const soorten = sink.received.map((m) => verzendlijstPayload(m.raw));
     for (const lijst of soorten) {
-      expect(lijst).toMatchObject({ automatisch: true, aantal: 1, deadline: null, nog_niets_ingevuld: null });
+      expect(lijst).toMatchObject({ automatisch: true, aantal: 1 });
     }
     expect(soorten.map((l) => l.soort).sort()).toEqual(['RUILVERZOEK', 'RUIL_BEVESTIGING']);
 
@@ -319,6 +319,7 @@ describe('mail about swap requests', () => {
 
   it('mails the requester when the colleague approves, and the planner and roster office with both names', async () => {
     configureSmtp(sink);
+    zetInstelling('mail.contact_planner', 'planner@adres.test', null);
     const f = createFixture();
     const swapId = await requestSwap(f);
     await waitForMails(sink, 2);
@@ -351,7 +352,7 @@ describe('mail about swap requests', () => {
     // One bericht to the roster office, the two who swapped and the Planner in the CC: codenamen the
     // flow finds in its own sheet, never an address.
     const doorgeven = sink.received.map((m) => verzendlijstPayload(m.raw)).find((l) => l.soort === 'RUIL_DOORGEVEN')!;
-    expect(doorgeven).toMatchObject({ automatisch: true, aantal: 1, aanvraag_email: null, kandidaten: null });
+    expect(doorgeven).toMatchObject({ automatisch: true, aantal: 1 });
     expect(doorgeven.berichten.map((b) => b.codenaam)).toEqual(['Roosterbureau']);
     for (const b of doorgeven.berichten) {
       expect(b.onderwerp).toBe(`Ruil goedgekeurd: {[${codenaam(f.aanvrager)}]} en {[${codenaam(f.collega)}]}`);
@@ -980,7 +981,7 @@ describe('ruilmails die niet meteen weg konden', () => {
     db.prepare(`UPDATE dienstrooster_app_setting SET waarde = ? WHERE sleutel = 'mail.wachtwoord'`).run(
       encryptSetting('app-wachtwoord')
     );
-    expect((await sendVerzendlijst(buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P', deadline: null }, []))).ok).toBe(true);
+    expect((await sendVerzendlijst(buildVerzendlijst({ soort: 'UITNODIGING', automatisch: false, periode: 'P' }, [{ soort: 'UITNODIGING', codenaam: codenaam(f.aanvrager), onderwerp: 'o', tekst: 't' }]))).ok).toBe(true);
     await waitForMails(sink, 3);
     // The mails reach the sink before the queue run removes their rows.
     await mailQueueSettled();

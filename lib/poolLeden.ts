@@ -1,13 +1,9 @@
 /**
  * Adding someone to a pool and changing the dates of several memberships at
  * once, for "Personeel beheren" (app/api/planner/pool/[id]/members): one
- * person (POST .../members), a reeks (POST .../members/reeks, lib/codenaamReeks.ts)
- * and a selection (PATCH .../members/selectie). One place for the rules, so a
- * reeks adds no one the single form would refuse:
- * - a codenaam is reused, never doubled, also when typed in other capitals;
- * - only participants, no planner or beheerder account;
- * - nobody of the other dienst (lib/dienstAccess.ts);
- * - one membership per person per pool on any day.
+ * person (POST .../members) and a selection (PATCH .../members/selectie).
+ * One membership per person per pool on any day, and nobody of the other
+ * dienst (lib/dienstAccess.ts): somebody is looked up within the dienst only.
  *
  * Every change is in the audit log. The syncs that bring a person into an
  * open period (absences, part-time, the AIOS's own) run after the write:
@@ -21,22 +17,12 @@ import { syncPatternsForPerson, type DagBereik } from '@/lib/parttimeSync';
 import { syncAiosPersoon } from '@/lib/aiosSync';
 import { zetVerlofOpNieuweDagen } from '@/lib/verlofNaSluiten';
 import { zetAiosVerlofOpNieuweDagen } from '@/lib/aiosVerlofNaSluiten';
-import { personHasOtherDienst } from '@/lib/dienstAccess';
 import { writeAuditLog } from '@/lib/auditLog';
-import { isUniqueViolation } from '@/lib/api-errors';
-import { gereserveerdeCodenaamMelding } from '@/lib/codenaam';
-import { codenaamBewaard, CODENAAM_BEWAARD, metDezeNaam, metDitAdres, NAAM_BESTAAT, vrijeSchuilnaam, type NaamDienst } from '@/lib/namen';
+import { metDezeNaam, metDitAdres, NAAM_BESTAAT, vrijeSchuilnaam, type NaamDienst } from '@/lib/namen';
 import { controleerAdres, controleerNaam } from '@/lib/persoonNaam';
 import { bijgekomenDagen, getroffenRoosters, type GetroffenPeriode } from '@/lib/membershipRooster';
 
 export type LidFout = { ok: false; status: number; code: string; message: string };
-
-const MELDING = {
-  STAFF_ACCOUNT: 'Deze codenaam hoort bij een planner- of beheerdersaccount en kan geen diensten draaien. Kies een andere codenaam.',
-  ANDERE_DIENST: 'Deze codenaam is al in gebruik bij een andere dienst. Kies een andere codenaam.',
-  OVERLAP: 'Deze persoon heeft in deze pool al een lidmaatschap dat deze periode overlapt',
-  BESTAAT: "Deze persoon heeft al precies zo'n lidmaatschap (zelfde periode) in deze pool",
-};
 
 /**
  * Which dienst somebody belongs to, on the person itself (2.100.0, db/namenZetten.ts VAN_DIENST_SQL): when they are
@@ -46,102 +32,43 @@ export function legDienstVast(personId: string, poolId: string): void {
   db.prepare(`UPDATE dienstrooster_person SET dienst_type = (SELECT type FROM dienstrooster_pool WHERE id = ?) WHERE id = ? AND rol = 'DEELNEMER'`).run(poolId, personId);
 }
 
-/** Adds one person (new or existing by codenaam) to the pool for vanaf..tot. The caller checked the codenaam and the dates. */
-export function voegLidToe(
-  pool: { id: string; type: string },
-  codenaam: string,
-  vanaf: string,
-  tot: string,
-  actorId: string
-): { ok: true; membershipId: string; personId: string } | LidFout {
-  const voegToe = db.transaction(() => {
-    // Reuse an existing person by codenaam (e.g. someone moving between
-    // pools, or rejoining after their previous membership ended) rather
-    // than creating a duplicate - codenaam is globally unique.
-    // Looked up without regard to capitals, the exact spelling first:
-    // "persoon-01" for an existing "Persoon-01" made a second person, and
-    // the first one's carry-over, feestdagdiensten over the years and the
-    // flow's row for their mail stayed behind (audit 13).
-    const found = db
-      .prepare(
-        `SELECT id, rol, codenaam FROM dienstrooster_person WHERE codenaam = ? COLLATE NOCASE
-         ORDER BY codenaam = ? DESC LIMIT 1`
-      )
-      .get(codenaam, codenaam) as { id: string; rol: string; codenaam: string } | undefined;
+/** Gives somebody a membership of the pool for vanaf..tot. The caller checked the dates and that they are of this dienst. */
+function maakLid(pool: { id: string }, personId: string, vanaf: string, tot: string, actorId: string): { ok: true; membershipId: string; personId: string } | LidFout {
+  legDienstVast(personId, pool.id);
 
-    // Only participants take shifts. Reusing by codenaam without this
-    // check let the planner's own login ("planner") be added as a pool
-    // member - it then showed up in the solver's headcount and bands
-    // like anyone else.
-    if (found && found.rol !== 'DEELNEMER') return fout(409, 'STAFF_ACCOUNT', MELDING.STAFF_ACCOUNT);
-    // Planner and Roosterbureau are the mail flow's own rows (2.9.1, lib/codenaam.ts): a staff member
-    // called so would have their personal link mailed to that address.
-    const gereserveerd = gereserveerdeCodenaamMelding(codenaam);
-    if (gereserveerd) return fout(409, 'CODENAAM_GERESERVEERD', gereserveerd);
-    // The achterwacht's and the AIOS's pools share nobody (lib/dienstAccess.ts):
-    // someone of the other dienst would bring their rosters and
-    // preferences into this one's sight, also once removed from its pools.
-    if (found && personHasOtherDienst(found.id, pool.type)) return fout(409, 'ANDERE_DIENST', MELDING.ANDERE_DIENST);
-    if (found && found.codenaam !== codenaam) {
-      return fout(
-        409,
-        'CODENAAM_HOOFDLETTERS',
-        `Er is al iemand met de codenaam "${found.codenaam}". Bedoel je die persoon, schrijf de codenaam dan precies zo. Anders kies je een andere codenaam.`
-      );
-    }
-    if (!found && codenaamBewaard(codenaam)) return fout(409, 'CODENAAM_BEWAARD', CODENAAM_BEWAARD);
-    let personId = found?.id;
-    if (!personId) {
-      personId = crypto.randomUUID();
-      db.prepare(`INSERT INTO dienstrooster_person (id, codenaam, rol, aangemaakt_op) VALUES (?, ?, 'DEELNEMER', ?)`).run(
-        personId,
-        codenaam,
-        new Date().toISOString()
-      );
-    }
+  // A person can only be one row in this pool at any given date - two
+  // overlapping memberships would make generate-roster count them
+  // twice (inflating headcount/bands) with a non-deterministic
+  // deelnamefactor, since nothing else de-duplicates by person_id.
+  const overlapping = db
+    .prepare(
+      `SELECT id FROM dienstrooster_pool_membership
+       WHERE pool_id = ? AND person_id = ? AND geldig_vanaf <= ? AND geldig_tot >= ?`
+    )
+    .get(pool.id, personId, tot, vanaf);
+  if (overlapping) return fout(409, 'MEMBERSHIP_OVERLAP', 'Deze persoon heeft in deze pool al een lidmaatschap dat deze periode overlapt');
 
-    legDienstVast(personId, pool.id);
-
-    // A person can only be one row in this pool at any given date - two
-    // overlapping memberships would make generate-roster count them
-    // twice (inflating headcount/bands) with a non-deterministic
-    // deelnamefactor, since nothing else de-duplicates by person_id.
-    const overlapping = db
-      .prepare(
-        `SELECT id FROM dienstrooster_pool_membership
-         WHERE pool_id = ? AND person_id = ? AND geldig_vanaf <= ? AND geldig_tot >= ?`
-      )
-      .get(pool.id, personId, tot, vanaf);
-    if (overlapping) return fout(409, 'MEMBERSHIP_OVERLAP', MELDING.OVERLAP);
-
-    const membershipId = crypto.randomUUID();
-    db.prepare(
-      `INSERT INTO dienstrooster_pool_membership (id, person_id, pool_id, deelnamefactor, geldig_vanaf, geldig_tot)
-       VALUES (?, ?, ?, 1.0, ?, ?)`
-    ).run(membershipId, personId, pool.id, vanaf, tot);
-    writeAuditLog({
-      actorId,
-      entiteit: 'pool_membership',
-      entiteitId: membershipId,
-      actie: 'CREATE',
-      // Who by id, not by name: names do not pile up in the logboek (2.101.0). The Excel of the period looks it up.
-      nieuw: { wijziging: 'lid toegevoegd', pool_id: pool.id, person_id: personId, geldig_vanaf: vanaf, geldig_tot: tot },
-    });
-    return { ok: true as const, membershipId, personId };
+  const membershipId = crypto.randomUUID();
+  db.prepare(
+    `INSERT INTO dienstrooster_pool_membership (id, person_id, pool_id, deelnamefactor, geldig_vanaf, geldig_tot)
+     VALUES (?, ?, ?, 1.0, ?, ?)`
+  ).run(membershipId, personId, pool.id, vanaf, tot);
+  writeAuditLog({
+    actorId,
+    entiteit: 'pool_membership',
+    entiteitId: membershipId,
+    actie: 'CREATE',
+    // Who by id, not by name: names do not pile up in the logboek (2.101.0). The Excel of the period looks it up.
+    nieuw: { wijziging: 'lid toegevoegd', pool_id: pool.id, person_id: personId, geldig_vanaf: vanaf, geldig_tot: tot },
   });
-  try {
-    return voegToe();
-  } catch (error) {
-    if (isUniqueViolation(error)) return fout(409, 'MEMBERSHIP_EXISTS', MELDING.BESTAAT);
-    throw error;
-  }
+  return { ok: true, membershipId, personId };
 }
 
 /**
- * The same while the dienst works with names (2.99.0, lib/namen.ts): by voornaam, achternaam and e-mail address.
- * The address says who it is: somebody who was there before is asked about first (`bevestigd`), so nobody is
- * brought back with their saldo without the planner knowing. A new person also gets a codenaam of their own,
- * for the way back.
+ * Adds somebody by voornaam, achternaam and e-mail address (2.99.0, lib/namen.ts), also in a dienst whose codenamen
+ * are not names yet. The address says who it is: somebody who was there before is asked about first (`bevestigd`),
+ * so nobody is brought back with their saldo without the planner knowing. A new person also gets a codenaam of
+ * their own, for when the name is erased.
  */
 export function voegLidMetNaamToe(
   pool: { id: string; type: string },
@@ -156,25 +83,23 @@ export function voegLidMetNaamToe(
   const adres = controleerAdres(invoer.email);
   if (!adres.ok) return fout(400, 'INVALID_INPUT', adres.melding);
 
-  const bekend = metDitAdres(dienst, adres.email);
-  if (bekend) {
-    if (invoer.bevestigd !== true) {
-      return fout(409, 'PERSOON_BESTAAT', `Dit e-mailadres hoort bij ${bekend.codenaam}. Wil je ${bekend.codenaam} opnieuw toevoegen, met het saldo van eerder?`);
-    }
-    return voegLidToe(pool, bekend.codenaam, vanaf, tot, actorId);
-  }
-  if (metDezeNaam(dienst, naam.naam)) {
-    return fout(409, 'NAAM_BESTAAT', `${NAAM_BESTAAT} Is het dezelfde persoon met een nieuw adres? Wijzig het adres dan bij Namen en adressen en voeg de persoon daarna toe.`);
-  }
   return db
     .transaction(() => {
-      const schuilnaam = vrijeSchuilnaam(dienst);
-      const uit = voegLidToe(pool, schuilnaam, vanaf, tot, actorId);
-      if (!uit.ok) return uit;
-      db.prepare('UPDATE dienstrooster_person SET codenaam = ?, schuilnaam = ?, voornaam = ?, achternaam = ?, email = ? WHERE id = ?').run(
-        schermNaam(db, dienst, uit.personId, naam.naam), schuilnaam, naam.voornaam, naam.achternaam, adres.email, uit.personId
-      );
-      return uit;
+      const bekend = metDitAdres(dienst, adres.email);
+      if (bekend) {
+        if (invoer.bevestigd !== true) {
+          return fout(409, 'PERSOON_BESTAAT', `Dit e-mailadres hoort bij ${bekend.codenaam}. Wil je ${bekend.codenaam} opnieuw toevoegen, met het saldo van eerder?`);
+        }
+        return maakLid(pool, bekend.id, vanaf, tot, actorId);
+      }
+      if (metDezeNaam(dienst, naam.naam)) {
+        return fout(409, 'NAAM_BESTAAT', `${NAAM_BESTAAT} Is het dezelfde persoon met een nieuw adres? Wijzig het adres dan bij Namen en adressen en voeg de persoon daarna toe.`);
+      }
+      const personId = crypto.randomUUID();
+      db.prepare(
+        `INSERT INTO dienstrooster_person (id, codenaam, schuilnaam, voornaam, achternaam, email, rol, aangemaakt_op) VALUES (?, ?, ?, ?, ?, ?, 'DEELNEMER', ?)`
+      ).run(personId, schermNaam(db, dienst, personId, naam.naam), vrijeSchuilnaam(dienst), naam.voornaam, naam.achternaam, adres.email, new Date().toISOString());
+      return maakLid(pool, personId, vanaf, tot, actorId);
     })
     .immediate();
 }

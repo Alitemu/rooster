@@ -2,24 +2,9 @@
  * "Link kwijt?" on the start page: a participant types their work address
  * and gets their personal link mailed, without the planner doing anything.
  *
- * The app keeps no e-mail addresses (CLAUDE.md), so it cannot tell whose
- * address it is. It hands the question to the Power Automate flow that
- * already owns the address list: one LINK_AANVRAAG verzendlijst with the
- * address and, in `kandidaten`, a ready bericht for everyone taking part in
- * the active period (lib/activePeriod.ts) of each of the achterwacht's pools. The AIOS asks its own
- * way (app/api/aios/link-aanvragen), with the AIOS's own periods and links. The flow finds the address in
- * its sheet, takes that codenaam's bericht and sends it to the address in
- * the sheet - so a link only ever goes to an address the planner
- * registered, whatever a visitor types. See lib/verzendlijst.ts for why
- * they are not in `berichten`.
- *
- * That means a fresh link for every participant on every request (only the
- * token's hash is stored, an existing link can't be read back). The route
- * rate-limits requests hard for that reason; the unused links only ever
- * reach the flow's own mailbox, which receives every invitation anyway.
- *
- * Once the achterwacht works with names (2.99.0) the app does know the addresses: then only the person whose
- * address it is gets a link, in one bericht of their own, and an unknown address sends nothing.
+ * The app knows whose address it is (lib/namen.ts metDitAdres), so only that person gets a link, in a bericht for
+ * the active period (lib/activePeriod.ts) of each of the achterwacht's pools they are in. The AIOS asks its own way
+ * (app/api/aios/link-aanvragen), with the AIOS's own periods and links.
  *
  * The text says what the link is good for now: preferences until the
  * deadline, only looking at them once that has passed, the roster once
@@ -32,7 +17,7 @@ import { deadlinePassed } from '@/lib/periodInputGate';
 import { mailBaseUrl } from '@/lib/baseUrl';
 import { LINK_WAARSCHUWING, issuePersonLink } from '@/lib/periodInvitations';
 import { getContactPlanner } from '@/lib/appSettings';
-import { contactZin, deadlineTekst, naamInMail, verzendlijstPersonen, type VerzendlijstBericht } from '@/lib/verzendlijst';
+import { contactZin, deadlineTekst, naamInMail, type VerzendlijstBericht } from '@/lib/verzendlijst';
 
 /** What the link opens, in the period's current state. */
 export function periodeUitleg(period: ActivePeriod, now: Date = new Date()): string {
@@ -52,20 +37,16 @@ export function periodeUitleg(period: ActivePeriod, now: Date = new Date()): str
 }
 
 /**
- * A bericht per participant of each achterwacht pool's active period, each with a
+ * The berichten for one person: one per achterwacht pool whose active period they take part in, each with a
  * fresh link. Never an AIOS pool: its participants are the AIOS's own to ask for (a link to
  * the achterwacht's page would be one it refuses). A pool contributes nothing when it has no
  * active period, or no address for links is known for it (no BASE_URL, no
  * invitations sent yet): the request's own Host header is never used,
  * anyone can forge it.
  */
-export function linkAanvraagKandidaten(
-  now: Date = new Date(),
-  /** 2.99.0: only this person, when the app itself knows whose address it is (lib/namen.ts). */
-  alleen: string | null = null
-): { periode: string | null; periodId: string | null; kandidaten: VerzendlijstBericht[] } {
+export function linkBerichten(personId: string, now: Date = new Date()): { periode: string | null; periodId: string | null; berichten: VerzendlijstBericht[] } {
   const namen: string[] = [];
-  const kandidaten: VerzendlijstBericht[] = [];
+  const berichten: VerzendlijstBericht[] = [];
   const contact = getContactPlanner();
   let periodId: string | null = null;
   for (const period of getActivePeriods('ACHTERWACHT')) {
@@ -78,20 +59,19 @@ export function linkAanvraagKandidaten(
          FROM dienstrooster_pool_membership pm
          JOIN dienstrooster_person p ON p.id = pm.person_id
          WHERE pm.pool_id = ? AND pm.geldig_vanaf <= ? AND pm.geldig_tot >= ?
-           AND p.actief = 1 AND p.rol = 'DEELNEMER' AND (? IS NULL OR p.id = ?)
+           AND p.actief = 1 AND p.rol = 'DEELNEMER' AND p.id = ?
          ORDER BY p.codenaam`
       )
-      .all(period.pool_id, period.eind_datum, period.start_datum, alleen, alleen) as Array<{ id: string; codenaam: string }>;
+      .all(period.pool_id, period.eind_datum, period.start_datum, personId) as Array<{ id: string; codenaam: string }>;
     if (members.length === 0) continue;
 
     const uitleg = periodeUitleg(period, now);
     namen.push(period.naam);
     periodId ??= period.id;
     for (const m of members) {
-      kandidaten.push({
+      berichten.push({
         soort: 'LINK_AANVRAAG' as const,
         codenaam: m.codenaam,
-        personen: verzendlijstPersonen(m.codenaam),
         onderwerp: `Je persoonlijke link voor het dienstrooster ${period.naam}`,
         tekst:
           `Beste ${naamInMail(m.codenaam)},\n\nJe hebt je persoonlijke link voor het dienstrooster aangevraagd.\n\n` +
@@ -102,5 +82,5 @@ export function linkAanvraagKandidaten(
     }
   }
 
-  return { periode: namen.length > 0 ? namen.join(' en ') : null, periodId, kandidaten };
+  return { periode: namen.length > 0 ? namen.join(' en ') : null, periodId, berichten };
 }

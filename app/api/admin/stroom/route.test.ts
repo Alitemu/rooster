@@ -1,8 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
-import { saveContactPlanner } from '@/lib/appSettings';
-import { checkRateLimit, clearRateLimit, LINK_AANVRAAG_PER_DAG, LINK_NAMEN_PER_DAG, LINK_PER_PERSOON, recordAttempt } from '@/lib/rateLimit';
+import { saveContactPlanner, zetInstelling } from '@/lib/appSettings';
+import { clearRateLimit, LINK_PER_DAG } from '@/lib/rateLimit';
 import { bijlageVan, ontsleutelMetScript } from '@/tests/officeScript';
 import { startImapSink, stroomMail, type ImapSink } from '@/tests/imapSink';
 import { clearSmtpConfig, configureSmtp, startSmtpSink, waitForMails, type SmtpSink } from '@/tests/smtpSink';
@@ -10,17 +10,17 @@ import { namenWereld, persoonRij, type NamenWereld } from '@/tests/fixtures/name
 import { bewaarAiosContactAdres, bewaarAiosStroomAdres } from '@/lib/aiosMail';
 import { staff, staffCookie } from '@/tests/fixtures/dienstWorlds';
 import { GET as standGet, POST as stap } from './route';
-import { GET as namenGet, PUT as namenPut } from '../../planner/namen/route';
+import { GET as namenGet, POST as namenPost, PUT as namenPut } from '../../planner/namen/route';
 import { POST as voegToe } from '../../planner/pool/[id]/members/route';
-import { POST as reeks } from '../../planner/pool/[id]/members/reeks/route';
-import { GET as pools } from '../../planner/pools/route';
 import { POST as linkAanvragen } from '../../link-aanvragen/route';
 import { POST as aiosLinkAanvragen } from '../../aios/link-aanvragen/route';
 
 /**
- * The rules (2.99.0): a dienst switches to names only with everything in place and only by the beheerder; the key
- * is the beheerder's alone and never in the logboek; and once switched, people are added by name, and "Link
- * kwijt?" answers a known address with one mail to that person and an unknown one with none, saying the same.
+ * The rules:
+ * - the beheerder sets the flow up; the key is theirs alone and never in the logboek (2.99.0);
+ * - the planner of a dienst fills in the names, and confirms the list that makes the codenamen names (2.102.0);
+ * - until then the dienst mails nothing, and says why;
+ * - "Link kwijt?" answers a known address with one mail to that person and an unknown one with none, saying the same.
  */
 let smtp: SmtpSink;
 let imap: ImapSink;
@@ -51,6 +51,8 @@ afterAll(async () => {
 });
 beforeEach(() => {
   configureSmtp(smtp);
+  // An installation from before the names: nothing of the flow is there yet.
+  db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel LIKE 'namen.%' OR sleutel LIKE 'stroom.%'`).run();
   smtp.received.length = 0;
   imap.inbox = [];
   w = namenWereld('ACHTERWACHT');
@@ -66,13 +68,13 @@ afterEach(() => {
   bewaarAiosContactAdres('', beheer);
   w.ruimOp();
   x.ruimOp();
-  for (const k of ['link-aanvraag:alle', 'aios-link-aanvraag:alle', LINK_AANVRAAG_PER_DAG.key, LINK_NAMEN_PER_DAG.key]) clearRateLimit(k);
+  for (const k of [LINK_PER_DAG.key, 'link-aanvraag:unknown', 'aios-link-aanvraag:unknown']) clearRateLimit(k);
 });
 
-const verzoek = (wie: string | null, method: string, pad: string, body?: unknown, ip = '10.0.0.1') =>
+const verzoek = (wie: string | null, method: string, pad: string, body?: unknown) =>
   new NextRequest(`http://localhost${pad}`, {
     method,
-    headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip, ...(wie ? { Cookie: staffCookie(wie) } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(wie ? { Cookie: staffCookie(wie) } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 const doe = async (actie: string, extra: object = {}, wie = beheer, dienst = 'ACHTERWACHT') => {
@@ -82,39 +84,40 @@ const doe = async (actie: string, extra: object = {}, wie = beheer, dienst = 'AC
 const zetNaam = async (id: string, voornaam: string, wie = planner, dienst = 'ACHTERWACHT') =>
   (await namenPut(verzoek(wie, 'PUT', '/api/planner/namen', { dienst, person_id: id, voornaam, achternaam: 'de Vries', email: `${voornaam}@ward.test`.toLowerCase() }))).status;
 
-/** Everything in place for the achterwacht, and switched over. Returns the key. */
-async function overgestapt(): Promise<string> {
+const naamlijst = async (wie = planner, dienst = 'ACHTERWACHT') =>
+  ((await (await namenGet(verzoek(wie, 'GET', `/api/planner/namen?dienst=${dienst}`))).json()).data.mensen as Array<{ person_id: string; codenaam: string; scherm_naam: string | null; email: string | null; doet_mee: boolean }>)
+    .filter((p) => p.doet_mee || p.scherm_naam)
+    .map((p) => ({ person_id: p.person_id, van: p.codenaam, naar: p.scherm_naam, email: p.email }));
+const zetOm = async (lijst: unknown, wie = planner, dienst = 'ACHTERWACHT') => {
+  const res = await namenPost(verzoek(wie, 'POST', '/api/planner/namen', { dienst, lijst }));
+  return { status: res.status, ...(await res.json()) };
+};
+
+/** Everything in place for a dienst, its codenamen names. Returns the key. */
+async function klaar(dienst = 'ACHTERWACHT'): Promise<string> {
   const { data } = await doe('sleutel_maken');
-  await doe('roosterbureau', { adres: 'bureau@ward.test' });
-  await doe('proef');
-  expect((await doe('overstappen', { proef_ontvangen: true })).status).toBe(200);
+  await doe('roosterbureau', { adres: 'bureau@ward.test' }, beheer, dienst);
+  expect((await zetOm(await naamlijst(beheer, dienst), beheer, dienst)).status).toBe(200);
   smtp.received.length = 0;
   return data.sleutel;
 }
 
-describe('the steps to work with names', () => {
-  it('refuses the switch until everything is there, and says what is missing', async () => {
-    const a = w.mens('staf901');
-    const eerst = await doe('overstappen', { proef_ontvangen: true });
-    expect(eerst.status).toBe(409);
-    for (const deel of ['sleutel', 'roosterbureau', 'staf901', 'proefbericht']) expect(eerst.error.message).toContain(deel);
-
-    const { data } = await doe('sleutel_maken');
-    expect(data.sleutel).toMatch(/^[0-9a-f]{64}$/);
+describe('the steps of the beheerder', () => {
+  it('names what is missing, and is empty once every mail can arrive', async () => {
+    const stand = async () => (await (await standGet(verzoek(beheer, 'GET', '/api/admin/stroom?dienst=ACHTERWACHT'))).json()).data;
+    const eerst = (await stand()).ontbreekt.join(' ');
+    for (const deel of ['sleutel', 'roosterbureau', 'proefbericht']) expect(eerst).toContain(deel);
+    await doe('sleutel_maken');
     await doe('roosterbureau', { adres: 'bureau@ward.test' });
-    await doe('proef');
-    expect((await doe('overstappen', { proef_ontvangen: true })).error.message).toContain('staf901');
-    expect(await zetNaam(a.id, 'Anna')).toBe(200);
-    // The test mail is out, but nobody said it came.
-    expect(await doe('overstappen')).toMatchObject({ status: 409, error: { code: 'PROEF_ONZEKER' } });
-    expect(persoonRij(a.id).codenaam).toBe('staf901');
+    // The test mail goes before a single name is in: that is what it is for.
+    expect((await doe('proef')).status).toBe(200);
+    expect((await stand()).ontbreekt).toEqual([]);
+    clearSmtpConfig();
+    expect((await stand()).ontbreekt.join(' ')).toContain('Gmail');
 
+    configureSmtp(smtp);
     imap.inbox = [stroomMail(JSON.parse(bijlageVan(smtp.received[0].raw)).terugmeld_code, '1#0')];
     expect((await doe('proef_bekijken')).data.proef.uitslag).toBe('GELUKT');
-    expect((await doe('overstappen')).data.met_namen).toBe(true);
-    expect(persoonRij(a.id).codenaam).toBe('Anna de Vries');
-    expect((await doe('terug')).data.met_namen).toBe(false);
-    expect(persoonRij(a.id).codenaam).toBe('staf901');
   });
 
   it('a new key asks for a new test mail', async () => {
@@ -140,7 +143,7 @@ describe('the steps to work with names', () => {
   });
 
   it('answers odd input with a 400', async () => {
-    expect((await doe('weg')).status).toBe(400);
+    for (const actie of ['weg', 'overstappen', 'terug']) expect((await doe(actie)).status).toBe(400);
     expect((await doe('proef', {}, beheer, 'KINDER')).status).toBe(400);
     expect((await doe('roosterbureau', { adres: 'geen adres' })).status).toBe(400);
     expect((await doe('roosterbureau', { adres: 5 })).status).toBe(400);
@@ -159,30 +162,57 @@ describe('the names of a dienst', () => {
     expect(persoonRij(a.id).voornaam).toBe('Anna');
   });
 
-  it('are asked when someone is added, once the dienst works with them', async () => {
+  it('are what someone is added by, never a codenaam', async () => {
     const lid = (body: object) => voegToe(verzoek(planner, 'POST', `/api/planner/pool/${w.pool}/members`, { geldig_vanaf: '2099-01-01', geldig_tot: '2099-12-31', ...body }), { params: Promise.resolve({ id: w.pool }) });
-    await overgestapt();
-    expect((await lid({ codenaam: 'staf950' })).status).toBe(400);
-    const res = await lid({ voornaam: 'Bo', achternaam: 'Bos', email: 'bo@ward.test' });
+    const bo = { voornaam: 'Bo', achternaam: 'Bos', email: 'bo@ward.test' };
+    for (const omgezet of [false, true]) {
+      if (omgezet) await klaar();
+      expect((await lid({ codenaam: 'staf950' })).status).toBe(400);
+    }
+    const res = await lid(bo);
     expect(res.status).toBe(201);
     expect((await res.json()).data.codenaam).toBe('Bo Bos');
-    expect((await (await lid({ voornaam: 'Bo', achternaam: 'Bos', email: 'bo@ward.test' })).json()).error.code).toBe('PERSOON_BESTAAT');
-    const r = await reeks(verzoek(planner, 'POST', '/x', { van: 'staf960', tot: 'staf961', geldig_vanaf: '2099-01-01', geldig_tot: '2099-12-31' }), { params: Promise.resolve({ id: w.pool }) });
-    expect(r.status).toBe(409);
-    const lijst = (await (await pools(verzoek(planner, 'GET', '/api/planner/pools'))).json()).data as Array<{ id: string; met_namen: boolean }>;
-    expect(lijst.find((p) => p.id === w.pool)?.met_namen).toBe(true);
+    expect((await (await lid(bo)).json()).error.code).toBe('PERSOON_BESTAAT');
+  });
+
+  it('become the names on the screen when the planner confirms the list', async () => {
+    const a = w.mens('staf901');
+    const nogNiet = await zetOm(await naamlijst());
+    expect(nogNiet).toMatchObject({ status: 409, error: { code: 'NOG_NIET_KLAAR', message: expect.stringContaining('staf901') } });
+    expect(await zetNaam(a.id, 'Anna')).toBe(200);
+    // Without the list, with an older one and with an odd one.
+    for (const lijst of [undefined, [], 'x', [null], [{ person_id: a.id, van: 'staf901', naar: 'Anna Bakker', email: 'anna@ward.test' }]]) {
+      expect(await zetOm(lijst)).toMatchObject({ status: 409, error: { code: 'LIJST_GEWIJZIGD' } });
+    }
+    expect(persoonRij(a.id).codenaam).toBe('staf901');
+    const lijst = await naamlijst();
+    expect(lijst).toEqual([{ person_id: a.id, van: 'staf901', naar: 'Anna de Vries', email: 'anna@ward.test' }]);
+    expect(await zetOm(lijst)).toMatchObject({ status: 200, data: { aantal: 1 } });
+    expect(persoonRij(a.id)).toMatchObject({ codenaam: 'Anna de Vries', schuilnaam: 'staf901' });
+    expect(await zetOm(lijst)).toMatchObject({ status: 409, error: { code: 'AL_OMGEZET' } });
+  });
+
+  it('are confirmed by the planner of the dienst itself or the beheerder', async () => {
+    w.mens('staf901', { voornaam: 'Anna', achternaam: 'de Vries', email: 'anna@ward.test' });
+    const lijst = await naamlijst();
+    expect((await namenPost(verzoek(null, 'POST', '/api/planner/namen', { dienst: 'ACHTERWACHT', lijst }))).status).toBe(401);
+    expect((await zetOm(lijst, plannerAios)).status).toBe(404);
+    expect((await zetOm(lijst, planner, 'KINDER')).status).toBe(400);
+    // The list of the other dienst is not the AIOS's list.
+    expect((await zetOm(lijst, plannerAios, 'AIOS')).status).toBe(409);
+    expect((await zetOm(lijst)).status).toBe(200);
   });
 });
 
-describe('"Link kwijt?" once the app knows the addresses', () => {
+describe('"Link kwijt?"', () => {
   it('mails one person their own link, and an unknown address nobody, with the same answer', async () => {
     w.mens('staf901', { voornaam: 'Anna', achternaam: 'de Vries', email: 'anna@ward.test' });
     w.mens('staf902', { voornaam: 'Bo', achternaam: 'Bos', email: 'bo@ward.test' });
-    const sleutel = await overgestapt();
+    const sleutel = await klaar();
     const links = () => (db.prepare('SELECT COUNT(*) AS n FROM dienstrooster_person_access_link WHERE geldt_voor_periode_id = ?').get(w.periode) as { n: number }).n;
 
-    const onbekend = await linkAanvragen(verzoek(null, 'POST', '/api/link-aanvragen', { email: 'wie@ward.test' }, '10.0.1.1'));
-    const bekend = await linkAanvragen(verzoek(null, 'POST', '/api/link-aanvragen', { email: 'Anna@Ward.test' }, '10.0.1.2'));
+    const onbekend = await linkAanvragen(verzoek(null, 'POST', '/api/link-aanvragen', { email: 'wie@ward.test' }));
+    const bekend = await linkAanvragen(verzoek(null, 'POST', '/api/link-aanvragen', { email: 'Anna@Ward.test' }));
     expect([onbekend.status, await onbekend.text()]).toEqual([bekend.status, await bekend.text()]);
     await waitForMails(smtp, 1);
     await new Promise((r) => setTimeout(r, 200));
@@ -193,70 +223,26 @@ describe('"Link kwijt?" once the app knows the addresses', () => {
     expect(links()).toBe(1);
   });
 
-  it('an outsider with made-up addresses keeps nobody from their link (2.101.0)', async () => {
-    const a = w.mens('staf901', { voornaam: 'Anna', achternaam: 'de Vries', email: 'anna@ward.test' });
-    await overgestapt();
-    const vraag = (email: string, ip: string) => linkAanvragen(verzoek(null, 'POST', '/api/link-aanvragen', { email }, ip));
-    const proxy = process.env.TRUST_PROXY_HEADERS;
-    process.env.TRUST_PROXY_HEADERS = 'true';
-    const van = (email: string, n: number) =>
-      linkAanvragen(new NextRequest('http://localhost/api/link-aanvragen', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-real-ip': `10.9.${n >> 8}.${n & 255}` }, body: JSON.stringify({ email }) }));
-    try {
-      for (let i = 0; i < 120; i++) expect((await van(`verzonnen${i}@ward.test`, i)).status).toBe(200);
-      // The requests to a dienst with codenamen have filled their own limits as well.
-      for (let i = 0; i < 100; i++) {
-        recordAttempt('link-aanvraag:alle');
-        recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
-      }
-      expect(smtp.received).toHaveLength(0);
-      const antwoorden = new Set<string>();
-      for (let i = 0; i < LINK_PER_PERSOON.max + 2; i++) antwoorden.add(await (await van('anna@ward.test', 1000 + i)).text());
-      antwoorden.add(await (await van('wie@ward.test', 2000)).text());
-      await waitForMails(smtp, LINK_PER_PERSOON.max);
-      await new Promise((r) => setTimeout(r, 200));
-      // Five a day for one person, and past that the same answer.
-      expect(smtp.received).toHaveLength(LINK_PER_PERSOON.max);
-      expect(antwoorden.size).toBe(1);
-
-      // The Gmail account's day is spared too, in silence.
-      clearRateLimit(LINK_PER_PERSOON.key(a.id));
-      while (checkRateLimit(LINK_NAMEN_PER_DAG.key, LINK_NAMEN_PER_DAG.max).allowed) recordAttempt(LINK_NAMEN_PER_DAG.key, LINK_NAMEN_PER_DAG.windowMs);
-      expect((await van('anna@ward.test', 3000)).status).toBe(200);
-      await new Promise((r) => setTimeout(r, 200));
-      expect(smtp.received).toHaveLength(LINK_PER_PERSOON.max);
-    } finally {
-      if (proxy === undefined) delete process.env.TRUST_PROXY_HEADERS;
-      else process.env.TRUST_PROXY_HEADERS = proxy;
-    }
-    // One caller stays limited.
-    for (let i = 0; i < 3; i++) await vraag('wie@ward.test', '');
-    expect((await vraag('wie@ward.test', '')).status).toBe(429);
-    clearRateLimit('link-aanvraag:unknown');
-  });
-
   it('does the same for the AIOS, which knows only its own people', async () => {
     x.mens('aios901', { voornaam: 'Cas', achternaam: 'Kok', email: 'cas@ward.test' });
     x.mens('aios902', { voornaam: 'Dee', achternaam: 'Dijk', email: 'dee@ward.test' });
-    const { data } = await doe('sleutel_maken');
-    for (const [actie, extra] of [['roosterbureau', { adres: 'bureau@ward.test' }], ['proef', {}], ['overstappen', { proef_ontvangen: true }]] as const) {
-      expect((await doe(actie, extra, beheer, 'AIOS')).status).toBe(200);
-    }
-    smtp.received.length = 0;
-    const vraag = (email: string, ip: string) => aiosLinkAanvragen(verzoek(null, 'POST', '/api/aios/link-aanvragen', { email }, ip));
     w.mens('staf901', { voornaam: 'Anna', achternaam: 'de Vries', email: 'anna@ward.test' });
-    expect((await vraag('anna@ward.test', '10.0.2.1')).status).toBe(200);
-    // An unknown address counts for no one's limit but the caller's (2.101.0), and the full one of codenamen says nothing here.
-    expect(checkRateLimit('aios-link-aanvraag:alle', 1).allowed).toBe(true);
-    expect(checkRateLimit(LINK_NAMEN_PER_DAG.key, 1).allowed).toBe(true);
-    for (let i = 0; i < LINK_AANVRAAG_PER_DAG.max; i++) {
-      recordAttempt('aios-link-aanvraag:alle');
-      recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);
-    }
-    expect((await vraag('cas@ward.test', '10.0.2.2')).status).toBe(200);
+    const sleutel = await klaar('AIOS');
+    const vraag = (email: string) => aiosLinkAanvragen(verzoek(null, 'POST', '/api/aios/link-aanvragen', { email }));
+    expect((await vraag('anna@ward.test')).status).toBe(200);
+    expect((await vraag('cas@ward.test')).status).toBe(200);
     await waitForMails(smtp, 1);
     await new Promise((r) => setTimeout(r, 200));
     expect(smtp.received).toHaveLength(1);
-    expect(JSON.parse(ontsleutelMetScript(data.sleutel, bijlageVan(smtp.received[0].raw))).berichten).toEqual([expect.objectContaining({ aan: 'cas@ward.test' })]);
-    expect(checkRateLimit(LINK_NAMEN_PER_DAG.key, 1).allowed).toBe(false);
+    expect(JSON.parse(ontsleutelMetScript(sleutel, bijlageVan(smtp.received[0].raw))).berichten).toEqual([expect.objectContaining({ aan: 'cas@ward.test' })]);
+  });
+
+  it('answers that it cannot be done while the names are not in, for that dienst alone', async () => {
+    w.mens('staf901', { voornaam: 'Anna', achternaam: 'de Vries', email: 'anna@ward.test' });
+    x.mens('aios901', { voornaam: 'Cas', achternaam: 'Kok', email: 'cas@ward.test' });
+    await klaar();
+    zetInstelling('namen.stand.AIOS', null, null);
+    expect((await linkAanvragen(verzoek(null, 'POST', '/api/link-aanvragen', { email: 'wie@ward.test' }))).status).toBe(200);
+    expect((await aiosLinkAanvragen(verzoek(null, 'POST', '/api/aios/link-aanvragen', { email: 'cas@ward.test' }))).status).toBe(503);
   });
 });

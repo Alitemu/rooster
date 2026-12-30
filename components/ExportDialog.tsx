@@ -663,7 +663,7 @@ export function ExportDialog({
                   />
                   {linkPlaceholderIntact ? (
                     <p className="text-xs text-neutral-500 italic">
-                      Wijzigingen gelden voor elke herinnering hieronder. Iedereen krijgt de eigen codenaam en de eigen persoonlijke link.
+                      Wijzigingen gelden voor elke herinnering hieronder. Iedereen krijgt de eigen naam en de eigen persoonlijke link.
                     </p>
                   ) : (
                     <p className="text-xs text-red-700 font-medium">
@@ -842,16 +842,14 @@ function SendButton({
 const VERSTUUR_KEUZE =
   'w-full p-4 text-left border-2 border-neutral-200 rounded hover:border-blue-500 hover:bg-blue-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-neutral-200 disabled:hover:bg-transparent';
 
-const GEEN_MAIL = 'Kan pas als de mail is ingesteld. Dat doet de beheerder bij Mailinstellingen.';
+const GEEN_MAIL = 'Kan pas als de mail werkt. Bij het onderdeel Versturen staat wat daarvoor nog nodig is.';
 
 function NotConfiguredNotice() {
   return (
     <div className="bg-amber-50 border border-amber-200 rounded p-4 mb-6">
       <p className="text-sm font-semibold text-amber-900">Versturen is nog niet ingesteld</p>
       <p className="text-sm text-amber-900 mt-1">
-        Er kan nog geen mail naar de Power Automate-stroom. De beheerder stelt het Gmail-account in via
-        de knop Mailinstellingen op de startpagina. De stappen staan in
-        docs/verzendlijst-power-automate.md.
+        Er kan nog geen mail naar de Power Automate-stroom. Sluit dit venster. Bij het onderdeel Versturen staat wat daarvoor nog nodig is.
       </p>
     </div>
   );

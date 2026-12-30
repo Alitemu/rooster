@@ -200,7 +200,8 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
 ### Names and addresses (2.99.0)
 
 `dienstrooster_person` has `voornaam`, `achternaam` (with the tussenvoegsel in front), `email` and `schuilnaam`,
-only for participants. While a dienst works with names (setting `namen.stand.<dienst>` = NAMEN), `codenaam` holds
+only for participants. A dienst works with names (setting `namen.stand.<dienst>` = NAMEN; without it its codenamen
+still have to be converted, below): `codenaam` holds
 the whole name, so every query and list shows it, and `schuilnaam` keeps the codenaam. db/namenZetten.ts puts them
 in and back, also in mails that wait, and runs when db/client.ts opens the database: 2.33.0 puts the codenamen back
 by itself when it opens a database with a filled `schuilnaam` (it mails readable), so after a visit to it the names
@@ -213,7 +214,14 @@ Since 2.100.0:
 - Name and address go BEWAAR_MAANDEN (24, the user's choice) after the last day (lib/namen.ts laatsteDagen), hourly
   (`namen-wissen` in instrumentation-node.ts), or by hand (lib/namenWissen.ts). `vervangNamen` puts the codenaam in
   the place of the name in every text column of every table, so a new table takes part by itself.
-- A codenaam in `schuilnaam` is taken: every place that gives one out asks `codenaamBewaard`.
+- A codenaam in `schuilnaam` is taken: a new account may not have it (`codenaamBewaard`).
+
+Since 2.102.0 there is no working with codenamen any more. When the database opens (db/namenZetten.ts zetNamenBijStart):
+a dienst without a single participant gets NAMEN; one with people and no NAMEN waits for the planner's confirmation
+(lib/namen.ts zetOm), the only place that converts; and a participant without a `dienst_type` and without a membership
+(removed by a version before 2.100.0) gets the dienst of their traces (`SPOREN`: ledger, submission, assignment,
+availability, link), or they were in no list and came back as a new person without their saldo. The conversion changes
+kept texts too, but not the logboek.
 
 Since 2.101.0 a name is unique per dienst for the planner, while `codenaam` stays unique in the table: an AIOS who
 becomes staff is two people here. db/namenZetten.ts schermNaam puts " (staf)" or " (AIOS)" behind the name of whoever

@@ -1,25 +1,26 @@
 /**
- * What goes to the flow while a dienst works with names (2.99.0): the ready mails with the addresses, encrypted, so
- * Gmail sees no name, no address and no personal link. Shared by both diensten, which use one flow and one key.
+ * What goes to the flow (2.99.0): the ready mails with the addresses, encrypted, so Gmail sees no name, no address
+ * and no personal link. Nothing goes to it in another way (2.102.0). Shared by both diensten, which use one flow
+ * and one key.
  *
  * The attachment is AES-256-GCM: {formaat, iv, gegevens}, gegevens being the ciphertext with the tag behind it and
  * the word in `formaat` as additional data. docs/power-automate/dienstrooster-ontsleutelen.ts opens it inside Excel,
  * lib/stroomBericht.test.ts holds the two together. Next to it, readable, only what the flow needs when it
  * cannot open it: `dienst`, the code of the mailing and where to report to.
  *
- * Its subject differs from the readable verzendlijst (VERZENDLIJST_SUBJECT), so the flow with the Excel list never
- * picks it up and both flows can stay on.
+ * Its subject differs from the readable verzendlijst of the versions before 2.102.0, so an old flow with an Excel
+ * list never picks it up.
  */
 
 import crypto from 'crypto';
 import { db } from '@/db/client';
-import type { NaamDienst } from './namen';
+import { metNamen, type NaamDienst } from './namen';
 import { leesInstelling, zetInstelling } from './appSettings';
 import { writeAuditLog } from './auditLog';
 import { controleerAdres } from './persoonNaam';
 import { decryptSetting, encryptSetting } from './settingsCrypto';
 
-/** Must match the filter of the flow's trigger (docs/verzendlijst-power-automate.md). */
+/** Must match the filter of the flow's trigger (docs/stroom-met-namen.md). */
 export const VERSLEUTELD_SUBJECT = 'DIENSTROOSTER-VERSLEUTELD';
 export const VERSLEUTELD_BESTAND = 'verzendlijst.versleuteld.json';
 /** Must match FORMAAT in the Office Script. */
@@ -32,6 +33,19 @@ const roosterbureauSleutel = (dienst: NaamDienst) => `namen.roosterbureau.${dien
 export function stroomSleutel(): string | null {
   const opgeslagen = leesInstelling(SLEUTEL);
   return opgeslagen ? decryptSetting(opgeslagen) : null;
+}
+
+const GEEN_SLEUTEL = 'De sleutel van de stroom ontbreekt of is niet meer te lezen. De beheerder maakt een nieuwe bij Namen en adressen en zet die in de stroom.';
+
+/**
+ * Why this dienst cannot mail its people yet, whatever the Gmail account; null when it can (2.102.0). Everything that
+ * goes to the flow asks this first, so no mail with a codenaam in it ever leaves.
+ */
+export function mailTegengehouden(dienst: NaamDienst): string | null {
+  if (!metNamen(dienst)) {
+    return 'Deze dienst heeft nog codenamen. Vul bij Namen en adressen van iedereen de naam en het e-mailadres in en bevestig de lijst. Tot die tijd verstuurt de app niets.';
+  }
+  return stroomSleutel() ? null : GEEN_SLEUTEL;
 }
 
 /** A new key. The one before stops working in the flow at once; the caller says so. */
@@ -98,8 +112,8 @@ const naarHtml = (tekst: string) =>
 
 /**
  * The mails with names and addresses filled in. In a mail to a person their own name is their voornaam ("Beste
- * Anna"), everyone else's the whole name. A mail that waited in the queue since before the switch still holds
- * codenamen, hence the look at schuilnaam. Who has no address is left out and named in `zonderAdres`.
+ * Anna"), everyone else's the whole name. A mail that waited in the queue since before the codenamen became names
+ * still holds them, hence the look at schuilnaam. Who has no address is left out and named in `zonderAdres`.
  */
 export function vulNamenIn(lijst: Lijst, planner: string | null): { mails: StroomMail[]; zonderAdres: string[] } {
   const zoek = db.prepare(
@@ -148,10 +162,10 @@ export const metNieuweCode = (json: string, code: string): string => JSON.string
 
 export type VersleuteldeMail = { ok: true; onderwerp: string; tekst: string; bestand: string; json: string; zonderAdres: string[] } | { ok: false; message: string };
 
-/** The mail to the flow for one mailing, or why it cannot go out. Never falls back to the readable one. */
+/** The mail to the flow for one mailing, or why it cannot go out. */
 export function versleuteldeMail(lijst: Lijst, planner: string | null, terugmelden: { code: string; aan: string } | null): VersleuteldeMail {
   const sleutel = stroomSleutel();
-  if (!sleutel) return { ok: false, message: 'De sleutel van de stroom ontbreekt of is niet meer te lezen. De beheerder maakt een nieuwe bij Namen en adressen en zet die in de stroom.' };
+  if (!sleutel) return { ok: false, message: GEEN_SLEUTEL };
   const { mails, zonderAdres } = vulNamenIn(lijst, planner);
   // Without the name: whoever sends writes this in the server's log too (2.101.0).
   if (mails.length === 0) return { ok: false, message: 'Er is niets verstuurd, want het e-mailadres ontbreekt in de app. Vul het aan bij Namen en adressen.' };

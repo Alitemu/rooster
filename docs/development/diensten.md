@@ -62,9 +62,9 @@ temporary password to the AIOS pool).
   only (403 for a planner): one who could point the flow mailbox elsewhere
   would get the other dienst's personal links. One flow and one mailbox can
   serve both since 0.105.0: every verzendlijst carries `dienst`, set by
-  buildVerzendlijst in each copy and never by a caller, and the operator's
-  flow reads the Excel file of that dienst (docs/verzendlijst-power-automate.md).
-  Beyond that point the app cannot keep them apart: that is the operator's.
+  buildVerzendlijst in each copy and never by a caller. Since 2.102.0 the app
+  itself puts the addresses in, of that dienst's own people only
+  (lib/stroomBericht.ts), so the flow has nothing left to keep apart.
 - A person belongs to one dienst by anything of theirs, not by a membership
   alone (0.106.0): lib/dienstAccess.ts dienstenVan reads the pools and
   periods of the membership, a link, a mark, a dienst, a hand-in, a swap, a
@@ -73,9 +73,8 @@ temporary password to the AIOS pool).
   and personHasOtherDienst all use it, so someone removed from every pool
   stays in the dienst they were in. Undoing a removal of a member refuses
   when the other dienst took the person over in between.
-- A codenaam is unique over both diensten, so adding one that belongs to the
-  other dienst answers 409 ANDERE_DIENST: that tells it exists, and cannot be
-  avoided without a codenaam per dienst. The imports answer "geen deelnemer"
+- A name is unique per dienst (2.101.0, docs/development/data-model.md): the
+  same name in the other dienst gets "(staf)" or "(AIOS)" behind it. The imports answer "geen deelnemer"
   for the other dienst's names as for unknown ones. An id of the other dienst
   in a path answers the 404 "Niet gevonden", an unknown one the route's own
   404 (the ids are uuids, nothing to guess).
@@ -92,13 +91,11 @@ temporary password to the AIOS pool).
   invullen" (components/FillGapsPanel.tsx, which has its own now: the change is
   made there, no longer on the dashboard), the staff page of a pool, and the AIOS's
   Dienstrooster (its notice lives in the page's state only).
-- Codenamen: staf01, staf02, ... for the achterwacht and aios01, ... for
-  the AIOS (lib/startParticipants.ts). A production start creates
-  staf01..staf30; an installation from before had Persoon-01..30, renamed
-  once at its next production start (--alleen-planner or --schema-only,
-  never the demo seed) to stafNN, the setting codenamen.staf_hernoemd
-  keeping it from running again (a Persoon-NN added later stays). The
-  operator renames the rows in the flow's Excel list at the same moment.
+- Names in both diensten since 2.102.0 (docs/development/mail.md). A codenaam
+  (staf01, aios01) is only what somebody is called again once their name is
+  erased; vrijeCodenaam (db/namenZetten.ts) hands them out. A production start
+  creates no participants. Persoon-01..30 of before 0.25.0 are still renamed
+  to stafNN once at a production start (lib/startParticipants.ts).
 - The AIOS roster is built in steps (docs/aios-rooster.md,
   "Bouwvolgorde"). Step 1 (0.70.0): the AIOS pool exists at every start
   (lib/aiosPool.ts), an AIOS period is a quarter with its diensten and
@@ -106,8 +103,7 @@ temporary password to the AIOS pool).
   its page shows them with the points; every achterwacht step on it is
   refused (lib/aiosPeriod.ts, swept by app/api/aiosNotYet.test.ts). Step 2
   (0.72.0), the AIOS's preferences, is built on the AIOS's own code, see
-  "Copied, not changed" below. The staff page of the AIOS pool suggests
-  aios01 as a codenaam. Neither dienst has a typed deelnamefactor any more
+  "Copied, not changed" below. Neither dienst has a typed deelnamefactor any more
   (0.93.0): the list shows the one derived from the part-time days, "nog
   onbekend" until the AIOS handed in (docs/development/roster-rules.md,
   "Deelnamefactor"). The pool list sorts without regard to

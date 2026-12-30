@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
+import { zetNamenBijStart } from '@/db/namenZetten';
+import { dienstenVan } from '@/lib/dienstAccess';
+import { lidInvoer } from '@/tests/lidInvoer';
 import {
   METHODS,
   buildWorld,
@@ -278,18 +281,20 @@ describe('the other dienst named in the body', () => {
       { params: Promise.resolve(params) }
     );
 
-  it("adding the achterwacht's participant to the AIOS pool is refused, for the beheerder too", async () => {
+  it("adding somebody with the address of the achterwacht's participant to the AIOS pool makes a person of the AIOS, and leaves the other alone", async () => {
     const aios = worlds.AIOS;
     const staf = worlds.ACHTERWACHT;
-    for (const who of [aios.planner, admin]) {
-      const res = await send(route('planner/pool/[id]/members', 'POST'), `planner/pool/${aios.pool}/members`, { id: aios.pool }, who, {
-        codenaam: staf.xCodenaam,
-        geldig_vanaf: '2098-01-01',
-        geldig_tot: '2098-12-31',
-      });
-      expect(res.status).toBe(409);
-      expect((await res.json()).error.code).toBe('ANDERE_DIENST');
-    }
+    const wie = lidInvoer(staf.x);
+    const rij = () => db.prepare('SELECT * FROM dienstrooster_person WHERE id = ?').get(staf.x);
+    const voor = rij();
+    const res = await send(route('planner/pool/[id]/members', 'POST'), `planner/pool/${aios.pool}/members`, { id: aios.pool }, aios.planner, {
+      ...wie,
+      geldig_vanaf: '2098-01-01',
+      geldig_tot: '2098-12-31',
+    });
+    expect(res.status).toBe(201);
+    expect((await res.json()).data.person_id).not.toBe(staf.x);
+    expect(rij()).toEqual(voor);
     expect(db.prepare('SELECT 1 FROM dienstrooster_pool_membership WHERE pool_id = ? AND person_id = ?').get(aios.pool, staf.x)).toBeUndefined();
   });
 
@@ -310,15 +315,22 @@ describe('the other dienst named in the body', () => {
       const codenaam = `weg-${spoor}-${tag}`;
       const p = insert('dienstrooster_person', { codenaam, rol: 'DEELNEMER', actief: 1, aangemaakt_op: now });
       leg(p);
-      const lid = (pool: string, who: string) =>
-        send(route('planner/pool/[id]/members', 'POST'), `planner/pool/${pool}/members`, { id: pool }, who, { codenaam, geldig_vanaf: '2098-01-01', geldig_tot: '2098-12-31' });
-      for (const who of [staf.planner, admin]) {
-        const res = await lid(staf.pool, who);
-        expect(res.status, spoor).toBe(409);
-        expect((await res.json()).error.code).toBe('ANDERE_DIENST');
-      }
-      // Back to their own dienst they may.
-      expect((await lid(aios.pool, aios.planner)).status, spoor).toBe(201);
+      const lid = async (pool: string, who: string) => {
+        const res = await send(route('planner/pool/[id]/members', 'POST'), `planner/pool/${pool}/members`, { id: pool }, who, {
+          ...lidInvoer(p),
+          achternaam: `Lid ${spoor}`,
+          geldig_vanaf: '2098-01-01',
+          geldig_tot: '2098-12-31',
+        });
+        expect(res.status, spoor).toBe(201);
+        return (await res.json()).data.person_id as string;
+      };
+      expect([...dienstenVan(p)], spoor).toEqual(['AIOS']);
+      // At the start of the app: whoever has no dienst and no pool gets the dienst these say (db/namenZetten.ts).
+      zetNamenBijStart(db);
+      expect(await lid(staf.pool, staf.planner), spoor).not.toBe(p);
+      // Back in their own dienst it is them again.
+      expect(await lid(aios.pool, aios.planner), spoor).toBe(p);
     }
   });
 
@@ -358,7 +370,7 @@ describe('the other dienst named in the body', () => {
       { rows: [{ datum: '2098-03-02', teller: 'AVOND', codenaam: aios.xCodenaam }] }
     );
     expect(imported.status).toBe(200);
-    expect(JSON.stringify(await imported.json())).toContain('onbekende codenaam');
+    expect(JSON.stringify(await imported.json())).toContain('onbekende naam');
     expect(
       db.prepare('SELECT 1 FROM dienstrooster_prior_assignment WHERE period_id = ? AND person_id = ?').get(staf.period, aios.x)
     ).toBeUndefined();

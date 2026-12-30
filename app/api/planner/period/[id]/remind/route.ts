@@ -34,7 +34,7 @@ import { resolveBaseUrl } from '@/lib/baseUrl';
 import { buildVerzendlijst } from '@/lib/verzendlijst';
 import { checkRemindersAllowed } from '@/lib/reminderGate';
 import { logRemindersSent, recentlyReminded, reminderBericht, type ReminderGroep } from '@/lib/autoReminders';
-import { sendVerzendlijst, verzendlijstMailConfigured } from '@/lib/verzendlijstMail';
+import { geenMail, sendVerzendlijst, verzendlijstMailConfigured } from '@/lib/verzendlijstMail';
 import { claimVerzending, VERZENDING_BEZIG } from '@/lib/inFlight';
 
 const bodySchema = z.object({ person_id: z.string().min(1).optional(), opnieuw: z.boolean().optional() });
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     const gate = checkRemindersAllowed(period);
     if (!gate.allowed) return fail(409, gate.code, gate.message);
     if (!verzendlijstMailConfigured()) {
-      return fail(409, 'NOT_CONFIGURED', 'Automatisch versturen is nog niet ingesteld. Dat doet de beheerder bij Mailinstellingen.');
+      return fail(409, 'NOT_CONFIGURED', geenMail('Er is niets verstuurd'));
     }
 
     // Everyone taking part, with where they are.
@@ -142,7 +142,6 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     const berichten = metGroep.map((o) =>
       reminderBericht(period, o, issuePersonLink(o.person_id, period.id, baseUrl), false, contact)
     );
-    const bezig = metGroep.filter((o) => o.groep === 'BEZIG').length;
 
     const result = await sendVerzendlijst(
       buildVerzendlijst(
@@ -150,8 +149,6 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
           soort: 'HERINNERING',
           automatisch: false,
           periode: period.naam,
-          deadline: period.deadline,
-          groepen: { nog_niets_ingevuld: metGroep.length - bezig, nog_niet_ingediend: bezig },
         },
         berichten,
         now

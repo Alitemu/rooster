@@ -135,7 +135,7 @@ function plan(period: ImportPeriod, rows: string[][], regels?: number[]): { plan
     if (!naam) {
       // Without a name it cannot be read; with data in it that is not nothing to say.
       if (rows.slice(1).some((rij) => (rij[col] ?? '').trim() !== '')) {
-        problemen.push(`Kolom ${col + 1} heeft geen kop maar wel gegevens. Zet er de codenaam van een deelnemer boven of haal de kolom weg.`);
+        problemen.push(`Kolom ${col + 1} heeft geen kop maar wel gegevens. Zet er de naam van een deelnemer boven of haal de kolom weg.`);
       }
       continue;
     }
@@ -147,7 +147,7 @@ function plan(period: ImportPeriod, rows: string[][], regels?: number[]): { plan
     const person =
       exact.get(naam) ?? anyCase.get(naam.toLowerCase()) ?? exact.get(unguarded) ?? anyCase.get(unguarded.toLowerCase());
     if (!person) {
-      problemen.push(`Kolom "${naam}": geen deelnemer met deze codenaam.`);
+      problemen.push(`Kolom "${naam}": geen deelnemer met deze naam.`);
       continue;
     }
     if (!members.has(person.id)) {

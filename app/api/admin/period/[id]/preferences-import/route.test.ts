@@ -396,7 +396,7 @@ describe('POST /api/admin/period/[id]/preferences-import', () => {
     });
     const check = await importXlsx(f, grid, false);
     expect(check.body.data.problemen).toEqual([
-      `Kolom ${kolom + 1} heeft geen kop maar wel gegevens. Zet er de codenaam van een deelnemer boven of haal de kolom weg.`,
+      `Kolom ${kolom + 1} heeft geen kop maar wel gegevens. Zet er de naam van een deelnemer boven of haal de kolom weg.`,
     ]);
     expect((await importXlsx(f, grid, true)).status).toBe(400);
   });

@@ -22,7 +22,7 @@ import type { AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { AIOS_GENERATIE_LOOPT, aiosGeneratieLooptInPool } from '@/lib/aiosGenereren';
 
 const KOLOMMEN = [
-  { kop: 'Codenaam', veld: null },
+  { kop: 'Naam', veld: null },
   { kop: 'Nachten', veld: 'nachten' },
   { kop: 'Avonden door de week', veld: 'avonden' },
   { kop: 'Avonden in het weekend', veld: 'avonden_weekend' },

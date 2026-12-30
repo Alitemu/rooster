@@ -56,7 +56,7 @@ test.describe('Versturen en Downloads (Exporteren & communicatie tot 2.13.0)', (
     for (const naam of [/Herinneringen versturen/, /Uitnodigingen versturen/]) {
       const keuze = dialog.getByRole('button', { name: naam });
       await expect(keuze).toBeDisabled();
-      await expect(keuze).toContainText('Kan pas als de mail is ingesteld. Dat doet de beheerder bij Mailinstellingen.');
+      await expect(keuze).toContainText('Kan pas als de mail werkt. Bij het onderdeel Versturen staat wat daarvoor nog nodig is.');
     }
     await expect(dialog.getByRole('button', { name: /Uitnodigingen downloaden/ })).toBeEnabled();
     // Generating would issue links nothing can send.
@@ -74,7 +74,7 @@ test.describe('Versturen en Downloads (Exporteren & communicatie tot 2.13.0)', (
     await openOnderdeel(page, 'Status voorkeuren');
     await expect(page.getByRole('button', { name: /Herinnering sturen aan iedereen/ })).toBeDisabled();
     await expect(page.getByTestId('mail-nog-niet')).toHaveText(
-      'Versturen kan pas als de mail is ingesteld. Dat doet de beheerder bij Mailinstellingen.'
+      'Versturen kan pas als de mail werkt. Bij het onderdeel Versturen staat wat daarvoor nog nodig is.'
     );
     const perPersoon = await page.getByRole('button', { name: 'Herinnering sturen', exact: true }).all();
     expect(perPersoon.length).toBeGreaterThan(0);
@@ -88,7 +88,7 @@ test.describe('Versturen en Downloads (Exporteren & communicatie tot 2.13.0)', (
     await openOnderdeel(page, 'Versturen');
     const panel = page.getByTestId('auto-herinneringen');
     await expect(panel).toContainText('Automatische herinneringen');
-    await expect(panel).toContainText('versturen is nog niet ingesteld');
+    await expect(panel).toContainText('de mail werkt nog niet');
     await expect(panel.getByRole('button', { name: 'Pauzeren' })).toHaveCount(0);
   });
 });

@@ -1,9 +1,9 @@
 /**
- * The switch between codenamen and names, in the database itself (2.99.0, lib/namen.ts decides when).
+ * Putting the names in the place of the codenamen, in the database itself (2.99.0, lib/namen.ts decides when).
  *
- * Every screen, list and mail reads `codenaam`. While a dienst works with names that column holds the whole name
- * and `schuilnaam` keeps the codenaam; back again, the codenaam returns and schuilnaam is empty. Everything else
- * hangs on the person's id. Takes the database as an argument: it also runs when the database opens.
+ * Every screen, list and mail reads `codenaam`. That column holds the whole name, and `schuilnaam` keeps the codenaam:
+ * it comes back when somebody's name is erased, and a version before 2.99.0 puts it back too (2.33.0). Everything
+ * else hangs on the person's id. Takes the database as an argument: it also runs when the database opens.
  */
 
 import type Database from 'better-sqlite3';
@@ -11,13 +11,13 @@ import type Database from 'better-sqlite3';
 export type NaamDienst = 'ACHTERWACHT' | 'AIOS';
 const DIENSTEN: NaamDienst[] = ['ACHTERWACHT', 'AIOS'];
 
-/** The setting that says a dienst works with names; its value is NAMEN. */
+/** The setting that says a dienst works with names: its value is NAMEN. Anything else: its codenamen still have to become names. */
 export const standSleutel = (dienst: NaamDienst) => `namen.stand.${dienst}`;
 
 /**
  * A participant of this dienst. Their own dienst_type says so since 2.100.0, set when they are added and when a
  * membership is removed (lib/poolLeden.ts): somebody taken out of every pool stays findable, or their name could
- * neither be erased nor put back to a codenaam. Without one, their memberships do.
+ * never be erased. Without one, their memberships do.
  */
 export const VAN_DIENST_SQL = `p.rol = 'DEELNEMER' AND COALESCE(p.dienst_type, (
   SELECT pl.type FROM dienstrooster_pool_membership pm JOIN dienstrooster_pool pl ON pl.id = pm.pool_id
@@ -30,10 +30,10 @@ const LETTER = '[\\p{L}\\p{N}_-]';
  * Puts another name in the place of a name in everything the app keeps besides the person: mailings and what
  * became of them, waiting mails, notifications, the logboek, typed texts (2.100.0). As a whole name only, and
  * never inside a longer name of somebody else ("Anna de Vries" in "Marie Anna de Vries"). Every text column is
- * read, so a table added later takes part by itself. A name holds no quote or backslash (lib/persoonNaam.ts), so
+ * read, so a table added later takes part by itself, except the tables in `behalve`. A name holds no quote or backslash (lib/persoonNaam.ts), so
  * inside JSON it is written the same.
  */
-export function vervangNamen(db: Database.Database, paren: Array<{ van: string; naar: string }>): void {
+export function vervangNamen(db: Database.Database, paren: Array<{ van: string; naar: string }>, behalve: string[] = []): void {
   // A name that is somebody's now stays: the other dienst may have an Anna de Vries of its own (2.101.0).
   const vanIemand = db.prepare('SELECT 1 FROM dienstrooster_person WHERE codenaam = ?');
   const echt = paren.filter((p) => p.van !== '' && p.van !== p.naar && !vanIemand.get(p.van));
@@ -48,6 +48,7 @@ export function vervangNamen(db: Database.Database, paren: Array<{ van: string; 
     .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'dienstrooster_%' AND name <> 'dienstrooster_person'`)
     .all() as Array<{ name: string }>;
   for (const { name: tabel } of tabellen) {
+    if (behalve.includes(tabel)) continue;
     const kolommen = (db.prepare(`PRAGMA table_info(${tabel})`).all() as Array<{ name: string; type: string }>).filter((k) => k.type.toUpperCase() === 'TEXT');
     for (const { name: kolom } of kolommen) {
       const rijen = db
@@ -85,7 +86,11 @@ export function schermNaam(db: Database.Database, dienst: NaamDienst, personId: 
   return ander && !ander.eigen ? naam + ACHTERVOEGSEL[dienst] : naam;
 }
 
-/** Everyone of the dienst whose name is known and who still goes by a codenaam. Returns how many changed. */
+/**
+ * Everyone of the dienst whose name is known and who still goes by a codenaam, also in the texts that are kept: a
+ * melding of last week names the same people (2.102.0). Not in the logboek: names do not pile up there. Returns how
+ * many changed.
+ */
 export function zetNamen(db: Database.Database, dienst: NaamDienst): number {
   return db
     .transaction(() => {
@@ -96,15 +101,20 @@ export function zetNamen(db: Database.Database, dienst: NaamDienst): number {
         )
         .all(dienst) as Array<{ id: string; codenaam: string; naam: string }>;
       const zet = db.prepare('UPDATE dienstrooster_person SET codenaam = ?, schuilnaam = ? WHERE id = ?');
-      for (const m of mensen) zet.run(schermNaam(db, dienst, m.id, m.naam), m.codenaam, m.id);
+      const paren = mensen.map((m) => {
+        const naar = schermNaam(db, dienst, m.id, m.naam);
+        zet.run(naar, m.codenaam, m.id);
+        return { van: m.codenaam, naar };
+      });
+      vervangNamen(db, paren, ['dienstrooster_audit_log']);
       return mensen.length;
     })
     .immediate();
 }
 
 /**
- * Puts the codenaam back for these people: in the person, and in the place of their name everywhere else. A
- * codenaam somebody else took meanwhile (possible until 2.100.0) is replaced by a free one: the way back always works.
+ * Puts the codenaam back for these people, whose name is erased (lib/namenWissen.ts): in the person, and in the place
+ * of their name everywhere else. A codenaam somebody else took meanwhile (possible until 2.100.0) is replaced by a free one.
  */
 export function zetCodenaamVoor(db: Database.Database, dienst: NaamDienst, mensen: Array<{ id: string; codenaam: string; schuilnaam: string }>): void {
   const bezet = db.prepare('SELECT 1 FROM dienstrooster_person WHERE codenaam = ? COLLATE NOCASE AND id <> ?');
@@ -117,30 +127,53 @@ export function zetCodenaamVoor(db: Database.Database, dienst: NaamDienst, mense
   vervangNamen(db, paren);
 }
 
-/** The codenamen back, also in the mails that wait and in what is kept of the mailings: from here on mail goes out readable. */
-export function zetCodenamenTerug(db: Database.Database, dienst: NaamDienst): number {
-  return db
-    .transaction(() => {
-      const mensen = db
-        .prepare(`SELECT p.id, p.codenaam, p.schuilnaam FROM dienstrooster_person p WHERE ${VAN_DIENST_SQL} AND p.schuilnaam IS NOT NULL`)
-        .all(dienst) as Array<{ id: string; codenaam: string; schuilnaam: string }>;
-      zetCodenaamVoor(db, dienst, mensen);
-      return mensen.length;
-    })
-    .immediate();
+/** Where somebody whose memberships are gone still shows which dienst was theirs: the table, and how it leads to a pool. */
+const SPOREN: Array<[tabel: string, via: string]> = [
+  ['dienstrooster_ledger_entry', 'pl.id = x.pool_id'],
+  ['dienstrooster_submission', 'pl.id = (SELECT pool_id FROM dienstrooster_schedule_period WHERE id = x.schedule_period_id)'],
+  ['dienstrooster_assignment', 'pl.id = (SELECT pool_id FROM dienstrooster_schedule_period WHERE id = x.schedule_version_id)'],
+  ['dienstrooster_availability', 'pl.id = (SELECT p.pool_id FROM dienstrooster_shift_slot s JOIN dienstrooster_schedule_period p ON p.id = s.period_id WHERE s.id = x.slot_id)'],
+  ['dienstrooster_person_access_link', 'pl.id = (SELECT pool_id FROM dienstrooster_schedule_period WHERE id = x.geldt_voor_periode_id)'],
+];
+
+/**
+ * Writes down whose dienst a participant is whose memberships were all removed by a version before 2.100.0, which
+ * did not keep it (2.102.0). Without it they are in no list: nobody could give them a name, and adding them again
+ * made a new person without their saldo.
+ */
+export function legDienstVastVanVroeger(db: Database.Database): void {
+  const wie = `p.rol = 'DEELNEMER' AND p.dienst_type IS NULL AND NOT EXISTS (SELECT 1 FROM dienstrooster_pool_membership m WHERE m.person_id = p.id)`;
+  if (!db.prepare(`SELECT 1 FROM dienstrooster_person p WHERE ${wie} LIMIT 1`).get()) return;
+  for (const [tabel, via] of SPOREN) {
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(tabel)) continue;
+    db.prepare(
+      `UPDATE dienstrooster_person AS p SET dienst_type = (SELECT pl.type FROM ${tabel} x JOIN dienstrooster_pool pl ON ${via} WHERE x.person_id = p.id LIMIT 1) WHERE ${wie}`
+    ).run();
+  }
 }
 
 /**
- * When the database opens (db/client.ts): a version before 2.99.0 puts the codenamen back in a database with
- * names (2.33.0), so after a visit to it they go in again. A name that is taken meanwhile: that dienst keeps its
- * codenamen on the screen, its mail finds everyone by codenaam as well (lib/stroomBericht.ts).
+ * When the database opens (db/client.ts).
+ * - A dienst that works with names: a version before 2.99.0 puts the codenamen back (2.33.0), so after a visit to it
+ *   the names go in again. A name that is taken meanwhile: that dienst keeps its codenamen on the screen, its mail
+ *   finds everyone by codenaam as well (lib/stroomBericht.ts).
+ * - A dienst that never had a participant works with names from the start (2.102.0): a new installation.
+ * - Any other dienst comes from before the names. The planner fills them in and confirms the list (lib/namen.ts
+ *   zetOm); until then it mails nothing.
  */
 export function zetNamenBijStart(db: Database.Database): void {
-  const tabel = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'dienstrooster_app_setting'").get();
-  if (!tabel) return;
+  const tabel = db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('dienstrooster_app_setting', 'dienstrooster_pool_membership')").get() as { n: number };
+  if (tabel.n < 2) return;
+  legDienstVastVanVroeger(db);
   for (const dienst of DIENSTEN) {
     const stand = db.prepare('SELECT waarde FROM dienstrooster_app_setting WHERE sleutel = ?').get(standSleutel(dienst)) as { waarde: string } | undefined;
-    if (stand?.waarde !== 'NAMEN') continue;
+    if (stand?.waarde !== 'NAMEN') {
+      if (db.prepare(`SELECT 1 FROM dienstrooster_person p WHERE ${VAN_DIENST_SQL} LIMIT 1`).get(dienst)) continue;
+      db.prepare(
+        `INSERT INTO dienstrooster_app_setting (sleutel, waarde, gewijzigd_op) VALUES (?, 'NAMEN', ?)
+         ON CONFLICT(sleutel) DO UPDATE SET waarde = excluded.waarde, gewijzigd_op = excluded.gewijzigd_op`
+      ).run(standSleutel(dienst), new Date().toISOString());
+    }
     try {
       zetNamen(db, dienst);
     } catch (error) {

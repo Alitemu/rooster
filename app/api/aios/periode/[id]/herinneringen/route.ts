@@ -13,7 +13,7 @@ import { writeAuditLog } from '@/lib/auditLog';
 import { resolveBaseUrl } from '@/lib/baseUrl';
 import { buildVerzendlijst } from '@/lib/aiosVerzendlijst';
 import { aiosFout, laadAiosPeriode } from '@/lib/aiosRoute';
-import { aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
+import { geenAiosMail, aiosContactAdres, aiosMailIngesteld, verstuurAiosVerzendlijst } from '@/lib/aiosMail';
 import { claimAiosVerzending, AIOS_VERZENDING_BEZIG } from '@/lib/aiosInFlight';
 import {
   aiosHerinnering,
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     const body = await parseJsonBody<{ person_id: unknown; laatste: unknown; opnieuw: unknown }>(req);
     if (body.person_id !== undefined && typeof body.person_id !== 'string') return aiosFout(400, 'VALIDATION_ERROR', 'Ongeldig verzoek.');
     if (!aiosMailIngesteld()) {
-      return aiosFout(409, 'NOT_CONFIGURED', 'De mail voor de AIOS is nog niet ingesteld.');
+      return aiosFout(409, 'NOT_CONFIGURED', geenAiosMail('Er is niets verstuurd'));
     }
     const nietNu = aiosMailMag(period);
     if (nietNu) return aiosFout(409, 'PERIOD_NOT_OPEN', nietNu);
@@ -67,15 +67,12 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     const berichten = db.transaction(() =>
       nu.map((o) => aiosHerinnering(period, o, aiosPersoonlijkeLink(o.id, period.id, baseUrl), laatste, contact))
     )();
-    const bezig = nu.filter((o) => o.groep === 'BEZIG').length;
     const result = await verstuurAiosVerzendlijst(
       buildVerzendlijst(
         {
           soort: laatste ? 'LAATSTE_HERINNERING' : 'HERINNERING',
           automatisch: false,
           periode: period.naam,
-          deadline: period.deadline,
-          groepen: { nog_niets_ingevuld: nu.length - bezig, nog_niet_ingediend: bezig },
         },
         berichten
       ),

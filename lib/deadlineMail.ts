@@ -11,8 +11,8 @@ import { getContactPlanner } from './appSettings';
 import { logRemindersSent } from './autoReminders';
 import { LINK_VERVANGT, LINK_WAARSCHUWING, issuePersonLink, linkGrens } from './periodInvitations';
 import { publicationRecipients, type RosterMailResult } from './publication';
-import { buildVerzendlijst, contactZin, deadlineTekst, naamInMail, verzendlijstPersonen, type VerzendlijstBericht } from './verzendlijst';
-import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
+import { buildVerzendlijst, contactZin, deadlineTekst, naamInMail, type VerzendlijstBericht } from './verzendlijst';
+import { geenMail, sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
 
 export type DeadlineGroep = 'NIET_BEGONNEN' | 'BEZIG' | 'INGEDIEND';
 
@@ -32,7 +32,6 @@ export function nieuweDeadlineBericht(
   return {
     soort: 'DEADLINE_GEWIJZIGD',
     codenaam: ontvanger.codenaam,
-    personen: verzendlijstPersonen(ontvanger.codenaam),
     onderwerp: `Nieuwe deadline voor je voorkeuren voor ${period.naam}`,
     tekst: `Beste ${naamInMail(ontvanger.codenaam)},
 
@@ -61,7 +60,7 @@ export async function mailNieuweDeadline(periodId: string, was: string, baseUrl:
     return {
       verstuurd: false,
       reden: 'NIET_INGESTELD',
-      melding: 'Er is geen e-mail over de nieuwe deadline verstuurd, omdat automatisch versturen nog niet is ingesteld. Dat doet de beheerder bij Mailinstellingen.',
+      melding: geenMail('Er is geen e-mail over de nieuwe deadline verstuurd'),
     };
   }
   const status = db.prepare('SELECT status FROM dienstrooster_submission WHERE person_id = ? AND schedule_period_id = ?');
@@ -76,7 +75,7 @@ export async function mailNieuweDeadline(periodId: string, was: string, baseUrl:
     ontvangers.map((o) => nieuweDeadlineBericht(period, was, o, issuePersonLink(o.person_id, periodId, baseUrl), contact))
   )();
   const result = await sendVerzendlijst(
-    buildVerzendlijst({ soort: 'DEADLINE_GEWIJZIGD', automatisch: false, periode: period.naam, deadline: period.deadline }, berichten, now),
+    buildVerzendlijst({ soort: 'DEADLINE_GEWIJZIGD', automatisch: false, periode: period.naam }, berichten, now),
     periodId,
     { soort: 'ROOSTER', grens }
   );

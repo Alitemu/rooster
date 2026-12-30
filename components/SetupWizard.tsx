@@ -183,17 +183,8 @@ export function SetupWizard({ period, onComplete }: Props) {
   const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
   const [staffLoading, setStaffLoading] = useState(false);
   const [staffError, setStaffError] = useState<string | null>(null);
-  const [newMember, setNewMember] = useState({ codenaam: '', geldig_vanaf: '', geldig_tot: '' });
-  // 2.99.0: whether the dienst works with names, so adding someone asks a name and an address (lib/namen.ts).
-  const [metNamen, setMetNamen] = useState(false);
+  const [newMember, setNewMember] = useState({ geldig_vanaf: '', geldig_tot: '' });
   const [nieuweNaam, setNieuweNaam] = useState<NaamInvoer>(LEGE_NAAM);
-  useEffect(() => {
-    if (!periodData.pool_id) return;
-    fetch(withBasePath('/api/planner/pools'))
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setMetNamen(Boolean(data?.data?.find((p: { id: string; met_namen: boolean }) => p.id === periodData.pool_id)?.met_namen)))
-      .catch(() => {});
-  }, [periodData.pool_id]);
   const [addingMember, setAddingMember] = useState(false);
   const [editingMembershipId, setEditingMembershipId] = useState<string | null>(null);
   const [editDates, setEditDates] = useState({ geldig_vanaf: '', geldig_tot: '' });
@@ -490,8 +481,8 @@ export function SetupWizard({ period, onComplete }: Props) {
   }, [currentStep, periodData.pool_id, periodData.start_datum, periodData.eind_datum]);
 
   const handleAddMember = async () => {
-    if ((!metNamen && !newMember.codenaam.trim()) || !newMember.geldig_vanaf || !newMember.geldig_tot) {
-      setAddError(`${metNamen ? 'Naam' : 'Codenaam'}, geldig vanaf en geldig tot zijn verplicht`);
+    if (!newMember.geldig_vanaf || !newMember.geldig_tot) {
+      setAddError('Naam, geldig vanaf en geldig tot zijn verplicht');
       return;
     }
     setAddingMember(true);
@@ -500,14 +491,14 @@ export function SetupWizard({ period, onComplete }: Props) {
       const res = await fetch(withBasePath(`/api/planner/pool/${periodData.pool_id}/members`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(metNamen ? { ...nieuweNaam, geldig_vanaf: newMember.geldig_vanaf, geldig_tot: newMember.geldig_tot } : newMember),
+        body: JSON.stringify({ ...nieuweNaam, ...newMember }),
       });
       const data = await res.json();
       // Someone who was here before comes back at Personeel beheren, where the app asks about it first.
       if (data.error?.code === 'PERSOON_BESTAAT') throw new Error('Dit e-mailadres hoort bij iemand die er al is. Voeg die persoon opnieuw toe bij Personeel beheren.');
       if (!res.ok) throw new Error(data.error?.message || 'Toevoegen mislukt');
 
-      setNewMember({ codenaam: '', geldig_vanaf: periodData.start_datum, geldig_tot: OPEN_EINDE });
+      setNewMember({ geldig_vanaf: periodData.start_datum, geldig_tot: OPEN_EINDE });
       setNieuweNaam(LEGE_NAAM);
       await loadStaff({ silent: true });
     } catch (err) {
@@ -1184,21 +1175,7 @@ export function SetupWizard({ period, onComplete }: Props) {
             <div className="border-t border-neutral-200 pt-4 space-y-3">
               <p className="text-sm font-medium text-neutral-800">Nieuw personeelslid toevoegen</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                {metNamen ? (
-                  <NaamVelden id="nieuw-lid" waarde={nieuweNaam} onChange={setNieuweNaam} />
-                ) : (
-                <div>
-                  <label htmlFor="nieuw-lid-codenaam" className="block text-xs font-medium text-neutral-600 mb-1">Codenaam</label>
-                  <input
-                    id="nieuw-lid-codenaam"
-                    type="text"
-                    value={newMember.codenaam}
-                    onChange={(e) => setNewMember({ ...newMember, codenaam: e.target.value })}
-                    placeholder="bijv. Persoon-31"
-                    className="w-full px-2 py-2 border rounded text-sm"
-                  />
-                </div>
-                )}
+                <NaamVelden id="nieuw-lid" waarde={nieuweNaam} onChange={setNieuweNaam} />
                 <div>
                   <label className="block text-xs font-medium text-neutral-600 mb-1">Geldig vanaf</label>
                   <DatumVeld
@@ -1233,8 +1210,6 @@ export function SetupWizard({ period, onComplete }: Props) {
                 </div>
               )}
               <p className="text-xs text-neutral-500">
-                {!metNamen &&
-                  'Bestaat de codenaam al in een andere pool van deze dienst (bijv. iemand die eerder meedeed), dan wordt die persoon hergebruikt in plaats van dubbel aangemaakt. Een codenaam van de andere dienst kan niet: kies dan een andere. '}
                 Geldig tot staat open (31-12-2099):
                 vul een einddatum in als iemand weggaat.
               </p>

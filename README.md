@@ -34,8 +34,8 @@ eigen dienst, de beheerder ziet beide.
   de goedkeuring met wie.
 - **Mail:** de app mailt deelnemers niet zelf. Uitnodigingen, herinneringen
   en ruilmails gaan als verzendlijst naar een Power Automate-stroom van de
-  beheerder. Een dienst werkt met codenamen (de stroom zoekt de adressen op)
-  of met echte namen en adressen in de app (alles gaat versleuteld).
+  beheerder. De namen en adressen staan in de app en alles gaat versleuteld
+  naar die stroom.
 - **Beheer:** een wijzigingsgeschiedenis van elke actie van planner en
   beheerder, een prullenbak voor periodes en een dagelijkse back-up, ook
   versleuteld per mail, die de beheerder in de app terugzet.
@@ -96,10 +96,10 @@ Na `npm run seed`:
   voor een echte afdeling gebruikt wordt. De server waarschuwt bij elke start
   zolang een account dit standaardwachtwoord nog heeft.
 - **Deelnemers achterwacht:** Persoon-01 t/m Persoon-31 (persoonlijke
-  toegangslinks, geen echte namen of e-mailadressen). Een productie-installatie
-  begint met staf01 t/m staf30.
+  toegangslinks, verzonnen namen en adressen). Een productie-installatie
+  begint zonder deelnemers.
 - **AIOS:** de pool AIOS staat er, zonder deelnemers. Die voeg je toe bij
-  *Personeel beheren* (aios01, aios02 enzovoort).
+  *Personeel beheren*.
 
 ## Ontwikkeling
 
@@ -138,7 +138,7 @@ onderdeel (waarom een regel bestaat, wat er eerder misging) staat in
 
 Kernpunten:
 - **Geen echte namen/e-mailadressen in de repository:** code, tests en
-  documentatie gebruiken codenamen en verzonnen namen op een voorbeelddomein
+  documentatie gebruiken verzonnen namen op een voorbeelddomein
 - **Achterwacht en AIOS apart:** code die voor de achterwacht werkt, wordt
   niet aangepast voor de AIOS. Wat de AIOS nodig heeft, wordt gekopieerd naar
   eigen bestanden (`docs/development/diensten.md`)
@@ -397,9 +397,9 @@ tevoren worden aangemaakt.
 
 `SEED_ON_START` staat standaard op `planner`: de eerste keer dat `DATA_DIR`
 (zie `.env.example`) leeg is, maakt de app het beheerdersaccount
-(codenaam `admin`), de pool, de soorten diensten, de berichtteksten en 30
-deelnemers (staf01 tot en met staf30) aan. Die deelnemers hebben
-nog niets ingevuld. De beheerder maakt daarna zelf de planners aan. Er
+(codenaam `admin`), de pools, de soorten diensten en de berichtteksten aan. De
+beheerder maakt daarna zelf de planners aan. De planner voegt de deelnemers toe
+met hun naam en e-mailadres. Er
 komt geen voorbeeldperiode bij. Veilig om
 aan te laten staan bij herstarts en herinstallaties, want het gebeurt maar
 één keer, op een echt verse database. Zet `SEED_ON_START=true` in `.env`
@@ -446,10 +446,7 @@ een stap terug naar een eerdere versie staan in `docs/installatie-it.md`.
 staf02 enzovoort. Die van de AIOS heten aios01, aios02 enzovoort. Bij de
 eerste start van 0.25.0 krijgen Persoon-01 tot en met Persoon-30 eenmalig
 de codenaam staf01 tot en met staf30. Hun voorkeuren, diensten en saldi
-blijven gewoon bij hen. Pas dezelfde codenamen ook aan in de Excel-lijst van
-de Power Automate-stroom (zie `docs/verzendlijst-power-automate.md`), anders
-vindt de stroom hun e-mailadres niet en krijgen ze geen mail. Doe dat op
-hetzelfde moment als het bijwerken.
+blijven gewoon bij hen. Vanaf versie 2.102.0 maak je van die codenamen namen.
 
 **Vanaf versie 0.26.0** staat naast de pool van de achterwacht ook de pool
 AIOS, zonder deelnemers. Zolang het rooster voor de AIOS niet in productie
@@ -473,7 +470,7 @@ vak. Onder *Status voorkeuren* zie je per AIOS wat er is ingevuld en of
 iemand meer dan de helft heeft geblokkeerd. De AIOS hebben een eigen Power
 Automate-stroom: de beheerder vult het adres daarvan in op de pagina van
 een AIOS-periode, bij *Mail naar de AIOS*. Zolang dat leeg is, gaat er geen
-mail naar de AIOS. Zie `docs/verzendlijst-power-automate.md`. Het maken van
+mail naar de AIOS. Het maken van
 het rooster voor de AIOS komt in een volgende versie, met een eigen solver.
 
 **Vanaf versie 0.73.0** krijgen de AIOS vanzelf een herinnering, een week en
@@ -592,8 +589,8 @@ eerst op de testinstallatie. Zo begin je:
    persoonlijk door.
 2. De planner logt in en kiest een eigen wachtwoord. Daarna ziet de planner
    alleen de pool AIOS en niets van de achterwacht.
-3. Bij *Personeel beheren* voeg je de AIOS toe: aios01, aios02 enzovoort.
-   Met *Een reeks toevoegen* doe je aios01 tot en met aios30 in één keer.
+3. Bij *Personeel beheren* voeg je de AIOS één voor één toe met hun naam en
+   e-mailadres.
    *Geldig tot* staat standaard op 31 december 2099: wie meedoet, blijft
    meedoen tot je een einddatum zet. Wie eerder stopt, geef je een einddatum.
    Meerdere mensen tegelijk een andere datum geven doe je met de vinkjes in
@@ -661,13 +658,21 @@ te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
 
+**Vanaf versie 2.102.0** werkt de app alleen nog met namen. **Let op bij het bijwerken:** een dienst die nog codenamen heeft, verstuurt geen mail meer totdat je ze hebt omgezet. Dat gaat zo: vul bij *Namen en adressen* van iedereen de naam en het e-mailadres in, kies *Bekijk de lijst*, loop hem na en kies *De lijst klopt, zet om*. De app zegt op de startpagina en bij *Versturen* wat er nog ontbreekt. Rooster, voorkeuren, saldo en links blijven bij dezelfde persoon. Verder:
+
+- Alle mail gaat versleuteld naar de nieuwe stroom (`DIENSTROOSTER-VERSLEUTELD`). Naar de oude stroom gaat niets meer. Test de nieuwe stroom dus voordat je bijwerkt of op een testinstallatie. Zie [docs/stroom-met-namen.md](docs/stroom-met-namen.md).
+- Iemand toevoegen gaat altijd met naam en e-mailadres. *Een reeks toevoegen*, *Codenaam wijzigen*, *Overstappen* en *Terug naar codenamen* zijn weg. Terug kan alleen door versie 2.33.0 te installeren.
+- Een nieuwe installatie begint zonder deelnemers. Dat waren er 30 met de codenamen staf01 tot en met staf30.
+- In de Excelbestanden en sjablonen heet de kolom *Codenaam* nu *Naam*. Een sjabloon of roosterbestand van een eerdere versie wordt geweigerd. Download het opnieuw.
+- De reservekopieën met voorkeuren van de AIOS op de server krijgen de nieuwe naam mee en raken hem kwijt als je iemand wist.
+
 **Vanaf versie 2.101.0** kun je iemand bij de achterwacht toevoegen die onder dezelfde naam al bij de AIOS staat en andersom. De app zet er dan *(staf)* of *(AIOS)* achter. In het logboek staan geen namen meer van wie erbij komt of weggaat. Bij een dienst met namen kan niemand *Link kwijt?* meer voor anderen blokkeren met verzonnen adressen. De stroom weigert berichten die ouder zijn dan twee dagen. Daar hoort een nieuwe stroom bij, zie [docs/stroom-met-namen.md](docs/stroom-met-namen.md).
 
 **Vanaf versie 2.100.0** wist de app de naam en het adres van iemand die niet meer meedoet vanzelf na 24 maanden. Bij *Namen en adressen* staat op welke dag dat gebeurt en kun je het ook eerder doen. De codenaam, het saldo en de feestdagdiensten over de jaren blijven. Wie uit de pool is verwijderd, blijft in die lijst staan en kun je weer toevoegen. Mislukt het script in de stroom, dan stuurt de app de mail zelf nog twee keer. Een codenaam die nog van iemand met een naam is, kun je niet aan een ander geven. Bij deze versie hoort een nieuwe stroom, zie [docs/stroom-met-namen.md](docs/stroom-met-namen.md).
 
 **Vanaf versie 2.99.0** kan een dienst met echte namen en e-mailadressen werken in plaats van met codenamen. De app vult de namen dan zelf in de mails in en stuurt alles versleuteld naar een nieuwe stroom. Het Excelbestand met adressen is dan niet meer nodig. De stroom meldt terug of het versturen is gelukt. Lukt het niet, dan staat bij *Versturen* waarom. Er verandert niets totdat de beheerder overstapt bij *Namen en adressen* (te vinden bij *Personeel beheren*). Terug naar codenamen kan ook. Zie [docs/stroom-met-namen.md](docs/stroom-met-namen.md). In een paar lijsten heet de kolom *Codenaam* nu *Naam*. *Link kwijt?* stuurt bij een dienst met namen alleen iets naar de persoon van wie het adres is.
 
-**Let op bij teruggaan:** werkt een dienst met namen, ga dan niet verder terug dan 2.33.0. Die versie zet de codenamen vanzelf terug.
+**Let op bij teruggaan:** ga vanaf deze versie niet verder terug dan 2.33.0. Die versie zet de codenamen vanzelf terug.
 
 **Vanaf versie 2.33.0** wacht de mail over een wijziging met de hand in een definitief rooster een kwartier in plaats van twee minuten, bij de achterwacht en de AIOS. Zet je de dienst binnen dat kwartier terug, dan gaat er niets uit. De knop *Ongedaan maken* blijft twee minuten staan. Oude links van de AIOS vervallen nu ook zodra de stroom heeft gemeld dat die persoon de mail met de nieuwe link kreeg. Bij *Persoonlijke links* van de AIOS zie je welke link is vervangen. Ga je later terug naar deze versie vanaf een versie met echte namen, dan zet de app bij het starten eerst de codenamen terug. Zo gaan er geen namen leesbaar via Gmail.
 
@@ -681,7 +686,7 @@ onderdelen links, zie hieronder bij 2.0.0.)
 - In elke mail staat het contactadres van de planner, als dat is ingevuld.
 - De AIOS krijgen in de app een melding als het rooster voorlopig, definitief of ingetrokken is.
 
-**Vanaf versie 2.31.0** ziet de app of de stroom in Power Automate de mails echt heeft verstuurd. De stroom mailt de uitkomst terug naar het Gmail-account van de app. De app kijkt daar een half uur na het versturen en een half uur later nog een keer. Bij *Versturen* staat dan vanzelf dat alle mails zijn verstuurd of wie de mail niet kreeg en waarom. Komt er niets, dan gaat er een waarschuwing naar het postvak van de stroom en staat het bovenaan de pagina van de periode. Dit werkt pas na een aanpassing van de stroom (*Had je de stroom al gebouwd?* in `docs/verzendlijst-power-automate.md`) en als de server verbinding mag maken met `imap.gmail.com` op poort 993. Zonder die aanpassing blijft alles werken zoals het was en komt er geen waarschuwing.
+**Vanaf versie 2.31.0** ziet de app of de stroom in Power Automate de mails echt heeft verstuurd. De stroom mailt de uitkomst terug naar het Gmail-account van de app. De app kijkt daar een half uur na het versturen en een half uur later nog een keer. Bij *Versturen* staat dan vanzelf dat alle mails zijn verstuurd of wie de mail niet kreeg en waarom. Komt er niets, dan gaat er een waarschuwing naar het postvak van de stroom en staat het bovenaan de pagina van de periode. Dit werkt pas na een aanpassing van de stroom en als de server verbinding mag maken met `imap.gmail.com` op poort 993. Zonder die aanpassing blijft alles werken zoals het was en komt er geen waarschuwing.
 
 **Vanaf versie 2.30.0** legt de planner van de achterwacht vast wat het betekent als een collega in een definitief rooster een dienst overneemt zonder er een terug te geven. Zet je de dienst op een ander, dan kies je meteen:
 
@@ -749,11 +754,11 @@ Bij beide roosters krijgen de mensen zelf nu bericht als de planner hun dienst i
 
 **Vanaf versie 2.13.0** is het menu links op de pagina van een achterwachtperiode anders ingedeeld. Bovenaan staan *Periode*, *Dienstrooster* en, als die er zijn, de *Voorstellen voor herverdeling*. Daaronder drie groepen: *Deelnemers* (status voorkeuren, personeel beheren, persoonlijke links), *Instellen* (import en correcties, eerdere toewijzingen, vooraf invullen) en *Delen*. *Exporteren & communicatie* is gesplitst. Bij *Versturen* staan de uitnodigingen en herinneringen, de knop naar het roosterbureau en de automatische herinneringen. Bij *Downloads* staan het statusrapport, het voorkeurenoverzicht, het rooster, de wijzigingsgeschiedenis en *Voorkeuren importeren*. *Mailinstellingen* staat niet meer in de periode maar op de startpagina, bij de beheerder. Wordt er geen mail verstuurd, dan opent de melding bij *Periode* de mailinstellingen nog steeds. Er is geen knop of tekst verdwenen: een test vergelijkt elke pagina met die van versie 2.12.1. De AIOS houdt voorlopig de oude indeling.
 
-**Vanaf versie 2.12.0** staat elke codenaam in de mails naar de stroom als `{[staf07]}`. De stroom vervangt dat geheel door de naam. Zo kan hij nooit een gewoon woord vervangen, zoals `ma` in `maandag`, ook niet in het onderwerp. **Pas de stroom aan vóór of tegelijk met deze versie**, anders lezen de ontvangers `Beste {[staf07]},`. Zie *Had je de stroom al gebouwd?* in `docs/verzendlijst-power-automate.md`. Verandert een planner een definitief rooster met de hand, dan vraagt een venster of alleen die wijziging naar het roosterbureau moet, voor de achterwacht en voor de AIOS. Kies je *Later*, dan blijft een melding staan tot de wijziging verstuurd is. Een dienst die al geweest is of een AIOS-blok dat al begonnen is krijgt op de eigen pagina een grijze knop: ruilen kan dan niet meer. De planner kan zo'n dienst nog wel veranderen, bijvoorbeeld na een overname op het laatste moment. Na een ruilverzoek staat de bevestiging in de regel van die dienst, met *Ruilverzoek loopt*. Bij de collega staat in de regel van de gevraagde dienst dat het verzoek op antwoord wacht. Ook bij de AIOS zegt de kop *Ruilverzoeken bekijken* nu dat er een verzoek wacht. Op papier staat *Ruilverzoeken bekijken* niet meer als lege kaart.
+**Vanaf versie 2.12.0** staat elke codenaam in de mails naar de stroom als `{[staf07]}`. De stroom vervangt dat geheel door de naam. Zo kan hij nooit een gewoon woord vervangen, zoals `ma` in `maandag`, ook niet in het onderwerp. **Pas de stroom aan vóór of tegelijk met deze versie**, anders lezen de ontvangers `Beste {[staf07]},`. Verandert een planner een definitief rooster met de hand, dan vraagt een venster of alleen die wijziging naar het roosterbureau moet, voor de achterwacht en voor de AIOS. Kies je *Later*, dan blijft een melding staan tot de wijziging verstuurd is. Een dienst die al geweest is of een AIOS-blok dat al begonnen is krijgt op de eigen pagina een grijze knop: ruilen kan dan niet meer. De planner kan zo'n dienst nog wel veranderen, bijvoorbeeld na een overname op het laatste moment. Na een ruilverzoek staat de bevestiging in de regel van die dienst, met *Ruilverzoek loopt*. Bij de collega staat in de regel van de gevraagde dienst dat het verzoek op antwoord wacht. Ook bij de AIOS zegt de kop *Ruilverzoeken bekijken* nu dat er een verzoek wacht. Op papier staat *Ruilverzoeken bekijken* niet meer als lege kaart.
 
-**Vanaf versie 2.11.0** staat het rooster voor het roosterbureau in de tekst van de mail, niet meer als Excelbestand: elke dienst op een eigen regel, per week, met wie hem heeft. Het gaat zoals in 2.10.0 meteen mee bij *Definitief maken*. Het venster zegt dat vooraf. De Power Automate-stroom zet er de voor- en achternaam in, zoals bij een goedgekeurde ruil. **Pas daarvoor één expressie in de stroom aan**, zie *Had je de stroom al gebouwd?* in `docs/verzendlijst-power-automate.md`. Zonder die aanpassing staan er alleen voornamen. De knop *Naar het roosterbureau sturen* blijft voor na een wijziging met de hand en zegt erbij dat het rooster al verstuurd is. Op de eigen pagina van een staflid en een AIOS staat achter elke dienst van vandaag of later de knop *Dienst ruilen*, zodra het rooster definitief is. Die opent *Ruilverzoek indienen* met die dienst al ingevuld, bij de AIOS met het hele blok als de dienst bij een blok hoort. Het onderdeel *Ruilen* heet nu *Ruilverzoeken bekijken* en toont alleen de verzoeken. De kop *Diensten ruilen* en de knop *+ Ruilverzoek* zijn weg.
+**Vanaf versie 2.11.0** staat het rooster voor het roosterbureau in de tekst van de mail, niet meer als Excelbestand: elke dienst op een eigen regel, per week, met wie hem heeft. Het gaat zoals in 2.10.0 meteen mee bij *Definitief maken*. Het venster zegt dat vooraf. De Power Automate-stroom zet er de voor- en achternaam in, zoals bij een goedgekeurde ruil. Zonder die aanpassing staan er alleen voornamen. De knop *Naar het roosterbureau sturen* blijft voor na een wijziging met de hand en zegt erbij dat het rooster al verstuurd is. Op de eigen pagina van een staflid en een AIOS staat achter elke dienst van vandaag of later de knop *Dienst ruilen*, zodra het rooster definitief is. Die opent *Ruilverzoek indienen* met die dienst al ingevuld, bij de AIOS met het hele blok als de dienst bij een blok hoort. Het onderdeel *Ruilen* heet nu *Ruilverzoeken bekijken* en toont alleen de verzoeken. De kop *Diensten ruilen* en de knop *+ Ruilverzoek* zijn weg.
 
-**Vanaf versie 2.10.0** krijgt het roosterbureau bij *Definitief maken* het hele rooster als Excelbestand, voor de achterwacht en voor de AIOS. De deelnemers krijgen hun mail zoals altijd. Met de knop *Naar het roosterbureau sturen* (achterwacht: bij *Exporteren & communicatie*, AIOS: bij *Periode*) stuur je een definitief rooster nog eens, alleen naar het roosterbureau: na een correctie met de hand, als de mail mislukte of voor een rooster dat al definitief was. Een voorlopig rooster gaat nooit naar het roosterbureau. **Pas de Power Automate-stroom aan**, anders komt de mail zonder het bestand aan: het schema van *JSON parseren* en het veld *Bijlagen* van de verzendstap, zie *Had je de stroom al gebouwd?* in `docs/verzendlijst-power-automate.md`. In het bestand staan codenamen. Weet het roosterbureau niet wie achter een codenaam zit, geef het die lijst dan zelf.
+**Vanaf versie 2.10.0** krijgt het roosterbureau bij *Definitief maken* het hele rooster als Excelbestand, voor de achterwacht en voor de AIOS. De deelnemers krijgen hun mail zoals altijd. Met de knop *Naar het roosterbureau sturen* (achterwacht: bij *Exporteren & communicatie*, AIOS: bij *Periode*) stuur je een definitief rooster nog eens, alleen naar het roosterbureau: na een correctie met de hand, als de mail mislukte of voor een rooster dat al definitief was. Een voorlopig rooster gaat nooit naar het roosterbureau. In het bestand staan codenamen. Weet het roosterbureau niet wie achter een codenaam zit, geef het die lijst dan zelf.
 
 **Vanaf versie 2.9.1** kan een staflid niet meer de codenaam *Planner* of *Roosterbureau* krijgen, bij *Toevoegen* noch bij *Codenaam wijzigen*. Dat zijn de rijen van de mailflow zelf: de mails van zo'n staflid, met de persoonlijke link, gingen anders naar jou of naar het roosterbureau. Wie de hele periode niet in dienst is, krijgt als streefbereik 0 en 0 (het was 0 of 1). De mail bij *Publicatie intrekken* gaat naar wie het rooster gemaild kreeg, niet naar iedereen die nu meedoet. Vraagt iemand via *Link kwijt?* een link aan terwijl er net een mail met een link wordt verstuurd, dan blijven beide links werken. Op een telefoon blijft het vak van *Codenaam wijzigen* bij *Personeel beheren* in beeld.
 
@@ -867,7 +872,7 @@ Ook **vanaf versie 2.9.0**: je vult bij *Voorlopig publiceren* de datum in waaro
 - *Ruilen:* een ruil staat in de wijzigingsgeschiedenis en het ruilverzoek noemt de datums in woorden.
 
 **Vanaf versie 1.0.1:**
-- *Verzendlijst:* de bevestiging aan het roosterbureau noemt ook het tussenvoegsel en de achternaam. Zie `docs/verzendlijst-power-automate.md`.
+- *Verzendlijst:* de bevestiging aan het roosterbureau noemt ook het tussenvoegsel en de achternaam.
 - *AIOS:* publiceren, definitief maken en het rooster opnieuw mailen leggen het adres voor latere links vast, niet alleen de uitnodigingen.
 - *Ruilverzoeken:* een verzoek dat vervalt doordat de publicatie is ingetrokken, krijgt de reden "Het rooster is weer voorlopig."
 - *Kalender van de achterwacht:* de uitleg noemt ook F (feestdagdienst).
@@ -965,7 +970,7 @@ Ook **vanaf versie 2.9.0**: je vult bij *Voorlopig publiceren* de datum in waaro
 
 **Vanaf versie 0.106.0:** "Ongedaan maken" geldt alleen in het directe moment. De server weigert het na twee minuten, ook voor wie het zelf aanroept. De knop is weg na verversen, na uitloggen en na twee minuten, en verschijnt alleen na een wijziging op die pagina. Dat geldt voor de roosterwijzigingen, de ledenlijst en de AIOS. Ook is de scheiding tussen achterwacht en AIOS aangescherpt na een audit. De mailinstellingen van de achterwacht zijn niet meer te lezen door de AIOS-planner. Een persoon hoort bij de dienst waarin die iets heeft, ook na verwijdering uit alle pools. Een deelnemer ziet niets van de periode van de andere dienst. De prullenbak ruimt per dienst op, de uurlijkse taken falen los van elkaar, en de achterwacht-herinneringen en "Link kwijt?" raken nooit een AIOS-periode.
 
-**Vanaf versie 0.105.0:** elke verzendlijst heeft een veld `dienst` (`ACHTERWACHT` of `AIOS`). Eén Power Automate-stroom kan daarmee beide diensten bedienen: hij leest op basis van dat veld het Excel-bestand van de juiste dienst, elk bestand op een eigen plek met een eigen tabel `Adressen`, en let op één postvak. Een stroom die alleen voor de achterwacht is gebouwd, werkt ongewijzigd door. Het draaiboek in docs/verzendlijst-power-automate.md beschrijft de stroom nu voor beide diensten.
+**Vanaf versie 0.105.0:** elke verzendlijst heeft een veld `dienst` (`ACHTERWACHT` of `AIOS`). Eén Power Automate-stroom kan daarmee beide diensten bedienen: hij leest op basis van dat veld het Excel-bestand van de juiste dienst, elk bestand op een eigen plek met een eigen tabel `Adressen`, en let op één postvak. Een stroom die alleen voor de achterwacht is gebouwd, werkt ongewijzigd door.
 
 **Vanaf versie 0.104.0:** op de AIOS-periodepagina staan rooster maken, publiceren, definitief maken en publicatie intrekken nu bovenaan in één kaart met de status, zoals bij de achterwacht. De vragen over de blokken rond de feestdagen staan eronder in een eigen sectie. Is een periode gesloten, dan kunnen deelnemers ook geen deeltijddagen of afwezigheid meer toevoegen of wijzigen, bij de achterwacht en bij de AIOS. Eerder kon dat nog wel, terwijl voorkeuren en bevestigen al dicht waren. In Dienstpercentage en saldo heet de kolom "Liever niet" nu "Ingedeeld op liever niet dagen".
 
@@ -993,7 +998,7 @@ Ook **vanaf versie 2.9.0**: je vult bij *Voorlopig publiceren* de datum in waaro
   de collega al had geantwoord. Dat is opgelost. De AIOS krijgen dezelfde kolom.
 - *Mail bij een gelukte ruil:* de aanvrager en de collega krijgen allebei een
   bevestiging. Het Roosterbureau krijgt één mail, met de twee collega's en de planner
-  in de CC (de stroom zoekt die op, zie docs/verzendlijst-power-automate.md).
+  in de CC (de stroom zoekt die op).
 - *Wachtrij voor de AIOS:* ruilmails van de AIOS die niet weg kunnen, wachten en gaan
   later, zoals bij de achterwacht. De beheerder ziet bij Mailinstellingen wat er wacht.
 - *Mailinstellingen per dienst:* het Gmail-account blijft voor beide samen. Per dienst
@@ -1372,11 +1377,10 @@ image, zodat een installatie niets van GitHub nodig heeft behalve de image.
    is, vervang dan ook dat bestand.
 2. **Een schone start:** dat is de standaard (`SEED_ON_START=planner`).
    De app maakt het beheerdersaccount `admin`, de pool, de soorten
-   diensten, de berichtteksten en 30 deelnemers (staf01 tot en met
-   staf30) aan, zonder voorkeuren en zonder periode. Bij de eerste keer
+   diensten en de berichtteksten aan, zonder deelnemers en zonder periode. Bij de eerste keer
    inloggen kies je een eigen wachtwoord. Planners maak je aan bij
-   *Accounts beheren*. Deelnemers pas je aan, voeg je toe of zet je uit via
-   de pagina van de pool.
+   *Accounts beheren*. Deelnemers voeg je toe met hun naam en e-mailadres bij
+   *Personeel beheren*.
 3. **Back-ups:** de app maakt elke dag zelf een kopie van de database in
    `data/backups/database/` (`rooster-JJJJ-MM-DD.db`) en bewaart de laatste
    14. Zo'n kopie is compleet, ook terwijl de app draait. Kopieer
@@ -1445,19 +1449,11 @@ image, zodat een installatie niets van GitHub nodig heeft behalve de image.
 
 ### E-mail versturen (Gmail en Power Automate)
 
-Werkt een dienst met echte namen (vanaf 2.99.0), volg dan
-[docs/stroom-met-namen.md](docs/stroom-met-namen.md). De rest van dit stuk
-gaat over een dienst met codenamen. Van die mensen heeft de app geen
-e-mailadressen nodig. Uitnodigingen, herinneringen
-(ook de automatische) en meldingen over ruilverzoeken gaan als één
-verzendlijst naar je eigen mailbox. Een Power Automate-stroom zoekt daar elke
-codenaam op in jouw Excel-lijst en mailt de persoon.
-
-Hoe je Gmail, het `.env`-bestand, de Excel-lijst en de stroom instelt, staat
-stap voor stap in
-[docs/verzendlijst-power-automate.md](docs/verzendlijst-power-automate.md).
-Had je de stroom al gebouwd? Kijk dan onderaan die handleiding bij "Had je
-de stroom al gebouwd?".
+Uitnodigingen, herinneringen (ook de automatische) en meldingen over
+ruilverzoeken gaan als één versleutelde verzendlijst via Gmail naar een
+gedeelde mailbox. Een Power Automate-stroom ontsleutelt hem en mailt elke
+persoon. Hoe je Gmail, de sleutel en de stroom instelt, staat stap voor stap in
+[docs/stroom-met-namen.md](docs/stroom-met-namen.md).
 
 ### Beveiliging
 
@@ -1526,9 +1522,8 @@ de stroom al gebouwd?".
 - **Persoonlijke links** met SHA256-hashing (alleen de hash staat in de
   database)
 - **Audit-trail** van elke planner-/beheerdersactie
-- **Namen:** een dienst werkt met codenamen of, vanaf 2.99.0, met echte namen en
-  e-mailadressen. Dan staan die in de database en in de back-ups. Naar Gmail gaat
-  alles dan versleuteld (`docs/stroom-met-namen.md`)
+- **Namen:** de namen en e-mailadressen van deelnemers staan in de database en in
+  de back-ups. Naar Gmail gaat alles versleuteld (`docs/stroom-met-namen.md`)
 
 ### Een collega die nog niet gestart is
 
@@ -1567,14 +1562,15 @@ weghalen.
 - **Midden in de periode:** knip het lidmaatschap in twee regels.
   1. Kies *Bewerken* bij de collega en zet *Geldig tot* op de laatste dag vóór
      de onderbreking.
-  2. Kies *Toevoegen* met dezelfde codenaam. Zet *Geldig vanaf* op de eerste
+  2. Voeg de collega opnieuw toe met hetzelfde e-mailadres en bevestig dat het om
+     dezelfde persoon gaat. Zet *Geldig vanaf* op de eerste
      dag terug en *Geldig tot* op dezelfde einddatum als eerst. De app neemt
      dezelfde persoon terug en maakt geen nieuwe aan. Twee regels mogen, zolang
      ze niet overlappen.
 
   De collega staat daarna twee keer in de lijst, bijvoorbeeld één keer als
   *Actief* en één keer als *Begint later*. De app telt de dagen van beide regels
-  samen. Bij *Dienstdoende* staat onder de codenaam bijvoorbeeld *naar rato 67%*.
+  samen. Bij *Dienstdoende* staat onder de naam bijvoorbeeld *naar rato 67%*.
 
 Raakt de wijziging een periode met een rooster, dan vraagt de app eerst of je
 door wilt gaan. Kies dan *Toch doorgaan*.
@@ -1656,8 +1652,8 @@ Zie CLAUDE.md voor:
 Handleidingen voor wie de app beheert of test:
 - [docs/installatie-it.md](docs/installatie-it.md): installeren op een
   server, voor de IT-afdeling
-- [docs/verzendlijst-power-automate.md](docs/verzendlijst-power-automate.md):
-  e-mail via Gmail en Power Automate
+- [docs/stroom-met-namen.md](docs/stroom-met-namen.md): e-mail via Gmail en
+  Power Automate, en codenamen omzetten in namen
 - [docs/back-up-power-automate.md](docs/back-up-power-automate.md): de
   back-up buiten de server
 - [docs/teststrategie.md](docs/teststrategie.md): wat je wanneer test

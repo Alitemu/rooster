@@ -1,18 +1,18 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
-import { clearRateLimit, LINK_AANVRAAG_PER_DAG } from '@/lib/rateLimit';
-import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, type SmtpSink } from '@/tests/smtpSink';
+import { standSleutel } from '@/db/namenZetten';
+import { zetInstelling } from '@/lib/appSettings';
+import { clearRateLimit, LINK_PER_DAG } from '@/lib/rateLimit';
+import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, waitForMails, type SmtpSink } from '@/tests/smtpSink';
 import { POST } from './route';
 
 /**
  * The rules:
- * - a request mails the flow the typed address and a bericht per
- *   participant of the active period, never in `berichten` (a flow that
- *   doesn't know LINK_AANVRAAG must send nothing).
- * - only the active period: the one invited last. Its text says what the
- *   link is good for now (preferences, only looking, the roster).
- * - the answer never says whether the address is known.
+ * - a request mails the person whose address was typed their own link for the active period, and nobody else;
+ * - only the active period: the one invited last. Its text says what the link is good for now (preferences, only
+ *   looking, the roster).
+ * - the answer never says whether the address is known;
  * - limited per caller.
  */
 
@@ -90,6 +90,10 @@ function codenaam(id: string): string {
   return (db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(id) as { codenaam: string }).codenaam;
 }
 
+const adres = (id: string) => (db.prepare('SELECT email FROM dienstrooster_person WHERE id = ?').get(id) as { email: string }).email;
+/** Long enough for a mail that is not waited for to have gone. */
+const rust = () => new Promise((r) => setTimeout(r, 200));
+
 async function request(email: unknown) {
   const res = await POST(
     new NextRequest('https://rooster.test/api/link-aanvragen', {
@@ -105,8 +109,7 @@ afterEach(() => {
   clearSmtpConfig();
   sink.received.length = 0;
   clearRateLimit('link-aanvraag:unknown');
-  clearRateLimit('link-aanvraag:alle');
-  clearRateLimit(LINK_AANVRAAG_PER_DAG.key);
+  clearRateLimit(LINK_PER_DAG.key);
   for (const id of created.periods) {
     db.prepare('DELETE FROM dienstrooster_person_access_link WHERE geldt_voor_periode_id = ?').run(id);
     db.prepare('DELETE FROM dienstrooster_schedule_period WHERE id = ?').run(id);
@@ -124,49 +127,56 @@ afterEach(() => {
 });
 
 describe('POST /api/link-aanvragen', () => {
-  it('hands the flow the address and a bericht per participant of the active period, never in berichten', async () => {
+  it('mails whoever has this address their own link for the active period, and nobody else', async () => {
     configureSmtp(sink);
     const poolId = createPool();
     createPeriod(poolId, 'Eerder uitgenodigd', 'GEPUBLICEERD', '2098-01-01T10:00:00.000Z');
     createPeriod(poolId, 'Najaar 2099', 'OPEN', '2098-06-01T10:00:00.000Z');
     createPeriod(poolId, 'Nog in opbouw', 'CONCEPT', null);
     const deelnemer = createPerson(poolId);
-    const buitenstaander = createPerson(null);
+    createPerson(poolId);
 
-    const res = await request('  Iemand@Werk.Example ');
+    // Whatever the capitals and the spaces around it.
+    const res = await request(`  ${adres(deelnemer).toUpperCase()} `);
 
-    expect(res.status).toBe(200);
+    expect(res).toEqual({ status: 200, body: { success: true } });
+    await waitForMails(sink, 1);
     const lijst = verzendlijstPayload(sink.received[0].raw);
-    expect(lijst.dienst).toBe('ACHTERWACHT');
-    expect(lijst.soort).toBe('LINK_AANVRAAG');
-    expect(lijst.periode).toBe('Najaar 2099');
-    expect(lijst.aanvraag_email).toBe('iemand@werk.example');
-    expect(lijst.berichten).toEqual([]);
-    expect(lijst.aantal).toBe(0);
-
-    const kandidaten = lijst.kandidaten!;
-    expect(kandidaten.map((k) => k.codenaam)).not.toContain(codenaam(buitenstaander));
-    const eigen = kandidaten.find((k) => k.codenaam === codenaam(deelnemer))!;
-    expect(eigen.soort).toBe('LINK_AANVRAAG');
+    expect(lijst).toMatchObject({ dienst: 'ACHTERWACHT', soort: 'LINK_AANVRAAG', periode: 'Najaar 2099', aantal: 1 });
+    const [eigen] = lijst.berichten;
+    expect(eigen.codenaam).toBe(codenaam(deelnemer));
     expect(eigen.html).toContain('<br>');
     expect(eigen.tekst).toContain('Via deze link geef je je voorkeuren voor Najaar 2099 door');
     expect(eigen.tekst).not.toContain('Eerder uitgenodigd');
     expect(eigen.tekst.match(/https:\/\/rooster\.test\/person\/[0-9a-f]{64}/g)).toHaveLength(1);
-    // 2.32.0: not waited for (who asked is waiting for it), the warning under the link, where to go with a question.
-    expect(lijst.terugmeld_code).toBeNull();
+    // The flow reports back about it like about any mailing.
+    expect(lijst.terugmeld_code).toMatch(/^[0-9a-f]{64}$/);
+    // 2.32.0: the warning under the link, where to go with a question.
     expect(eigen.tekst).toContain('Deze link is alleen voor jou. Stuur hem niet door.');
     expect(eigen.tekst).toContain('Heb je vragen? Neem dan contact op met de planner');
+  });
+
+  it('sends nothing to somebody who does not take part in the active period', async () => {
+    configureSmtp(sink);
+    const poolId = createPool();
+    createPeriod(poolId, 'Najaar 2099', 'OPEN', '2098-06-01T10:00:00.000Z');
+    const buitenstaander = createPerson(null);
+    db.prepare("UPDATE dienstrooster_person SET dienst_type = 'ACHTERWACHT' WHERE id = ?").run(buitenstaander);
+
+    expect(await request(adres(buitenstaander))).toEqual({ status: 200, body: { success: true } });
+    await rust();
+    expect(sink.received).toHaveLength(0);
   });
 
   it('says changing is no longer possible once the deadline has passed', async () => {
     configureSmtp(sink);
     const poolId = createPool();
     createPeriod(poolId, 'Voorbij deadline', 'OPEN', '2098-06-01T10:00:00.000Z', { deadline: '2020-01-01T17:00' });
-    createPerson(poolId);
 
-    await request('iemand@werk.example');
+    await request(adres(createPerson(poolId)));
 
-    const tekst = verzendlijstPayload(sink.received[0].raw).kandidaten![0].tekst;
+    await waitForMails(sink, 1);
+    const [{ tekst }] = verzendlijstPayload(sink.received[0].raw).berichten;
     expect(tekst).toContain('De deadline voor Voorbij deadline is verstreken en de periode is gesloten.');
     expect(tekst).toContain('Je kunt je voorkeuren niet meer wijzigen.');
   });
@@ -175,13 +185,15 @@ describe('POST /api/link-aanvragen', () => {
     configureSmtp(sink);
     const poolId = createPool();
     const id = createPeriod(poolId, 'Voorjaar', 'GEPUBLICEERD', '2098-06-01T10:00:00.000Z');
-    createPerson(poolId);
+    const deelnemer = createPerson(poolId);
 
-    await request('iemand@werk.example');
+    await request(adres(deelnemer));
+    await waitForMails(sink, 1);
     db.prepare('UPDATE dienstrooster_schedule_period SET definitief_op = ? WHERE id = ?').run('2098-07-01T10:00:00.000Z', id);
-    await request('iemand@werk.example');
+    await request(adres(deelnemer));
+    await waitForMails(sink, 2);
 
-    const [voorlopig, definitief] = sink.received.map((m) => verzendlijstPayload(m.raw).kandidaten![0].tekst);
+    const [voorlopig, definitief] = sink.received.map((m) => verzendlijstPayload(m.raw).berichten[0].tekst);
     expect(voorlopig).toContain('Het voorlopige rooster voor Voorjaar staat klaar. Via deze link bekijk je je diensten. Ruilen kan als het rooster definitief is.');
     expect(voorlopig).not.toContain('kun je ruilen');
     expect(definitief).toContain('Het rooster voor Voorjaar is definitief. Via deze link bekijk je je diensten en kun je ruilen.');
@@ -191,20 +203,26 @@ describe('POST /api/link-aanvragen', () => {
     configureSmtp(sink);
     const poolId = createPool();
     createPeriod(poolId, 'Open maar niet uitgenodigd', 'OPEN', null);
-    createPerson(poolId);
+    const deelnemer = createPerson(poolId);
 
-    expect((await request('iemand@werk.example')).status).toBe(200);
+    expect((await request(adres(deelnemer))).status).toBe(200);
     createPeriod(poolId, 'Zonder adres', 'OPEN', '2098-06-01T10:00:00.000Z', { basisUrl: null });
-    expect((await request('iemand@werk.example')).status).toBe(200);
+    expect((await request(adres(deelnemer))).status).toBe(200);
+    await rust();
     expect(sink.received).toHaveLength(0);
   });
 
-  it('gives the same answer for any address, and sends nothing when there is no current period', async () => {
+  it('gives the same answer for any address, and sends nothing for an unknown one', async () => {
     configureSmtp(sink);
+    const poolId = createPool();
+    createPeriod(poolId, 'Najaar 2099', 'OPEN', '2098-06-01T10:00:00.000Z');
+    createPerson(poolId);
 
     const res = await request('onbekend@elders.example');
 
     expect(res).toEqual({ status: 200, body: { success: true } });
+    await rust();
+    expect(sink.received).toHaveLength(0);
   });
 
   it('refuses something that is not an address, without sending', async () => {
@@ -227,11 +245,19 @@ describe('POST /api/link-aanvragen', () => {
 
     expect(res.status).toBe(429);
     expect(res.body.error.message).toContain('Te veel pogingen');
-    // One caller waits an hour, not the quarter of an hour of the total.
+    // One caller waits an hour.
     expect(res.body.error.message).toContain('60 minuten');
   });
 
-  it('says so when sending is not set up', async () => {
+  it('says so when sending is not set up, or the names are not in yet', async () => {
+    configureSmtp(sink);
+    zetInstelling(standSleutel('ACHTERWACHT'), null, null);
+    try {
+      expect((await request('iemand@werk.example')).status).toBe(503);
+    } finally {
+      zetInstelling(standSleutel('ACHTERWACHT'), 'NAMEN', null);
+    }
+    clearSmtpConfig();
     const res = await request('iemand@werk.example');
 
     expect(res.status).toBe(503);

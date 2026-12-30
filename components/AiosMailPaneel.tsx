@@ -14,7 +14,7 @@ import { foutTekst } from '@/lib/aiosFoutTekst';
 
 /** The AIOS's mail: whether it can go, and where the flow's list goes. */
 export function AiosMailPaneel() {
-  const [status, setStatus] = useState<{ ingesteld: boolean; account: boolean; uitgeschakeld: boolean; verzendlijst_aan: string | null; laatste_fout: { melding: string } | null; wachtrij: number } | null>(null);
+  const [status, setStatus] = useState<{ ingesteld: boolean; tegengehouden: string | null; account: boolean; uitgeschakeld: boolean; verzendlijst_aan: string | null; laatste_fout: { melding: string } | null; wachtrij: number } | null>(null);
   const [fout, setFout] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,6 +32,14 @@ export function AiosMailPaneel() {
     <div className="space-y-2 rounded border border-neutral-200 p-3 text-sm">
       <p className="font-medium text-neutral-900">Mail naar de AIOS</p>
       {status.uitgeschakeld && <p className="text-red-800">Versturen staat uit op deze installatie (MAIL_UITGESCHAKELD).</p>}
+      {status.tegengehouden && (
+        <p className="text-amber-900">
+          {status.tegengehouden}{' '}
+          <a href={withBasePath('/planner/namen?dienst=AIOS')} className="text-blue-700 underline">
+            Namen en adressen openen
+          </a>
+        </p>
+      )}
       {!status.account && (
         <p className="text-amber-900">
           Het Gmail-account is nog niet ingesteld. Dat doet de beheerder bij Mailinstellingen in het menu Account en beheer.

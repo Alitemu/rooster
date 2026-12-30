@@ -16,10 +16,9 @@
 import nodemailer from 'nodemailer';
 import { db } from '@/db/client';
 import { clearMailFailure, getContactPlanner, getMailFailure, getStoredMailSettings, recordMailFailure, type MailFailure } from './appSettings';
-import { VERZENDLIJST_SUBJECT, verzendlijstFilename, verzendlijstJson, type Verzendlijst } from './verzendlijst';
+import type { Verzendlijst } from './verzendlijst';
 import { beginVerzending, bewaarVoorOpnieuw, stroomMeldtTerug, vergeetVerzending, zetZonderAdres } from './verzending';
-import { metNamen } from './namen';
-import { versleuteldeMail } from './stroomBericht';
+import { mailTegengehouden, versleuteldeMail } from './stroomBericht';
 import type { NieuweLinks } from './periodInvitations';
 
 interface MailConfig {
@@ -69,6 +68,8 @@ function readConfig(): MailConfig | null {
 /** Whether sending is set up, for the settings dialog and the warning on the period page. */
 export function mailConfigStatus(): {
   ingesteld: boolean;
+  /** The account works, but nothing may go to the flow yet: why (2.102.0, lib/stroomBericht.ts mailTegengehouden). */
+  tegengehouden: string | null;
   /** MAIL_UITGESCHAKELD: a test installation that never sends. */
   uitgeschakeld: boolean;
   gebruiker: string | null;
@@ -90,6 +91,7 @@ export function mailConfigStatus(): {
   const stored = getStoredMailSettings();
   return {
     ingesteld: Boolean(stored?.wachtwoord) && !mailSwitchedOff(),
+    tegengehouden: mailTegengehouden('ACHTERWACHT'),
     uitgeschakeld: mailSwitchedOff(),
     gebruiker: stored?.gebruiker ?? null,
     verzendlijst_aan: stored?.verzendlijstAan ?? null,
@@ -101,8 +103,20 @@ export function mailConfigStatus(): {
   };
 }
 
-export function verzendlijstMailConfigured(): boolean {
+/** Whether a mail to an address of the beheerder's own can go: the backup and the password reset (sendDirectMail). */
+export function gmailIngesteld(): boolean {
   return readConfig() !== null;
+}
+
+/** The sentence for a planner whose mail did not go: `wat`, and what has to happen first. */
+export function geenMail(wat: string): string {
+  const tegen = mailTegengehouden('ACHTERWACHT');
+  return tegen ? `${wat}. ${tegen}` : `${wat}, omdat automatisch versturen nog niet is ingesteld. Dat doet de beheerder bij Mailinstellingen.`;
+}
+
+/** Whether a verzendlijst can go to the flow. */
+export function verzendlijstMailConfigured(): boolean {
+  return gmailIngesteld() && mailTegengehouden('ACHTERWACHT') === null;
 }
 
 export type VerzendlijstMailResult = { ok: true; aantal: number } | { ok: false; message: string };
@@ -211,8 +225,8 @@ async function sendJsonMail(mail: {
   }
 }
 
-/** The test mail of the encrypted flow (lib/stroomProef.ts), to the achterwacht's flow mailbox. */
-export async function stuurVersleuteld(mail: { onderwerp: string; tekst: string; bestand: string; json: string }): Promise<{ ok: true } | { ok: false; message: string }> {
+/** An encrypted mail to the achterwacht's flow mailbox: a verzendlijst, or the test mail (lib/stroomProef.ts). */
+export async function stuurVersleuteld(mail: { onderwerp: string; tekst: string; bestand: string; json: string }): Promise<{ ok: true } | { ok: false; message: string; notConfigured?: true }> {
   return sendJsonMail({ subject: mail.onderwerp, text: mail.tekst, filename: mail.bestand, json: mail.json });
 }
 
@@ -249,29 +263,17 @@ export async function sendDirectMail(mail: {
  * mailing holds new personal links, and the older ones lapse once the flow confirms (2.32.0).
  */
 export async function sendVerzendlijst(lijst: Verzendlijst, periodId: string | null = null, links: NieuweLinks | null = null): Promise<VerzendlijstMailResult> {
+  const tegen = mailTegengehouden('ACHTERWACHT');
+  if (tegen) return { ok: false, message: tegen };
   const config = readConfig();
   const verzending = periodId && config ? beginVerzending(periodId, lijst, links) : null;
   const terugmelden = verzending && config ? { code: verzending.code, aan: config.user } : null;
-  // 2.99.0: with names in the app the list only leaves it encrypted, never readable (lib/stroomBericht.ts).
-  const mail = metNamen('ACHTERWACHT') ? versleuteldeMail(lijst, getContactPlanner(), terugmelden) : null;
-  if (mail?.ok && verzending) {
+  const mail = versleuteldeMail(lijst, getContactPlanner(), terugmelden);
+  if (mail.ok && verzending) {
     zetZonderAdres(verzending.id, mail.zonderAdres);
     bewaarVoorOpnieuw(verzending.id, mail.json);
   }
-  const result = mail
-    ? mail.ok
-      ? await sendJsonMail({ subject: mail.onderwerp, text: mail.tekst, filename: mail.bestand, json: mail.json })
-      : { ok: false as const, message: mail.message, notConfigured: undefined }
-    : await sendJsonMail({
-    subject: VERZENDLIJST_SUBJECT,
-    text:
-      (lijst.soort === 'LINK_AANVRAAG'
-        ? 'Iemand vroeg op de startpagina een persoonlijke link aan. Adres en berichten staan in de bijlage.\n'
-        : `Verzendlijst voor ${lijst.periode}: ${lijst.aantal} berichten in de bijlage.\n`) +
-      'Deze mail is automatisch verstuurd door Dienstrooster voor de Power Automate-stroom.',
-    filename: verzendlijstFilename(lijst.periode),
-    json: verzendlijstJson({ ...lijst, terugmeld_code: terugmelden?.code ?? null, terugmeld_aan: terugmelden?.aan ?? null }),
-  });
+  const result = mail.ok ? await stuurVersleuteld(mail) : mail;
   if (!result.ok && verzending) vergeetVerzending(verzending.id);
   // Remembered for the warning on the period page (lib/appSettings.ts):
   // automatic reminders and swap mails fail where nobody is watching.
@@ -284,7 +286,7 @@ export async function sendVerzendlijst(lijst: Verzendlijst, periodId: string | n
     void import('./meldingMail').then((m) => m.flushAfterSend()).catch(() => {});
     return { ok: true, aantal: lijst.aantal };
   }
-  if (!result.notConfigured) {
+  if (!('notConfigured' in result)) {
     recordMailFailure({
       op: new Date().toISOString(),
       melding: result.message,

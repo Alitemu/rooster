@@ -29,7 +29,7 @@ describe('leesSaldoBestand', () => {
       ],
       warnings: [
         'Rij 2 (staf01): avondwaarde "1,5" is geen geheel getal, als 0 verwerkt',
-        'Rij 3: codenaam "staf01" komt meerdere keren voor. Beide rijen worden bij elkaar opgeteld.',
+        'Rij 3: naam "staf01" komt meerdere keren voor. Beide rijen worden bij elkaar opgeteld.',
         'Rij 3 (staf01): weekendwaarde "x" is geen geheel getal, als 0 verwerkt',
       ],
     });

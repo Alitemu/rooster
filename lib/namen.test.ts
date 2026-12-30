@@ -1,16 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'child_process';
 import { db } from '@/db/client';
-import { schermNaam, zetNamenBijStart } from '@/db/namenZetten';
-import { bewaarPersoon, metNamen, ontbrekendeNamen, personen, stapOver, terugNaarCodenamen, vrijeSchuilnaam } from './namen';
+import { schermNaam, standSleutel, zetNamenBijStart } from '@/db/namenZetten';
+import { bewaarPersoon, controlelijst, metNamen, ontbrekendeNamen, personen, vrijeSchuilnaam, zetOm, type NaamDienst } from './namen';
+import { mailTegengehouden } from './stroomBericht';
 import { controleerAdres, controleerNaam } from './persoonNaam';
 import { voegLidMetNaamToe } from './poolLeden';
 import { namenWereld, persoonRij, zetStand, type NamenWereld } from '@/tests/fixtures/namenWereld';
 
 /**
- * The rules (2.99.0):
- * - filling in a name changes nothing on a screen or in a mail until the dienst switches over;
- * - switching puts every name in at once and keeps the codenaam, and back again restores it, also in mail that waits;
+ * The rules:
+ * - filling in a name changes nothing on a screen until the planner confirmed the whole list, and then every name
+ *   goes in at once, for good, and the codenaam is kept (2.102.0);
+ * - a dienst that never had a participant works with names from the start; until its codenamen are names a dienst mails nothing;
  * - nobody shares a name or an address with someone of their own dienst; a name both diensten have says for one of
  *   the two which dienst it is about (2.101.0).
  */
@@ -29,9 +31,11 @@ afterEach(() => {
   db.prepare('DELETE FROM dienstrooster_person WHERE id = ?').run(ACTOR);
 });
 
+/** The planner looks at the list and confirms it. */
+const zetAllesOm = (dienst: NaamDienst) => zetOm(dienst, JSON.parse(JSON.stringify(controlelijst(dienst))), ACTOR);
 const ANNA = { voornaam: 'Anna', achternaam: 'de Vries', email: 'anna@ward.test' };
 
-describe('names of a dienst that works with codenamen', () => {
+describe('names before the codenamen are names', () => {
   it('saves them without changing the codenaam', () => {
     const p = w.mens('staf901');
     expect(bewaarPersoon('ACHTERWACHT', p.id, { ...ANNA, email: ' Anna@Ward.test ' }, ACTOR).ok).toBe(true);
@@ -41,6 +45,13 @@ describe('names of a dienst that works with codenamen', () => {
     expect(bewaarPersoon('ACHTERWACHT', q.id, { voornaam: '', achternaam: '', email: 'bo@ward.test' }, ACTOR).ok).toBe(true);
     expect(ontbrekendeNamen('ACHTERWACHT')).toEqual(expect.arrayContaining(['staf902']));
     expect(ontbrekendeNamen('ACHTERWACHT')).not.toContain('staf901');
+  });
+
+  it('show at once for somebody who was added by name already', () => {
+    const uit = voegLidMetNaamToe({ id: w.pool, type: 'ACHTERWACHT' }, ANNA, '2099-01-01', '2099-12-31', ACTOR) as { personId: string };
+    expect(metNamen('ACHTERWACHT')).toBe(false);
+    expect(bewaarPersoon('ACHTERWACHT', uit.personId, { ...ANNA, achternaam: 'Bakker' }, ACTOR).ok).toBe(true);
+    expect(persoonRij(uit.personId)).toMatchObject({ codenaam: 'Anna Bakker', schuilnaam: expect.stringMatching(/^staf\d+$/) });
   });
 
   it('refuses a name or an address that is somebody else\'s, whatever the capitals', () => {
@@ -78,32 +89,72 @@ describe('what a name and an address may be', () => {
   });
 });
 
-describe('switching over and back', () => {
-  it('puts every name in of this dienst only, and the codenamen come back', () => {
+describe('the codenamen become names', () => {
+  const tel = (dienst: NaamDienst) => mailTegengehouden(dienst);
+
+  it('all at once, of this dienst only, once everyone who takes part has a name and an address', () => {
     const a = w.mens('staf901', ANNA);
-    const weg = w.mens('staf902', {}, '2021-01-01');
+    const b = w.mens('staf902', { voornaam: 'Bo', achternaam: 'Bos' });
+    const weg = w.mens('staf903', {}, '2021-01-01');
     const x = aios.mens('aios901', { voornaam: 'Cas', achternaam: 'Kok', email: 'cas@ward.test' });
-    expect(stapOver('ACHTERWACHT', ACTOR)).toEqual({ ok: true, aantal: 1 });
+    // Bo has no address.
+    expect(zetAllesOm('ACHTERWACHT')).toMatchObject({ ok: false, code: 'NOG_NIET_KLAAR', melding: expect.stringContaining('staf902') });
+    expect([metNamen('ACHTERWACHT'), persoonRij(a.id).codenaam]).toEqual([false, 'staf901']);
+    expect(tel('ACHTERWACHT')).toContain('Namen en adressen');
+    expect(bewaarPersoon('ACHTERWACHT', b.id, { voornaam: 'Bo', achternaam: 'Bos', email: 'bo@ward.test' }, ACTOR).ok).toBe(true);
+
+    expect(zetAllesOm('ACHTERWACHT')).toEqual({ ok: true, aantal: 2 });
     expect([metNamen('ACHTERWACHT'), metNamen('AIOS')]).toEqual([true, false]);
     expect(persoonRij(a.id)).toMatchObject({ codenaam: 'Anna de Vries', schuilnaam: 'staf901' });
-    expect(persoonRij(weg.id)).toMatchObject({ codenaam: 'staf902', schuilnaam: null });
+    // Who left without a name keeps the codenaam, and who is of the other dienst is not touched.
+    expect(persoonRij(weg.id)).toMatchObject({ codenaam: 'staf903', schuilnaam: null });
     expect(persoonRij(x.id)).toMatchObject({ codenaam: 'aios901', schuilnaam: null });
+    expect(zetAllesOm('ACHTERWACHT')).toMatchObject({ ok: false, code: 'AL_OMGEZET' });
+  });
 
-    // A mail that waits names people; going back it must not go out with their names.
-    db.pragma('foreign_keys = OFF');
-    db.prepare(`INSERT INTO dienstrooster_mail_queue (id, period_id, soort, melding_json, aangemaakt_op) VALUES (?, ?, 'RUILVERZOEK', ?, '2026-01-01')`).run(
-      crypto.randomUUID(), w.periode, JSON.stringify({ collega: '{[Anna de Vries]}' })
-    );
-    db.pragma('foreign_keys = ON');
-    expect(terugNaarCodenamen('ACHTERWACHT', ACTOR)).toEqual({ ok: true, aantal: 1 });
-    expect(metNamen('ACHTERWACHT')).toBe(false);
-    expect(persoonRij(a.id)).toEqual({ codenaam: 'staf901', schuilnaam: null, ...ANNA });
-    expect((db.prepare('SELECT melding_json AS j FROM dienstrooster_mail_queue WHERE period_id = ?').get(w.periode) as { j: string }).j).toBe('{"collega":"{[staf901]}"}');
+  it('only as the planner saw the list: a change since then is looked at first', () => {
+    const a = w.mens('staf901', ANNA);
+    const gezien = controlelijst('ACHTERWACHT');
+    expect(gezien).toEqual([{ person_id: a.id, van: 'staf901', naar: 'Anna de Vries', email: 'anna@ward.test' }]);
+    bewaarPersoon('ACHTERWACHT', a.id, { ...ANNA, email: 'ander@ward.test' }, ACTOR);
+    expect(zetOm('ACHTERWACHT', gezien, ACTOR)).toMatchObject({ ok: false, code: 'LIJST_GEWIJZIGD' });
+    const nogEen = controlelijst('ACHTERWACHT');
+    w.mens('staf902', { voornaam: 'Bo', achternaam: 'Bos', email: 'bo@ward.test' });
+    expect(zetOm('ACHTERWACHT', nogEen, ACTOR)).toMatchObject({ ok: false, code: 'LIJST_GEWIJZIGD' });
+    // Twice the same line is not the whole list.
+    const [eerste] = controlelijst('ACHTERWACHT');
+    expect(zetOm('ACHTERWACHT', [eerste, eerste], ACTOR)).toMatchObject({ ok: false, code: 'LIJST_GEWIJZIGD' });
+    expect(persoonRij(a.id).codenaam).toBe('staf901');
+    expect(zetAllesOm('ACHTERWACHT').ok).toBe(true);
+  });
+
+  it('shows who left with a name in the app on the list too', () => {
+    const weg = w.mens('staf901', ANNA, '2021-01-01');
+    expect(controlelijst('ACHTERWACHT')).toEqual([expect.objectContaining({ person_id: weg.id, naar: 'Anna de Vries' })]);
+    expect(zetAllesOm('ACHTERWACHT')).toEqual({ ok: true, aantal: 1 });
+  });
+
+  it('in the texts that are kept as well, but not in the logboek', () => {
+    const a = w.mens('staf901', ANNA);
+    const melding = crypto.randomUUID();
+    const log = crypto.randomUUID();
+    db.prepare(`INSERT INTO dienstrooster_notification (id, person_id, type, onderwerp, inhoud, gelezen, aangemaakt_op) VALUES (?, ?, 'RUIL_GOEDGEKEURD', 'o', 'Ruilen met staf901.', 0, '2026-01-01')`).run(melding, a.id);
+    db.prepare(`INSERT INTO dienstrooster_audit_log (id, tijdstip, actor_id, entiteit, entiteit_id, actie, nieuw_json) VALUES (?, '2026-01-01', ?, 'assignment', 'x', 'UPDATE', '{"persoon":"staf901"}')`).run(log, ACTOR);
+    try {
+      expect(zetAllesOm('ACHTERWACHT').ok).toBe(true);
+      expect((db.prepare('SELECT inhoud FROM dienstrooster_notification WHERE id = ?').get(melding) as { inhoud: string }).inhoud).toBe('Ruilen met Anna de Vries.');
+      expect((db.prepare('SELECT nieuw_json AS j FROM dienstrooster_audit_log WHERE id = ?').get(log) as { j: string }).j).toContain('staf901');
+      const eigen = JSON.stringify(db.prepare('SELECT * FROM dienstrooster_audit_log WHERE actor_id = ?').all(ACTOR));
+      expect(eigen).toContain('codenamen omgezet in namen');
+      expect(eigen).not.toMatch(/Anna|ward\.test/);
+    } finally {
+      db.prepare('DELETE FROM dienstrooster_notification WHERE id = ?').run(melding);
+    }
   });
 
   it('shows a changed name at once, and asks all three fields', () => {
     const a = w.mens('staf901', ANNA);
-    stapOver('ACHTERWACHT', ACTOR);
+    zetAllesOm('ACHTERWACHT');
     expect(bewaarPersoon('ACHTERWACHT', a.id, { ...ANNA, achternaam: 'Bakker' }, ACTOR).ok).toBe(true);
     expect(persoonRij(a.id)).toMatchObject({ codenaam: 'Anna Bakker', schuilnaam: 'staf901' });
     expect(bewaarPersoon('ACHTERWACHT', a.id, { ...ANNA, email: '' }, ACTOR)).toMatchObject({ ok: false, status: 400 });
@@ -152,29 +203,55 @@ describe('one name in both diensten (2.101.0)', () => {
     expect(schermNaam(db, 'AIOS', tweede.id, 'Anna de Vries')).toBe('Anna de Vries (AIOS)');
   });
 
-  it('both diensten can switch, in either order, and back', () => {
+  it('both diensten can become names, in either order', () => {
     const staf = w.mens('staf901', STAF);
     const ander = aios.mens('aios901', ANNA);
-    expect(stapOver('ACHTERWACHT', ACTOR)).toMatchObject({ ok: true });
-    expect(stapOver('AIOS', ACTOR)).toMatchObject({ ok: true });
+    expect(zetAllesOm('ACHTERWACHT')).toMatchObject({ ok: true });
+    // The list says beforehand how the name will read.
+    expect(controlelijst('AIOS')).toEqual([expect.objectContaining({ naar: 'Anna de Vries (AIOS)' })]);
+    expect(zetAllesOm('AIOS')).toMatchObject({ ok: true });
     expect([persoonRij(staf.id).codenaam, persoonRij(ander.id).codenaam]).toEqual(['Anna de Vries', 'Anna de Vries (AIOS)']);
-    const melding = db.prepare(`INSERT INTO dienstrooster_notification (id, person_id, type, onderwerp, inhoud, gelezen, aangemaakt_op) VALUES (?, ?, 'RUIL_GOEDGEKEURD', 'o', ?, 0, '2026-01-01')`);
-    const [mStaf, mAios] = [crypto.randomUUID(), crypto.randomUUID()];
-    melding.run(mStaf, staf.id, 'Ruilen met Anna de Vries.');
-    melding.run(mAios, ander.id, 'Ruilen met Anna de Vries (AIOS).');
-    const tekst = (id: string) => (db.prepare('SELECT inhoud FROM dienstrooster_notification WHERE id = ?').get(id) as { inhoud: string }).inhoud;
-    try {
-      terugNaarCodenamen('ACHTERWACHT', ACTOR);
-      expect([tekst(mStaf), tekst(mAios)]).toEqual(['Ruilen met staf901.', 'Ruilen met Anna de Vries (AIOS).']);
-      terugNaarCodenamen('AIOS', ACTOR);
-      expect(tekst(mAios)).toBe('Ruilen met aios901.');
-    } finally {
-      db.prepare('DELETE FROM dienstrooster_notification WHERE id IN (?, ?)').run(mStaf, mAios);
-    }
   });
 });
 
 describe('opening the database', () => {
+  const stand = (dienst: NaamDienst) => (db.prepare('SELECT waarde FROM dienstrooster_app_setting WHERE sleutel = ?').get(standSleutel(dienst)) as { waarde: string } | undefined)?.waarde;
+
+  it('a dienst without a single participant works with names from the start, one with people does not', () => {
+    const anderen = db.prepare("SELECT 1 FROM dienstrooster_person p WHERE p.rol = 'DEELNEMER' AND COALESCE(p.dienst_type, (SELECT pl.type FROM dienstrooster_pool_membership pm JOIN dienstrooster_pool pl ON pl.id = pm.pool_id WHERE pm.person_id = p.id LIMIT 1)) = 'AIOS'").get();
+    expect(anderen).toBeUndefined();
+    w.mens('staf901', ANNA);
+    zetNamenBijStart(db);
+    expect([stand('ACHTERWACHT'), stand('AIOS')]).toEqual([undefined, 'NAMEN']);
+    expect(mailTegengehouden('ACHTERWACHT')).toContain('Namen en adressen');
+    // Back to codenamen by an earlier 2.99.0 to 2.101.0: that counts as people who still have to be named.
+    zetStand('ACHTERWACHT', 'CODENAMEN');
+    zetNamenBijStart(db);
+    expect(stand('ACHTERWACHT')).toBe('CODENAMEN');
+  });
+
+  it('finds whose dienst somebody was who was taken out of every pool before the app kept that', () => {
+    const p = w.mens('staf901');
+    const spoorloos = w.mens('staf902');
+    const x = aios.mens('aios901');
+    db.prepare('DELETE FROM dienstrooster_pool_membership WHERE person_id IN (?, ?, ?)').run(p.id, spoorloos.id, x.id);
+    const zet = db.prepare(`INSERT INTO dienstrooster_submission (id, person_id, schedule_period_id, status, aangemaakt_op) VALUES (?, ?, ?, 'BEVESTIGD', '2026-01-01')`);
+    zet.run(crypto.randomUUID(), p.id, w.periode);
+    db.prepare(`INSERT INTO dienstrooster_person_access_link (id, person_id, token_hash, geldt_voor_periode_id, aangemaakt_op) VALUES (?, ?, ?, ?, '2026-01-01')`).run(crypto.randomUUID(), x.id, crypto.randomUUID(), aios.periode);
+    try {
+      expect(personen('ACHTERWACHT').some((q) => q.person_id === p.id)).toBe(false);
+      zetNamenBijStart(db);
+      expect(personen('ACHTERWACHT').map((q) => q.person_id)).toEqual([p.id]);
+      expect(personen('AIOS').map((q) => q.person_id)).toEqual([x.id]);
+    } finally {
+      db.prepare('DELETE FROM dienstrooster_submission WHERE person_id = ?').run(p.id);
+      for (const m of [p, spoorloos, x]) {
+        db.prepare('DELETE FROM dienstrooster_person_access_link WHERE person_id = ?').run(m.id);
+        db.prepare('DELETE FROM dienstrooster_person WHERE id = ?').run(m.id);
+      }
+    }
+  });
+
   it('does that by itself', () => {
     const a = w.mens('staf901', ANNA);
     zetStand('ACHTERWACHT', 'NAMEN');

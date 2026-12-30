@@ -155,7 +155,7 @@ describe("the AIOS's automatic reminders", () => {
     expect(sink.received).toHaveLength(1);
     expect(sink.received[0].to).toEqual([AAN_AIOS]);
     const lijst = verzendlijstPayload(sink.received[0].raw);
-    expect(lijst).toMatchObject({ soort: 'HERINNERING', automatisch: true, aantal: 2, nog_niets_ingevuld: 1, nog_niet_ingediend: 1 });
+    expect(lijst).toMatchObject({ soort: 'HERINNERING', automatisch: true, aantal: 2 });
     const berichten = verzendlijstAttachment(sink.received[0].raw);
     expect(berichten.map((b) => b.codenaam).sort()).toEqual([codenaam(w.nietsIngevuld), codenaam(w.bezig)].sort());
     expect(berichten.find((b) => b.codenaam === codenaam(w.bezig))!.tekst).toContain('Bevestigen en indienen');

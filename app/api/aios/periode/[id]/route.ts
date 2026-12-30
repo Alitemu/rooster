@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
       data: {
         period,
         uitgenodigd_op: aiosPeriodeStand(id).uitgenodigd_op,
-        mail_ingesteld: mail.ingesteld,
+        mail_ingesteld: mail.ingesteld && !mail.tegengehouden,
         aantal_deelnemers: aiosDeelnemers(period).length,
         // Added after the invitations and never invited (2.27.0).
         zonder_uitnodiging: aiosZonderUitnodiging(period).size,

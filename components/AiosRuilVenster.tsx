@@ -72,7 +72,7 @@ export function AiosRuilVenster({
       onVerstuurd(
         data.mail
           ? 'Je ruilverzoek is verstuurd. Je ziet het bij Ruilverzoeken bekijken.'
-          : 'Je ruilverzoek is verstuurd. Je ziet het bij Ruilverzoeken bekijken. Er ging geen mail: de mail voor de AIOS is nog niet ingesteld.'
+          : 'Je ruilverzoek is verstuurd. Je ziet het bij Ruilverzoeken bekijken. Er ging geen mail: de mail voor de AIOS werkt nog niet.'
       );
     } catch (err) {
       setFout(foutTekst(err, 'Dat is mislukt.'));

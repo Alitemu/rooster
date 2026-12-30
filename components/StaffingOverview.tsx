@@ -199,7 +199,7 @@ export function StaffingOverview({ periodId }: Props) {
         De breedte van de balk wordt bepaald door de hoogste waarde in die kolom. Onder elke balk staat het
         [streefbereik] van die persoon, inclusief de correctie uit het saldo. Bij avond- en weekenddiensten is dit
         streefbereik grafisch weergegeven door het gestippelde vak. Draait iemand een deel van de periode mee of
-        werkt iemand in deeltijd bij een verdeling naar rato, dan staat onder de codenaam voor welk deel die
+        werkt iemand in deeltijd bij een verdeling naar rato, dan staat onder de naam voor welk deel die
         meetelt. Het streefbereik is dan al naar rato.
         <br />
         <span className="text-red-600">▲</span> is meer dan het bereik en <span className="text-red-600">▼</span> is

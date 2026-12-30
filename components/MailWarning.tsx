@@ -2,7 +2,7 @@
 
 /**
  * At the top of the period page whenever mail is not going out: sending
- * is not set up at all, the saved password can no longer be read, or the
+ * is not set up at all, the codenamen are not names yet, the saved password can no longer be read, or the
  * last send failed (lib/appSettings.ts MailFailure). Automatic reminders
  * and swap mails fail where nobody watches, so without this a planner
  * only found out from someone who never got their mail. Disappears once
@@ -14,6 +14,8 @@ import { withBasePath } from '@/lib/basePath';
 
 interface Status {
   ingesteld: boolean;
+  /** Why nothing may go to the flow yet, whatever the account (lib/stroomBericht.ts mailTegengehouden). */
+  tegengehouden: string | null;
   uitgeschakeld: boolean;
   wachtwoord_onleesbaar: boolean;
   laatste_fout: { op: string; melding: string; soort: string; automatisch: boolean } | null;
@@ -59,7 +61,7 @@ export function MailWarning({
   onStand?: (zichtbaar: boolean) => void;
 }) {
   const [status, setStatus] = useState<Status | null>(null);
-  const zichtbaar = Boolean(status && (status.uitgeschakeld || !status.ingesteld || status.laatste_fout));
+  const zichtbaar = Boolean(status && (status.uitgeschakeld || !status.ingesteld || status.tegengehouden || status.laatste_fout));
   useEffect(() => {
     onStand?.(zichtbaar);
   }, [zichtbaar, onStand]);
@@ -85,6 +87,9 @@ export function MailWarning({
     titel = 'Er wordt geen mail verstuurd';
     tekst =
       'Versturen staat uit op deze installatie (MAIL_UITGESCHAKELD in het serverbestand). Dat is bedoeld voor een testinstallatie.';
+  } else if (status.tegengehouden) {
+    titel = 'Er wordt geen mail verstuurd';
+    tekst = status.tegengehouden;
   } else if (!status.ingesteld) {
     titel = 'Er wordt geen mail verstuurd';
     tekst = status.wachtwoord_onleesbaar
@@ -108,7 +113,11 @@ export function MailWarning({
         <p className="font-bold text-red-900">⚠️ {titel}</p>
         <p className="text-sm text-red-900 mt-1">{tekst}</p>
       </div>
-      {onOpenSettings ? (
+      {status.tegengehouden && !status.uitgeschakeld ? (
+        <a href={withBasePath('/planner/namen?dienst=ACHTERWACHT')} className="shrink-0 px-4 py-2 rounded font-medium bg-red-600 text-white hover:bg-red-700 transition-colors">
+          Namen en adressen openen
+        </a>
+      ) : onOpenSettings ? (
         <button
           onClick={onOpenSettings}
           className="shrink-0 px-4 py-2 rounded font-medium bg-red-600 text-white hover:bg-red-700 transition-colors"

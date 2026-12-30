@@ -553,55 +553,6 @@ const MUTATIONS = [
     replace: "absence.soort === 'NOOIT' ? 'niet in dienst weggehaald door planner'",
     tests: ["lib/nietInDienst"],
   },
-  {
-    name: "2.9.0: a codenaam someone else has, in other capitals, is taken",
-    file: "lib/codenaamWijzigen.ts",
-    find: "WHERE codenaam = ? COLLATE NOCASE AND id <> ?",
-    replace: "WHERE codenaam = ? AND id <> ?",
-    tests: ["lib/codenaamWijzigen"],
-  },
-  {
-    name: "2.9.0: the codenaam Planner is taken",
-    file: "lib/codenaamWijzigen.ts",
-    find: "  if (gereserveerd) return fout(409, 'CODENAAM_GERESERVEERD', gereserveerd);\n  const bezet",
-    replace: "  const bezet",
-    tests: ["lib/codenaamWijzigen"],
-  },
-  {
-    name: "2.9.0: a login's codenaam is changed",
-    file: "lib/codenaamWijzigen.ts",
-    find: "  if (persoon.rol !== 'DEELNEMER') return fout(",
-    replace: "  if (persoon.rol === 'NOOIT') return fout(",
-    tests: ["lib/codenaamWijzigen"],
-  },
-  {
-    name: "2.9.0: a codenaam change is not in the audit log",
-    file: "lib/codenaamWijzigen.ts",
-    find: "        oud: { codenaam: persoon.codenaam },\n",
-    replace: "        oud: null,\n",
-    tests: ["lib/codenaamWijzigen"],
-  },
-  {
-    name: "2.9.0: a codenaam is stored untrimmed",
-    file: "lib/codenaamWijzigen.ts",
-    find: "  const nieuw = check.codenaam;",
-    replace: "  const nieuw = typeof ruw === 'string' ? ruw : check.codenaam;",
-    tests: ["lib/codenaamWijzigen"],
-  },
-  {
-    name: "2.9.0: an AIOS pool's codenaam can be changed here",
-    file: "app/api/planner/pool/[id]/members/[membershipId]/codenaam/route.ts",
-    find: "WHERE pm.id = ? AND pm.pool_id = ? AND p.type = 'ACHTERWACHT'",
-    replace: "WHERE pm.id = ? AND pm.pool_id = ?",
-    tests: ["lib/codenaamWijzigen"],
-  },
-  {
-    name: "2.9.0: a membership of another pool is taken",
-    file: "app/api/planner/pool/[id]/members/[membershipId]/codenaam/route.ts",
-    find: "WHERE pm.id = ? AND pm.pool_id = ? AND p.type = 'ACHTERWACHT'",
-    replace: "WHERE pm.id = ? AND p.type = 'ACHTERWACHT' AND ? IS NOT NULL",
-    tests: ["lib/codenaamWijzigen"],
-  },
   // 2.9.0: the date for definitief, the withdrawal mail and one working link of each kind.
   {
     name: '2.9.0: a date in the past is taken for definitief',
@@ -708,14 +659,7 @@ const MUTATIONS = [
     file: 'lib/codenaam.ts',
     find: "export const GERESERVEERDE_CODENAMEN = ['Planner', 'Roosterbureau'] as const;",
     replace: "export const GERESERVEERDE_CODENAMEN = ['Planner'] as const;",
-    tests: ['lib/codenaam', 'lib/codenaamWijzigen'],
-  },
-  {
-    name: '2.9.1: Toevoegen gives a staff member a reserved codenaam',
-    file: 'lib/poolLeden.ts',
-    find: "    if (gereserveerd) return fout(409, 'CODENAAM_GERESERVEERD', gereserveerd);",
-    replace: "    void gereserveerd;",
-    tests: ['lib/codenaamWijzigen'],
+    tests: ["lib/codenaam"],
   },
   {
     name: '2.9.1: nothing of the period says 0 of 1 again',
@@ -1690,13 +1634,6 @@ const MUTATIONS = [
     tests: ['app/api/admin/period/[id]/preferences-import/route'],
   },
   {
-    name: 'personeel: a codenaam in other capitals becomes a second person',
-    file: 'lib/poolLeden.ts',
-    find: 'if (found && found.codenaam !== codenaam) {',
-    replace: 'if (false) {',
-    tests: ['app/api/planner/pool/[id]/members/route'],
-  },
-  {
     name: 'downloads: a control character written into the XML as it is',
     file: 'lib/xlsxWrite.ts',
     find: '.replace(/[\\x00-\\x08\\x0B\\x0C\\x0D\\x0E-\\x1F\\uFFFE\\uFFFF]/g,',
@@ -1779,13 +1716,6 @@ const MUTATIONS = [
     find: "  { from: 'dienstrooster_pool_membership', person: 'person_id', pool: 'pool_id' },\n",
     replace: '',
     tests: ['app/api/dienstSeparation', 'app/api/dienstSeparationAudit'],
-  },
-  {
-    name: 'diensten: the members route asks only the memberships again',
-    file: 'lib/poolLeden.ts',
-    find: '    if (found && personHasOtherDienst(found.id, pool.type)) return fout(',
-    replace: '    if (false) return fout(',
-    tests: ['app/api/dienstSeparation'],
   },
   {
     name: "diensten: a removed participant's link in the other dienst's period forgotten",
@@ -2591,15 +2521,15 @@ const MUTATIONS = [
   {
     name: "verzendlijst: the achterwacht's mailing says it is the AIOS's",
     file: "lib/verzendlijst.ts",
-    find: "    dienst: 'ACHTERWACHT',",
-    replace: "    dienst: 'AIOS',",
+    find: "return { dienst: 'ACHTERWACHT', ...meta",
+    replace: "return { dienst: 'AIOS' as 'ACHTERWACHT', ...meta",
     tests: ["lib/verzendlijst.test.ts", "app/api/link-aanvragen/route.test.ts"],
   },
   {
     name: "aios: the AIOS's mailing says it is the achterwacht's",
     file: "lib/aiosVerzendlijst.ts",
-    find: "    dienst: 'AIOS',",
-    replace: "    dienst: 'ACHTERWACHT',",
+    find: "return { dienst: 'AIOS', ...meta",
+    replace: "return { dienst: 'ACHTERWACHT' as 'AIOS', ...meta",
     tests: ["lib/aiosVerzendlijst.test.ts", "app/api/aios/aiosApart.test.ts"],
   },
   // 0.106.0: the audit of the separation, and undoing only in the acute moment.
@@ -4805,8 +4735,8 @@ const MUTATIONS = [
   {
     name: "aios ruilen: the Roosterbureau mail without the two and the Planner in the CC",
     file: "lib/aiosRuilen.ts",
-    find: "{ anderen: [aanvrager, collega], cc: [aanvrager, collega, DOORGEVEN_CC_PLANNER] }",
-    replace: "{ anderen: [aanvrager, collega] }",
+    find: "{ cc: [aanvrager, collega, DOORGEVEN_CC_PLANNER] }",
+    replace: "{}",
     tests: ["app/api/aios/aiosRuilen"],
   },
   {
@@ -5598,8 +5528,8 @@ const MUTATIONS = [
   {
     name: "wizard personeel: a new member ends with the period again",
     file: "components/SetupWizard.tsx",
-    find: "setNewMember({ codenaam: '', geldig_vanaf: periodData.start_datum, geldig_tot: OPEN_EINDE });",
-    replace: "setNewMember({ codenaam: '', geldig_vanaf: periodData.start_datum, geldig_tot: periodData.eind_datum });",
+    find: "setNewMember({ geldig_vanaf: periodData.start_datum, geldig_tot: OPEN_EINDE });",
+    replace: "setNewMember({ geldig_vanaf: periodData.start_datum, geldig_tot: periodData.eind_datum });",
     tests: ["components/wizardPersoneel"],
   },
   {
@@ -6000,13 +5930,6 @@ const MUTATIONS = [
     tests: ["deployConfig.test"],
   },
   // 2.25.2, the audit of 2.2.0: the beheerder's reset has a day of its own.
-  {
-    name: "link-aanvragen: the beheerder's reset is blocked by the participants' totals again",
-    file: "app/api/link-aanvragen/route.ts",
-    find: "const limits: ReadonlyArray<readonly [string, number]> = herstel || namen\n",
-    replace: "const limits: ReadonlyArray<readonly [string, number]> = false\n",
-    tests: ["lib/wachtwoordHerstel"],
-  },
   {
     name: "link-aanvragen: the beheerder's reset has no day of its own",
     file: "app/api/link-aanvragen/route.ts",
@@ -6700,7 +6623,7 @@ const MUTATIONS = [
   {
     name: "back-up mail: sent without the Gmail account",
     file: "lib/dbBackupMail.ts",
-    find: "  if (!verzendlijstMailConfigured()) {\n    return mislukt(",
+    find: "  if (!gmailIngesteld()) {\n    return mislukt(",
     replace: "  if (false) {\n    return mislukt(",
     tests: ["lib/dbBackupMail"],
   },
@@ -6857,41 +6780,6 @@ const MUTATIONS = [
     find: "export const OPEN_EINDE = '2099-12-31';",
     replace: "export const OPEN_EINDE = '2029-12-31';",
     tests: ["lib/membershipDefaults"],
-  },
-  {
-    name: "reeks: the numbers lose the width of the first",
-    file: "lib/codenaamReeks.ts",
-    find: "String(begin + i).padStart(breedte, '0')",
-    replace: "String(begin + i)",
-    tests: ["lib/codenaamReeks"],
-  },
-  {
-    name: "reeks: a reeks backwards is taken",
-    file: "lib/codenaamReeks.ts",
-    find: "  if (eind < begin) return",
-    replace: "  if (false) return",
-    tests: ["lib/codenaamReeks"],
-  },
-  {
-    name: "reeks: two different beginnings are one reeks",
-    file: "lib/codenaamReeks.ts",
-    find: "  if (a[1] !== b[1]) return",
-    replace: "  if (false) return",
-    tests: ["lib/codenaamReeks"],
-  },
-  {
-    name: "reeks: one that cannot be added stops the rest",
-    file: "app/api/planner/pool/[id]/members/reeks/route.ts",
-    find: "        overgeslagen.push({ codenaam, reden: uit.message });",
-    replace: "        return fail(uit.status, uit.code, uit.message);",
-    tests: ["app/api/planner/pool/[id]/members/meerdere"],
-  },
-  {
-    name: "reeks: an added member not brought into the open period",
-    file: "app/api/planner/pool/[id]/members/reeks/route.ts",
-    find: "        synchroniseer(uit.personId, pool.id, [[vanaf, tot]]);\n",
-    replace: "",
-    tests: ["app/api/planner/pool/[id]/members/meerdere"],
   },
   {
     name: "selectie: a membership that would end before it starts",
@@ -9986,20 +9874,6 @@ const MUTATIONS = [
     tests: ["lib/preferencesBackup.test.ts"],
   },
   {
-    name: "2.27.0: codenaam: the copies wait for the next change of the preferences",
-    file: "lib/codenaamWijzigen.ts",
-    find: "    zetHuidigeCodenaamInKopieen(personId);\n",
-    replace: "",
-    tests: ["lib/codenaamWijzigen.test.ts"],
-  },
-  {
-    name: "2.27.0: codenaam: a copy that looks the same as a file name keeps the old one inside",
-    file: "lib/preferencesBackup.ts",
-    find: "    if (personId === undefined && bestand.startsWith(",
-    replace: "    if (bestand.startsWith(",
-    tests: ["lib/codenaamWijzigen.test.ts"],
-  },
-  {
     name: "2.27.0: codenaam: every copy is written again every hour",
     file: "lib/preferencesBackup.ts",
     find: "    if (personId === undefined && bestand.startsWith(`${slugify(persoon.codenaam)}__${periodeVan}__`)) continue;\n",
@@ -10791,13 +10665,6 @@ const MUTATIONS = [
     tests: ["lib/correcties210"],
   },
   {
-    name: "2.1.0: the staff page says a codenaam of the other dienst is reused",
-    file: "app/planner/pool/[id]/staff/page.tsx",
-    find: "Een codenaam van de andere dienst kan\n            niet: kies dan een andere.",
-    replace: "",
-    tests: ["lib/correcties210"],
-  },
-  {
     name: "2.1.0: the AIOS planner reads of a group of 30 that is not there",
     file: "components/AiosRoosterMaken.tsx",
     find: "Hoe langer de solver zoekt, hoe eerlijker de verdeling. 10 minuten is het minimum, 30 minuten is beter.",
@@ -10940,13 +10807,6 @@ const MUTATIONS = [
     tests: ["app/api/planner/period/[id]/finalize/route"],
   },
   {
-    name: "2.11.0: the roosterbureau mail names no codenamen for the flow",
-    file: "lib/publication.ts",
-    find: "    personen: verzendlijstPersonen(DOORGEVEN_AAN, rooster.codenamen).filter((c) => c !== DOORGEVEN_AAN),",
-    replace: "    personen: [],",
-    tests: ["app/api/planner/period/[id]/finalize/route"],
-  },
-  {
     name: "2.11.0: the roosterbureau mail puts the diensten after each other",
     file: "lib/publication.ts",
     find: "${rooster.regels.join('\\n')}`,",
@@ -10972,13 +10832,6 @@ const MUTATIONS = [
     file: "lib/aiosPublicatie.ts",
     find: "  return { ok: true, mail: uitslag, roosterbureau: await mailAiosRoosterbureau(period) };",
     replace: "  return { ok: true, mail: uitslag, roosterbureau: { verstuurd: true } };",
-    tests: ["app/api/aios/aiosPublicatie"],
-  },
-  {
-    name: "2.11.0: the aios roosterbureau mail names no codenamen for the flow",
-    file: "lib/aiosPublicatie.ts",
-    find: "    personen: verzendlijstPersonen(DOORGEVEN_AAN, rooster.codenamen).filter((c) => c !== DOORGEVEN_AAN),",
-    replace: "    personen: [],",
     tests: ["app/api/aios/aiosPublicatie"],
   },
   {
@@ -11195,20 +11048,6 @@ const MUTATIONS = [
     tests: ["lib/meldingMail"],
   },
   {
-    name: "2.12.0: the roosterbureau's swap mail unmarked",
-    file: "lib/swapMailDetails.ts",
-    find: "  const aanvrager = naamInMail(params.aanvrager);",
-    replace: "  const aanvrager = params.aanvrager;",
-    tests: ["lib/meldingMail"],
-  },
-  {
-    name: "2.12.0: the check on a verzendlijst lets a bare codenaam through",
-    file: "tests/smtpSink.ts",
-    find: "for (const p of personen) if (woord(p).test(zonder))",
-    replace: "for (const p of personen) if (false && woord(p).test(zonder))",
-    tests: ["lib/verzendlijst"],
-  },
-  {
     name: "2.13.0: indeling-behoud lets a text that is gone through",
     file: "scripts/indelingBehoud.mjs",
     find: "      if (hier.has(t)) continue;",
@@ -11350,27 +11189,6 @@ const MUTATIONS = [
     tests: ["app/api/auth/verifyLinkLimiet.test.ts"],
   },
   // 2.25.0, the security audit: Link kwijt has a cap per day, both routes together.
-  {
-    name: "link-aanvragen: the achterwacht's route does not ask the cap per day",
-    file: "app/api/link-aanvragen/route.ts",
-    find: "      [LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.max],\n",
-    replace: "",
-    tests: ["app/api/linkAanvraagDaglimiet.test.ts"],
-  },
-  {
-    name: "link-aanvragen: the AIOS's route does not ask the cap per day",
-    file: "app/api/aios/link-aanvragen/route.ts",
-    find: "      [LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.max],\n",
-    replace: "",
-    tests: ["app/api/linkAanvraagDaglimiet.test.ts"],
-  },
-  {
-    name: "link-aanvragen: a request does not count against the day",
-    file: "app/api/link-aanvragen/route.ts",
-    find: "    recordAttempt(LINK_AANVRAAG_PER_DAG.key, LINK_AANVRAAG_PER_DAG.windowMs);\n",
-    replace: "",
-    tests: ["app/api/linkAanvraagDaglimiet.test.ts"],
-  },
   {
     name: "link-aanvragen: the cap per day reaches the Gmail limit",
     file: "lib/rateLimit.ts",
@@ -11898,20 +11716,6 @@ const MUTATIONS = [
     tests: ["publish/mailsEnLinks"],
   },
   {
-    name: "2.99.0: the achterwacht with names mails readable",
-    file: "lib/verzendlijstMail.ts",
-    find: "metNamen('ACHTERWACHT') ? versleuteldeMail",
-    replace: "!metNamen('ACHTERWACHT') ? versleuteldeMail",
-    tests: ["lib/stroomBericht"],
-  },
-  {
-    name: "2.99.0: the AIOS with names mails readable",
-    file: "lib/aiosMail.ts",
-    find: "metNamen('AIOS') ? versleuteldeMail",
-    replace: "!metNamen('AIOS') ? versleuteldeMail",
-    tests: ["lib/stroomBericht"],
-  },
-  {
     name: "2.99.0: another format than the Office Script knows",
     file: "lib/stroomBericht.ts",
     find: "const FORMAAT = 'dienstrooster-versleuteld-1';",
@@ -11977,7 +11781,7 @@ const MUTATIONS = [
   {
     name: "2.99.0: names go in before the switch",
     file: "db/namenZetten.ts",
-    find: "if (stand?.waarde !== 'NAMEN') continue;",
+    find: "      if (db.prepare(`SELECT 1 FROM dienstrooster_person p WHERE ${VAN_DIENST_SQL} LIMIT 1`).get(dienst)) continue;\n",
     replace: "",
     tests: ["lib/namen"],
   },
@@ -12024,22 +11828,8 @@ const MUTATIONS = [
     tests: ["lib/namen"],
   },
   {
-    name: "2.99.0: switching with people missing",
-    file: "lib/stroomOverstap.ts",
-    find: "if (stand.ontbreekt.length > 0) return",
-    replace: "if (stand.ontbreekt.length > 99) return",
-    tests: ["admin/stroom"],
-  },
-  {
-    name: "2.99.0: switching without the test mail",
-    file: "lib/stroomOverstap.ts",
-    find: "if (stand.proef?.uitslag !== 'GELUKT' && body.proef_ontvangen !== true)",
-    replace: "if (false as boolean)",
-    tests: ["admin/stroom"],
-  },
-  {
     name: "2.99.0: a new key keeps the old test",
-    file: "lib/stroomOverstap.ts",
+    file: "lib/stroomInstellen.ts",
     find: "    vergeetProeven();\n",
     replace: "",
     tests: ["admin/stroom"],
@@ -12068,22 +11858,15 @@ const MUTATIONS = [
   {
     name: "2.99.0: Link kwijt mails everyone a link",
     file: "lib/linkAanvraag.ts",
-    find: "AND (? IS NULL OR p.id = ?)",
-    replace: "AND (? IS NULL OR ? IS NOT NULL)",
-    tests: ["admin/stroom"],
+    find: "AND p.rol = 'DEELNEMER' AND p.id = ?",
+    replace: "AND p.rol = 'DEELNEMER' AND ? IS NOT NULL",
+    tests: ["app/api/link-aanvragen/route.test.ts"],
   },
   {
     name: "2.99.0: Link kwijt mails every AIOS a link",
     file: "app/api/aios/link-aanvragen/route.ts",
-    find: ".filter((d) => !persoon || d.id === persoon.id)",
+    find: ".filter((d) => d.id === persoon.id)",
     replace: "",
-    tests: ["admin/stroom"],
-  },
-  {
-    name: "2.99.0: a list of codenamen is added to a dienst with names",
-    file: "app/api/planner/pool/[id]/members/reeks/route.ts",
-    find: "if (metNamen(pool.type === 'AIOS' ? 'AIOS' : 'ACHTERWACHT')) return",
-    replace: "if (false as boolean) return",
     tests: ["admin/stroom"],
   },
   {
@@ -12124,22 +11907,8 @@ const MUTATIONS = [
   {
     name: "2.100.0: a kept codenaam is given away",
     file: "lib/namen.ts",
-    find: "WHERE schuilnaam = ? COLLATE NOCASE AND id IS NOT ?')",
-    replace: "WHERE schuilnaam = ? AND id IS NOT ? AND 0')",
-    tests: ["lib/namenWissen"],
-  },
-  {
-    name: "2.100.0: somebody is added under a kept codenaam",
-    file: "lib/poolLeden.ts",
-    find: "if (!found && codenaamBewaard(codenaam))",
-    replace: "if (false as boolean)",
-    tests: ["lib/namenWissen"],
-  },
-  {
-    name: "2.100.0: a codenaam changes into a kept one",
-    file: "lib/codenaamWijzigen.ts",
-    find: "if (codenaamBewaard(nieuw, personId))",
-    replace: "if (false as boolean)",
+    find: "WHERE schuilnaam = ? COLLATE NOCASE').get(codenaam)",
+    replace: "WHERE schuilnaam = ? AND 0').get(codenaam)",
     tests: ["lib/namenWissen"],
   },
   {
@@ -12395,20 +12164,6 @@ const MUTATIONS = [
     tests: ["lib/stroomBericht"],
   },
   {
-    name: "2.101.0: an unknown address counts for everyone (achterwacht)",
-    file: "app/api/link-aanvragen/route.ts",
-    find: "= herstel || namen",
-    replace: "= herstel",
-    tests: ["admin/stroom"],
-  },
-  {
-    name: "2.101.0: an unknown address counts for everyone (AIOS)",
-    file: "app/api/aios/link-aanvragen/route.ts",
-    find: "zelf ? limits.slice(0, 1) : limits",
-    replace: "limits",
-    tests: ["admin/stroom"],
-  },
-  {
     name: "2.101.0: one person gets links without end",
     file: "lib/rateLimit.ts",
     find: "if (!checkRateLimit(eigen, LINK_PER_PERSOON.max).allowed) return false;",
@@ -12418,16 +12173,16 @@ const MUTATIONS = [
   {
     name: "2.101.0: links with names go past the day's limit",
     file: "lib/rateLimit.ts",
-    find: "    console.warn(`[link-aanvragen] de limiet van ${LINK_NAMEN_PER_DAG.max} links per dag is bereikt`);\n    return false;",
-    replace: "    console.warn(`[link-aanvragen] de limiet van ${LINK_NAMEN_PER_DAG.max} links per dag is bereikt`);",
-    tests: ["admin/stroom"],
+    find: "    console.warn(`[link-aanvragen] de limiet van ${LINK_PER_DAG.max} links per dag is bereikt`);\n    return false;",
+    replace: "    console.warn(`[link-aanvragen] de limiet van ${LINK_PER_DAG.max} links per dag is bereikt`);",
+    tests: ["app/api/linkAanvraagDaglimiet.test.ts"],
   },
   {
     name: "2.101.0: a link of the AIOS counts for nobody",
     file: "app/api/aios/link-aanvragen/route.ts",
-    find: "!(persoon && neemLinkVoor(persoon.id))",
+    find: "!persoon || !neemLinkVoor(persoon.id)",
     replace: "!persoon",
-    tests: ["admin/stroom"],
+    tests: ["app/api/linkAanvraagDaglimiet.test.ts"],
   },
   {
     name: "2.33.0: the change mail goes sooner than a quarter of an hour (achterwacht)",
@@ -12505,6 +12260,142 @@ const MUTATIONS = [
     find: "                            : link.vervangen_op\n",
     replace: "                            : false\n",
     tests: ["components/mailsEnLinks"],
+  },
+
+  {
+    name: "2.102.0: the conversion without the planner's look at the list",
+    file: "lib/namen.ts",
+    find: "      if (!zelfde(controlelijst(dienst), gezien)) return",
+    replace: "      if (false as boolean) return",
+    tests: ["lib/namen.test.ts"],
+  },
+
+  {
+    name: "2.102.0: a line of the list twice hides another one",
+    file: "lib/namen.ts",
+    find: "  return a.every((r) => gezien.has(kaal(r)));",
+    replace: "  const eigen = new Set(a.map(kaal));\n  return b.every((r) => eigen.has(kaal((r ?? {}) as LijstRegel)));",
+    tests: ["lib/namen.test.ts"],
+  },
+
+  {
+    name: "2.102.0: a changed address is not looked at again",
+    file: "lib/namen.ts",
+    find: "JSON.stringify([r.person_id, r.naar, r.email])",
+    replace: "JSON.stringify([r.person_id, r.naar])",
+    tests: ["lib/namen.test.ts"],
+  },
+
+  {
+    name: "2.102.0: the conversion with people missing",
+    file: "lib/namen.ts",
+    find: "      if (zonder.length > 0) {",
+    replace: "      if (zonder.length > 99) {",
+    tests: ["lib/namen.test.ts"],
+  },
+
+  {
+    name: "2.102.0: the conversion fills the logboek with names",
+    file: "db/namenZetten.ts",
+    find: "vervangNamen(db, paren, ['dienstrooster_audit_log']);",
+    replace: "vervangNamen(db, paren);",
+    tests: ["lib/namen.test.ts"],
+  },
+
+  {
+    name: "2.102.0: the conversion leaves the codenamen in kept texts",
+    file: "db/namenZetten.ts",
+    find: "      vervangNamen(db, paren, ['dienstrooster_audit_log']);\n",
+    replace: "",
+    tests: ["lib/namen.test.ts"],
+  },
+
+  {
+    name: "2.102.0: whoever was taken out of every pool long ago is in no list",
+    file: "db/namenZetten.ts",
+    find: "  legDienstVastVanVroeger(db);\n  for (",
+    replace: "  for (",
+    tests: ["lib/namen.test.ts"],
+  },
+
+  {
+    name: "2.102.0: a dienst with codenamen mails",
+    file: "lib/stroomBericht.ts",
+    find: "  if (!metNamen(dienst)) {\n    return 'Deze dienst",
+    replace: "  if (false as boolean) {\n    return 'Deze dienst",
+    tests: ["lib/stroomBericht.test.ts"],
+  },
+
+  {
+    name: "2.102.0: without a key the app says it can mail",
+    file: "lib/stroomBericht.ts",
+    find: "  return stroomSleutel() ? null : GEEN_SLEUTEL;",
+    replace: "  return null;",
+    tests: ["lib/stroomBericht.test.ts"],
+  },
+
+  {
+    name: "2.102.0: the achterwacht's mail follows the AIOS's names",
+    file: "lib/verzendlijstMail.ts",
+    find: "return gmailIngesteld() && mailTegengehouden('ACHTERWACHT') === null;",
+    replace: "return gmailIngesteld() && mailTegengehouden('AIOS') === null;",
+    tests: ["lib/stroomBericht.test.ts"],
+  },
+
+  {
+    name: "2.102.0: the backup waits for the names",
+    file: "lib/verzendlijstMail.ts",
+    find: "  return readConfig() !== null;",
+    replace: "  return readConfig() !== null && mailTegengehouden('ACHTERWACHT') === null;",
+    tests: ["lib/dbBackupMail.test.ts"],
+  },
+
+  {
+    name: "2.102.0: a link of the achterwacht counts for nobody",
+    file: "app/api/link-aanvragen/route.ts",
+    find: "persoon && neemLinkVoor(persoon.id) ? linkBerichten",
+    replace: "persoon ? linkBerichten",
+    tests: ["app/api/linkAanvraagDaglimiet.test.ts"],
+  },
+
+  {
+    name: "2.102.0: a planner converts the other dienst",
+    file: "app/api/planner/namen/route.ts",
+    find: "    if (andere) return andere;\n    const uit = zetOm(",
+    replace: "    void andere;\n    const uit = zetOm(",
+    tests: ["app/api/admin/stroom/route.test.ts"],
+  },
+
+  {
+    name: "2.102.0: the report code of a mailing is kept readable (achterwacht)",
+    file: "lib/verzending.ts",
+    find: "run(metNieuweCode(json, ''), id)",
+    replace: "run(json, id)",
+    tests: ["lib/stroomBericht.test.ts"],
+  },
+
+  {
+    name: "2.102.0: the report code of a mailing is kept readable (AIOS)",
+    file: "lib/aiosVerzending.ts",
+    find: "run(metNieuweCode(json, ''), id)",
+    replace: "run(json, id)",
+    tests: ["lib/stroomBericht.test.ts"],
+  },
+
+  {
+    name: "2.102.0: an AIOS's old name stays on the copies of the preferences",
+    file: "lib/aiosVoorkeurBackup.ts",
+    find: "    if (schrijfAiosVoorkeurBackup(eigenaar, periode)) opnieuw++;",
+    replace: "    void schrijfAiosVoorkeurBackup;",
+    tests: ["lib/namenWissen.test.ts"],
+  },
+
+  {
+    name: "2.102.0: a new copy of an AIOS's preferences leaves the one under the old name",
+    file: "lib/aiosVoorkeurBackup.ts",
+    find: "  const ids = `__${periodId}__${personId}__`;\n  for (const bestaand of fs.readdirSync(AIOS_BACKUP_DIR)) {",
+    replace: "  const ids = `__${periodId}__${personId}__`;\n  for (const bestaand of [] as string[]) {",
+    tests: ["lib/namenWissen.test.ts"],
   },
 ];
 

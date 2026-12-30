@@ -7,8 +7,8 @@
  * against a period being set up (rather than today's real-world date).
  *
  * POST /api/planner/pool/[id]/members - Add someone to the pool for a given
- * date range. Reuses an existing person by codenaam if one exists,
- * otherwise creates a new (pseudonymous) person record.
+ * date range, by name and address (lib/poolLeden.ts voegLidMetNaamToe). The
+ * address tells whether it is somebody who was there before.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -17,11 +17,9 @@ import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-cont
 import { poolDienstDenial } from '@/lib/dienstAccess';
 import { localIsoDate } from '@/lib/localDate';
 import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
-import { validateCodenaam } from '@/lib/codenaam';
 import { isValidIsoDate } from '@/lib/isoDate';
 import { deelnamefactorVoorLijst, periodeMetDatums } from '@/lib/deelnamefactor';
-import { synchroniseer, voegLidMetNaamToe, voegLidToe } from '@/lib/poolLeden';
-import { metNamen } from '@/lib/namen';
+import { synchroniseer, voegLidMetNaamToe } from '@/lib/poolLeden';
 import { resolveRulesetConfig } from '@/lib/rosterBands';
 import { verdelingUitConfig, type Verdeling } from '@/lib/deelnamefactorVerdeling';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
@@ -115,7 +113,6 @@ function verdelingVan(poolId: string, periodId: string): Verdeling | null {
 }
 
 interface AddMemberRequest {
-  codenaam: string;
   voornaam: string;
   achternaam: string;
   email: string;
@@ -141,22 +138,11 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     const pool = db.prepare('SELECT id, type FROM dienstrooster_pool WHERE id = ?').get(poolId) as
       | { id: string; type: string }
       | undefined;
-    // 2.99.0: with names in the app someone is added by name and address (lib/poolLeden.ts voegLidMetNaamToe).
-    const opNaam = pool !== undefined && metNamen(pool.type === 'AIOS' ? 'AIOS' : 'ACHTERWACHT');
 
     if (!body.geldig_vanaf || !body.geldig_tot) {
       const response: ApiErrorResponse = {
         success: false,
-        error: { code: 'INVALID_INPUT', message: `${opNaam ? 'Naam' : 'Codenaam'}, geldig vanaf en geldig tot zijn verplicht` },
-      };
-      return NextResponse.json(response, { status: 400 });
-    }
-
-    const codenaamCheck = opNaam ? null : validateCodenaam(body.codenaam);
-    if (codenaamCheck && !codenaamCheck.valid) {
-      const response: ApiErrorResponse = {
-        success: false,
-        error: { code: 'INVALID_INPUT', message: codenaamCheck.message },
+        error: { code: 'INVALID_INPUT', message: 'Naam, geldig vanaf en geldig tot zijn verplicht' },
       };
       return NextResponse.json(response, { status: 400 });
     }
@@ -188,9 +174,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       return NextResponse.json(response, { status: 404 });
     }
 
-    const result = codenaamCheck
-      ? voegLidToe(pool, codenaamCheck.codenaam, body.geldig_vanaf, body.geldig_tot, auth!.userId)
-      : voegLidMetNaamToe(pool, { voornaam: body.voornaam, achternaam: body.achternaam, email: body.email, bevestigd: body.bevestigd }, body.geldig_vanaf, body.geldig_tot, auth!.userId);
+    const { voornaam, achternaam, email, bevestigd } = body;
+    const result = voegLidMetNaamToe(pool, { voornaam, achternaam, email, bevestigd }, body.geldig_vanaf, body.geldig_tot, auth!.userId);
     if (!result.ok) {
       const response: ApiErrorResponse = { success: false, error: { code: result.code, message: result.message } };
       return NextResponse.json(response, { status: result.status });

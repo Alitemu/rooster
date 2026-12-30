@@ -7,7 +7,7 @@ import { beginVerzending, controleNodig, controleerVerzendingen, leesUitslag, ma
 import { raadTekst, uitslagTekst } from './verzendingTekst';
 import { postvakFout, vindTerugmeldingen } from './terugmeldPostvak';
 import { issuePersonLink, linkGrens } from './periodInvitations';
-import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, SMTP_SINK_USER, type SmtpSink } from '@/tests/smtpSink';
+import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, mensenMetAdres, SMTP_SINK_USER, type SmtpSink } from '@/tests/smtpSink';
 import { startImapSink, stroomMail, type ImapSink } from '@/tests/imapSink';
 
 /**
@@ -29,6 +29,7 @@ const na = (minuten: number) => new Date(START + minuten * MIN);
 let periodId: string;
 let poolId: string;
 let rulesetId: string;
+let mensen: { weg: () => void };
 
 beforeAll(async () => {
   smtp = await startSmtpSink();
@@ -45,6 +46,7 @@ function ruimOp() {
 
 beforeEach(() => {
   configureSmtp(smtp);
+  mensen = mensenMetAdres(['staf01', 'staf02', 'staf03', 'staf04', 'aios01']);
   smtp.received.length = 0;
   Object.assign(imap, { inbox: [], spam: [], logins: 0, wijzigingen: [], zoekopdrachten: [] });
   ruimOp();
@@ -60,6 +62,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   clearSmtpConfig();
+  mensen.weg();
   ruimOp();
   db.prepare('DELETE FROM dienstrooster_schedule_period WHERE id = ?').run(periodId);
   db.prepare('DELETE FROM dienstrooster_pool WHERE id = ?').run(poolId);
@@ -70,7 +73,7 @@ afterEach(() => {
 async function verstuur(codenamen = ['staf01', 'staf02'], soort: VerzendlijstSoort = 'HERINNERING', op = na(0)): Promise<string> {
   const lijst = buildVerzendlijst(
     { soort, automatisch: false, periode: 'Voorjaar 2099' },
-    codenamen.map((codenaam) => ({ soort, codenaam, personen: [codenaam], onderwerp: 'Herinnering', tekst: 'Hallo' }))
+    codenamen.map((codenaam) => ({ soort, codenaam, onderwerp: 'Herinnering', tekst: 'Hallo' }))
   );
   expect((await sendVerzendlijst(lijst, periodId)).ok).toBe(true);
   const { terugmeld_code, terugmeld_aan } = verzendlijstPayload(smtp.received.at(-1)!.raw);
@@ -92,7 +95,7 @@ describe('the code in the verzendlijst', () => {
   });
 
   it('stays out of a mail without a period (Link kwijt?): who asked is waiting for it and says so', async () => {
-    const lijst = buildVerzendlijst({ soort: 'LINK_AANVRAAG', automatisch: true, periode: 'Voorjaar 2099' }, []);
+    const lijst = buildVerzendlijst({ soort: 'LINK_AANVRAAG', automatisch: true, periode: 'Voorjaar 2099' }, [{ soort: 'HERINNERING', codenaam: 'staf01', onderwerp: 'x', tekst: 'y' }]);
     await sendVerzendlijst(lijst);
     expect(verzendlijstPayload(smtp.received.at(-1)!.raw)).toMatchObject({ terugmeld_code: null, terugmeld_aan: null });
     expect(verzendingen(periodId)).toEqual([]);
@@ -100,7 +103,7 @@ describe('the code in the verzendlijst', () => {
 
   it('is forgotten when the mailing did not go out', async () => {
     configureSmtp(smtp, { wachtwoord: 'verkeerd' });
-    const lijst = buildVerzendlijst({ soort: 'HERINNERING', automatisch: false, periode: 'Voorjaar 2099' }, []);
+    const lijst = buildVerzendlijst({ soort: 'HERINNERING', automatisch: false, periode: 'Voorjaar 2099' }, [{ soort: 'HERINNERING', codenaam: 'staf01', onderwerp: 'x', tekst: 'y' }]);
     expect((await sendVerzendlijst(lijst, periodId)).ok).toBe(false);
     expect(verzendingen(periodId)).toEqual([]);
   });
@@ -369,7 +372,7 @@ describe('the older links lapse once the mail is known to have gone (2.32.0)', (
       for (const id of [a, b]) issuePersonLink(id, periodId, 'https://rooster.test', 'ROOSTER');
       const lijst = buildVerzendlijst(
         { soort: 'HERINNERING', automatisch: false, periode: 'Voorjaar 2099' },
-        [naam('a'), naam('b')].map((codenaam) => ({ soort: 'HERINNERING' as const, codenaam, personen: [codenaam], onderwerp: 'x', tekst: 'y' }))
+        [naam('a'), naam('b')].map((codenaam) => ({ soort: 'HERINNERING' as const, codenaam, onderwerp: 'x', tekst: 'y' }))
       );
       const { code } = beginVerzending(periodId, lijst, { soort: 'ROOSTER', grens });
       expect([werkend(a), werkend(b)]).toEqual([2, 2]);

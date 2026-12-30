@@ -316,9 +316,9 @@ export default function PriorAssignmentsPage() {
       <div className="card p-4">
         <p className="text-sm font-medium mb-1">Of: een bestand uploaden</p>
         <p className="text-xs text-neutral-500 mb-3">
-          Download het sjabloon (Excel), vul bij elke dag de codenaam in van wie die dienst deed en upload het bestand weer.
+          Download het sjabloon (Excel), vul bij elke dag de naam in van wie die dienst deed en upload het bestand weer.
           Een eerder gedownload &quot;Rooster downloaden (Excel)&quot;-bestand kan ook: dat heeft dezelfde kolommen (Datum,
-          Week, Diensttype, Codenaam). Rijen zonder codenaam worden overgeslagen. Regels buiten het overloopvenster
+          Week, Diensttype, Naam). Rijen zonder naam worden overgeslagen. Regels buiten het overloopvenster
           hierboven (<DatumTekst iso={data.date_range[0]} /> t/m <DatumTekst iso={data.date_range[1]} />) worden automatisch genegeerd.
         </p>
         <a

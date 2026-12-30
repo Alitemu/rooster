@@ -70,7 +70,7 @@ async function maakB(): Promise<Map<string, { saldo_punten: number; feestdag_ach
 
 const bestand = (rows: Array<Array<string | number | null>>) => buildXlsx(rows).toString('base64');
 const KOP = [
-  'Codenaam',
+  'Naam',
   'Nachten',
   'Avonden door de week',
   'Avonden in het weekend',

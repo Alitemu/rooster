@@ -110,10 +110,8 @@ of a WAL database misses what is still in -wal. The key for everything stored
 encrypted (`<db dir>/.session_secret`, or SESSION_SECRET) is deliberately
 not in it; the README tells the operator to keep it apart. SEED_ON_START=planner runs
 `scripts/seed.ts --alleen-planner`: beheerder account admin, ruleset, pool, shift
-types, notification templates and 30 participants staf01..staf30 in the pool
-(addBareStartParticipants: membership from 1 January of the current year to
-2099-12-31, factor 1, no access link, preferences, balances, part-time or
-holiday history), no period (the
+types and notification templates, no participants (2.102.0: until then 30 codenamen,
+staf01..staf30; the planner adds people by name now) and no period (the
 production start and compose's default; true adds the demo data); a rerun
 on a seeded database only upgrades the schema.
 

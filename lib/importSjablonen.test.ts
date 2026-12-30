@@ -9,7 +9,7 @@ import { EERDERE_KOP, SALDO_KOP, kopFout } from './importSjablonen';
 describe('kopFout', () => {
   it('accepts the sjabloon\'s own header, in any case and with spaces around it', () => {
     expect(kopFout([[...SALDO_KOP], ['A', '1', '2']], SALDO_KOP)).toBeNull();
-    expect(kopFout([[' codenaam ', 'AVONDDIENSTEN (SALDO)', 'weekenddiensten (saldo)']], SALDO_KOP)).toBeNull();
+    expect(kopFout([[' naam ', 'AVONDDIENSTEN (SALDO)', 'weekenddiensten (saldo)']], SALDO_KOP)).toBeNull();
     expect(kopFout([[...EERDERE_KOP]], EERDERE_KOP)).toBeNull();
   });
 
@@ -21,8 +21,8 @@ describe('kopFout', () => {
     ['an empty file', []],
     ['an empty first row', [[]]],
     ['the old CSV layout', [['codenaam', 'AVOND_delta', 'WEEKEND_delta']]],
-    ['a column missing', [['Codenaam', 'Avonddiensten (saldo)']]],
-    ['the columns in another order', [['Avonddiensten (saldo)', 'Codenaam', 'Weekenddiensten (saldo)']]],
+    ['a column missing', [['Naam', 'Avonddiensten (saldo)']]],
+    ['the columns in another order', [['Avonddiensten (saldo)', 'Naam', 'Weekenddiensten (saldo)']]],
     ['the other sjabloon', [[...EERDERE_KOP]]],
   ])('refuses %s, in Dutch, naming the columns of the sjabloon', (_naam, rows) => {
     const fout = kopFout(rows as string[][], SALDO_KOP);

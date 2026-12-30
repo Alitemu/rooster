@@ -37,10 +37,9 @@ Reken op ongeveer een uur. Het rooster maken duurt zelf een paar minuten.
    - Bij *+ Nieuwe periode* staat alleen de pool AIOS. Van de achterwacht zie
      je niets.
 6. **AIOS toevoegen.** Ga bij de pool AIOS naar *Personeel beheren* en voeg
-   bij *Nieuw personeelslid toevoegen* vier AIOS toe: `aios01` tot en met
-   `aios04`, met Geldig vanaf en Geldig tot rond het kwartaal. Sneller gaat het
-   met *Een reeks toevoegen* (van `aios01` tot en met `aios04`). Een codenaam
-   van de achterwacht, bijvoorbeeld `staf01`, wordt geweigerd.
+   bij *Nieuw personeelslid toevoegen* vier AIOS toe met een verzonnen naam en
+   je eigen e-mailadres met een toevoeging (zoals `naam+1@`), met Geldig vanaf en
+   Geldig tot rond het kwartaal. Hieronder heten ze aios01 tot en met aios04.
    - Je ziet: de vier AIOS in de lijst. Bij *Deelnamefactor* staat *nog
      onbekend*, want die volgt uit hun parttimedagen. Je typt er niets in.
 

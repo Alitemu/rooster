@@ -93,7 +93,7 @@ test('the planner reads in the history, publishes, the AIOS sees their diensten,
   const uitleg = await geschiedenis.getByText(/Inlezen vervangt wat er al stond\./).boundingBox();
   const sjabloon = await geschiedenis.getByRole('link', { name: 'Sjabloon downloaden' }).boundingBox();
   expect(sjabloon!.y).toBeGreaterThanOrEqual(uitleg!.y + uitleg!.height);
-  const kop = ['Codenaam', 'Nachten', 'Avonden door de week', 'Avonden in het weekend', 'Dagdiensten', 'Uitloopdiensten', 'Feestdagdiensten (ook bij de soort geteld)', 'Fte', 'Maanden'];
+  const kop = ['Naam', 'Nachten', 'Avonden door de week', 'Avonden in het weekend', 'Dagdiensten', 'Uitloopdiensten', 'Feestdagdiensten (ook bij de soort geteld)', 'Fte', 'Maanden'];
   await geschiedenis.getByLabel('Excel-bestand met de geschiedenis').setInputFiles({
     name: 'geschiedenis.xlsx',
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

@@ -3,13 +3,10 @@ import { NextRequest } from 'next/server';
 import { db } from '@/db/client';
 import { createSessionToken, SESSION_COOKIE_NAME, STAFF_SESSION_MAX_AGE_SECONDS } from '@/lib/session';
 import { getSessionVersion } from '@/lib/sessionVersion';
-import { POST as reeksToevoegen } from './reeks/route';
 import { PATCH as selectieWijzigen } from './selectie/route';
 
 /**
  * Several at once on Personeel beheren (0.901.0). The rules:
- * - a reeks adds every codenaam of it the way the single form does, skips
- *   (and names) who can't be added, and writes an audit row per person;
  * - new dates for a selection go to all of it or to none: one that would end
  *   before it starts, or overlap another membership of the same person, or
  *   does not belong to the pool, stops the lot, naming who;
@@ -17,7 +14,6 @@ import { PATCH as selectieWijzigen } from './selectie/route';
  * - a change that reaches a period whose roster exists asks first, once.
  */
 
-const tag = crypto.randomUUID().slice(0, 6);
 const created = { pools: [] as string[], people: [] as string[], periods: [] as string[] };
 
 function persoon(rol: 'DEELNEMER' | 'PLANNER', codenaam = `M-${crypto.randomUUID().slice(0, 8)}`) {
@@ -82,9 +78,9 @@ afterEach(() => {
   }
   for (const poolId of created.pools) db.prepare('DELETE FROM dienstrooster_shift_type WHERE pool_id = ?').run(poolId);
   for (const poolId of created.pools) {
-    const reeks = db.prepare('SELECT person_id FROM dienstrooster_pool_membership WHERE pool_id = ?').all(poolId) as Array<{ person_id: string }>;
+    const leden = db.prepare('SELECT person_id FROM dienstrooster_pool_membership WHERE pool_id = ?').all(poolId) as Array<{ person_id: string }>;
     db.prepare('DELETE FROM dienstrooster_pool_membership WHERE pool_id = ?').run(poolId);
-    for (const { person_id } of reeks) created.people.push(person_id);
+    for (const { person_id } of leden) created.people.push(person_id);
     const r = db.prepare('SELECT ruleset_id FROM dienstrooster_pool WHERE id = ?').get(poolId) as { ruleset_id: string };
     db.prepare('DELETE FROM dienstrooster_pool WHERE id = ?').run(poolId);
     db.prepare('DELETE FROM dienstrooster_ruleset WHERE id = ?').run(r.ruleset_id);
@@ -99,71 +95,6 @@ afterEach(() => {
   created.pools = [];
   created.people = [];
   created.periods = [];
-});
-
-describe('POST .../members/reeks', () => {
-  it('adds every codenaam of the reeks with the same dates, each in the audit log', async () => {
-    const planner = persoon('PLANNER').id;
-    const p = pool();
-    const res = await reeksToevoegen(req(planner, p, 'reeks', 'POST', { van: `r${tag}-08`, tot: `r${tag}-11`, geldig_vanaf: '2027-01-06', geldig_tot: '2099-12-31' }), params(p));
-    expect(res.status).toBe(201);
-    expect((await res.json()).data).toEqual({ toegevoegd: [`r${tag}-08`, `r${tag}-09`, `r${tag}-10`, `r${tag}-11`], overgeslagen: [] });
-    expect(leden(p)).toEqual(['08', '09', '10', '11'].map((n) => ({ codenaam: `r${tag}-${n}`, geldig_vanaf: '2027-01-06', geldig_tot: '2099-12-31' })));
-    expect(auditVan(planner, 'CREATE')).toBe(4);
-  });
-
-  it('skips and names who is already in the pool or is an account, and adds the rest', async () => {
-    const planner = persoon('PLANNER').id;
-    const p = pool();
-    const al = persoon('DEELNEMER', `s${tag}-02`);
-    lid(p, al.id, '2027-01-01', '2099-12-31');
-    persoon('PLANNER', `s${tag}-03`);
-    const res = await reeksToevoegen(req(planner, p, 'reeks', 'POST', { van: `s${tag}-01`, tot: `s${tag}-04`, geldig_vanaf: '2027-01-06', geldig_tot: '2099-12-31' }), params(p));
-    const data = (await res.json()).data;
-    expect(data.toegevoegd).toEqual([`s${tag}-01`, `s${tag}-04`]);
-    expect(data.overgeslagen).toEqual([
-      { codenaam: `s${tag}-02`, reden: 'Deze persoon heeft in deze pool al een lidmaatschap dat deze periode overlapt' },
-      { codenaam: `s${tag}-03`, reden: 'Deze codenaam hoort bij een planner- of beheerdersaccount en kan geen diensten draaien. Kies een andere codenaam.' },
-    ]);
-    expect(auditVan(planner, 'CREATE')).toBe(2);
-  });
-
-  it("brings each one added into a period that is already open, with their own absence", async () => {
-    const planner = persoon('PLANNER').id;
-    const p = pool();
-    const soort = crypto.randomUUID();
-    db.prepare(`INSERT INTO dienstrooster_shift_type (id, pool_id, naam, teller) VALUES (?, ?, 'Avond', 'AVOND')`).run(soort, p);
-    const per = periode(p, 'Open', 'OPEN', '2027-03-01', '2027-03-07');
-    const slot = crypto.randomUUID();
-    db.prepare(`INSERT INTO dienstrooster_shift_slot (id, period_id, shift_type_id, datum, iso_jaar, iso_week) VALUES (?, ?, ?, '2027-03-02', 2027, 9)`).run(slot, per, soort);
-    const weg = persoon('DEELNEMER', `v${tag}-02`);
-    db.prepare(
-      `INSERT INTO dienstrooster_absence (id, person_id, van_datum, tot_datum, soort, aangemaakt_door, aangemaakt_op)
-       VALUES (?, ?, '2027-03-01', '2027-03-03', 'VAKANTIE', ?, datetime('now'))`
-    ).run(crypto.randomUUID(), weg.id, weg.id);
-
-    const res = await reeksToevoegen(req(planner, p, 'reeks', 'POST', { van: `v${tag}-01`, tot: `v${tag}-03`, geldig_vanaf: '2027-01-01', geldig_tot: '2099-12-31' }), params(p));
-    expect((await res.json()).data.toegevoegd).toHaveLength(3);
-    expect(db.prepare('SELECT blocking_level, source FROM dienstrooster_availability WHERE person_id = ? AND slot_id = ?').get(weg.id, slot)).toEqual({
-      blocking_level: 'ABSOLUUT',
-      source: 'ABSENCE',
-    });
-  });
-
-  it('adds nothing for something that is not one reeks, or dates that are not dates, and says why', async () => {
-    const planner = persoon('PLANNER').id;
-    const p = pool();
-    const fout = async (body: unknown) => {
-      const res = await reeksToevoegen(req(planner, p, 'reeks', 'POST', body), params(p));
-      expect(res.status).toBe(400);
-      return (await res.json()).error.message;
-    };
-    expect(await fout({ van: 'aios10', tot: 'aios02', geldig_vanaf: '2027-01-06', geldig_tot: '2099-12-31' })).toBe('Het tweede nummer is lager dan het eerste. Draai ze om.');
-    expect(await fout({ van: 'aios01', tot: 'aios02', geldig_vanaf: '06-01-2027', geldig_tot: '2099-12-31' })).toBe('Datums moeten in het formaat JJJJ-MM-DD staan');
-    expect(await fout({ van: 'aios01', tot: 'aios02', geldig_vanaf: '2027-01-06', geldig_tot: '2026-12-31' })).toBe('"Geldig vanaf" moet vóór of op "geldig tot" liggen');
-    expect(await fout({ geldig_vanaf: '2027-01-06', geldig_tot: '2099-12-31' })).toBe('Vul de eerste en de laatste codenaam van de reeks in.');
-    expect(leden(p)).toEqual([]);
-  });
 });
 
 describe('PATCH .../members/selectie', () => {

@@ -45,7 +45,7 @@ export function leesSaldoBestand(fileRows: string[][]): { rows: SaldoRegel[]; wa
     const rowNum = i + 2; // header is row 1
     if (!codenaam) return;
     if (seenCodenamen.has(codenaam)) {
-      warnings.push(`Rij ${rowNum}: codenaam "${codenaam}" komt meerdere keren voor. Beide rijen worden bij elkaar opgeteld.`);
+      warnings.push(`Rij ${rowNum}: naam "${codenaam}" komt meerdere keren voor. Beide rijen worden bij elkaar opgeteld.`);
     }
     seenCodenamen.add(codenaam);
     const avondParsed = parseOptionalInt(avond);

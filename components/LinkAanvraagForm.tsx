@@ -8,12 +8,13 @@ import { withBasePath } from '@/lib/basePath';
  * like the rest of the login page: POST /api/link-aanvragen (the
  * achterwacht's flow, lib/linkAanvraag.ts) and /api/aios/link-aanvragen
  * (the AIOS's flow). The answer after sending is the same whether the
- * address is known or not: the app can't tell, the flows decide.
+ * address is known or not. Only that one of the two diensten cannot mail
+ * at all is said (2.102.0): whoever belongs to it would wait for nothing.
  */
 export function LinkAanvraagForm() {
   const [email, setEmail] = useState('');
   const [state, setState] = useState<
-    { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent' } | { kind: 'error'; message: string }
+    { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent'; zonder: string | null } | { kind: 'error'; message: string }
   >({ kind: 'idle' });
 
   const submit = async (e: React.FormEvent) => {
@@ -38,7 +39,8 @@ export function LinkAanvraagForm() {
     // having taken it count as received.
     const zegtNee = achterwacht && (achterwacht.status === 400 || achterwacht.status === 429);
     if (achterwacht?.ok || (!zegtNee && aios?.ok)) {
-      setState({ kind: 'sent' });
+      const kanNiet = (res: Response | null) => !res || res.status === 503;
+      setState({ kind: 'sent', zonder: kanNiet(achterwacht) ? 'de achterwacht' : kanNiet(aios) ? 'de AIOS' : null });
       return;
     }
     if (!achterwacht && !aios) {
@@ -57,6 +59,11 @@ export function LinkAanvraagForm() {
           Als dit e-mailadres bij ons bekend is, krijg je een e-mail met je persoonlijke link. Dat kan tot een kwartier
           duren. Vraag hem in die tijd niet opnieuw aan, want dan krijg je meerdere e-mails.
         </p>
+        {state.zonder && (
+          <p className="mt-1" data-testid="link-zonder">
+            Voor {state.zonder} kan de app nu geen links mailen. Hoor je daarbij? Neem dan contact op met de planner.
+          </p>
+        )}
         <p className="mt-1">
           Na een kwartier nog geen e-mail? Controleer of je het goede adres hebt ingevuld en of het je werk-e-mailadres
           is. Kijk ook in je map met ongewenste e-mail.

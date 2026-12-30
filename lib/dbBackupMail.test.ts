@@ -98,6 +98,11 @@ describe('backup by mail', () => {
     expect(leesBackupMailStatus(pad)).toMatchObject({ verstuurd_op: dag(1).toISOString(), gecontroleerd_dag: '2027-03-01', fout: null });
   });
 
+  it('goes while the names of a dienst are not in yet: the back-up is no mail to participants (2.102.0)', async () => {
+    db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel LIKE 'namen.stand.%' OR sleutel = 'stroom.sleutel'`).run();
+    expect((await runBackupMail(dag(1), { statusPad: pad })).uitkomst).toBe('VERSTUURD');
+  });
+
   it('looks once a day, and sends again only after a change or a week', async () => {
     expect((await runBackupMail(dag(1), { statusPad: pad })).uitkomst).toBe('VERSTUURD');
     // Later the same day, even after a change: tomorrow.

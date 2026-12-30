@@ -5,7 +5,7 @@ import { aiosActieMelding, aiosMailControleZin } from './AiosPubliceren';
  * What the AIOS's publish card says after an action. "Rooster opnieuw mailen" says the mail went only when it did
  * (2.25.0, the audit: without mail set up it read "De mail is opnieuw verstuurd. Er is geen e-mail verstuurd, ...").
  */
-const NIET_INGESTELD = 'Er is geen e-mail verstuurd, omdat de mail voor de AIOS nog niet is ingesteld. Dat doe je bij de mailinstellingen van de AIOS.';
+const NIET_INGESTELD = 'Er is geen e-mail verstuurd, want de mail voor de AIOS werkt nog niet.';
 
 describe('the notice after Rooster opnieuw mailen', () => {
   it('says how many AIOS got it again when it went', () => {

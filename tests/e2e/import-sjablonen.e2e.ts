@@ -63,7 +63,7 @@ test('beginsaldo: the sjabloon is there, a CSV and a wrong layout are refused, t
 
   // A workbook with other columns is refused, naming the right ones.
   await kies.setInputFiles(xlsxBestand([['codenaam', 'AVOND_delta', 'WEEKEND_delta'], ['Persoon-01', -1, 0]]));
-  await expect(page.getByText(/niet de kolommen van het sjabloon \(Codenaam, Avonddiensten \(saldo\), Weekenddiensten \(saldo\)\)/)).toBeVisible();
+  await expect(page.getByText(/niet de kolommen van het sjabloon \(Naam, Avonddiensten \(saldo\), Weekenddiensten \(saldo\)\)/)).toBeVisible();
   await expect(page.getByText(/klaar om te importeren/)).toHaveCount(0);
 
   // The sjabloon's layout goes through.
@@ -125,11 +125,11 @@ test('eerdere toewijzingen: the sjabloon is there, a CSV and a wrong layout are 
   await expect(link).toBeVisible();
 
   const kies = page.getByLabel('Rooster als Excel-bestand');
-  await kies.setInputFiles({ name: 'rooster.csv', mimeType: 'text/csv', buffer: Buffer.from('Datum,Week,Diensttype,Codenaam\n2032-12-30,52,Avond,A') });
+  await kies.setInputFiles({ name: 'rooster.csv', mimeType: 'text/csv', buffer: Buffer.from('Datum,Week,Diensttype,Naam\n2032-12-30,52,Avond,A') });
   await expect(page.getByText('Alleen Excel-bestanden (.xlsx) kunnen worden ingelezen')).toBeVisible();
 
   await kies.setInputFiles(xlsxBestand([['Dag', 'Soort', 'Wie'], ['2032-12-30', 'Avond', 'A']]));
-  await expect(page.getByText(/niet de kolommen van het sjabloon \(Datum, Week, Diensttype, Codenaam\)/)).toBeVisible();
+  await expect(page.getByText(/niet de kolommen van het sjabloon \(Datum, Week, Diensttype, Naam\)/)).toBeVisible();
 
   // The window the page names; one filled-in row inside it, one empty row of the sjabloon, one outside.
   const venster = (await (await page.request.get(`${getBaseUrl()}/api/periods/${periodId}/prior-assignments`)).json()).data.date_range as [string, string];

@@ -2,16 +2,16 @@
  * Names and e-mail addresses of the participants (2.99.0, docs/namen-plan.md). Shared by both diensten, like the
  * Gmail account: they use one flow and one key (lib/stroomBericht.ts).
  *
- * Each dienst works either with codenamen (the verzendlijst goes out readable and the flow finds the addresses in
- * its Excel list) or with names (the app has the addresses, and what goes out is encrypted). The planner fills in
- * the names at any time; nothing changes until the beheerder switches the dienst over (`stapOver`), and that can
- * be undone (`terugNaarCodenamen`). An address never reaches a participant's screen (app/api/adresLek.test.ts).
+ * A dienst works with names (2.102.0). One that comes from a version before the names still has its codenamen: the
+ * planner fills in everyone's name and address, looks at the whole list and confirms it (`zetOm`). Until then the
+ * dienst mails nothing (lib/stroomBericht.ts mailTegengehouden). There is no way back inside the app: a version
+ * before 2.99.0 puts the codenamen back. An address never reaches a participant's screen (app/api/adresLek.test.ts).
  * The name and address of somebody who left are erased after BEWAAR_MAANDEN, or sooner by hand (lib/namenWissen.ts).
  */
 
 import { addMonths, format, parseISO } from 'date-fns';
 import { db } from '@/db/client';
-import { schermNaam, standSleutel, VAN_DIENST_SQL, vervangNamen, vrijeCodenaam, zetCodenamenTerug, zetNamen, type NaamDienst } from '@/db/namenZetten';
+import { schermNaam, standSleutel, VAN_DIENST_SQL, vervangNamen, vrijeCodenaam, zetNamen, type NaamDienst } from '@/db/namenZetten';
 import { isUniqueViolation } from './api-errors';
 import { leesInstelling, zetInstelling } from './appSettings';
 import { writeAuditLog } from './auditLog';
@@ -20,21 +20,22 @@ import { controleerAdres, controleerNaam } from './persoonNaam';
 
 export type { NaamDienst };
 
+/** Whether the codenamen of this dienst have become names. */
 export function metNamen(dienst: NaamDienst): boolean {
   return leesInstelling(standSleutel(dienst)) === 'NAMEN';
 }
 
 export interface Persoon {
   person_id: string;
-  /** What the screens show now: the codenaam, or the name once the dienst works with names. */
+  /** What the screens show now: the name, or the codenaam of somebody without one. */
   codenaam: string;
   schuilnaam: string | null;
   voornaam: string | null;
   achternaam: string | null;
   email: string | null;
-  /** In a pool of the dienst now or later: these need a name and an address before the dienst can switch. */
+  /** In a pool of the dienst now or later: these need a name and an address before the codenamen can become names. */
   doet_mee: boolean;
-  /** The name as the screens show it once the dienst works with names: "(staf)" or "(AIOS)" behind it when the other dienst has it too (2.101.0). */
+  /** The name as the screens show it once the codenamen are names: "(staf)" or "(AIOS)" behind it when the other dienst has it too (2.101.0). */
   scherm_naam: string | null;
   /** The day the name and address are erased by themselves (2.100.0); null while they take part or when there is nothing to erase. */
   wissen_op: string | null;
@@ -105,10 +106,9 @@ export function metDezeNaam(dienst: NaamDienst, naam: string, behalve: string | 
 }
 
 /** Whether this codenaam is kept for somebody who goes by their name now: they get it back (2.100.0). */
-export function codenaamBewaard(codenaam: string, behalve: string | null = null): boolean {
-  return Boolean(db.prepare('SELECT 1 FROM dienstrooster_person WHERE schuilnaam = ? COLLATE NOCASE AND id IS NOT ?').get(codenaam, behalve));
+export function codenaamBewaard(codenaam: string): boolean {
+  return Boolean(db.prepare('SELECT 1 FROM dienstrooster_person WHERE schuilnaam = ? COLLATE NOCASE').get(codenaam));
 }
-export const CODENAAM_BEWAARD = 'Deze codenaam is nog van iemand die nu met een naam in de app staat. Kies een andere codenaam.';
 
 /** The participant of this dienst with this address. Per dienst: an AIOS who becomes staff is two people here. */
 export function metDitAdres(dienst: NaamDienst, email: string, behalve: string | null = null): { id: string; codenaam: string } | undefined {
@@ -120,8 +120,8 @@ export function metDitAdres(dienst: NaamDienst, email: string, behalve: string |
 export const NAAM_BESTAAT = 'Er is al iemand met deze naam. Is het iemand anders? Zet dan een voorletter achter de voornaam, zoals Anna M.';
 
 /**
- * Saves what the planner typed for one person. While the dienst works with codenamen everything may still be
- * empty; with names the screens and the mail need all three, and a new name shows at once.
+ * Saves what the planner typed for one person. Before the codenamen are names (`zetOm`) everything may still be
+ * empty; after it the screens and the mail need all three. A new name shows at once for whoever goes by a name.
  */
 export function bewaarPersoon(
   dienst: NaamDienst,
@@ -158,7 +158,7 @@ export function bewaarPersoon(
   try {
     db.transaction(() => {
       db.prepare('UPDATE dienstrooster_person SET voornaam = ?, achternaam = ?, email = ? WHERE id = ?').run(voornaam, achternaam, email, personId);
-      if (namen) {
+      if (namen || (oud.schuilnaam && voornaam && achternaam)) {
         const naam = schermNaam(db, dienst, personId, `${voornaam} ${achternaam}`);
         db.prepare('UPDATE dienstrooster_person SET schuilnaam = COALESCE(schuilnaam, codenaam), codenaam = ? WHERE id = ?').run(naam, personId);
         // Mailings on their way are matched by name, and an old name that stays behind could never be erased (2.100.0).
@@ -180,36 +180,54 @@ export function bewaarPersoon(
 /** The next free codenaam (staf31, aios07) for someone who is added by name: the way back needs one. */
 export const vrijeSchuilnaam = (dienst: NaamDienst) => vrijeCodenaam(db, dienst);
 
-/** What still has to happen before this dienst can work with names. The key and the test mail: lib/stroomBericht.ts. */
+/** Who gets a name by `zetOm`: everyone who takes part, and who left with a name in the app. What the planner checks first. */
+export interface LijstRegel {
+  person_id: string;
+  /** The codenaam somebody has now, also when they were added by name already. */
+  van: string;
+  naar: string | null;
+  email: string | null;
+}
+
+export function controlelijst(dienst: NaamDienst): LijstRegel[] {
+  return personen(dienst)
+    .filter((p) => p.doet_mee || p.scherm_naam !== null)
+    .map((p) => ({ person_id: p.person_id, van: p.schuilnaam ?? p.codenaam, naar: p.scherm_naam, email: p.email }));
+}
+
+/** Who takes part and has no name or no address yet. */
 export function ontbrekendeNamen(dienst: NaamDienst): string[] {
   return personen(dienst).filter((p) => p.doet_mee && !isCompleet(p)).map((p) => p.codenaam);
 }
 
-/** Every codenaam becomes the name, and from now on this dienst mails encrypted. The caller checked that it can. */
-export function stapOver(dienst: NaamDienst, actorId: string): { ok: true; aantal: number } | NaamFout {
-  if (metNamen(dienst)) return fout(409, 'AL_OVER', 'Deze dienst werkt al met namen.');
+const zelfde = (a: LijstRegel[], b: unknown): boolean => {
+  const kaal = (r: Partial<LijstRegel>) => JSON.stringify([r.person_id, r.naar, r.email]);
+  if (!Array.isArray(b) || a.length !== b.length) return false;
+  const gezien = new Set(b.map((r) => kaal((r ?? {}) as LijstRegel)));
+  return a.every((r) => gezien.has(kaal(r)));
+};
+
+/**
+ * Every codenaam of the dienst becomes the name, at once and for good (2.102.0). `gezien` is the list as the
+ * planner had it on the screen: whatever changed since then is looked at again first. Rosters, preferences, saldo
+ * and links hang on the person and stay.
+ */
+export function zetOm(dienst: NaamDienst, gezien: unknown, actorId: string): { ok: true; aantal: number } | NaamFout {
   try {
-    const aantal = db.transaction(() => {
+    return db.transaction((): { ok: true; aantal: number } | NaamFout => {
+      if (metNamen(dienst)) return fout(409, 'AL_OMGEZET', 'Deze dienst werkt al met namen.');
+      const zonder = ontbrekendeNamen(dienst);
+      if (zonder.length > 0) {
+        return fout(409, 'NOG_NIET_KLAAR', `Vul eerst de naam en het e-mailadres in van ${zonder.length === 1 ? zonder[0] : `deze ${zonder.length} mensen: ${zonder.join(', ')}`}.`);
+      }
+      if (!zelfde(controlelijst(dienst), gezien)) return fout(409, 'LIJST_GEWIJZIGD', 'De lijst is intussen gewijzigd. Loop hem nog een keer na en bevestig hem dan.');
       zetInstelling(standSleutel(dienst), 'NAMEN', actorId);
-      const n = zetNamen(db, dienst);
-      writeAuditLog({ actorId, entiteit: 'app_setting', entiteitId: standSleutel(dienst), actie: 'UPDATE', nieuw: { wijziging: 'overgestapt op namen', dienst, aantal: n } });
-      return n;
+      const aantal = zetNamen(db, dienst);
+      writeAuditLog({ actorId, entiteit: 'app_setting', entiteitId: standSleutel(dienst), actie: 'UPDATE', nieuw: { wijziging: 'codenamen omgezet in namen', dienst, aantal } });
+      return { ok: true, aantal };
     }).immediate();
-    return { ok: true, aantal };
   } catch (error) {
     if (isUniqueViolation(error)) return fout(409, 'NAAM_BESTAAT', 'Twee mensen hebben dezelfde naam. Zet bij een van de twee een voorletter achter de voornaam.');
     throw error;
   }
-}
-
-/** Back to codenamen and the readable verzendlijst for the flow with the Excel list. Names and addresses stay. */
-export function terugNaarCodenamen(dienst: NaamDienst, actorId: string): { ok: true; aantal: number } | NaamFout {
-  if (!metNamen(dienst)) return fout(409, 'AL_TERUG', 'Deze dienst werkt al met codenamen.');
-  const aantal = db.transaction(() => {
-    const n = zetCodenamenTerug(db, dienst);
-    zetInstelling(standSleutel(dienst), 'CODENAMEN', actorId);
-    writeAuditLog({ actorId, entiteit: 'app_setting', entiteitId: standSleutel(dienst), actie: 'UPDATE', nieuw: { wijziging: 'terug naar codenamen', dienst, aantal: n } });
-    return n;
-  }).immediate();
-  return { ok: true, aantal };
 }

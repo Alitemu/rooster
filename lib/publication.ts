@@ -18,14 +18,14 @@
  */
 
 import { db } from '@/db/client';
-import { buildVerzendlijst, contactZin, naamInMail, verzendlijstPersonen, type VerzendlijstBericht, type VerzendlijstSoort } from './verzendlijst';
+import { buildVerzendlijst, contactZin, naamInMail, type VerzendlijstBericht, type VerzendlijstSoort } from './verzendlijst';
 import { DOORGEVEN_AAN } from './swapMailDetails';
 import { achterwachtRoosterTekst, type RoosterTekst } from './roosterTekst';
 import { huidigeIndeling, legHeleStandVast, roosterbureauStand, wisStand } from './roosterbureauStand';
 import { LINK_VERVANGT, LINK_WAARSCHUWING, issuePersonLink, linkGrens } from './periodInvitations';
 import { deadlineZinVoorlopig } from './definitiefDeadline';
 import { formatSwapDate } from './swapMailDetails';
-import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
+import { geenMail, sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
 import { getContactPlanner } from './appSettings';
 
 export interface PublishedShift {
@@ -135,7 +135,6 @@ export function voorlopigBericht(
   return {
     soort: 'ROOSTER_VOORLOPIG',
     codenaam,
-    personen: verzendlijstPersonen(codenaam),
     onderwerp: `Voorlopig rooster ${period.naam}`,
     tekst: `Beste ${naamInMail(codenaam)},
 
@@ -168,7 +167,6 @@ export function definitiefBericht(
   return {
     soort: 'ROOSTER_DEFINITIEF',
     codenaam,
-    personen: verzendlijstPersonen(codenaam),
     onderwerp: `Definitief rooster ${period.naam}`,
     tekst: `Beste ${naamInMail(codenaam)},
 
@@ -201,7 +199,7 @@ export async function sendRosterMail(
     return {
       verstuurd: false,
       reden: 'NIET_INGESTELD',
-      melding: 'Er is geen e-mail verstuurd, omdat automatisch versturen nog niet is ingesteld. Dat doet de beheerder bij Mailinstellingen.',
+      melding: geenMail('Er is geen e-mail verstuurd'),
     };
   }
   const rooster = rosterSnapshot(period.id);
@@ -241,8 +239,8 @@ export type RoosterbureauMailResult =
 
 /**
  * The mail to the codenaam Roosterbureau (2.10.0; as text since 2.11.0, the Excel attachment was dropped):
- * the definitieve roster, every dienst on a line of its own (lib/roosterTekst.ts). `personen` holds every
- * codenaam in it, so the flow puts the full names in (docs/verzendlijst-power-automate.md, stap 5).
+ * the definitieve roster, every dienst on a line of its own (lib/roosterTekst.ts). Every name in it
+ * is marked, and the app puts the full names in before it is encrypted (lib/stroomBericht.ts).
  */
 export function roosterbureauBericht(
   period: { naam: string; start_datum: string; eind_datum: string },
@@ -251,7 +249,6 @@ export function roosterbureauBericht(
   return {
     soort: 'ROOSTER_ROOSTERBUREAU',
     codenaam: DOORGEVEN_AAN,
-    personen: verzendlijstPersonen(DOORGEVEN_AAN, rooster.codenamen).filter((c) => c !== DOORGEVEN_AAN),
     onderwerp: `Definitief rooster achterwacht ${period.naam}`,
     tekst: `Het rooster van de achterwacht voor ${period.naam} is definitief. Hieronder staat het hele rooster, van ${formatSwapDate(period.start_datum)} tot en met ${formatSwapDate(period.eind_datum)}: elke dienst op een eigen regel, met wie hem heeft.
 
@@ -273,7 +270,7 @@ export async function sendRoosterbureauMail(
     return {
       verstuurd: false,
       reden: 'NIET_INGESTELD',
-      melding: 'Het roosterbureau heeft het rooster niet gekregen, omdat automatisch versturen nog niet is ingesteld. Dat doet de beheerder bij Mailinstellingen.',
+      melding: geenMail('Het roosterbureau heeft het rooster niet gekregen'),
     };
   }
   // What the mail says, read with its text: on success this is what the roosterbureau has (2.12.0).
@@ -344,7 +341,6 @@ export function ingetrokkenBericht(period: { naam: string }, codenaam: string, w
   return {
     soort: 'ROOSTER_INGETROKKEN',
     codenaam,
-    personen: verzendlijstPersonen(codenaam),
     onderwerp: `${wasDefinitief ? 'Rooster' : 'Voorlopig rooster'} ${period.naam} ingetrokken`,
     tekst: `Beste ${naamInMail(codenaam)},
 
@@ -359,7 +355,6 @@ export function ingetrokkenRoosterbureauBericht(period: { naam: string }): Verze
   return {
     soort: 'ROOSTER_INGETROKKEN',
     codenaam: DOORGEVEN_AAN,
-    personen: [],
     onderwerp: `Definitief rooster achterwacht ${period.naam} ingetrokken`,
     tekst: `Het definitieve rooster van de achterwacht voor ${period.naam} is ingetrokken. Het rooster dat je kreeg, geldt niet meer.
 
@@ -395,7 +390,7 @@ export async function sendIngetrokkenMail(
     return {
       verstuurd: false,
       reden: 'NIET_INGESTELD',
-      melding: 'Er is geen e-mail verstuurd, omdat automatisch versturen nog niet is ingesteld. Dat doet de beheerder bij Mailinstellingen.',
+      melding: geenMail('Er is geen e-mail verstuurd'),
     };
   }
   const contact = getContactPlanner();

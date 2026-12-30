@@ -179,7 +179,7 @@ function lees(period: AiosUitnodigPeriode, rows: string[][], regels?: number[]):
     if (!naam) {
       // Without a name it cannot be read; with data in it that is not nothing to say.
       if (rows.slice(1).some((rij) => (rij[kol] ?? '').trim() !== '')) {
-        problemen.push(`Kolom ${kol + 1} heeft geen kop maar wel gegevens. Zet er de codenaam van een AIOS boven of haal de kolom weg.`);
+        problemen.push(`Kolom ${kol + 1} heeft geen kop maar wel gegevens. Zet er de naam van een AIOS boven of haal de kolom weg.`);
       }
       continue;
     }
@@ -189,7 +189,7 @@ function lees(period: AiosUitnodigPeriode, rows: string[][], regels?: number[]):
       problemen.push(
         bekend.has(naam.toLowerCase()) || bekend.has(zonderGuard.toLowerCase())
           ? `Kolom "${naam}": doet niet mee aan deze periode.`
-          : `Kolom "${naam}": geen deelnemer met deze codenaam.`
+          : `Kolom "${naam}": geen deelnemer met deze naam.`
       );
       continue;
     }
