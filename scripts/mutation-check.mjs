@@ -12565,6 +12565,22 @@ const MUTATIONS = [
     replace: "voornaam: null",
     tests: ["app/api/auth/verifyLinkVerlopen.test.ts"],
   },
+
+  {
+    name: "2.103.1: Müller with mueller@ gets a warning",
+    file: "lib/adresControle.ts",
+    find: ".replace(/[äöüøå]/g, (l) => MET_E[l])",
+    replace: "",
+    tests: ["lib/adresControle.test.ts"],
+  },
+
+  {
+    name: "2.103.1: Kowałski with kowalski@ gets a warning",
+    file: "lib/adresControle.ts",
+    find: "    .replace(/[øßæœłıđð]/g, (l) => LOSSE_LETTERS[l])",
+    replace: "",
+    tests: ["lib/adresControle.test.ts"],
+  },
 ];
 
 const args = process.argv.slice(2);

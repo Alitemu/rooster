@@ -18,6 +18,10 @@ describe('an address against the name', () => {
     ['Carla Jansen-van den Berg', 'a.f.m.jansen-vandenberg'],
     ['Zoë Müller', 'z.muller2'],
     ['Anton Behéter', 'i.j.k.beheter'],
+    ['Zoë Müller', 'z.mueller'],
+    ['Zoë Mu\u0308ller', 'z.mueller2'],
+    ['Zoë Müller-de Boer', 'z.mueller'],
+    ['Jörg Sørensen', 'j.soerensen'],
     ['Adam Kowałski', 'a.kowalski'],
     ['Aylin Yıldız', 'a.yildiz'],
     ['Ana Đorđević', 'a.dordevic'],
@@ -29,6 +33,11 @@ describe('an address against the name', () => {
     ['Gijs van den Berg', 'g.van.den.berg'],
   ])('%s with %s@ is fine', (naam, adres) => {
     expect(uitkomst([naam, adres])).toEqual([null]);
+  });
+
+  it('Muller and Müller are told apart by an address with ue, not by one with u', () => {
+    expect(uitkomst(['Tim Muller', 't.mueller'], ['Tom Müller', 't.jansen'])[0]).toBe('Dit adres lijkt van Tom Müller. Klopt het?');
+    expect(uitkomst(['Tim Muller', 't.muller'], ['Bas Müller', 'b.mueller'])).toEqual([null, null]);
   });
 
   it('two swapped addresses name each other', () => {

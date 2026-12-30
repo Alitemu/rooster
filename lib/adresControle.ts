@@ -33,8 +33,19 @@ function namenInAdres(email: string): string[] {
   return delen.slice(1).map((_, i) => delen.slice(i + 1).join(''));
 }
 
+/** An achternaam as an address may spell it: Müller is muller or mueller, Sørensen sorensen or soerensen. */
+const MET_E: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ø: 'oe', å: 'aa' };
+const schrijfwijzen = (achternaam: string) => [
+  achternaam,
+  achternaam.normalize('NFC').toLowerCase().replace(/[äöüøå]/g, (l) => MET_E[l]),
+];
+
 /** 2: the whole achternaam, 1: one half of a double one (Bakker-Visser with f.bakker@, or the other way round), 0: not there. */
 function past(achternaam: string, email: string): 0 | 1 | 2 {
+  return Math.max(...schrijfwijzen(achternaam).map((naam) => pastZo(naam, email))) as 0 | 1 | 2;
+}
+
+function pastZo(achternaam: string, email: string): 0 | 1 | 2 {
   const naam = letters(achternaam);
   if (naam === '') return 0;
   const helften = (s: string) => (s.includes('-') ? s.split('-').map(letters).filter(Boolean) : []);

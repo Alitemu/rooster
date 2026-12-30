@@ -547,7 +547,7 @@ names and without participants.
 - **Whether an address looks like the person's own** (2.103.0, lib/adresControle.ts, both diensten): the achternaam
   has to come back in it, and it must not fit somebody else better. The user's format is initials, tussenvoegsel and
   achternaam, sometimes a number. The initial counts only between people of one achternaam, because a roepnaam often
-  starts with another letter. A warning at the row, when somebody is added and on top of the control list, never a
+  starts with another letter. Accents fall away, and Müller may be muller or mueller. A warning at the row, when somebody is added and on top of the control list, never a
   refusal. It does not see a typing error in the initials or behind the @.
 - **It only leaves encrypted.** Without a readable key nothing goes and the planner reads why. AES-256-GCM, the format in lib/stroomBericht.ts
   and docs/power-automate/dienstrooster-ontsleutelen.ts, held together by lib/stroomBericht.test.ts, which runs the
