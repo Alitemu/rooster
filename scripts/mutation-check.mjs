@@ -12168,14 +12168,14 @@ const MUTATIONS = [
     file: "lib/rateLimit.ts",
     find: "if (!checkRateLimit(eigen, LINK_PER_PERSOON.max).allowed) return false;",
     replace: "",
-    tests: ["admin/stroom"],
+    tests: ["linkAanvraagDaglimiet"],
   },
   {
     name: "2.101.0: links with names go past the day's limit",
     file: "lib/rateLimit.ts",
     find: "    console.warn(`[link-aanvragen] de limiet van ${LINK_PER_DAG.max} links per dag is bereikt`);\n    return false;",
     replace: "    console.warn(`[link-aanvragen] de limiet van ${LINK_PER_DAG.max} links per dag is bereikt`);",
-    tests: ["app/api/linkAanvraagDaglimiet.test.ts"],
+    tests: ["linkAanvraagDaglimiet"],
   },
   {
     name: "2.101.0: a link of the AIOS counts for nobody",

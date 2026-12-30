@@ -3,8 +3,8 @@ import vm from 'vm';
 import { db } from '@/db/client';
 import { buildVerzendlijst, naamInMail, type VerzendlijstBericht, type VerzendlijstSoort } from './verzendlijst';
 import { buildVerzendlijst as buildAios, type VerzendlijstBericht as AiosBericht } from './aiosVerzendlijst';
-import { sendVerzendlijst, mailConfigStatus } from './verzendlijstMail';
-import { bewaarAiosContactAdres, bewaarAiosStroomAdres, verstuurAiosVerzendlijst } from './aiosMail';
+import { sendVerzendlijst, mailConfigStatus, verzendlijstMailConfigured } from './verzendlijstMail';
+import { aiosMailIngesteld, bewaarAiosContactAdres, bewaarAiosStroomAdres, verstuurAiosVerzendlijst } from './aiosMail';
 import { saveContactPlanner } from './appSettings';
 import { hashToken } from './auth';
 import { controleerVerzendingen, meldTerug, verzendingen } from './verzending';
@@ -71,6 +71,18 @@ afterEach(() => {
 });
 
 const LINK = 'https://rooster.test/person/geheim';
+
+describe('a dienst with codenamen', () => {
+  it('mails nothing, and the other dienst does not notice (2.102.0)', () => {
+    if (!stroomSleutel()) maakStroomSleutel(ACTOR);
+    expect([verzendlijstMailConfigured(), aiosMailIngesteld()]).toEqual([true, true]);
+    zetStand('AIOS', 'CODENAMEN');
+    expect([verzendlijstMailConfigured(), aiosMailIngesteld()]).toEqual([true, false]);
+    zetStand('AIOS', 'NAMEN');
+    zetStand('ACHTERWACHT', 'CODENAMEN');
+    expect([verzendlijstMailConfigured(), aiosMailIngesteld()]).toEqual([false, true]);
+  });
+});
 const bericht = (wie: string, ander: string, extra: Partial<VerzendlijstBericht> = {}): VerzendlijstBericht => ({
   soort: 'RUILVERZOEK',
   codenaam: wie,
@@ -91,7 +103,8 @@ describe('what leaves the app while a dienst works with names', () => {
     for (const { raw } of smtp.received) {
       expect(raw).toContain(`Subject: ${VERSLEUTELD_SUBJECT}`);
       const leesbaar = raw + bijlageVan(raw);
-      for (const geheim of ['Anna', 'Vries', 'Bo Bos', 'Cas', 'ward.test', 'geheim', 'ruilen', 'Voorjaar', 'staf901', 'aios901']) expect(leesbaar).not.toContain(geheim);
+      // Never three or four letters: random base64 holds those by chance now and then.
+      for (const geheim of ['Anna de', 'Vries', 'Bo Bos', 'Cas Kok', 'ward.test', 'geheim', 'ruilen', 'Voorjaar', 'staf901', 'aios901']) expect(leesbaar).not.toContain(geheim);
     }
     expect(open(0)).toMatchObject({ dienst: 'ACHTERWACHT', soort: 'RUILVERZOEK', periode: 'Voorjaar 2099', aantal: 1, automatisch: false });
     expect(open(1)).toMatchObject({ dienst: 'AIOS', berichten: [{ aan: 'cas@ward.test' }] });
