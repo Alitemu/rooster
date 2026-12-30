@@ -13,7 +13,7 @@ import { deadlineVoorbij } from './definitiefDeadline';
 import { isoNaarInvoer } from './datumInvoer';
 import { localIsoDate } from './localDate';
 
-export type StapDoel = 'uitnodigingen' | 'herinneringen' | 'sluiten' | 'genereren' | 'lege-diensten' | 'publiceren' | 'definitief';
+export type StapDoel = 'uitnodigingen' | 'herinneringen' | 'sluiten' | 'genereren' | 'lege-diensten' | 'na-vertrek' | 'publiceren' | 'definitief';
 
 export interface PeriodeStand {
   status: string;
@@ -26,6 +26,8 @@ export interface PeriodeStand {
   lege_diensten: number | null;
   /** 2.27.0: those from today on. On a definitief roster only they still ask for something. */
   lege_diensten_komend?: number | null;
+  /** 2.103.0: diensten from today on, on the name of somebody who does not take part that day (lib/dienstenNaVertrek.ts). */
+  diensten_na_vertrek?: number;
   /** Whether the mail is set up, null while not known yet. */
   mail_ingesteld: boolean | null;
   /** 2.9.0: the date the planner means to make it definitief, the staff's deadline for remarks. */
@@ -47,6 +49,7 @@ const KNOP: Record<StapDoel, string> = {
   sluiten: 'Naar Periode sluiten',
   genereren: 'Naar Rooster genereren',
   'lege-diensten': 'Naar Lege diensten aanvullen',
+  'na-vertrek': 'Naar het rooster',
   publiceren: 'Naar Voorlopig publiceren',
   definitief: 'Naar Definitief maken',
 };
@@ -54,6 +57,16 @@ const KNOP: Record<StapDoel, string> = {
 const stap = (tekst: string, doel: StapDoel | null = null): VolgendeStap => ({ tekst, doel, knop: doel ? KNOP[doel] : null });
 
 export function volgendeStap(p: PeriodeStand, nu: Date = new Date()): VolgendeStap | null {
+  // 2.103.0: such a dienst looks filled and is not, so it goes before every other step of a roster. It said "Klaar".
+  const weg = p.diensten_na_vertrek ?? 0;
+  if (weg > 0 && (p.status === 'GEGENEREERD' || p.status === 'GEPUBLICEERD')) {
+    return stap(
+      weg === 1
+        ? '1 dienst staat bij iemand die dan niet meedoet. Geef die aan iemand anders.'
+        : `${weg} diensten staan bij iemand die dan niet meedoet. Geef ze aan iemand anders.`,
+      'na-vertrek'
+    );
+  }
   switch (p.status) {
     case 'OPEN': {
       if (!p.uitgenodigd_op) {

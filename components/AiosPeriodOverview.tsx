@@ -30,6 +30,8 @@ import { AiosExporteren } from '@/components/AiosExporteren';
 import { AiosToegangslinksSectie } from '@/components/AiosToegangslinks';
 import { AiosDienstpercentage, AiosRoosterMaken } from '@/components/AiosRoosterMaken';
 import { AiosGeschiedenis } from '@/components/AiosGeschiedenis';
+import { AiosDienstenNaVertrek } from '@/components/AiosDienstenNaVertrek';
+import type { AiosDienstNaVertrek } from '@/lib/aiosDienstenNaVertrek';
 import { AiosRoosterbureauWijzigingen } from '@/components/AiosRoosterbureauWijzigingen';
 import { AiosVerzendingen } from '@/components/AiosVerzendingen';
 import { AiosDienstrooster } from '@/components/AiosDienstrooster';
@@ -92,6 +94,8 @@ interface AiosStand {
   definitief: boolean;
   /** Added after the invitations and never invited (2.27.0, lib/aiosUitnodigen.ts aiosZonderUitnodiging). */
   zonder_uitnodiging: number;
+  /** On the name of an AIOS who does not take part that day (2.103.0). */
+  diensten_na_vertrek: AiosDienstNaVertrek[];
 }
 
 /** Open, invite, remind, close: the steps up to the preferences, on the AIOS's own routes. */
@@ -548,7 +552,7 @@ function Kader({ period }: { period: Period }) {
           </nav>
         </aside>
         <div className="min-[1100px]:flex-1 min-[1100px]:min-w-0">
-          <Pagina period={period} onStatus={setStatus} />
+          <Pagina period={period} onStatus={setStatus} onNaarRooster={() => kies('dienstrooster')} />
         </div>
       </div>
     </AiosIndelingContext.Provider>
@@ -575,8 +579,10 @@ function PeriodeInKop({ naam, status }: { naam: string; status: string }) {
 function Pagina({
   period: begin,
   onStatus,
+  onNaarRooster,
 }: {
   period: Period;
+  onNaarRooster: () => void;
   onStatus: (status: string) => void;
 }) {
   const [overzicht, setOverzicht] = useState<AiosDienstenOverzicht | null>(null);
@@ -595,7 +601,7 @@ function Pagina({
       .then((res) => antwoord(res, 'Laden van de periode is mislukt'))
       .then((data) => {
         setPeriod((p) => ({ ...p, ...data.period }));
-        setStand({ uitgenodigd_op: data.uitgenodigd_op, mail_ingesteld: data.mail_ingesteld, aantal_deelnemers: data.aantal_deelnemers, definitief: data.definitief === true, zonder_uitnodiging: data.zonder_uitnodiging ?? 0 });
+        setStand({ uitgenodigd_op: data.uitgenodigd_op, mail_ingesteld: data.mail_ingesteld, aantal_deelnemers: data.aantal_deelnemers, definitief: data.definitief === true, zonder_uitnodiging: data.zonder_uitnodiging ?? 0, diensten_na_vertrek: data.diensten_na_vertrek ?? [] });
       })
       .catch((err) => setError(foutTekst(err, 'Laden van de periode is mislukt')));
   }, [begin.id]);
@@ -664,6 +670,7 @@ function Pagina({
 
       {/* What the roosterbureau does not have yet of the definitieve roster (2.12.0): a notice, and a pop-up after a change by hand. */}
       <div className="space-y-3 empty:hidden">
+        <AiosDienstenNaVertrek diensten={stand?.diensten_na_vertrek ?? []} onNaarRooster={onNaarRooster} />
         <AiosRoosterbureauWijzigingen periodId={period.id} versie={handmatigVersie} />
         {/* A mailing the flow did not confirm, or that did not reach everyone (2.31.0). */}
         <AiosVerzendingen periodId={period.id} refreshKey={period.status} alleenAandacht />

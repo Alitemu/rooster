@@ -104,7 +104,17 @@ that say "CLAUDE.md, ..." point to a section that now lives in docs/development/
   that fall in a GEGENEREERD or GEPUBLICEERD period answers 409
   LIDMAATSCHAP_RAAKT_ROOSTER until the planner confirms (`bevestigd: true`,
   `?bevestigd=1` for DELETE; lib/membershipRooster.ts). The roster does not
-  change with it.
+  change with it. Since 2.103.0 the question names the diensten that stay on
+  their name (`blijvendeDiensten`, both diensten, per person for a selection).
+- **Diensten of somebody who left** (2.103.0, lib/dienstenNaVertrek.ts, the
+  AIOS's copy lib/aiosDienstenNaVertrek.ts): an assignment from today on, on
+  a day no membership of that person in that pool covers. Such a dienst looks
+  filled and is not, and nothing said so: the page read "Klaar". Nothing is
+  stored, so moving the date back or giving the dienst to somebody else
+  solves it at once. The period page lists them on top, the roster marks them
+  (dashed, with ⚠), Volgende stap and the start page put them before every other
+  step. The app proposes nobody (the user's choice): a planner decides. The
+  query of app/api/periods/route.ts is the same rule in SQL, for the count.
 - **Rename** (`PATCH /api/periods/[id]` `{naam}`, "Naam wijzigen" in the
   period list's row): any status but not in the prullenbak (404 there), checked like a new period's name
   (validateSingleLine, PERIODE_NAAM_MAX_LENGTH in lib/vrijeTekst.ts),
@@ -336,7 +346,8 @@ set up, a definitief roster).
 
 Since 2.27.0 a published roster with an empty dienst asks for that first ("Niemand toewijzen" or someone
 leaving can empty one): voorlopig counts all of them, since one holds up definitief, definitief those from
-today on (`komend` of unfilled-slots/count, `lege_diensten` of /api/periods). It said "Klaar" before.
+today on (`komend` of unfilled-slots/count, `lege_diensten` of /api/periods). It said "Klaar" before. Since
+2.103.0 a dienst of somebody who left goes before all of these ("Diensten of somebody who left" above).
 
 The button is a signpost, never an action: STAP_PLEK in components/PlannerDashboard.tsx opens the section
 the step is in and gives the existing button the focus (knop-uitnodigingen, knop-periode-sluiten in the

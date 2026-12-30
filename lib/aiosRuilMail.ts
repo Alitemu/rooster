@@ -45,13 +45,27 @@ export const AIOS_MAIL_WACHTRIJ_MAX_MS = 7 * 24 * 60 * 60 * 1000;
 /** Mails about a request that is still open: pointless once it was answered or withdrawn. */
 const ALLEEN_BIJ_OPEN_RUIL = new Set<VerzendlijstSoort>(['RUILVERZOEK', 'RUIL_BEVESTIGING', 'RUIL_HERINNERING', 'RUIL_HERINNERING_BEVESTIGING']);
 
-type Aflevering = 'VERSTUURD' | 'MISLUKT' | 'WEG';
+/** GEEN_ADRES: this one waits for an address in the app, the ones behind it do not (2.103.0). */
+type Aflevering = 'VERSTUURD' | 'MISLUKT' | 'GEEN_ADRES' | 'WEG';
 
 const codenaamVan = (personId: string) =>
   (db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(personId) as { codenaam: string } | undefined)?.codenaam;
 
 /** In a swap mail when no address for a link is known (BASE_URL unset, nothing published or sent yet). */
 export const AIOS_GEEN_LINK_TEKST = 'Open Dienstrooster via de persoonlijke link uit je uitnodiging.';
+
+/**
+ * Under the outcome of a swap that went through: whether the roosterbureau and the planner know. Worked out when this
+ * mail leaves, not when the swap was approved: until their own mail is out, saying so would not be true (2.103.0).
+ */
+function doorgegevenZin(ruilId: string): string {
+  const ruil = db.prepare('SELECT status FROM dienstrooster_aios_ruil WHERE id = ?').get(ruilId) as { status: string } | undefined;
+  if (ruil?.status !== 'GOEDGEKEURD') return '';
+  const wacht = db.prepare(`SELECT 1 FROM dienstrooster_aios_mail_queue WHERE ruil_id = ? AND soort = 'RUIL_DOORGEVEN'`).get(ruilId);
+  return wacht
+    ? '\n\nHet Roosterbureau en de planner hebben hierover nog geen mail gekregen. De app verstuurt die zodra dat kan.'
+    : '\n\nHet Roosterbureau en de planner zijn hiervan op de hoogte gebracht.';
+}
 
 async function lever(mail: AiosRuilMail): Promise<Aflevering> {
   const periode = db.prepare('SELECT naam FROM dienstrooster_schedule_period WHERE id = ?').get(mail.periodId) as { naam: string } | undefined;
@@ -64,6 +78,7 @@ async function lever(mail: AiosRuilMail): Promise<Aflevering> {
     const naam = codenaamVan(mail.aan.personId);
     if (!naam) return 'WEG';
     codenaam = naam;
+    if (mail.soort === 'RUIL_UITKOMST' && mail.ruilId) tekst += doorgegevenZin(mail.ruilId);
     const basis = aiosMailBasisUrl(mail.periodId);
     if (basis) {
       links = { soort: 'RUIL', grens: aiosLinkGrens() };
@@ -92,7 +107,7 @@ async function lever(mail: AiosRuilMail): Promise<Aflevering> {
   );
   if (!resultaat.ok) {
     console.error(`[aios-ruilmail] ${mail.soort} niet verstuurd: ${resultaat.message}`);
-    return 'MISLUKT';
+    return resultaat.geenAdres ? 'GEEN_ADRES' : 'MISLUKT';
   }
   if (mail.soort === 'RUIL_DOORGEVEN' && mail.ruilId) legRuilBijRoosterbureauVast(mail.periodId, mail.ruilId);
   return 'VERSTUURD';
@@ -164,7 +179,8 @@ async function verstuurOfWacht(mail: AiosRuilMail): Promise<void> {
       zetInWachtrij(mail);
       return;
     }
-    if ((await lever(mail)) === 'MISLUKT') zetInWachtrij(mail);
+    const aflevering = await lever(mail);
+    if (aflevering === 'MISLUKT' || aflevering === 'GEEN_ADRES') zetInWachtrij(mail);
   } catch (error) {
     console.error(`[aios-ruilmail] ${mail.soort} mislukt`, error);
   }
@@ -257,7 +273,7 @@ function ruimOp(now: Date): number {
 
 /**
  * Drops what is too old or no longer applies, then sends what is left, oldest first. Stops at the first failure
- * (the mail server is still refusing; the next run tries again). One run at a time.
+ * (the mail server is still refusing; the next run tries again), but not at a mail without an address. One run at a time.
  */
 export function flushAiosMailWachtrij(now: Date = new Date()): Promise<{ verstuurd: number; vervallen: number; over: number }> {
   if (bezig) return Promise.resolve({ verstuurd: 0, vervallen: 0, over: aiosMailWachtrijAantal() });
@@ -295,6 +311,7 @@ async function voerFlushUit(now: Date): Promise<{ verstuurd: number; vervallen: 
       db.prepare('UPDATE dienstrooster_aios_mail_queue SET pogingen = pogingen + 1, laatste_poging_op = ? WHERE id = ?').run(now.toISOString(), r.id);
       const aflevering = await lever(JSON.parse(r.melding_json) as AiosRuilMail);
       if (aflevering === 'MISLUKT') break;
+      if (aflevering === 'GEEN_ADRES') continue;
       weg.run(r.id);
       if (aflevering === 'VERSTUURD') uitkomst.verstuurd++;
     }

@@ -18,6 +18,8 @@ import { db } from '@/db/client';
 import { clearMailFailure, getContactPlanner, getMailFailure, getStoredMailSettings, recordMailFailure, type MailFailure } from './appSettings';
 import type { Verzendlijst } from './verzendlijst';
 import { beginVerzending, bewaarVoorOpnieuw, stroomMeldtTerug, vergeetVerzending, zetZonderAdres } from './verzending';
+import { metNamen } from './namen';
+import { roosterbureauAdres } from './roosterbureauAdres';
 import { mailTegengehouden, versleuteldeMail } from './stroomBericht';
 import type { NieuweLinks } from './periodInvitations';
 
@@ -70,6 +72,8 @@ export function mailConfigStatus(): {
   ingesteld: boolean;
   /** The account works, but nothing may go to the flow yet: why (2.102.0, lib/stroomBericht.ts mailTegengehouden). */
   tegengehouden: string | null;
+  /** The dienst has names but no address of the roosterbureau: the swaps for them wait (2.103.0). */
+  roosterbureau_ontbreekt: boolean;
   /** MAIL_UITGESCHAKELD: a test installation that never sends. */
   uitgeschakeld: boolean;
   gebruiker: string | null;
@@ -92,6 +96,7 @@ export function mailConfigStatus(): {
   return {
     ingesteld: Boolean(stored?.wachtwoord) && !mailSwitchedOff(),
     tegengehouden: mailTegengehouden('ACHTERWACHT'),
+    roosterbureau_ontbreekt: metNamen('ACHTERWACHT') && !roosterbureauAdres('ACHTERWACHT'),
     uitgeschakeld: mailSwitchedOff(),
     gebruiker: stored?.gebruiker ?? null,
     verzendlijst_aan: stored?.verzendlijstAan ?? null,
@@ -119,7 +124,8 @@ export function verzendlijstMailConfigured(): boolean {
   return gmailIngesteld() && mailTegengehouden('ACHTERWACHT') === null;
 }
 
-export type VerzendlijstMailResult = { ok: true; aantal: number } | { ok: false; message: string };
+/** `geenAdres`: nobody in it has an address in the app. The mail server is fine, so the mails behind it can go (2.103.0). */
+export type VerzendlijstMailResult = { ok: true; aantal: number } | { ok: false; message: string; geenAdres?: true };
 
 /**
  * A Dutch explanation of why sending failed, for the planner. The SMTP
@@ -294,5 +300,5 @@ export async function sendVerzendlijst(lijst: Verzendlijst, periodId: string | n
       automatisch: lijst.automatisch,
     });
   }
-  return { ok: false, message: result.message };
+  return { ok: false, message: result.message, ...('geenAdres' in result ? { geenAdres: true as const } : {}) };
 }

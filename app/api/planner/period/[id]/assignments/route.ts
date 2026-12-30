@@ -7,6 +7,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db/client';
+import { dienstenNaVertrek } from '@/lib/dienstenNaVertrek';
 import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-context';
 import { periodDienstDenial } from '@/lib/dienstAccess';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
@@ -146,10 +147,12 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
           .all(periodId) as Array<{ toewijzing_id: string; edit_type: string }>
       ).map((e) => [e.toewijzing_id, e.edit_type])
     );
+    // On the name of somebody who does not take part that day: marked in the list (2.103.0).
+    const weg = new Set(dienstenNaVertrek(periodId).map((d) => d.slot_id));
     const assignments = (db.prepare(query).all(...params_list) as any[]).map((a) =>
       a.id === null
-        ? { ...a, leeg: true, geruild: false }
-        : { ...a, leeg: false, geruild: laatsteBewerking.get(a.id) === 'RUIL' }
+        ? { ...a, leeg: true, geruild: false, na_vertrek: false }
+        : { ...a, leeg: false, geruild: laatsteBewerking.get(a.id) === 'RUIL', na_vertrek: weg.has(a.slot_id) }
     );
 
     return NextResponse.json({

@@ -19,12 +19,20 @@ test.afterEach(() => {
   const anderen = db.prepare(`SELECT id, codenaam, schuilnaam FROM dienstrooster_person WHERE rol = 'DEELNEMER' AND schuilnaam IS NOT NULL AND COALESCE(achternaam, '') <> 'Demo'`).all() as Array<{ id: string; codenaam: string; schuilnaam: string }>;
   zetCodenaamVoor(db, 'ACHTERWACHT', anderen);
   db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel LIKE 'namen.%' OR sleutel LIKE 'stroom.%'`).run();
-  for (const dienst of ['ACHTERWACHT', 'AIOS'] as const) zetStand(dienst, 'NAMEN');
+  for (const dienst of ['ACHTERWACHT', 'AIOS'] as const) {
+    zetStand(dienst, 'NAMEN');
+    zetBureau(dienst, 'roosterbureau@demo.test');
+  }
   db.prepare(`UPDATE dienstrooster_person SET voornaam = NULL, achternaam = NULL, email = NULL WHERE (email IS NOT NULL OR voornaam IS NOT NULL) AND COALESCE(achternaam, '') <> 'Demo'`).run();
   cleanupTestData(data.period.id, data.users.map((u) => u.id));
 });
 const zetStand = (dienst: 'ACHTERWACHT' | 'AIOS', stand: 'NAMEN' | 'CODENAMEN') =>
   db.prepare(`INSERT INTO dienstrooster_app_setting (sleutel, waarde, gewijzigd_op) VALUES (?, ?, datetime('now')) ON CONFLICT(sleutel) DO UPDATE SET waarde = excluded.waarde`).run(standSleutel(dienst), stand);
+
+const zetBureau = (dienst: 'ACHTERWACHT' | 'AIOS', adres: string | null) => {
+  db.prepare('DELETE FROM dienstrooster_app_setting WHERE sleutel = ?').run(`namen.roosterbureau.${dienst}`);
+  if (adres) db.prepare(`INSERT INTO dienstrooster_app_setting (sleutel, waarde, gewijzigd_op) VALUES (?, ?, datetime('now'))`).run(`namen.roosterbureau.${dienst}`, adres);
+};
 
 const pastOpScherm = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
@@ -84,13 +92,33 @@ test('the planner looks at the whole list and confirms it, and every codenaam is
   const rest = db.prepare(`SELECT p.id FROM dienstrooster_person p WHERE p.rol = 'DEELNEMER' AND p.email IS NULL`).all() as Array<{ id: string }>;
   rest.forEach((r, i) => zet.run(`Rest ${i}`, 'Proef', `rest${i}@ward.test`, r.id));
   const naam = `${LANG.voornaam} A. ${LANG.achternaam}`;
+  // Two whose addresses are each other's (2.103.0), and no address of the roosterbureau yet.
+  zet.run('Bram', 'de Wit', 'c.smeets@ward.test', data.users[1].id);
+  zet.run('Carla', 'Smeets', 'b.dewit@ward.test', data.users[2].id);
+  zetBureau('ACHTERWACHT', null);
 
   await page.setViewportSize({ width: 375, height: 800 });
   await loginAsPlanner(page);
   // The period list says that nothing is mailed yet, and leads here.
   await page.goto(`${getBaseUrl()}/planner`);
   await page.getByTestId('namen-waarschuwing').getByRole('link', { name: 'Namen invullen' }).click();
+  const bramRij = page.getByTestId('naam-rij').filter({ has: page.getByLabel(`Voornaam van ${data.users[1].codenaam}`, { exact: true }) });
+  await expect(bramRij.getByTestId('adres-waarschuwing')).toHaveText('⚠ Dit adres lijkt van Carla Smeets. Klopt het?');
+  await expect(page.getByTestId('omzetten-roosterbureau')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Bekijk de lijst' })).toHaveCount(0);
+  await pastOpScherm(page);
+  const bureau = page.getByTestId('roosterbureau-adres-vak');
+  await expect(bureau).toContainText('Zonder dit adres krijgt het roosterbureau niets.');
+  await bureau.getByLabel('E-mailadres van het roosterbureau').fill('geen adres');
+  await bureau.getByRole('button', { name: 'Adres opslaan' }).click();
+  await expect(bureau.getByRole('alert')).toContainText('e-mailadres');
+  await bureau.getByLabel('E-mailadres van het roosterbureau').fill('bureau@ward.test');
+  await bureau.getByRole('button', { name: 'Adres opslaan' }).click();
+  await expect(bureau.getByRole('status')).toContainText('opgeslagen');
   await page.getByRole('button', { name: 'Bekijk de lijst' }).click();
+  await expect(page.getByTestId('omzetten-twijfel')).toBeVisible();
+  await expect(page.getByTestId('omzetten-lijst').locator('tbody tr').filter({ hasText: '⚠' }).filter({ hasText: 'Carla Smeets' })).not.toHaveCount(0);
+  await expect(page.getByTestId('omzetten-lijst').locator('tbody tr').first()).toContainText('⚠');
   const regel = page.getByTestId('omzetten-lijst').locator('tr', { hasText: data.users[0].codenaam });
   await expect(regel).toContainText(naam);
   await expect(regel).toContainText('lang0@ward.test');
@@ -98,7 +126,7 @@ test('the planner looks at the whole list and confirms it, and every codenaam is
   expect(db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(data.users[0].id)).toEqual({ codenaam: data.users[0].codenaam });
 
   await page.getByRole('button', { name: 'De lijst klopt, zet om' }).click();
-  await expect(page.getByRole('status')).toContainText('De codenamen zijn omgezet');
+  await expect(page.getByRole('status').filter({ hasText: 'De codenamen zijn omgezet' })).toBeVisible();
   await expect(page.getByTestId('namen-omzetten')).toHaveCount(0);
   expect(db.prepare('SELECT codenaam, schuilnaam FROM dienstrooster_person WHERE id = ?').get(data.users[0].id)).toEqual({ codenaam: naam, schuilnaam: data.users[0].codenaam });
   await page.goto(`${getBaseUrl()}/planner`);
@@ -146,9 +174,8 @@ test('the beheerder makes the key, sees it once and reads what is missing', asyn
   await stappen.getByRole('button', { name: 'Nieuwe sleutel maken' }).click();
   await expect(stappen.getByRole('alert')).toContainText('De oude sleutel werkt dan niet meer');
   await stappen.getByRole('button', { name: 'Annuleren' }).click();
-  await stappen.getByLabel('E-mailadres van het roosterbureau').fill('bureau@ward.test');
-  await stappen.getByRole('button', { name: 'Adres opslaan' }).click();
-  await expect(stappen.getByRole('status')).toContainText('opgeslagen');
+  // The address of the roosterbureau is above the names since 2.103.0, not among these steps.
+  await expect(stappen.getByRole('textbox')).toHaveCount(0);
   await pastOpScherm(page);
   // The other dienst has its own people and its own steps.
   await page.getByRole('button', { name: 'AIOS', exact: true }).click();
@@ -186,6 +213,7 @@ test('with names every screen still fits a phone, and somebody is added by name'
   await page.getByLabel('E-mailadres').fill('bo@ward.test');
   await page.getByRole('button', { name: /Toevoegen/ }).first().click();
   await expect(page.getByText('Bo Bos').first()).toBeVisible();
+  await expect(page.getByTestId('adres-waarschuwing')).toHaveText(/^⚠ Bo Bos is toegevoegd\. De achternaam komt niet terug in dit adres\./);
   const bo = db.prepare(`SELECT id, schuilnaam FROM dienstrooster_person WHERE codenaam = 'Bo Bos'`).get() as { id: string; schuilnaam: string };
   try {
     expect(bo.schuilnaam).toMatch(/^staf\d+$/);
@@ -197,6 +225,8 @@ test('with names every screen still fits a phone, and somebody is added by name'
     await p.waitForLoadState('networkidle');
     await pastOpScherm(p);
     expect(await p.content()).not.toContain('ward.test');
+    // Whose page it is: the voornaam only (2.103.0).
+    await expect(p.getByTestId('pagina-van')).toHaveText(`${LANG.voornaam} A.`);
     await ctx.close();
   } finally {
     db.prepare('DELETE FROM dienstrooster_pool_membership WHERE person_id = ?').run(bo.id);

@@ -18,6 +18,7 @@ import type { AiosCode, BlokSoort, BlokVorm, DagSoort } from '@/lib/aiosDiensten
 import type { AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { controleerAiosRooster, regelZin, type Regel } from '@/lib/aiosRegels';
 import { aiosSaldi, aiosSaldoWoorden, type SaldoBron } from '@/lib/aiosSaldo';
+import { aiosDienstenNaVertrek } from '@/lib/aiosDienstenNaVertrek';
 import { fellowNacht } from '@/lib/aiosToetsNacht';
 import { aiosJaarPercentages } from '@/lib/aiosJaarPercentage';
 import { eerlijkBereik, type Bereik, type EerlijkSoort } from '@/lib/aiosEerlijk';
@@ -32,6 +33,8 @@ export interface AiosRoosterDienst {
   eind_tijd: string;
   blok: { id: string; soort: BlokSoort; vorm: BlokVorm } | null;
   aios: { id: string; codenaam: string } | null;
+  // That AIOS does not take part on this day (any more), today or later: somebody else has to do it (2.103.0).
+  na_vertrek: boolean;
   // What that AIOS marked on it: a block taken from the part above half shows as geblokkeerd.
   markering: 'ABSOLUUT' | 'LIEVER_NIET' | 'VOORKEUR' | null;
 }
@@ -135,6 +138,7 @@ export function laadAiosRooster(period: AiosUitnodigPeriode): AiosRooster {
   const opgeknipt = opgeknipteBlokken(period.id);
   for (const r of rows) if (r.blok_id && opgeknipt.has(r.blok_id)) r.blok_vorm = 'LOS';
 
+  const weg = new Set(aiosDienstenNaVertrek(period.id).map((d) => d.slot_id));
   const fellow = fellowNacht(period.id);
   const dagen: AiosRoosterDag[] = [];
   for (const r of rows) {
@@ -158,6 +162,7 @@ export function laadAiosRooster(period: AiosUitnodigPeriode): AiosRooster {
       eind_tijd: r.eind_tijd,
       blok: r.blok_id && r.blok_soort && r.blok_vorm ? { id: r.blok_id, soort: r.blok_soort, vorm: r.blok_vorm } : null,
       aios: r.person_id && r.codenaam ? { id: r.person_id, codenaam: r.codenaam } : null,
+      na_vertrek: weg.has(r.slot_id),
       markering: r.person_id ? r.markering ?? null : null,
     });
   }

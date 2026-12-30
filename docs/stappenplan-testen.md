@@ -427,6 +427,15 @@ heeft, bijvoorbeeld een teruggezette back-up van voor de overstap.
   de codenaam, ook in de *Wijzigingsgeschiedenis*.
 - [ ] **G20.** Voeg bij de achterwacht iemand toe met dezelfde naam als een AIOS. Dat lukt.
   Achter een van de twee namen staat *(staf)* of *(AIOS)*.
+- [ ] **G21.** Laat het adres van het roosterbureau leeg op een installatie met codenamen (2.103.0).
+  Je ziet: *Bekijk de lijst* is er niet en er staat dat dit adres ontbreekt. Vul het in. Daarna kan het.
+- [ ] **G22.** Verwissel de adressen van twee mensen. Je ziet: onder beide rijen een waarschuwing
+  met de naam van de ander. In de lijst om na te lopen staan ze bovenaan. Opslaan kan wel.
+- [ ] **G23.** Zet bij *Personeel beheren* een einddatum bij iemand met latere diensten in een rooster.
+  Je ziet: welke diensten blijven staan. Kies *Toch doorgaan*. Op de startpagina staat hoeveel
+  diensten je opnieuw moet toewijzen. Bovenaan de periode staat de lijst en in het rooster staat ⚠.
+  Geef ze aan iemand anders. Alles daarover verdwijnt. Doe hetzelfde bij de AIOS.
+- [ ] **G24.** Open een persoonlijke link. Bovenaan staat alleen de voornaam.
 
 ## Blok H. Op elk scherm
 

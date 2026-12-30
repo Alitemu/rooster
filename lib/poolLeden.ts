@@ -18,9 +18,10 @@ import { syncAiosPersoon } from '@/lib/aiosSync';
 import { zetVerlofOpNieuweDagen } from '@/lib/verlofNaSluiten';
 import { zetAiosVerlofOpNieuweDagen } from '@/lib/aiosVerlofNaSluiten';
 import { writeAuditLog } from '@/lib/auditLog';
-import { metDezeNaam, metDitAdres, NAAM_BESTAAT, vrijeSchuilnaam, type NaamDienst } from '@/lib/namen';
+import { adresWaarschuwing } from '@/lib/adresControle';
+import { metDezeNaam, metDitAdres, NAAM_BESTAAT, personen, vrijeSchuilnaam, type NaamDienst } from '@/lib/namen';
 import { controleerAdres, controleerNaam } from '@/lib/persoonNaam';
-import { bijgekomenDagen, getroffenRoosters, type GetroffenPeriode } from '@/lib/membershipRooster';
+import { bijgekomenDagen, blijvendeDiensten, DIENSTEN_BLIJVEN, getroffenRoosters, type GetroffenPeriode } from '@/lib/membershipRooster';
 
 export type LidFout = { ok: false; status: number; code: string; message: string };
 
@@ -102,6 +103,13 @@ export function voegLidMetNaamToe(
       return maakLid(pool, personId, vanaf, tot, actorId);
     })
     .immediate();
+}
+
+/** What to check about the address of somebody just added (2.103.0, lib/adresControle.ts), or null. */
+export function adresVraag(dienst: NaamDienst, personId: string): string | null {
+  const allen = personen(dienst);
+  const wie = allen.find((p) => p.person_id === personId);
+  return wie ? adresWaarschuwing(wie, allen) : null;
 }
 
 function fout(status: number, code: string, message: string): LidFout {
@@ -199,11 +207,13 @@ export function wijzigLidmaatschappen(
     }
     if (getroffen.size > 0) {
       const namen = [...getroffen.values()].map((g) => `"${g.naam}"`);
+      // Per person which diensten stay on their name (2.103.0).
+      const blijft = plan.flatMap((p) => blijvendeDiensten(poolId, p.lid, { geldig_vanaf: p.vanaf, geldig_tot: p.tot }) ?? []);
       return {
         ok: false,
         status: 409,
         code: 'LIDMAATSCHAP_RAAKT_ROOSTER',
-        message: `Deze wijziging raakt ${namen.length === 1 ? 'de periode' : 'de periodes'} ${lijst(namen)}, waarvan het rooster al bestaat. Het rooster verandert niet mee. Weet je het zeker?`,
+        message: `Deze wijziging raakt ${namen.length === 1 ? 'de periode' : 'de periodes'} ${lijst(namen)}, waarvan het rooster al bestaat. Het rooster verandert niet mee. ${blijft.length > 0 ? `${blijft.join(' ')} ${DIENSTEN_BLIJVEN} ` : ''}Weet je het zeker?`,
         getroffen: [...getroffen.values()],
       };
     }

@@ -24,7 +24,7 @@ import { mailBaseUrl } from './baseUrl';
 import { renderNotificationTemplate, renderTemplate } from './notifications';
 import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
 import { buildVerzendlijst, contactZin, naamInMail, type VerzendlijstSoort } from './verzendlijst';
-import { DOORGEVEN_AAN, DOORGEVEN_CC_PLANNER, swapDoorgevenBericht, type SwapShift } from './swapMailDetails';
+import { DOORGEGEVEN, DOORGEVEN_AAN, DOORGEVEN_CC_PLANNER, NOG_NIET_DOORGEGEVEN, swapDoorgevenBericht, type SwapShift } from './swapMailDetails';
 import { legStandVast } from './roosterbureauStand';
 
 export interface MeldingMail {
@@ -70,7 +70,8 @@ export const MAIL_QUEUE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Mails about a request that is still open: pointless once it was answered, withdrawn or lapsed. */
 const ONLY_WHILE_PENDING = new Set<VerzendlijstSoort>(['RUILVERZOEK', 'RUIL_BEVESTIGING', 'RUIL_HERINNERING', 'RUIL_HERINNERING_BEVESTIGING']);
 
-type Delivery = 'SENT' | 'FAILED' | 'GONE';
+/** NO_ADDRESS: this one waits for an address in the app, the ones behind it do not (2.103.0). */
+type Delivery = 'SENT' | 'FAILED' | 'NO_ADDRESS' | 'GONE';
 
 /** Builds the mail (with a fresh personal link) and sends it. GONE: the person, period or template no longer exists. */
 async function deliver(mail: Mail): Promise<Delivery> {
@@ -99,6 +100,7 @@ async function deliver(mail: Mail): Promise<Delivery> {
     ...Object.fromEntries(Object.entries(melding.placeholders).map(([k, v]) => [k, genoemd.has(v) ? naamInMail(v) : v])),
     link,
   };
+  if (melding.soort === 'RUIL_UITKOMST' && melding.swapId && 'details' in placeholders) placeholders.details += doorgegevenZin(melding.swapId);
   const rendered =
     'sleutel' in melding.template
       ? renderNotificationTemplate(melding.template.sleutel, placeholders)
@@ -128,9 +130,20 @@ async function deliver(mail: Mail): Promise<Delivery> {
   );
   if (!result.ok) {
     console.error(`[melding-mail] ${templateName(melding)} not sent: ${result.message}`);
-    return 'FAILED';
+    return result.geenAdres ? 'NO_ADDRESS' : 'FAILED';
   }
   return 'SENT';
+}
+
+/**
+ * Under the outcome of a swap that went through: whether the roosterbureau and the planner know. Worked out when this
+ * mail leaves, not when the swap was approved: until their own mail is out, saying so would not be true (2.103.0).
+ */
+function doorgegevenZin(swapId: string): string {
+  const swap = db.prepare('SELECT status FROM dienstrooster_swap_request WHERE id = ?').get(swapId) as { status: string } | undefined;
+  if (swap?.status !== 'GOEDGEKEURD') return '';
+  const wacht = db.prepare(`SELECT 1 FROM dienstrooster_mail_queue WHERE swap_id = ? AND soort = 'RUIL_DOORGEVEN'`).get(swapId);
+  return `\n\n${wacht ? NOG_NIET_DOORGEGEVEN : DOORGEGEVEN}`;
 }
 
 /** Where to go with a question (2.32.0), unless the mail says so already (lib/wijzigingMelding.ts). */
@@ -192,7 +205,7 @@ async function deliverDoorgeven(mail: DoorgevenMail): Promise<Delivery> {
   );
   if (!result.ok) {
     console.error(`[melding-mail] RUIL_DOORGEVEN not sent: ${result.message}`);
-    return 'FAILED';
+    return result.geenAdres ? 'NO_ADDRESS' : 'FAILED';
   }
   // The roosterbureau knows these two diensten now, as the swap left them (2.12.0, lib/roosterbureauStand.ts).
   legStandVast(swap.periode_id, [
@@ -265,7 +278,8 @@ async function sendOrQueue(melding: Mail): Promise<void> {
       enqueue(melding);
       return;
     }
-    if ((await deliver(melding)) === 'FAILED') enqueue(melding);
+    const delivery = await deliver(melding);
+    if (delivery === 'FAILED' || delivery === 'NO_ADDRESS') enqueue(melding);
   } catch (error) {
     console.error(`[melding-mail] ${templateName(melding)} failed`, error);
   }
@@ -405,7 +419,8 @@ function pruneMailQueue(now: Date): number {
 /**
  * Drops what is too old or no longer applies, then sends what is left,
  * oldest first. Stops at the first failure (the mail server is still
- * refusing; the next run tries again). Sends nothing while sending isn't
+ * refusing; the next run tries again), but not at a mail without an
+ * address: that one waits by itself. Sends nothing while sending isn't
  * set up. One run at a time.
  */
 export function flushMailQueue(now: Date = new Date()): Promise<{ verstuurd: number; vervallen: number; over: number }> {
@@ -447,6 +462,7 @@ async function runFlush(now: Date): Promise<{ verstuurd: number; vervallen: numb
       ).run(now.toISOString(), row.id);
       const delivery = await deliver(JSON.parse(row.melding_json) as Mail);
       if (delivery === 'FAILED') break;
+      if (delivery === 'NO_ADDRESS') continue;
       remove.run(row.id);
       if (delivery === 'SENT') result.verstuurd++;
     }

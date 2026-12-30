@@ -176,6 +176,33 @@ describe('PATCH .../members/selectie', () => {
     expect(Object.values(stand(w.p)).map((v) => v[1])).toEqual(['2099-12-31', '2099-12-31', '2099-12-31']);
   });
 
+  it('names per person the diensten that stay on their name (2.103.0)', async () => {
+    const w = wereld();
+    const per = periode(w.p, 'Voorjaar', 'GEPUBLICEERD', '2099-01-05', '2099-06-28');
+    db.prepare("UPDATE dienstrooster_pool_membership SET geldig_tot = '2099-12-31' WHERE pool_id = ?").run(w.p);
+    const soort = crypto.randomUUID();
+    db.prepare(`INSERT INTO dienstrooster_shift_type (id, pool_id, naam, teller) VALUES (?, ?, 'Avond', 'AVOND')`).run(soort, w.p);
+    const dienst = (wie: string, datum: string) => {
+      const slot = crypto.randomUUID();
+      db.prepare(`INSERT INTO dienstrooster_shift_slot (id, period_id, shift_type_id, datum, iso_jaar, iso_week) VALUES (?, ?, ?, ?, 2099, 10)`).run(slot, per, soort, datum);
+      db.prepare(`INSERT INTO dienstrooster_assignment (id, schedule_version_id, slot_id, person_id, bron, aangemaakt_op) VALUES (?, ?, ?, ?, 'SOLVER', datetime('now'))`).run(crypto.randomUUID(), per, slot, wie);
+    };
+    dienst(w.personen.a.id, '2099-03-03');
+    dienst(w.personen.a.id, '2099-04-07');
+    dienst(w.personen.b.id, '2099-05-12');
+    try {
+      const res = await selectieWijzigen(req(w.planner, w.p, 'selectie', 'PATCH', { ids: [w.ids.a, w.ids.b, w.ids.c], geldig_tot: '2099-03-31' }), params(w.p));
+      expect(res.status).toBe(409);
+      const { message } = (await res.json()).error;
+      expect(message).toContain(`${w.namen.a} staat na 31-03-2099 nog op di 07-04-2099, avonddienst.`);
+      expect(message).toContain(`${w.namen.b} staat na 31-03-2099 nog op di 12-05-2099, avonddienst.`);
+      expect(message).not.toContain('03-03-2099');
+      expect(message).not.toContain(w.namen.c);
+    } finally {
+      db.prepare('DELETE FROM dienstrooster_assignment WHERE schedule_version_id = ?').run(per);
+    }
+  });
+
   it('asks for a selection and a date first', async () => {
     const w = wereld();
     const fout = async (body: unknown) => (await (await selectieWijzigen(req(w.planner, w.p, 'selectie', 'PATCH', body), params(w.p))).json()).error.message;

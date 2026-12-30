@@ -14,6 +14,8 @@ export interface AiosKortStapInvoer {
   definitief_op: string | null;
   /** Of a published roster (app/api/periods): voorlopig all of them, definitief those from today on. */
   lege_diensten: number;
+  /** 2.103.0: diensten from today on, on the name of somebody who does not take part that day. */
+  diensten_na_vertrek: number;
 }
 
 /** A deadline that cannot be read counts as passed, as the AIOS's own input gate does. */
@@ -23,6 +25,10 @@ function aiosDeadlineVoorbij(deadline: string, nu: Date): boolean {
 }
 
 export function aiosKortStap(p: AiosKortStapInvoer, nu: Date = new Date()): string | null {
+  // Such a dienst looks filled and is not: before every other step of a roster, also before "Klaar" (2.103.0).
+  if (p.diensten_na_vertrek > 0 && (p.status === 'GEGENEREERD' || p.status === 'GEPUBLICEERD')) {
+    return p.diensten_na_vertrek === 1 ? '1 dienst opnieuw toewijzen' : `${p.diensten_na_vertrek} diensten opnieuw toewijzen`;
+  }
   switch (p.status) {
     case 'CONCEPT':
       return 'Periode openen';

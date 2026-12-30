@@ -2,7 +2,7 @@
 
 /**
  * The beheerder's steps to let a dienst mail through the Power Automate flow (2.99.0, app/api/admin/stroom): the key
- * for the flow, the roosterbureau's address and the test mail.
+ * for the flow and the test mail.
  */
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -28,27 +28,22 @@ function Stap({ titel, children }: { titel: string; children: ReactNode }) {
 export function StroomInstellen({ dienst }: { dienst: NaamDienst }) {
   const [stand, setStand] = useState<StroomStand | null>(null);
   const [sleutel, setSleutel] = useState<string | null>(null);
-  const [roosterbureau, setRoosterbureau] = useState('');
   const [vraag, setVraag] = useState(false);
   const [bezig, setBezig] = useState<StroomActie | null>(null);
   const [fout, setFout] = useState<string | null>(null);
   const [melding, setMelding] = useState<string | null>(null);
 
-  const zet = (s: StroomStand) => {
-    setStand(s);
-    setRoosterbureau(s.roosterbureau ?? '');
-  };
   const laad = useCallback(async () => {
     const res = await fetch(withBasePath(`/api/admin/stroom?dienst=${dienst}`)).catch(() => null);
     const data = await res?.json().catch(() => null);
-    if (res?.ok && data?.success) zet(data.data);
+    if (res?.ok && data?.success) setStand(data.data);
     else setFout('De stand van de stroom kon niet geladen worden.');
   }, [dienst]);
   useEffect(() => {
     void laad();
   }, [laad]);
 
-  const doe = async (actie: StroomActie, extra: Record<string, unknown> = {}, klaar?: string) => {
+  const doe = async (actie: StroomActie, klaar?: string) => {
     setBezig(actie);
     setFout(null);
     setMelding(null);
@@ -56,11 +51,11 @@ export function StroomInstellen({ dienst }: { dienst: NaamDienst }) {
       const res = await fetch(withBasePath('/api/admin/stroom'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dienst, actie, ...extra }),
+        body: JSON.stringify({ dienst, actie }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.success) throw new Error(data?.error?.message || 'Dat is niet gelukt.');
-      zet(data.data);
+      setStand(data.data);
       setSleutel(data.data.sleutel);
       setVraag(false);
       if (klaar) setMelding(klaar);
@@ -134,32 +129,11 @@ export function StroomInstellen({ dienst }: { dienst: NaamDienst }) {
         )}
       </Stap>
 
-      <Stap titel="2. Adressen van de planner en het roosterbureau">
+      <Stap titel="2. Het adres van de planner">
         <p className="text-sm text-neutral-700">
           {stand.contact_planner ? `Mails aan de planner gaan naar ${stand.contact_planner}.` : 'Het contactadres van de planner ontbreekt nog.'} Dat adres wijzig je bij
-          Mailinstellingen.
+          Mailinstellingen. Het adres van het roosterbureau staat bovenaan deze pagina.
         </p>
-        <label htmlFor="roosterbureau-adres" className="block text-xs font-medium text-neutral-600">
-          E-mailadres van het roosterbureau
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <input
-            id="roosterbureau-adres"
-            type="email"
-            autoComplete="off"
-            value={roosterbureau}
-            onChange={(e) => setRoosterbureau(e.target.value)}
-            className="px-2 py-2 border rounded text-sm w-full sm:w-80"
-          />
-          <button
-            type="button"
-            onClick={() => doe('roosterbureau', { adres: roosterbureau }, 'Het adres is opgeslagen.')}
-            disabled={bezig !== null || roosterbureau.trim() === (stand.roosterbureau ?? '')}
-            className={LICHT}
-          >
-            Adres opslaan
-          </button>
-        </div>
       </Stap>
 
       <Stap titel="3. Het proefbericht">
@@ -183,7 +157,7 @@ export function StroomInstellen({ dienst }: { dienst: NaamDienst }) {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => doe('proef', {}, 'Het proefbericht is naar de stroom gestuurd.')}
+            onClick={() => doe('proef', 'Het proefbericht is naar de stroom gestuurd.')}
             disabled={bezig !== null || !stand.sleutel || !stand.contact_planner}
             className={stand.proef ? LICHT : KNOP}
           >

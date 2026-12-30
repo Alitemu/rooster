@@ -223,7 +223,7 @@ describe('on the period page', () => {
     expect(dashboard).toContain('onStand={setMailMeldingZichtbaar}');
     const mail = fs.readFileSync(path.resolve(__dirname, '..', 'components/MailWarning.tsx'), 'utf8');
     expect(mail).toMatch(/useEffect\(\(\) => \{\s*onStand\?\.\(zichtbaar\);\s*\}, \[zichtbaar, onStand\]\);/);
-    expect(mail).toContain('const zichtbaar = Boolean(status && (status.uitgeschakeld || !status.ingesteld || status.tegengehouden || status.laatste_fout));');
+    expect(mail).toContain('const zichtbaar = Boolean(status && (status.uitgeschakeld || !status.ingesteld || status.tegengehouden || status.laatste_fout || status.roosterbureau_ontbreekt));');
   });
 
   it('in the section a button that cannot be pressed in this status is left out', () => {

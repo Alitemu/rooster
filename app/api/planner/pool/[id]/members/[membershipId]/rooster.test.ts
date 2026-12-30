@@ -61,16 +61,66 @@ const datums = (w: ReturnType<typeof setup>) =>
   db.prepare('SELECT geldig_vanaf, geldig_tot FROM dienstrooster_pool_membership WHERE id = ?').get(w.membership);
 
 afterEach(() => {
+  for (const id of made.periods) {
+    db.prepare('DELETE FROM dienstrooster_assignment WHERE schedule_version_id = ?').run(id);
+    db.prepare('DELETE FROM dienstrooster_shift_slot WHERE period_id = ?').run(id);
+  }
   for (const id of made.periods.splice(0)) db.prepare('DELETE FROM dienstrooster_schedule_period WHERE id = ?').run(id);
   for (const id of made.pools) {
     db.prepare('DELETE FROM dienstrooster_pending_undo WHERE scope_id = ?').run(id);
     db.prepare('DELETE FROM dienstrooster_pool_membership WHERE pool_id = ?').run(id);
+    db.prepare('DELETE FROM dienstrooster_shift_type WHERE pool_id = ?').run(id);
     db.prepare('DELETE FROM dienstrooster_pool WHERE id = ?').run(id);
   }
   made.pools = [];
   for (const id of made.rulesets.splice(0)) db.prepare('DELETE FROM dienstrooster_ruleset WHERE id = ?').run(id);
   for (const id of made.people) db.prepare('DELETE FROM dienstrooster_audit_log WHERE actor_id = ?').run(id);
   for (const id of made.people.splice(0)) db.prepare('DELETE FROM dienstrooster_person WHERE id = ?').run(id);
+});
+
+/** Diensten of the member in the period, one per date. */
+function geefDiensten(w: ReturnType<typeof setup>, teller: string, datums: string[]) {
+  const soort = crypto.randomUUID();
+  db.prepare(`INSERT INTO dienstrooster_shift_type (id, pool_id, naam, teller) VALUES (?, ?, ?, ?)`).run(soort, w.pool, teller, teller);
+  for (const datum of datums) {
+    const slot = crypto.randomUUID();
+    db.prepare(
+      `INSERT INTO dienstrooster_shift_slot (id, period_id, shift_type_id, datum, iso_jaar, iso_week, benodigd_aantal_personen) VALUES (?, ?, ?, ?, 2040, 27, 1)`
+    ).run(slot, w.period, soort, datum);
+    db.prepare(
+      `INSERT INTO dienstrooster_assignment (id, schedule_version_id, person_id, slot_id, bron, aangemaakt_op) VALUES (?, ?, ?, ?, 'SOLVER', datetime('now'))`
+    ).run(crypto.randomUUID(), w.period, w.lid, slot);
+  }
+}
+
+describe('the diensten that stay on their name (2.103.0)', () => {
+  const naam = (w: ReturnType<typeof setup>) => (db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(w.lid) as { codenaam: string }).codenaam;
+
+  it('are named when the end moves before them, and only those', async () => {
+    const w = setup('GEPUBLICEERD');
+    geefDiensten(w, 'WEEKEND', ['2040-07-15', '2040-07-22']);
+    geefDiensten(w, 'AVOND', ['2040-07-24']);
+    const vraag = async (tot: string) => (await (await stuur('PATCH', w, { geldig_tot: tot })).json()).error.message as string;
+    // The last day still counts as taking part.
+    expect(await vraag('2040-07-22')).toContain(`${naam(w)} staat na 22-07-2040 nog op di 24-07-2040, avonddienst. Geef elke dienst die blijft staan daarna aan iemand anders.`);
+    expect(await vraag('2040-07-15')).toContain(`${naam(w)} staat na 15-07-2040 nog op zo 22-07-2040, weekenddienst en di 24-07-2040, avonddienst.`);
+    expect(await vraag('2040-07-24')).not.toContain('nog op');
+  });
+
+  it('are all named when the membership is removed, unless another one of theirs holds the day', async () => {
+    const w = setup('GEGENEREERD');
+    geefDiensten(w, 'WEEKEND', ['2040-07-15', '2040-07-22']);
+    const vraag = async () => (await (await stuur('DELETE', w)).json()).error.message as string;
+    expect(await vraag()).toContain(`${naam(w)} staat nog op zo 15-07-2040, weekenddienst en zo 22-07-2040, weekenddienst.`);
+    db.prepare(`INSERT INTO dienstrooster_pool_membership (id, person_id, pool_id, deelnamefactor, geldig_vanaf, geldig_tot) VALUES (?, ?, ?, 1, '2040-07-20', '2041-12-31')`).run(crypto.randomUUID(), w.lid, w.pool);
+    expect(await vraag()).toContain(`${naam(w)} staat nog op zo 15-07-2040, weekenddienst.`);
+  });
+
+  it('are at most eight in words, the rest as a number', async () => {
+    const w = setup('GEPUBLICEERD');
+    geefDiensten(w, 'AVOND', Array.from({ length: 10 }, (_, i) => `2040-07-${String(i + 10)}`));
+    expect((await (await stuur('DELETE', w)).json()).error.message).toContain('di 17-07-2040, avonddienst en nog 2 andere.');
+  });
 });
 
 describe('a membership change that reaches a period with a roster', () => {

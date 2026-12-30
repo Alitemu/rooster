@@ -364,7 +364,7 @@ export function AiosExportDialog({ periodId, periodName, deadline, periodStatus,
                   De server maakt voor iedereen een nieuwe persoonlijke link aan en stuurt de uitnodigingen als verzendlijst naar de mailbox van
                   de Power Automate-stroom van de AIOS. Die stuurt iedereen de eigen persoonlijke link.
                 </p>
-                <p className="text-sm text-green-900">Eerder verstuurde links blijven gewoon werken. Wie de vorige mail nog heeft, kan die blijven gebruiken.</p>
+                <p className="text-sm text-green-900">Eerdere links vervallen per persoon zodra de stroom meldt dat de mail verstuurd is. Tot dan blijven ze werken.</p>
                 <VerstuurKnop label="✉️ Uitnodigingen versturen" state={sendState} onClick={stuurUitnodigingen} />
                 {sendState.kind === 'sent' && (
                   <p role="status" className="text-sm font-medium text-green-900">
@@ -458,8 +458,8 @@ export function AiosExportDialog({ periodId, periodName, deadline, periodStatus,
                 <div className="bg-blue-50 border border-blue-200 rounded p-4">
                   <p className="text-sm text-blue-900 mb-2">De herinneringen noemen de huidige deadline: {formatDeadline(deadline)}.</p>
                   <p className="text-sm text-blue-900">
-                    Dit maakt voor iedereen die nog niet heeft ingediend een nieuwe persoonlijke link aan. Eerder verstuurde links blijven gewoon
-                    werken. Wie in de afgelopen dag al een herinnering kreeg, wordt overgeslagen.
+                    Dit maakt voor iedereen die nog niet heeft ingediend een nieuwe persoonlijke link aan. Eerdere links vervallen per persoon zodra de
+                    stroom meldt dat de herinnering verstuurd is. Tot dan blijven ze werken. Wie in de afgelopen dag al een herinnering kreeg, wordt overgeslagen.
                   </p>
                 </div>
                 <label className="flex items-start gap-2 text-sm text-neutral-800">

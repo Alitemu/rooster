@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { db } from '@/db/client';
+import { zetInstelling } from '@/lib/appSettings';
 import { ensureAiosShiftTypes } from '@/lib/aiosPool';
 import { aiosShiftTypes, persistAiosSlots } from '@/lib/aiosSlots';
 import { bewaarAiosStroomAdres } from '@/lib/aiosMail';
@@ -8,7 +9,7 @@ import { AIOS_LINK_VERVANGT, aiosLinkGrens, aiosPeriodeStand, aiosPersoonlijkeLi
 import { POST as publiceren } from './periode/[id]/publiceren/route';
 import { POST as definitiefMaken } from './periode/[id]/definitief-maken/route';
 import { POST as roosterMail } from './periode/[id]/rooster-mail/route';
-import { vraagAiosRuilAan, wijsAiosRuilAf, trekAiosRuilIn } from '@/lib/aiosRuilen';
+import { keurAiosRuilGoed, vraagAiosRuilAan, wijsAiosRuilAf, trekAiosRuilIn } from '@/lib/aiosRuilen';
 import { aiosMailWachtrij, aiosMailWachtrijAantal, flushAiosMailWachtrij, AIOS_MAIL_WACHTRIJ_MAX_MS, AIOS_GEEN_LINK_TEKST } from '@/lib/aiosRuilMail';
 import { startSmtpSink, configureSmtp, clearSmtpConfig, verzendlijstPayload, type SmtpSink } from '@/tests/smtpSink';
 import { buildWorld, deleteRowsAfter, insert, now, personCookie, rowidSnapshot, staff, staffCookie, tag } from '../../../tests/fixtures/dienstWorlds';
@@ -239,6 +240,33 @@ describe('a run', () => {
     weiger = false;
     expect(await flushAiosMailWachtrij()).toMatchObject({ verstuurd: 4, over: 0 });
     expect(sink.received).toHaveLength(4);
+  });
+
+  it('goes past a mail without an address, and the outcome says the roosterbureau does not know yet (2.103.0)', async () => {
+    weiger = true;
+    const r = vraag(2);
+    expect(keurAiosRuilGoed(periode(), w.y, r.id).ok).toBe(true);
+    await stil();
+    weiger = false;
+    const bureau = `DELETE FROM dienstrooster_app_setting WHERE sleutel = 'namen.roosterbureau.AIOS'`;
+    db.prepare(bureau).run();
+    try {
+      const uit = await flushAiosMailWachtrij();
+      expect(uit).toMatchObject({ verstuurd: 2, over: 1 });
+      expect(soorten()).toEqual(['RUIL_DOORGEVEN']);
+      for (const m of sink.received) {
+        const [b] = verzendlijstPayload(m.raw).berichten;
+        expect(b.tekst).toContain('Het Roosterbureau en de planner hebben hierover nog geen mail gekregen.');
+        expect(b.tekst).not.toContain('op de hoogte gebracht');
+      }
+    } finally {
+      zetInstelling('namen.roosterbureau.AIOS', 'roosterbureau-aios@adres.test', null);
+    }
+    expect(await flushAiosMailWachtrij()).toMatchObject({ verstuurd: 1, over: 0 });
+    // Back as they were, for the tests after this one.
+    const terug = db.prepare('UPDATE dienstrooster_assignment SET person_id = ? WHERE schedule_version_id = ? AND slot_id = ?');
+    terug.run(w.x, w.period, slot(XD[2]));
+    terug.run(w.y, w.period, slot(YD[2]));
   });
 
   it('after any successful send, what waited goes too', async () => {

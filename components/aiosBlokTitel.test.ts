@@ -20,6 +20,6 @@ describe('blokTitel', () => {
   it('the block box uses it, so the label of a button has it too', () => {
     const bron = fs.readFileSync(path.resolve(__dirname, 'AiosDienstrooster.tsx'), 'utf-8');
     expect(bron).toContain('title={blokTitel(naam, dagen[i].datum, dagen[j - 1].datum)}');
-    expect(bron).toContain("aria-label={`${title}: ${dienst.aios ? dienst.aios.codenaam : 'leeg'}. Wijzigen`}");
+    expect(bron).toContain("aria-label={`${title}: ${dienst.aios ? dienst.aios.codenaam : 'leeg'}${dienst.na_vertrek ? ` (${NIET_MEE})` : ''}. Wijzigen`}");
   });
 });

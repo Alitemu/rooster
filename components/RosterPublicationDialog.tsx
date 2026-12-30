@@ -94,6 +94,8 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mailKlaar, setMailKlaar] = useState<boolean | null>(null);
+  // Definitief maken promised the roosterbureau a mail it could not get (2.103.0).
+  const [geenRoosterbureau, setGeenRoosterbureau] = useState(false);
   const [resultaat, setResultaat] = useState<RosterMailResult | null>(null);
   // 2.10.0: after "Definitief maken", whether the roosterbureau got the roster (a mail with a line per dienst since 2.11.0).
   const [roosterbureau, setRoosterbureau] = useState<RoosterbureauMailResult | null>(null);
@@ -116,6 +118,7 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.success) {
+          setGeenRoosterbureau(data.data.roosterbureau_ontbreekt === true);
           setMailKlaar(!!data.data.ingesteld && !data.data.tegengehouden && !data.data.uitgeschakeld);
           setVerzendlijstAan(data.data.verzendlijst_aan ?? null);
           setMeldtTerug(data.data.meldt_terug === true);
@@ -416,7 +419,11 @@ export function RosterPublicationDialog({ periodId, stap = 'voorlopig', isOpen, 
                 <p className="text-sm text-blue-900">
                   <strong>Let op:</strong> iedereen krijgt meteen een e-mail met het eigen rooster
                   {definitief
-                    ? ' en met wat er sinds het voorlopige rooster veranderd is. Het roosterbureau krijgt direct het hele rooster per e-mail, met elke dienst op een eigen regel.'
+                    ? ` en met wat er sinds het voorlopige rooster veranderd is. ${
+                        geenRoosterbureau
+                          ? 'Het roosterbureau krijgt niets: het e-mailadres ontbreekt. Vul dat eerst in bij Namen en adressen.'
+                          : 'Het roosterbureau krijgt direct het hele rooster per e-mail, met elke dienst op een eigen regel.'
+                      }`
                     : '.'}
                 </p>
               )}

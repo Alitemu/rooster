@@ -30,7 +30,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (!requireAdminAccess(auth)) return unauthorizedResponse();
     const body = await parseJsonBody<Record<string, unknown>>(req);
     if (!isDienst(body.dienst) || !isActie(body.actie)) return badRequest('INVALID_INPUT', 'Deze stap bestaat niet.');
-    const uit = await voerUit(body.dienst, body.actie, body, auth!.userId);
+    const uit = await voerUit(body.dienst, body.actie, auth!.userId);
     if (!uit.ok) return NextResponse.json({ success: false, error: { code: uit.code, message: uit.melding } }, { status: uit.status });
     return NextResponse.json({ success: true, data: { ...stroomStand(body.dienst), sleutel: uit.sleutel ?? null } });
   } catch (error) {

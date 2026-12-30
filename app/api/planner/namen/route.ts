@@ -16,6 +16,7 @@ import { wisPersoon } from '@/lib/namenWissen';
 import { flushAiosMailWachtrij } from '@/lib/aiosRuilMail';
 import { flushMailQueue } from '@/lib/meldingMail';
 import { badRequest } from '@/lib/requestFields';
+import { roosterbureauAdres } from '@/lib/roosterbureauAdres';
 
 const isDienst = (v: unknown): v is NaamDienst => v === 'ACHTERWACHT' || v === 'AIOS';
 const KIES = 'Kies de achterwacht of de AIOS.';
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     if (!isDienst(dienst)) return badRequest('INVALID_INPUT', KIES);
     const andere = eigenDienstDenial(auth!, dienst);
     if (andere) return andere;
-    return NextResponse.json({ success: true, data: { dienst, met_namen: metNamen(dienst), beheerder: requireAdminAccess(auth), mensen: personen(dienst) } });
+    return NextResponse.json({ success: true, data: { dienst, met_namen: metNamen(dienst), beheerder: requireAdminAccess(auth), roosterbureau: roosterbureauAdres(dienst), mensen: personen(dienst) } });
   } catch (error) {
     return internalErrorResponse('planner-namen', error);
   }

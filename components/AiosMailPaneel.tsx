@@ -14,7 +14,7 @@ import { foutTekst } from '@/lib/aiosFoutTekst';
 
 /** The AIOS's mail: whether it can go, and where the flow's list goes. */
 export function AiosMailPaneel() {
-  const [status, setStatus] = useState<{ ingesteld: boolean; tegengehouden: string | null; account: boolean; uitgeschakeld: boolean; verzendlijst_aan: string | null; laatste_fout: { melding: string } | null; wachtrij: number } | null>(null);
+  const [status, setStatus] = useState<{ ingesteld: boolean; tegengehouden: string | null; roosterbureau_ontbreekt?: boolean; account: boolean; uitgeschakeld: boolean; verzendlijst_aan: string | null; laatste_fout: { melding: string } | null; wachtrij: number } | null>(null);
   const [fout, setFout] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,6 +35,14 @@ export function AiosMailPaneel() {
       {status.tegengehouden && (
         <p className="text-amber-900">
           {status.tegengehouden}{' '}
+          <a href={withBasePath('/planner/namen?dienst=AIOS')} className="text-blue-700 underline">
+            Namen en adressen openen
+          </a>
+        </p>
+      )}
+      {status.roosterbureau_ontbreekt && (
+        <p className="text-amber-900">
+          Het e-mailadres van het roosterbureau ontbreekt. Het definitieve rooster en de ruilingen komen daar niet aan tot je het invult.{' '}
           <a href={withBasePath('/planner/namen?dienst=AIOS')} className="text-blue-700 underline">
             Namen en adressen openen
           </a>

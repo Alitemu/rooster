@@ -2,11 +2,18 @@ import { describe, it, expect } from 'vitest';
 import { aiosKortStap, type AiosKortStapInvoer } from './aiosKortStap';
 
 /** The start page's next step of an AIOS period (2.13.0 step 3): only what the list knows for sure. */
-const basis: AiosKortStapInvoer = { status: 'OPEN', deadline: '2027-04-23T17:00', uitgenodigd_op: null, definitief_op: null, lege_diensten: 0 };
+const basis: AiosKortStapInvoer = { status: 'OPEN', deadline: '2027-04-23T17:00', uitgenodigd_op: null, definitief_op: null, lege_diensten: 0, diensten_na_vertrek: 0 };
 const voor = new Date('2027-04-20T12:00');
 const na = new Date('2027-04-24T12:00');
 
 describe('aiosKortStap, a copy in the AIOS words', () => {
+  it('a dienst on the name of somebody who left: that first, also when the roster is definitief (2.103.0)', () => {
+    const definitief = { ...basis, status: 'GEPUBLICEERD', definitief_op: '2027-05-01T10:00:00Z' };
+    expect(aiosKortStap({ ...definitief, diensten_na_vertrek: 1 }, voor)).toBe('1 dienst opnieuw toewijzen');
+    expect(aiosKortStap({ ...basis, status: 'GEGENEREERD', diensten_na_vertrek: 2, lege_diensten: 1 }, voor)).toBe('2 diensten opnieuw toewijzen');
+    expect(aiosKortStap({ ...basis, status: 'GESLOTEN', diensten_na_vertrek: 2 }, voor)).not.toContain('toewijzen');
+  });
+
   it('follows the planner\'s order of work, status by status', () => {
     expect(aiosKortStap({ ...basis, status: 'CONCEPT' }, voor)).toBe('Periode openen');
     expect(aiosKortStap(basis, voor)).toBe('Uitnodigingen versturen');

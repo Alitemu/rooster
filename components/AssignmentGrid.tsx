@@ -10,6 +10,7 @@
 import { Fragment, useState, useEffect, useCallback, useRef } from 'react';
 import { sorteerOpRuimte } from '@/lib/vooraf';
 import { getHolidayInfo } from '@/lib/holidays';
+import { NIET_MEE } from '@/lib/dienstNaVertrekTekst';
 import { withBasePath } from '@/lib/basePath';
 import { meldRoosterGewijzigd } from '@/lib/roosterGewijzigd';
 import { foutTekst } from '@/lib/foutTekst';
@@ -30,6 +31,8 @@ interface Assignment {
   bron: string | null;
   /** The latest change of this shift was an approved swap (stored as MANUAL, shown as "Geruild"). */
   geruild?: boolean;
+  /** On the name of somebody who does not take part that day (2.103.0). */
+  na_vertrek?: boolean;
   /** Nobody has this dienst yet. */
   leeg?: boolean;
 }
@@ -437,7 +440,13 @@ export function AssignmentGrid({ periodId, periodStatus, onChanged, vernieuwen =
                     <DatumTekst iso={a.datum} />
                   </td>
                   <td className="px-3 py-2 text-neutral-600">W{a.iso_week}</td>
-                  <td className="px-3 py-2">{a.leeg ? <span className="italic text-amber-900">nog niemand</span> : a.codenaam}</td>
+                  <td className="px-3 py-2">{a.leeg ? <span className="italic text-amber-900">nog niemand</span> : a.codenaam}
+                    {a.na_vertrek && (
+                      <span className="ml-1 inline-block rounded border border-dashed border-amber-700 bg-amber-50 px-1.5 py-0.5 text-xs text-amber-900" data-testid="na-vertrek" title={`${a.codenaam} ${NIET_MEE}`}>
+                        ⚠ doet dan niet mee
+                      </span>
+                    )}
+                  </td>
                   <td className="px-3 py-2">{dienstTypeLabel(a)}</td>
                   <td className="px-3 py-2">
                     {a.leeg ? (

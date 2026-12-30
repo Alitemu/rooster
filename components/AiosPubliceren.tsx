@@ -229,7 +229,11 @@ export function AiosPubliceren({ periodId, status, onChanged }: { periodId: stri
                 : 'De AIOS zien hun voorlopige diensten in de app. Er gaat geen mail, want de mail voor de AIOS werkt nog niet.')}
             {zeker === 'definitief' &&
               (stand.mail_ingesteld
-                ? 'Alle AIOS krijgen nu tegelijk een mail met hun definitieve diensten. Het roosterbureau krijgt direct het hele rooster per e-mail, met elke dienst op een eigen regel.'
+                ? `Alle AIOS krijgen nu tegelijk een mail met hun definitieve diensten. ${
+                    stand.roosterbureau_ontbreekt
+                      ? 'Het roosterbureau krijgt niets: het e-mailadres ontbreekt. Vul dat eerst in bij Namen en adressen.'
+                      : 'Het roosterbureau krijgt direct het hele rooster per e-mail, met elke dienst op een eigen regel.'
+                  }`
                 : 'Het rooster wordt definitief. Er gaat geen mail naar de AIOS en het roosterbureau, want de mail voor de AIOS werkt nog niet.')}
             {zeker === 'opnieuw' &&
               (stand.mail_ingesteld

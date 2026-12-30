@@ -15,6 +15,7 @@ import { roosterbureauStand } from '@/lib/roosterbureauStand';
 import { roosterGemaild } from '@/lib/publication';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
 import { tellendeAfspraken } from '@/lib/overname';
+import { dienstenNaVertrek, type DienstNaVertrek } from '@/lib/dienstenNaVertrek';
 
 interface SubmissionStats {
   not_started: number;
@@ -59,6 +60,8 @@ interface DashboardData {
   assignment_count: number;
   /** Agreements about diensten taken over that count now (lib/overname.ts). */
   overnames: number;
+  /** From today on, on the name of somebody who does not take part that day (lib/dienstenNaVertrek.ts). */
+  diensten_na_vertrek: DienstNaVertrek[];
 }
 
 export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
@@ -189,6 +192,7 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
         status: period.status,
         deadline: period.deadline,
         pool_id: period.pool_id,
+        diensten_na_vertrek: dienstenNaVertrek(periodId),
         definitief_op: period.definitief_op ?? null,
         definitief_deadline: period.definitief_deadline ?? null,
         rooster_gemaild: roosterGemaild(period),

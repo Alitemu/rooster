@@ -41,6 +41,8 @@ import { MailWarning } from './MailWarning';
 import { MailStatus } from './MailStatus';
 import { PreferencesImportButton } from './PreferencesImportDialog';
 import { withBasePath } from '@/lib/basePath';
+import { DienstenNaVertrek } from '@/components/DienstenNaVertrek';
+import type { DienstNaVertrek } from '@/lib/dienstenNaVertrek';
 import { meldRoosterGewijzigd, meldRoosterbureauVerstuurd } from '@/lib/roosterGewijzigd';
 import { herinnerdOpTekst, isRecentHerinnerd } from '@/lib/herinnerdOp';
 import { foutTekst } from '@/lib/foutTekst';
@@ -85,6 +87,8 @@ interface ImbalanceItem {
 }
 
 interface DashboardData {
+  /** Diensten on the name of somebody who does not take part that day (2.103.0, lib/dienstenNaVertrek.ts). */
+  diensten_na_vertrek: DienstNaVertrek[];
   period_id: string;
   period_name: string;
   status: string;
@@ -169,6 +173,8 @@ const STAP_PLEK: Record<StapDoel, { sectie?: SectionKey; element: string }> = {
   genereren: { element: 'knop-genereren' },
   'lege-diensten': { sectie: 'vooraf', element: 'knop-lege-diensten' },
   publiceren: { element: 'knop-voorlopig-publiceren' },
+  // The roster itself, where Wijzigen is (2.103.0).
+  'na-vertrek': { sectie: 'rooster', element: 'rooster-weergaven' },
   definitief: { element: 'knop-definitief-maken' },
 };
 
@@ -783,6 +789,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
     submission_stats: dashboard.submission_stats,
     lege_diensten: fillGapsCount,
     lege_diensten_komend: fillGapsKomend,
+    diensten_na_vertrek: dashboard.diensten_na_vertrek.length,
     mail_ingesteld: mailIngesteld,
     definitief_deadline: dashboard.definitief_deadline,
     zonder_uitnodiging: progress.filter((p) => p.geen_uitnodiging).length,
@@ -982,6 +989,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
           )}
         </div>
       )}
+      <DienstenNaVertrek diensten={dashboard.diensten_na_vertrek} onNaarRooster={() => gaNaarStap('na-vertrek')} />
 
       {/* No separate stats-summary card here anymore - it duplicated
           exactly what "Status voorkeuren" already shows in its own
@@ -1554,6 +1562,7 @@ export function PlannerDashboard({ periodId, onPeriodChanged, periodStatus, peri
           <div className="overflow-x-auto mb-4">
           <div className="inline-flex rounded overflow-hidden border border-neutral-300">
             <button
+              id="rooster-weergaven"
               onClick={() => setAssignmentsView('list')}
               className={`px-3 py-1 text-sm font-medium transition-colors ${
                 assignmentsView === 'list'

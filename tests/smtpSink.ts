@@ -11,7 +11,8 @@ import { db } from '@/db/client';
 import { standSleutel, type NaamDienst } from '@/db/namenZetten';
 import { aiosContactAdres } from '@/lib/aiosMail';
 import { deleteMailSettings, getContactPlanner, saveMailSettings, zetInstelling } from '@/lib/appSettings';
-import { roosterbureauAdres, stroomSleutel, type StroomMail } from '@/lib/stroomBericht';
+import { roosterbureauAdres } from '@/lib/roosterbureauAdres';
+import { stroomSleutel, type StroomMail } from '@/lib/stroomBericht';
 import { encryptSetting } from '@/lib/settingsCrypto';
 import { bijlageVan } from './officeScript';
 

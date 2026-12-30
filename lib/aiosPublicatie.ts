@@ -33,7 +33,7 @@
 import { roosterVan } from '@/lib/aiosRoosterVan';
 import { db } from '@/db/client';
 import { AIOS_LINK_WAARSCHUWING, aiosContactZin, aiosNaamInMail, buildVerzendlijst, type VerzendlijstBericht } from '@/lib/aiosVerzendlijst';
-import { geenAiosMail, verstuurAiosVerzendlijst, aiosMailIngesteld, aiosContactAdres } from '@/lib/aiosMail';
+import { geenAiosMail, verstuurAiosVerzendlijst, aiosMailIngesteld, aiosMailStatus, aiosContactAdres } from '@/lib/aiosMail';
 import { AIOS_LINK_VERVANGT, aiosDeelnemers, aiosLinkGrens, aiosMailBasisUrl, aiosPersoonlijkeLink, type AiosUitnodigPeriode } from '@/lib/aiosUitnodigen';
 import { laadAiosRooster, type AiosRooster } from '@/lib/aiosRooster';
 import { AIOS_GENERATIE_LOOPT, aiosGeneratieLoopt } from '@/lib/aiosGenereren';
@@ -135,6 +135,8 @@ export interface AiosPublicatieStand {
   gepubliceerd_op: string | null;
   definitief_op: string | null;
   mail_ingesteld: boolean;
+  /** No address of the roosterbureau in the app: Definitief maken then promises it no mail (2.103.0). */
+  roosterbureau_ontbreekt: boolean;
   controle: AiosPublicatieControle;
   /** Who a withdrawal mails (2.32.0): the AIOS when the roster was mailed to them, the roosterbureau when it has it. */
   intrekken_mailt: { aios: boolean; roosterbureau: boolean };
@@ -169,6 +171,7 @@ export function aiosPublicatieStand(period: AiosUitnodigPeriode): AiosPublicatie
     gepubliceerd_op: s.gepubliceerd_op,
     definitief_op: s.definitief_op,
     mail_ingesteld: aiosMailIngesteld(),
+    roosterbureau_ontbreekt: aiosMailStatus().roosterbureau_ontbreekt,
     controle: aiosPublicatieControle(laadAiosRooster(period)),
     intrekken_mailt: {
       aios: aiosMailIngesteld() && leesOntvangers(period.id)?.length !== 0,

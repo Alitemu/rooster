@@ -72,7 +72,7 @@ export function swapMailDetails(params: {
    */
   afgewezen?: boolean;
   redenAfwijzing?: string | null;
-  /** The swap went through: name both sides and say what to pass on. */
+  /** The swap went through: name both sides. Whether the roosterbureau knows comes under it (lib/meldingMail.ts). */
   goedgekeurd?: boolean;
 }): string {
   const aanvrager = params.lezer === 'aanvrager';
@@ -91,8 +91,6 @@ export function swapMailDetails(params: {
     regels = [
       `Jij geeft: je ${shift(geeft)} aan ${ander}`,
       `Jij krijgt: de ${shift(krijgt)} van ${ander}`,
-      '',
-      'Het Roosterbureau en de planner zijn hiervan op de hoogte gebracht.',
     ];
   } else if (aanvrager) {
     regels = [`Jij geeft: je ${shift(params.aangeboden)}`, `Jij krijgt: een ${shift(params.gevraagd)}`];
@@ -123,6 +121,10 @@ export function swapMailDetails(params: {
  */
 export const DOORGEVEN_AAN = 'Roosterbureau';
 export const DOORGEVEN_CC_PLANNER = 'Planner';
+
+/** In the outcome of an approved swap: their mail left, or it still waits (lib/meldingMail.ts doorgegevenZin). */
+export const DOORGEGEVEN = 'Het Roosterbureau en de planner zijn hiervan op de hoogte gebracht.';
+export const NOG_NIET_DOORGEGEVEN = 'Het Roosterbureau en de planner hebben hierover nog geen mail gekregen. De app verstuurt die zodra dat kan.';
 
 /**
  * For the planner and the roster office: who does which shift now.

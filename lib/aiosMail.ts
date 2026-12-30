@@ -18,6 +18,8 @@ import { getStoredMailSettings } from './appSettings';
 import type { Verzendlijst } from './aiosVerzendlijst';
 import type { AiosNieuweLinks } from './aiosUitnodigen';
 import { aiosStroomMeldtTerug, beginAiosVerzending, bewaarAiosVoorOpnieuw, vergeetAiosVerzending, zetAiosZonderAdres } from './aiosVerzending';
+import { metNamen } from './namen';
+import { roosterbureauAdres } from './roosterbureauAdres';
 import { mailTegengehouden, versleuteldeMail } from './stroomBericht';
 
 const AAN = 'aios.mail.verzendlijst_aan';
@@ -138,6 +140,8 @@ export function aiosMailStatus(): {
   ingesteld: boolean;
   /** Nothing may go to the flow yet, whatever the account: why (2.102.0, lib/stroomBericht.ts mailTegengehouden). */
   tegengehouden: string | null;
+  /** The dienst has names but no address of the roosterbureau: the swaps for them wait (2.103.0). */
+  roosterbureau_ontbreekt: boolean;
   /** The Gmail account of Mailinstellingen is there. */
   account: boolean;
   uitgeschakeld: boolean;
@@ -154,6 +158,7 @@ export function aiosMailStatus(): {
   return {
     ingesteld: readConfig() !== null,
     tegengehouden: mailTegengehouden('AIOS'),
+    roosterbureau_ontbreekt: metNamen('AIOS') && !roosterbureauAdres('AIOS'),
     account: Boolean(account?.wachtwoord),
     uitgeschakeld: uitgeschakeld(),
     verzendlijst_aan: aiosStroomAdres(),
@@ -203,7 +208,8 @@ function uitleg(error: unknown): string {
   return 'Versturen via Gmail is mislukt.';
 }
 
-export type AiosMailUitkomst = { ok: true; aantal: number } | { ok: false; message: string; nietIngesteld?: true };
+/** `geenAdres`: nobody in it has an address in the app. The mail server is fine, so the mails behind it can go (2.103.0). */
+export type AiosMailUitkomst = { ok: true; aantal: number } | { ok: false; message: string; nietIngesteld?: true; geenAdres?: true };
 
 function maakTransport(config: MailConfig) {
   return nodemailer.createTransport({
@@ -259,7 +265,7 @@ export async function verstuurAiosVerzendlijst(lijst: Verzendlijst, periodId: st
   if (!mail.ok) {
     if (verzending) vergeetAiosVerzending(verzending.id);
     zet(LAATSTE_FOUT, JSON.stringify({ op: new Date().toISOString(), melding: mail.message, soort: lijst.soort }), null);
-    return { ok: false, message: mail.message };
+    return { ok: false, message: mail.message, ...(mail.geenAdres ? { geenAdres: true as const } : {}) };
   }
   if (verzending) {
     zetAiosZonderAdres(verzending.id, mail.zonderAdres);

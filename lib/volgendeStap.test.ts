@@ -22,6 +22,15 @@ const basis: PeriodeStand = {
 const met = (p: Partial<PeriodeStand>) => volgendeStap({ ...basis, ...p }, NU);
 
 describe('volgendeStap', () => {
+  it('a dienst on the name of somebody who left goes before every other step of a roster, also "Klaar" (2.103.0)', () => {
+    const klaar = { status: 'GEPUBLICEERD', definitief_op: 'x', lege_diensten: 0, lege_diensten_komend: 0 };
+    expect(met(klaar)?.tekst).toMatch(/^Klaar/);
+    expect(met({ ...klaar, diensten_na_vertrek: 1 })).toEqual({ tekst: '1 dienst staat bij iemand die dan niet meedoet. Geef die aan iemand anders.', doel: 'na-vertrek', knop: 'Naar het rooster' });
+    expect(met({ status: 'GEGENEREERD', lege_diensten: 0, diensten_na_vertrek: 3 })?.tekst).toMatch(/^3 diensten staan bij iemand/);
+    // Before there is a roster only what was filled in beforehand can be one, and that is not a step yet.
+    expect(met({ status: 'GESLOTEN', diensten_na_vertrek: 1 })?.doel).toBe('genereren');
+  });
+
   it('open without invitations: send them', () => {
     expect(met({})).toEqual({ tekst: 'Verstuur de uitnodigingen. Tot dan weet niemand dat de periode open is.', doel: 'uitnodigingen', knop: 'Naar de uitnodigingen' });
   });
@@ -147,7 +156,7 @@ describe('on the period page', () => {
   it('every button has a place to go to', () => {
     const plek = dashboard.slice(dashboard.indexOf('const STAP_PLEK'), dashboard.indexOf('};', dashboard.indexOf('const STAP_PLEK')));
     const ids = [...plek.matchAll(/element: '([^']+)'/g)].map((m) => m[1]);
-    expect(ids).toHaveLength(7);
+    expect(ids).toHaveLength(8);
     const bronnen = ['components/PlannerDashboard.tsx', 'components/FillGapsSummary.tsx', 'app/planner/period/[id]/page.tsx'].map(lees).join('\n');
     for (const id of ids) expect(bronnen, id).toContain(`id="${id}"`);
   });

@@ -956,8 +956,8 @@ const MUTATIONS = [
   {
     name: 'membershipRooster: a generated roster is not asked about',
     file: 'lib/membershipRooster.ts',
-    find: "status IN ('GEGENEREERD', 'GEPUBLICEERD')",
-    replace: "status IN ('GEPUBLICEERD')",
+    find: "NULL AND status IN ('GEGENEREERD', 'GEPUBLICEERD')",
+    replace: "NULL AND status IN ('GEPUBLICEERD')",
     tests: ['app/api/planner/pool/[id]/members/[membershipId]/rooster'],
   },
   {
@@ -4735,8 +4735,8 @@ const MUTATIONS = [
   {
     name: "aios ruilen: the Roosterbureau mail without the two and the Planner in the CC",
     file: "lib/aiosRuilen.ts",
-    find: "{ cc: [aanvrager, collega, DOORGEVEN_CC_PLANNER] }",
-    replace: "{}",
+    find: "    cc: [aanvrager, collega, DOORGEVEN_CC_PLANNER],\n",
+    replace: "",
     tests: ["app/api/aios/aiosRuilen"],
   },
   {
@@ -7580,8 +7580,8 @@ const MUTATIONS = [
   {
     name: "1.3.0: a swapped shift reads Handmatig again",
     file: "app/api/planner/period/[id]/assignments/route.ts",
-    find: ": { ...a, leeg: false, geruild: laatsteBewerking.get(a.id) === 'RUIL' }",
-    replace: ": { ...a, leeg: false, geruild: false }",
+    find: ": { ...a, leeg: false, geruild: laatsteBewerking.get(a.id) === 'RUIL', na",
+    replace: ": { ...a, leeg: false, geruild: false, na",
     tests: ["app/api/planner/period/[id]/assignments/geruild"],
   },
   {
@@ -12145,8 +12145,8 @@ const MUTATIONS = [
   {
     name: "2.101.0: the server's log names who has no address",
     file: "lib/stroomBericht.ts",
-    find: "message: 'Er is niets verstuurd, want het e-mailadres ontbreekt in de app. Vul het aan bij Namen en adressen.'",
-    replace: "message: `Er is niets verstuurd, want het e-mailadres van ${zonderAdres.join(', ')} ontbreekt in de app. Vul het aan bij Namen en adressen.`",
+    find: "${bureau ? ' van het roosterbureau' : ''}",
+    replace: "${bureau ? ' van het roosterbureau' : ` van ${zonderAdres.join(', ')}`}",
     tests: ["lib/stroomBericht"],
   },
   {
@@ -12396,6 +12396,174 @@ const MUTATIONS = [
     find: "  const ids = `__${periodId}__${personId}__`;\n  for (const bestaand of fs.readdirSync(AIOS_BACKUP_DIR)) {",
     replace: "  const ids = `__${periodId}__${personId}__`;\n  for (const bestaand of [] as string[]) {",
     tests: ["lib/namenWissen.test.ts"],
+  },
+
+  {
+    name: "2.103.0: the conversion without an address of the roosterbureau",
+    file: "lib/namen.ts",
+    find: "if (!roosterbureauAdres(dienst)) return fout",
+    replace: "if (false as boolean) return fout",
+    tests: ["lib/namen.test.ts"],
+  },
+
+  {
+    name: "2.103.0: a mail without an address holds up the achterwacht's others",
+    file: "lib/meldingMail.ts",
+    find: "if (delivery === 'NO_ADDRESS') continue;",
+    replace: "if (delivery === 'NO_ADDRESS') break;",
+    tests: ["lib/meldingMail.test.ts"],
+  },
+
+  {
+    name: "2.103.0: a mail without an address holds up the AIOS's others",
+    file: "lib/aiosRuilMail.ts",
+    find: "if (aflevering === 'GEEN_ADRES') continue;",
+    replace: "if (aflevering === 'GEEN_ADRES') break;",
+    tests: ["app/api/aios/aiosRuilMail.test.ts"],
+  },
+
+  {
+    name: "2.103.0: a colleague reads that the roosterbureau knows while its mail waits",
+    file: "lib/meldingMail.ts",
+    find: "${wacht ? NOG_NIET_DOORGEGEVEN : DOORGEGEVEN}",
+    replace: "${DOORGEGEVEN}${wacht ? '' : ''}",
+    tests: ["lib/meldingMail.test.ts"],
+  },
+
+  {
+    name: "2.103.0: an AIOS reads that the roosterbureau knows while its mail waits",
+    file: "lib/aiosRuilMail.ts",
+    find: "  return wacht\n    ? '",
+    replace: "  return wacht && !wacht\n    ? '",
+    tests: ["app/api/aios/aiosRuilMail.test.ts"],
+  },
+
+  {
+    name: "2.103.0: a planner sets the other dienst's roosterbureau",
+    file: "app/api/planner/namen/roosterbureau/route.ts",
+    find: "if (andere) return andere;",
+    replace: "if (andere && !andere) return andere;",
+    tests: ["app/api/admin/stroom/route.test.ts"],
+  },
+
+  {
+    name: "2.103.0: an address with somebody else's achternaam passes in silence",
+    file: "lib/adresControle.ts",
+    find: "if (hoogste > eigen) {",
+    replace: "if (hoogste > 9) {",
+    tests: ["lib/adresControle.test.ts"],
+  },
+
+  {
+    name: "2.103.0: an address without the achternaam passes in silence",
+    file: "lib/adresControle.ts",
+    find: "if (eigen === 0) return 'De",
+    replace: "if (eigen === 9 as number) return 'De",
+    tests: ["lib/adresControle.test.ts"],
+  },
+
+  {
+    name: "2.103.0: somebody added gets no question about the address",
+    file: "lib/poolLeden.ts",
+    find: "return wie ? adresWaarschuwing(wie, allen) : null;",
+    replace: "return wie && !wie ? adresWaarschuwing(wie, allen) : null;",
+    tests: ["app/api/planner/pool/[id]/members/route.test.ts"],
+  },
+
+  {
+    name: "2.103.0: a dienst after Geldig tot is not seen (the achterwacht)",
+    file: "lib/dienstenNaVertrek.ts",
+    find: " AND pm.geldig_tot >= s.datum)",
+    replace: ")",
+    tests: ["app/api/periods/lijstVolgendeStap.test.ts"],
+  },
+
+  {
+    name: "2.103.0: a dienst that has been still counts (the achterwacht)",
+    file: "lib/dienstenNaVertrek.ts",
+    find: "s.datum >= ?\n",
+    replace: "s.datum >= substr(?, 1, 0)\n",
+    tests: ["app/api/periods/lijstVolgendeStap.test.ts"],
+  },
+
+  {
+    name: "2.103.0: a dienst after Geldig tot is not seen (the AIOS)",
+    file: "lib/aiosDienstenNaVertrek.ts",
+    find: " AND pm.geldig_tot >= s.datum)",
+    replace: ")",
+    tests: ["app/api/periods/lijstVolgendeStap.test.ts"],
+  },
+
+  {
+    name: "2.103.0: a dienst that has been still counts (the AIOS)",
+    file: "lib/aiosDienstenNaVertrek.ts",
+    find: "s.datum >= ?\n",
+    replace: "s.datum >= substr(?, 1, 0)\n",
+    tests: ["app/api/periods/lijstVolgendeStap.test.ts"],
+  },
+
+  {
+    name: "2.103.0: a dienst after Geldig tot is not seen (the start page)",
+    file: "app/api/periods/route.ts",
+    find: " AND pm.geldig_tot >= sl.datum)",
+    replace: ")",
+    tests: ["app/api/periods/lijstVolgendeStap.test.ts"],
+  },
+
+  {
+    name: "2.103.0: a dienst that has been still counts (the start page)",
+    file: "app/api/periods/route.ts",
+    find: "sl.datum >= ?\n",
+    replace: "sl.datum >= substr(?, 1, 0)\n",
+    tests: ["app/api/periods/lijstVolgendeStap.test.ts"],
+  },
+
+  {
+    name: "2.103.0: a roster with a dienst of somebody who left reads Klaar (period page)",
+    file: "lib/volgendeStap.ts",
+    find: "if (weg > 0 && (p",
+    replace: "if (weg > 99 && (p",
+    tests: ["lib/volgendeStap.test.ts"],
+  },
+
+  {
+    name: "2.103.0: a roster with a dienst of somebody who left reads Klaar (start page)",
+    file: "lib/periodeKortStap.ts",
+    find: "if (p.diensten_na_vertrek > 0 && (p",
+    replace: "if (p.diensten_na_vertrek > 99 && (p",
+    tests: ["lib/periodeKortStap.test.ts"],
+  },
+
+  {
+    name: "2.103.0: a roster with a dienst of an AIOS who left reads Klaar (start page)",
+    file: "lib/aiosKortStap.ts",
+    find: "if (p.diensten_na_vertrek > 0 && (p",
+    replace: "if (p.diensten_na_vertrek > 99 && (p",
+    tests: ["lib/aiosKortStap.test.ts"],
+  },
+
+  {
+    name: "2.103.0: an end date is saved without naming the diensten that stay",
+    file: "lib/membershipRooster.ts",
+    find: "  if (rijen.length === 0) return null;\n  const dag",
+    replace: "  if (rijen.length >= 0) return null;\n  const dag",
+    tests: ["app/api/planner/pool/[id]/members/[membershipId]/rooster.test.ts"],
+  },
+
+  {
+    name: "2.103.0: an end date for a selection does not name the diensten",
+    file: "lib/poolLeden.ts",
+    find: "${blijft.length > 0 ? `",
+    replace: "${blijft.length > 99 ? `",
+    tests: ["app/api/planner/pool/[id]/members/meerdere.test.ts"],
+  },
+
+  {
+    name: "2.103.0: whose page it is, with a personal link, is not told",
+    file: "app/api/auth/verify-link/route.ts",
+    find: "voornaam: link.voornaam",
+    replace: "voornaam: null",
+    tests: ["app/api/auth/verifyLinkVerlopen.test.ts"],
   },
 ];
 

@@ -2,8 +2,8 @@
 
 /**
  * Namen en adressen (2.99.0, lib/namen.ts): everyone of the dienst with their name and e-mail address, for the
- * planner. On top, while the dienst still has codenamen, turning those into names (components/NamenOmzetten.tsx);
- * below, for the beheerder, the flow that mails them (components/StroomInstellen.tsx).
+ * planner. On top the address of the roosterbureau (components/RoosterbureauAdres.tsx) and, while the dienst still
+ * has codenamen, turning those into names (components/NamenOmzetten.tsx); below, for the beheerder, the flow that mails them (components/StroomInstellen.tsx).
  *
  * Reached from Personeel beheren and from Mailinstellingen. A row saves by itself, so a planner can stop halfway.
  */
@@ -13,15 +13,18 @@ import { useRouter } from 'next/navigation';
 import { DatumTekst } from '@/components/DatumVeld';
 import { withBasePath } from '@/lib/basePath';
 import { foutTekst } from '@/lib/foutTekst';
+import { adresWaarschuwing } from '@/lib/adresControle';
 import type { NaamDienst, Persoon } from '@/lib/namen';
 import { LEGE_NAAM, type NaamInvoer } from '@/components/NaamVelden';
 import { NamenOmzetten } from '@/components/NamenOmzetten';
+import { RoosterbureauAdres } from '@/components/RoosterbureauAdres';
 import { StroomInstellen } from '@/components/StroomInstellen';
 
 interface Stand {
   dienst: NaamDienst;
   met_namen: boolean;
   beheerder: boolean;
+  roosterbureau: string | null;
   mensen: Persoon[];
 }
 
@@ -31,7 +34,7 @@ const VELD = 'w-full min-w-32 px-2 py-1 border rounded text-sm';
 const invoerVan = (p: Persoon): NaamInvoer => ({ voornaam: p.voornaam ?? '', achternaam: p.achternaam ?? '', email: p.email ?? '' });
 const compleet = (p: Persoon) => Boolean(p.voornaam && p.achternaam && p.email);
 
-function Rij({ dienst, persoon, metNamen, onOpgeslagen }: { dienst: NaamDienst; persoon: Persoon; metNamen: boolean; onOpgeslagen: (p: Persoon) => void }) {
+function Rij({ dienst, persoon, metNamen, waarschuwing, onOpgeslagen }: { dienst: NaamDienst; persoon: Persoon; metNamen: boolean; waarschuwing: string | null; onOpgeslagen: (p: Persoon) => void }) {
   const [invoer, setInvoer] = useState<NaamInvoer>(() => invoerVan(persoon) ?? LEGE_NAAM);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
@@ -94,6 +97,11 @@ function Rij({ dienst, persoon, metNamen, onOpgeslagen }: { dienst: NaamDienst; 
         {fout && (
           <p role="alert" className="mt-1 text-xs text-red-700">
             {fout}
+          </p>
+        )}
+        {waarschuwing && !gewijzigd && (
+          <p data-testid="adres-waarschuwing" className="mt-1 text-xs text-amber-900">
+            ⚠ {waarschuwing}
           </p>
         )}
       </td>
@@ -191,11 +199,21 @@ export default function NamenPage() {
         </div>
       )}
 
+      {stand && (
+        <RoosterbureauAdres
+          key={`roosterbureau-${stand.dienst}`}
+          dienst={stand.dienst}
+          adres={stand.roosterbureau}
+          onOpgeslagen={(adres) => setStand((s) => s && { ...s, roosterbureau: adres })}
+        />
+      )}
+
       {stand && !stand.met_namen && (
         <NamenOmzetten
           key={stand.dienst}
           dienst={stand.dienst}
           mensen={stand.mensen}
+          roosterbureau={stand.roosterbureau}
           onGewijzigd={async (gelukt) => {
             setOmgezet(gelukt);
             await laad(stand.dienst);
@@ -238,6 +256,7 @@ export default function NamenPage() {
                     dienst={stand.dienst}
                     persoon={m}
                     metNamen={stand.met_namen}
+                    waarschuwing={m.doet_mee ? adresWaarschuwing(m, stand.mensen) : null}
                     onOpgeslagen={(p) => setStand((s) => s && { ...s, mensen: s.mensen.map((x) => (x.person_id === p.person_id ? p : x)) })}
                   />
                 ))}
@@ -257,7 +276,7 @@ export default function NamenPage() {
         </div>
       )}
 
-      {stand?.beheerder && <StroomInstellen key={stand.dienst} dienst={stand.dienst} />}
+      {stand?.beheerder && <StroomInstellen key={`${stand.dienst}|${stand.roosterbureau}`} dienst={stand.dienst} />}
     </div>
   );
 }

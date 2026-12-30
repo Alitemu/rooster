@@ -51,6 +51,8 @@ interface Period {
   uitgenodigd_op?: string | null;
   /** The empty diensten of a published roster (2.27.0): for the next step. */
   lege_diensten?: number;
+  /** On the name of somebody who does not take part that day (2.103.0). */
+  diensten_na_vertrek?: number;
   // The period whose invitations went out last (lib/activePeriod.ts).
   actief?: boolean;
 }
@@ -62,6 +64,8 @@ interface Pool {
   member_count: number;
   /** False: the codenamen of its dienst still have to become names (2.102.0). */
   met_namen: boolean;
+  /** False: what goes to the roosterbureau has no address yet (2.103.0). */
+  roosterbureau_bekend: boolean;
 }
 
 interface TrashedPeriod {
@@ -97,6 +101,7 @@ function kortStap(p: Period): string | null {
     uitgenodigd_op: p.uitgenodigd_op ?? null,
     definitief_op: p.definitief_op ?? null,
     lege_diensten: p.lege_diensten ?? 0,
+    diensten_na_vertrek: p.diensten_na_vertrek ?? 0,
   };
   return p.pool_type === 'AIOS' ? aiosKortStap(invoer) : periodeKortStap(invoer);
 }
@@ -488,6 +493,17 @@ export default function PlannerHomePage() {
           </p>
           <Link href={`/planner/namen?dienst=${type === 'AIOS' ? 'AIOS' : 'ACHTERWACHT'}`} className="btn-secondary">
             Namen invullen
+          </Link>
+        </div>
+      ))}
+      {[...new Set(pools.filter((p) => p.met_namen && !p.roosterbureau_bekend).map((p) => p.type))].map((type) => (
+        <div key={type} role="alert" data-testid="roosterbureau-waarschuwing" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-2">
+          <p>
+            <span className="font-semibold">{type === 'AIOS' ? 'AIOS' : 'Achterwacht'}: </span>
+            het e-mailadres van het roosterbureau ontbreekt. Het definitieve rooster en de ruilingen komen daar niet aan.
+          </p>
+          <Link href={`/planner/namen?dienst=${type === 'AIOS' ? 'AIOS' : 'ACHTERWACHT'}`} className="btn-secondary">
+            Adres invullen
           </Link>
         </div>
       ))}

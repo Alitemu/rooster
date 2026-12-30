@@ -20,6 +20,7 @@ import { sorteerOpRuimte } from '@/lib/vooraf';
 import { useContextMenuDismiss } from '@/lib/useContextMenuDismiss';
 import { parseISO, getHolidayInfo } from '@/lib/holidays';
 import { buildMonthGroups } from '@/lib/calendarMonths';
+import { NIET_MEE } from '@/lib/dienstNaVertrekTekst';
 import { withBasePath } from '@/lib/basePath';
 import { meldRoosterGewijzigd } from '@/lib/roosterGewijzigd';
 import { foutTekst } from '@/lib/foutTekst';
@@ -30,6 +31,8 @@ interface SlotAssignment {
   person_id: string;
   codenaam: string;
   bron: string;
+  /** On the name of somebody who does not take part that day (2.103.0). */
+  na_vertrek?: boolean;
 }
 
 interface Slot {
@@ -377,6 +380,12 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
           <i className="holiday-slot inline-block w-5 h-4 rounded" />
           Feestdag (naam in het vakje)
         </span>
+        {[...byDay.values()].some((d) => [...d.values()].some((s) => s.assignment?.na_vertrek)) && (
+          <span className="flex items-center gap-1.5">
+            <i className="inline-flex items-center justify-center w-5 h-4 rounded border-2 border-dashed border-amber-700 bg-amber-50 text-[9px] font-bold">⚠</i>
+            Doet dan niet mee
+          </span>
+        )}
       </div>
       <p className="text-xs text-neutral-500">
         Klik op een dienst om deze handmatig toe te wijzen, te wijzigen of niemand toe te wijzen. Op een
@@ -451,14 +460,16 @@ export function AssignmentCalendar({ periodId, periodStatus, onChanged, vernieuw
                                     tabIndex={-1}
                                     title={
                                       assignment
-                                        ? `${COUNTER_LABEL[counter] || counter}: ${assignment.codenaam} (klik om te wijzigen)`
+                                        ? `${COUNTER_LABEL[counter] || counter}: ${assignment.codenaam}${assignment.na_vertrek ? ` ${NIET_MEE}` : ''} (klik om te wijzigen)`
                                         : `${COUNTER_LABEL[counter] || counter}: nog niemand toegewezen (klik om in te vullen)`
                                     }
                                     className={`w-full rounded border px-1 py-0.5 cursor-context-menu select-none
-                                      ${assignment ? 'bg-blue-50 border-blue-100' : 'bg-neutral-50 border-dashed border-neutral-300'}`}
+                                      ${assignment?.na_vertrek ? 'bg-amber-50 border-2 border-dashed border-amber-700' : assignment ? 'bg-blue-50 border-blue-100' : 'bg-neutral-50 border-dashed border-neutral-300'}`}
+                                    data-testid={assignment?.na_vertrek ? 'na-vertrek' : undefined}
                                   >
                                     <span className={`text-[8px] font-bold uppercase ${assignment ? 'text-blue-600' : 'text-neutral-400'}`}>
                                       {COUNTER_TAG[counter]}
+                                      {assignment?.na_vertrek && <span className="text-amber-900"> ⚠</span>}
                                     </span>
                                     <div className={`text-[10px] leading-tight truncate ${assignment ? 'font-semibold text-neutral-900' : 'italic text-neutral-400'}`}>
                                       {assignment ? assignment.codenaam : 'leeg'}

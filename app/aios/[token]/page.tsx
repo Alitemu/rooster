@@ -88,6 +88,8 @@ function AiosLinkPagina() {
   const [verwijderd, setVerwijderd] = useState(false);
   const [fout, setFout] = useState<{ tekst: string; link: boolean } | null>(null);
   const [personId, setPersonId] = useState<string | null>(null);
+  // Whose page this is, the voornaam only (2.103.0, the user's choice).
+  const [voornaam, setVoornaam] = useState<string | null>(null);
   const [periode, setPeriode] = useState<Periode | null>(null);
   const [patronen, setPatronen] = useState<Patroon[]>([]);
   const [afwezigheden, setAfwezigheden] = useState<Absence[]>([]);
@@ -113,7 +115,8 @@ function AiosLinkPagina() {
           setFout({ tekst: 'Ongeldige of verlopen toegangslink', link: true });
           return;
         }
-        const { person_id, period_id } = (await res.json()).data as { person_id: string; period_id: string };
+        const { person_id, period_id, voornaam: wie } = (await res.json()).data as { person_id: string; period_id: string; voornaam: string | null };
+        setVoornaam(wie);
         setPersonId(person_id);
         const scherm = await fetch(withBasePath(`/api/aios/deelnemer/${person_id}/periode/${period_id}`));
         if (!scherm.ok) {
@@ -295,6 +298,11 @@ function AiosLinkPagina() {
       <div className="card p-6 bg-gradient-to-r from-blue-50 to-neutral-50">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
+            {voornaam && (
+              <p className="text-lg font-semibold text-neutral-800 break-words" data-testid="pagina-van">
+                {voornaam}
+              </p>
+            )}
             <h1 className="text-3xl font-bold text-neutral-900 mb-2 break-words">{periode.naam}</h1>
             <p className="text-neutral-600 mb-4">
               AIOS · {datum(periode.start_datum)} t/m {datum(periode.eind_datum)}

@@ -30,6 +30,8 @@ interface PeriodSummary {
    * from becoming definitief, and from today on once it is. 0 for every other status.
    */
   lege_diensten: number;
+  /** 2.103.0: from today on, on the name of somebody who does not take part that day. */
+  diensten_na_vertrek: number;
 }
 
 /**
@@ -71,6 +73,14 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
             AND (sp.definitief_op IS NULL OR sl.datum >= ?)
             AND NOT EXISTS (SELECT 1 FROM dienstrooster_assignment a WHERE a.schedule_version_id = sp.id AND a.slot_id = sl.id)
         ) ELSE 0 END AS lege_diensten,
+        CASE WHEN sp.status IN ('GEGENEREERD', 'GEPUBLICEERD') THEN (
+          SELECT COUNT(*) FROM dienstrooster_assignment a
+          JOIN dienstrooster_shift_slot sl ON sl.id = a.slot_id
+          WHERE a.schedule_version_id = sp.id AND sl.datum >= ?
+            AND NOT EXISTS (
+              SELECT 1 FROM dienstrooster_pool_membership pm
+              WHERE pm.pool_id = sp.pool_id AND pm.person_id = a.person_id AND pm.geldig_vanaf <= sl.datum AND pm.geldig_tot >= sl.datum)
+        ) ELSE 0 END AS diensten_na_vertrek,
         -- The list links an AIOS period to its own page (lib/aiosPeriod.ts),
         -- also when its pool is switched off and so missing from the pools.
         pl.type AS pool_type
@@ -82,7 +92,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       LIMIT 100
     `);
 
-    const rows = stmt.all(localIsoDate(), dienst, dienst) as Array<{
+    const rows = stmt.all(localIsoDate(), localIsoDate(), dienst, dienst) as Array<{
       id: string;
       naam: string;
       start_datum: string;
@@ -93,6 +103,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       definitief_op: string | null;
       uitgenodigd_op: string | null;
       lege_diensten: number;
+      diensten_na_vertrek: number;
       pool_type: string;
     }>;
 

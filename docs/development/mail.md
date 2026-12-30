@@ -535,6 +535,20 @@ names and without participants.
 - **The app fills in** names and addresses (lib/stroomBericht.ts vulNamenIn): the recipient's own name is their
   voornaam, everyone else's the whole name, typed text is escaped. The roosterbureau's address is a setting per
   dienst, the planner's is the contactadres. Whoever has no address is reported as `2` by the app itself.
+- **The roosterbureau's address comes first** (2.103.0, lib/roosterbureauAdres.ts, PUT /api/planner/namen/roosterbureau).
+  It was the beheerder's, below the flow, and nothing asked for it: a dienst converted without it, its first swap then
+  held up every mail behind it, and the colleagues read that the roosterbureau knew. Now the planner fills it in above
+  the names, zetOm refuses without it, and it can be changed but not emptied. For an installation converted before,
+  the start page and the publishing dialogs say it is missing.
+- **A mail without an address waits by itself** (2.103.0): `geenAdres` from versleuteldeMail makes the queues of both
+  diensten go on with the next one, where a refusing mail server (FAILED, MISLUKT) still stops the run. The outcome
+  of a swap says whether the roosterbureau knows, worked out when that mail leaves (`doorgegevenZin` in each copy), so
+  RUIL_DOORGEVEN goes first.
+- **Whether an address looks like the person's own** (2.103.0, lib/adresControle.ts, both diensten): the achternaam
+  has to come back in it, and it must not fit somebody else better. The user's format is initials, tussenvoegsel and
+  achternaam, sometimes a number. The initial counts only between people of one achternaam, because a roepnaam often
+  starts with another letter. A warning at the row, when somebody is added and on top of the control list, never a
+  refusal. It does not see a typing error in the initials or behind the @.
 - **It only leaves encrypted.** Without a readable key nothing goes and the planner reads why. AES-256-GCM, the format in lib/stroomBericht.ts
   and docs/power-automate/dienstrooster-ontsleutelen.ts, held together by lib/stroomBericht.test.ts, which runs the
   script without Node's crypto, as Excel does. Readable beside it: dienst, terugmeld_code, terugmeld_aan.

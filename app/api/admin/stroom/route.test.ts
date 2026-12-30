@@ -11,6 +11,7 @@ import { bewaarAiosContactAdres, bewaarAiosStroomAdres } from '@/lib/aiosMail';
 import { staff, staffCookie } from '@/tests/fixtures/dienstWorlds';
 import { GET as standGet, POST as stap } from './route';
 import { GET as namenGet, POST as namenPost, PUT as namenPut } from '../../planner/namen/route';
+import { PUT as bureauPut } from '../../planner/namen/roosterbureau/route';
 import { POST as voegToe } from '../../planner/pool/[id]/members/route';
 import { POST as linkAanvragen } from '../../link-aanvragen/route';
 import { POST as aiosLinkAanvragen } from '../../aios/link-aanvragen/route';
@@ -81,6 +82,8 @@ const doe = async (actie: string, extra: object = {}, wie = beheer, dienst = 'AC
   const res = await stap(verzoek(wie, 'POST', '/api/admin/stroom', { dienst, actie, ...extra }));
   return { status: res.status, ...(await res.json()) };
 };
+const zetBureau = async (adres: unknown, wie = planner, dienst = 'ACHTERWACHT') =>
+  (await bureauPut(verzoek(wie, 'PUT', '/api/planner/namen/roosterbureau', { dienst, adres }))).status;
 const zetNaam = async (id: string, voornaam: string, wie = planner, dienst = 'ACHTERWACHT') =>
   (await namenPut(verzoek(wie, 'PUT', '/api/planner/namen', { dienst, person_id: id, voornaam, achternaam: 'de Vries', email: `${voornaam}@ward.test`.toLowerCase() }))).status;
 
@@ -96,7 +99,7 @@ const zetOm = async (lijst: unknown, wie = planner, dienst = 'ACHTERWACHT') => {
 /** Everything in place for a dienst, its codenamen names. Returns the key. */
 async function klaar(dienst = 'ACHTERWACHT'): Promise<string> {
   const { data } = await doe('sleutel_maken');
-  await doe('roosterbureau', { adres: 'bureau@ward.test' }, beheer, dienst);
+  expect(await zetBureau('bureau@ward.test', beheer, dienst)).toBe(200);
   expect((await zetOm(await naamlijst(beheer, dienst), beheer, dienst)).status).toBe(200);
   smtp.received.length = 0;
   return data.sleutel;
@@ -108,7 +111,7 @@ describe('the steps of the beheerder', () => {
     const eerst = (await stand()).ontbreekt.join(' ');
     for (const deel of ['sleutel', 'roosterbureau', 'proefbericht']) expect(eerst).toContain(deel);
     await doe('sleutel_maken');
-    await doe('roosterbureau', { adres: 'bureau@ward.test' });
+    expect(await zetBureau('bureau@ward.test')).toBe(200);
     // The test mail goes before a single name is in: that is what it is for.
     expect((await doe('proef')).status).toBe(200);
     expect((await stand()).ontbreekt).toEqual([]);
@@ -143,10 +146,29 @@ describe('the steps of the beheerder', () => {
   });
 
   it('answers odd input with a 400', async () => {
-    for (const actie of ['weg', 'overstappen', 'terug']) expect((await doe(actie)).status).toBe(400);
+    for (const actie of ['weg', 'overstappen', 'terug', 'roosterbureau']) expect((await doe(actie)).status).toBe(400);
     expect((await doe('proef', {}, beheer, 'KINDER')).status).toBe(400);
-    expect((await doe('roosterbureau', { adres: 'geen adres' })).status).toBe(400);
-    expect((await doe('roosterbureau', { adres: 5 })).status).toBe(400);
+    for (const adres of ['geen adres', 5, '', null]) expect(await zetBureau(adres)).toBe(400);
+    expect(await zetBureau('bureau@ward.test', beheer, 'KINDER')).toBe(400);
+  });
+});
+
+describe('the address of the roosterbureau (2.103.0)', () => {
+  it('is filled in by the planner of the dienst, changed but not emptied, and never in the log', async () => {
+    expect(await zetBureau('bureau@ward.test')).toBe(200);
+    const bureau = async (wie = planner, dienst = 'ACHTERWACHT') => (await (await namenGet(verzoek(wie, 'GET', `/api/planner/namen?dienst=${dienst}`))).json()).data.roosterbureau;
+    expect(await bureau()).toBe('bureau@ward.test');
+    expect(await bureau(plannerAios, 'AIOS')).toBeNull();
+    // Not of the other dienst, nor without a login.
+    expect(await zetBureau('ander@ward.test', plannerAios)).toBe(404);
+    expect((await bureauPut(verzoek(null, 'PUT', '/api/planner/namen/roosterbureau', { dienst: 'ACHTERWACHT', adres: 'ander@ward.test' }))).status).toBe(401);
+    expect(await zetBureau('')).toBe(400);
+    expect(await bureau()).toBe('bureau@ward.test');
+    expect(await zetBureau('nieuw@ward.test')).toBe(200);
+    expect(await bureau()).toBe('nieuw@ward.test');
+    const log = JSON.stringify(db.prepare('SELECT * FROM dienstrooster_audit_log WHERE actor_id = ?').all(planner));
+    expect(log).toContain('adres van het roosterbureau gewijzigd');
+    expect(log).not.toContain('nieuw@ward.test');
   });
 });
 
@@ -180,6 +202,10 @@ describe('the names of a dienst', () => {
     const nogNiet = await zetOm(await naamlijst());
     expect(nogNiet).toMatchObject({ status: 409, error: { code: 'NOG_NIET_KLAAR', message: expect.stringContaining('staf901') } });
     expect(await zetNaam(a.id, 'Anna')).toBe(200);
+    // Not before the roosterbureau has an address (2.103.0): every swap and the definitieve roster go there.
+    expect(await zetOm(await naamlijst())).toMatchObject({ status: 409, error: { code: 'NOG_NIET_KLAAR', message: expect.stringContaining('roosterbureau') } });
+    expect(persoonRij(a.id).codenaam).toBe('staf901');
+    expect(await zetBureau('bureau@ward.test')).toBe(200);
     // Without the list, with an older one and with an odd one.
     for (const lijst of [undefined, [], 'x', [null], [{ person_id: a.id, van: 'staf901', naar: 'Anna Bakker', email: 'anna@ward.test' }]]) {
       expect(await zetOm(lijst)).toMatchObject({ status: 409, error: { code: 'LIJST_GEWIJZIGD' } });
@@ -194,6 +220,7 @@ describe('the names of a dienst', () => {
 
   it('are confirmed by the planner of the dienst itself or the beheerder', async () => {
     w.mens('staf901', { voornaam: 'Anna', achternaam: 'de Vries', email: 'anna@ward.test' });
+    await zetBureau('bureau@ward.test');
     const lijst = await naamlijst();
     expect((await namenPost(verzoek(null, 'POST', '/api/planner/namen', { dienst: 'ACHTERWACHT', lijst }))).status).toBe(401);
     expect((await zetOm(lijst, plannerAios)).status).toBe(404);

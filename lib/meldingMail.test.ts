@@ -846,6 +846,28 @@ describe('ruilmails die niet meteen weg konden', () => {
     expect(sink.received).toHaveLength(2);
   });
 
+  it('a mail without an address waits by itself: the ones behind it go, and say the roosterbureau does not know yet (2.103.0)', async () => {
+    configureSmtp(sink);
+    db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel = 'namen.roosterbureau.ACHTERWACHT'`).run();
+    clearSmtpConfig();
+    const f = createFixture();
+    const swapId = await requestSwap(f);
+    expect((await approveAs(f.collega, swapId)).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 100));
+    configureSmtp(sink);
+    db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel = 'namen.roosterbureau.ACHTERWACHT'`).run();
+    expect(await flushMailQueue()).toMatchObject({ verstuurd: 2, over: 1 });
+    expect(queued(f).map((q) => q.soort)).toEqual(['RUIL_DOORGEVEN']);
+    for (const wie of [f.aanvrager, f.collega]) {
+      const [b] = berichtenFor(wie);
+      expect(b.tekst).toContain('Het Roosterbureau en de planner hebben hierover nog geen mail gekregen.');
+      expect(b.tekst).not.toContain('op de hoogte gebracht');
+    }
+    // With the address it goes at the next run.
+    configureSmtp(sink);
+    expect(await flushMailQueue()).toMatchObject({ verstuurd: 1, over: 0 });
+  });
+
   it('drops the request mails once the request was answered, but still sends the answer', async () => {
     const f = createFixture();
     const swapId = await requestSwap(f);

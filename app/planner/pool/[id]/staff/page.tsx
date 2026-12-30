@@ -95,6 +95,8 @@ export default function PoolStaffPage() {
   // being edited or removed. They all showed above the list, out of sight
   // under a long one, at the planner's report.
   const [addError, setAddError] = useState<string | null>(null);
+  // Added, and the address may be somebody else's (2.103.0, lib/adresControle.ts).
+  const [adresLet, setAdresLet] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ membershipId: string; message: string } | null>(null);
   const addErrorRef = useRef<HTMLDivElement>(null);
   const rowErrorRef = useRef<HTMLDivElement>(null);
@@ -239,6 +241,7 @@ export default function PoolStaffPage() {
     }
     setAddingMember(true);
     setAddError(null);
+    setAdresLet(null);
     setBestaatVraag(null);
     try {
       const res = await fetch(withBasePath(`/api/planner/pool/${poolId}/members`), {
@@ -255,6 +258,7 @@ export default function PoolStaffPage() {
 
       setNewMember({ geldig_vanaf: defaults.geldig_vanaf, geldig_tot: defaults.geldig_tot });
       setNieuweNaam(LEGE_NAAM);
+      setAdresLet(data.data?.adres_waarschuwing ? `${data.data.codenaam} is toegevoegd. ${data.data.adres_waarschuwing}` : null);
       await loadStaff({ silent: true });
     } catch (err) {
       setAddError(foutTekst(err, 'Toevoegen mislukt'));
@@ -749,6 +753,11 @@ export default function PoolStaffPage() {
                 </button>
               </div>
             </div>
+          )}
+          {adresLet && (
+            <p role="status" data-testid="adres-waarschuwing" className="bg-amber-50 border border-amber-300 rounded p-3 text-sm text-amber-900">
+              ⚠ {adresLet} Wijzig het adres zo nodig bij Namen en adressen.
+            </p>
           )}
           {addError && (
             <div ref={addErrorRef} role="alert" data-testid="toevoegen-fout" className="bg-red-50 border border-red-200 rounded p-3 text-sm text-red-700">

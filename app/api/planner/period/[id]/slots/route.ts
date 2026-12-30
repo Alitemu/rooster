@@ -12,6 +12,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db/client';
+import { dienstenNaVertrek } from '@/lib/dienstenNaVertrek';
 import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-context';
 import { periodDienstDenial } from '@/lib/dienstAccess';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
@@ -26,7 +27,7 @@ interface SlotRow {
   is_feestdag: boolean;
   feestdag_naam: string | null;
   feestdag_groep: string | null;
-  assignment: { id: string; person_id: string; codenaam: string; bron: string } | null;
+  assignment: { id: string; person_id: string; codenaam: string; bron: string; na_vertrek: boolean } | null;
 }
 
 export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
@@ -67,6 +68,8 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
       )
       .all(periodId, periodId) as any[];
 
+    // On the name of somebody who does not take part that day: marked in the roster (2.103.0).
+    const weg = new Set(dienstenNaVertrek(periodId).map((d) => d.slot_id));
     const slots: SlotRow[] = rows.map((r) => ({
       slot_id: r.slot_id,
       datum: r.datum,
@@ -77,7 +80,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
       feestdag_naam: r.feestdag_naam,
       feestdag_groep: r.feestdag_groep,
       assignment: r.assignment_id
-        ? { id: r.assignment_id, person_id: r.person_id, codenaam: r.codenaam, bron: r.bron }
+        ? { id: r.assignment_id, person_id: r.person_id, codenaam: r.codenaam, bron: r.bron, na_vertrek: weg.has(r.slot_id) }
         : null,
     }));
 

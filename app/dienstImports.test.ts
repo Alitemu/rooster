@@ -58,6 +58,7 @@ const SHARED = new Set([
   'lib/localDate.ts',
   'lib/namen.ts',
   'lib/persoonNaam.ts',
+  'lib/roosterbureauAdres.ts',
   'lib/stroomBericht.ts',
   'lib/stroomProef.ts',
   'lib/rateLimit.ts',
@@ -99,6 +100,8 @@ const ACHTERWACHT_USES_AIOS: Record<string, string[]> = {
   'lib/stroomInstellen.ts': ['lib/aiosMail.ts'],
   // The names are one route for both diensten; what waited for them goes out once they are there (2.102.0).
   'app/api/planner/namen/route.ts': ['lib/aiosRuilMail.ts'],
+  // The address of the roosterbureau too, and what waited for it (2.103.0).
+  'app/api/planner/namen/roosterbureau/route.ts': ['lib/aiosRuilMail.ts'],
   // Restoring a backup replaces the whole database, so it waits for any generation, the AIOS's included.
   'lib/dbBackupTerugzetten.ts': ['lib/aiosGenereren.ts'],
   // Every start makes sure the AIOS pool exists.

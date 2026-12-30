@@ -196,6 +196,8 @@ export function SetupWizard({ period, onComplete }: Props) {
   // all showed in staffError above the list, out of sight under 30 people,
   // and the planner saw "Opslaan" do nothing (1.1.3).
   const [addError, setAddError] = useState<string | null>(null);
+  // Added, and the address may be somebody else's (2.103.0, lib/adresControle.ts).
+  const [adresLet, setAdresLet] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ membershipId: string; message: string } | null>(null);
   // A change that reaches a period with a roster asks first (lib/membershipRooster.ts):
   // the wizard had no way to say yes, so such a change could not be saved here at all.
@@ -487,6 +489,7 @@ export function SetupWizard({ period, onComplete }: Props) {
     }
     setAddingMember(true);
     setAddError(null);
+    setAdresLet(null);
     try {
       const res = await fetch(withBasePath(`/api/planner/pool/${periodData.pool_id}/members`), {
         method: 'POST',
@@ -500,6 +503,7 @@ export function SetupWizard({ period, onComplete }: Props) {
 
       setNewMember({ geldig_vanaf: periodData.start_datum, geldig_tot: OPEN_EINDE });
       setNieuweNaam(LEGE_NAAM);
+      setAdresLet(data.data?.adres_waarschuwing ? `${data.data.codenaam} is toegevoegd. ${data.data.adres_waarschuwing}` : null);
       await loadStaff({ silent: true });
     } catch (err) {
       setAddError(foutTekst(err, 'Toevoegen mislukt'));
@@ -1204,6 +1208,11 @@ export function SetupWizard({ period, onComplete }: Props) {
                   </button>
                 </div>
               </div>
+              {adresLet && (
+                <p role="status" data-testid="adres-waarschuwing" className="bg-amber-50 border border-amber-300 rounded p-3 text-sm text-amber-900">
+                  ⚠ {adresLet} Wijzig het adres zo nodig bij Namen en adressen.
+                </p>
+              )}
               {addError && (
                 <div ref={addErrorRef} role="alert" data-testid="toevoegen-fout" className="bg-red-50 border border-red-200 rounded p-3 text-sm text-red-700">
                   {addError}

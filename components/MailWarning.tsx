@@ -16,6 +16,8 @@ interface Status {
   ingesteld: boolean;
   /** Why nothing may go to the flow yet, whatever the account (lib/stroomBericht.ts mailTegengehouden). */
   tegengehouden: string | null;
+  /** Names, but no address of the roosterbureau: what goes there waits (2.103.0). */
+  roosterbureau_ontbreekt?: boolean;
   uitgeschakeld: boolean;
   wachtwoord_onleesbaar: boolean;
   laatste_fout: { op: string; melding: string; soort: string; automatisch: boolean } | null;
@@ -35,6 +37,9 @@ const WAT: Record<string, string> = {
   ROOSTER_VOORLOPIG: 'het voorlopige rooster',
   ROOSTER_DEFINITIEF: 'het definitieve rooster',
 };
+
+const ZONDER_ROOSTERBUREAU =
+  'Het e-mailadres van het roosterbureau ontbreekt. Het definitieve rooster en de ruilingen komen daar niet aan tot je het invult bij Namen en adressen.';
 
 /** "24 september om 09:00". */
 function wanneer(iso: string): string {
@@ -61,7 +66,7 @@ export function MailWarning({
   onStand?: (zichtbaar: boolean) => void;
 }) {
   const [status, setStatus] = useState<Status | null>(null);
-  const zichtbaar = Boolean(status && (status.uitgeschakeld || !status.ingesteld || status.tegengehouden || status.laatste_fout));
+  const zichtbaar = Boolean(status && (status.uitgeschakeld || !status.ingesteld || status.tegengehouden || status.laatste_fout || status.roosterbureau_ontbreekt));
   useEffect(() => {
     onStand?.(zichtbaar);
   }, [zichtbaar, onStand]);
@@ -104,9 +109,13 @@ export function MailWarning({
     const wat = fout.soort.includes('HERINNERING') && fout.automatisch ? 'een automatische herinnering' : WAT[fout.soort] ?? 'een mail';
     titel = 'Versturen is mislukt';
     tekst = `Op ${wanneer(fout.op)} kon ${wat} niet verstuurd worden: ${fout.melding} Deze melding verdwijnt zodra er weer iets verstuurd is.`;
+  } else if (status.roosterbureau_ontbreekt) {
+    titel = 'Het roosterbureau krijgt geen mail';
+    tekst = '';
   } else {
     return null;
   }
+  if (status.roosterbureau_ontbreekt && !status.uitgeschakeld) tekst = `${tekst} ${ZONDER_ROOSTERBUREAU}`.trim();
   if (status.wachtrij > 0) {
     tekst += ` ${status.wachtrij === 1 ? 'Er wacht 1 ruilmail' : `Er wachten ${status.wachtrij} ruilmails`} op verzending. ${status.wachtrij === 1 ? 'Die gaat' : 'Die gaan'} alsnog zodra het versturen weer werkt.`;
   }
@@ -118,12 +127,12 @@ export function MailWarning({
         <p className="text-sm text-red-900 mt-1">{tekst}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {status.tegengehouden && !status.uitgeschakeld && (
+        {(status.tegengehouden || status.roosterbureau_ontbreekt) && !status.uitgeschakeld && (
           <a href={withBasePath('/planner/namen?dienst=ACHTERWACHT')} className="shrink-0 px-4 py-2 rounded font-medium bg-red-600 text-white hover:bg-red-700 transition-colors">
             Namen en adressen openen
           </a>
         )}
-        {(!status.tegengehouden || status.uitgeschakeld || zonderAccount) &&
+        {((!status.tegengehouden && !(status.roosterbureau_ontbreekt && !status.laatste_fout)) || status.uitgeschakeld || zonderAccount) &&
           (onOpenSettings ? (
             <button
               onClick={onOpenSettings}

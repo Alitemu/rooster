@@ -67,6 +67,14 @@ describe.each(['ACHTERWACHT', 'AIOS'])('the link of an %s period', (dienst) => {
     expect((await vraag(dienst)).status).toBe(200);
   });
 
+  it('gives the voornaam for the top of the page, and no achternaam or address (2.103.0)', async () => {
+    eindeVan(dienst, dagen(5));
+    db.prepare(`UPDATE dienstrooster_person SET voornaam = 'Anna', achternaam = 'de Vries', email = ? WHERE id = ?`).run(`${dienst.toLowerCase()}@ward.test`, werelden[dienst].x);
+    const { body } = await vraag(dienst);
+    expect(body.data.voornaam).toBe('Anna');
+    expect(JSON.stringify(body)).not.toMatch(/de Vries|ward\.test/);
+  });
+
   it('ends the session that came in through it, but not while another link of the person still runs', () => {
     const w = werelden[dienst];
     // The world gives every person a link without a period; x is left with the links of this period only.

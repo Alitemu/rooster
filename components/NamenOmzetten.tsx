@@ -2,17 +2,19 @@
 
 /**
  * The codenamen of a dienst from before the names become names (2.102.0, lib/namen.ts zetOm): the planner first sees
- * who becomes who, with the address, and only then confirms. The server refuses when the list changed meanwhile.
+ * who becomes who, with the address, and only then confirms. Whose address does not look like their own comes first
+ * (2.103.0, lib/adresControle.ts). The server refuses when the list changed meanwhile.
  */
 
 import { useState } from 'react';
 import { withBasePath } from '@/lib/basePath';
 import { foutTekst } from '@/lib/foutTekst';
+import { adresWaarschuwing } from '@/lib/adresControle';
 import type { LijstRegel, NaamDienst, Persoon } from '@/lib/namen';
 
 const KNOP = 'px-3 py-2 rounded text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:bg-neutral-500';
 
-export function NamenOmzetten({ dienst, mensen, onGewijzigd }: { dienst: NaamDienst; mensen: Persoon[]; onGewijzigd: (gelukt: boolean) => Promise<void> }) {
+export function NamenOmzetten({ dienst, mensen, roosterbureau, onGewijzigd }: { dienst: NaamDienst; mensen: Persoon[]; roosterbureau: string | null; onGewijzigd: (gelukt: boolean) => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
@@ -20,6 +22,9 @@ export function NamenOmzetten({ dienst, mensen, onGewijzigd }: { dienst: NaamDie
   const lijst: LijstRegel[] = mensen
     .filter((m) => m.doet_mee || m.scherm_naam !== null)
     .map((m) => ({ person_id: m.person_id, van: m.schuilnaam ?? m.codenaam, naar: m.scherm_naam, email: m.email }));
+
+  const twijfel = new Map(mensen.flatMap((m) => (m.doet_mee ? [[m.person_id, adresWaarschuwing(m, mensen)] as const] : [])).filter(([, w]) => w !== null));
+  const opVolgorde = [...lijst.filter((r) => twijfel.has(r.person_id)), ...lijst.filter((r) => !twijfel.has(r.person_id))];
 
   const zetOm = async () => {
     setBezig(true);
@@ -54,6 +59,10 @@ export function NamenOmzetten({ dienst, mensen, onGewijzigd }: { dienst: NaamDie
         <p className="text-sm text-neutral-800" data-testid="omzetten-ontbreekt">
           Nog in te vullen: {zonder.join(', ')}. Doet iemand niet meer mee? Zet dan bij Personeel beheren een einddatum die voorbij is.
         </p>
+      ) : !roosterbureau ? (
+        <p className="text-sm text-neutral-800" data-testid="omzetten-roosterbureau">
+          Iedereen is ingevuld. Vul hierboven nog het e-mailadres van het roosterbureau in. Daarna kun je de lijst bekijken en bevestigen.
+        </p>
       ) : !open ? (
         <button type="button" onClick={() => setOpen(true)} className={KNOP}>
           Bekijk de lijst
@@ -63,6 +72,11 @@ export function NamenOmzetten({ dienst, mensen, onGewijzigd }: { dienst: NaamDie
           <p className="text-sm font-medium text-neutral-900">
             Klopt elke regel? Leg hem naast je eigen lijst. Een verwisselde naam krijgt de diensten, het saldo en de link van een ander.
           </p>
+          {twijfel.size > 0 && (
+            <p className="text-sm font-medium text-amber-900" data-testid="omzetten-twijfel">
+              ⚠ Kijk eerst naar {twijfel.size === 1 ? 'de bovenste regel. Dat adres past' : `de bovenste ${twijfel.size} regels. Die adressen passen`} misschien niet bij de naam.
+            </p>
+          )}
           <div className="border rounded bg-white overflow-auto max-h-96">
             <table className="w-full text-sm">
               <thead className="bg-neutral-100">
@@ -73,11 +87,14 @@ export function NamenOmzetten({ dienst, mensen, onGewijzigd }: { dienst: NaamDie
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {lijst.map((r) => (
+                {opVolgorde.map((r) => (
                   <tr key={r.person_id}>
                     <td className="px-3 py-1.5">{r.van}</td>
                     <td className="px-3 py-1.5 font-medium">{r.naar}</td>
-                    <td className="px-3 py-1.5 break-all">{r.email ?? 'doet niet meer mee, geen adres'}</td>
+                    <td className="px-3 py-1.5">
+                      <span className="break-all">{r.email ?? 'doet niet meer mee, geen adres'}</span>
+                      {twijfel.has(r.person_id) && <span className="block text-xs text-amber-900">⚠ {twijfel.get(r.person_id)}</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>

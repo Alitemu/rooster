@@ -37,6 +37,8 @@ const MAX_ATTEMPTS = 30;
 interface VerifyLinkResponse {
   person_id: string;
   codenaam: string;
+  /** For the top of the page: whose it is, without the achternaam (2.103.0). Null while the dienst has codenamen. */
+  voornaam: string | null;
   period_id: string;
 }
 
@@ -88,7 +90,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         pal.person_id,
         pal.ingetrokken_op,
         pal.geldt_voor_periode_id,
-        p.codenaam
+        p.codenaam,
+        p.voornaam
       FROM dienstrooster_person_access_link pal
       JOIN dienstrooster_person p ON p.id = pal.person_id
       WHERE pal.token_hash = ?
@@ -210,6 +213,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       data: {
         person_id: link.person_id,
         codenaam: link.codenaam,
+        voornaam: link.voornaam,
         period_id: period.id,
       },
     };

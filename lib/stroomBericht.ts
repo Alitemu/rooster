@@ -17,7 +17,7 @@ import { db } from '@/db/client';
 import { metNamen, type NaamDienst } from './namen';
 import { leesInstelling, zetInstelling } from './appSettings';
 import { writeAuditLog } from './auditLog';
-import { controleerAdres } from './persoonNaam';
+import { roosterbureauAdres } from './roosterbureauAdres';
 import { decryptSetting, encryptSetting } from './settingsCrypto';
 
 /** Must match the filter of the flow's trigger (docs/stroom-met-namen.md). */
@@ -27,7 +27,6 @@ export const VERSLEUTELD_BESTAND = 'verzendlijst.versleuteld.json';
 const FORMAAT = 'dienstrooster-versleuteld-1';
 
 const SLEUTEL = 'stroom.sleutel';
-const roosterbureauSleutel = (dienst: NaamDienst) => `namen.roosterbureau.${dienst}`;
 
 /** The key, 64 hex characters, or null: none made yet, or the session secret changed and it cannot be read. */
 export function stroomSleutel(): string | null {
@@ -69,20 +68,6 @@ export function versleutel(tekst: string, sleutel: string): { formaat: string; i
   cipher.setAAD(Buffer.from(FORMAAT, 'ascii'));
   const gegevens = Buffer.concat([cipher.update(tekst, 'utf8'), cipher.final(), cipher.getAuthTag()]);
   return { formaat: FORMAAT, iv: iv.toString('base64'), gegevens: gegevens.toString('base64') };
-}
-
-/** The address of the roosterbureau of a dienst; the flow used to find it in the Excel list. */
-export function roosterbureauAdres(dienst: NaamDienst): string | null {
-  return leesInstelling(roosterbureauSleutel(dienst)) ?? null;
-}
-
-export function bewaarRoosterbureauAdres(dienst: NaamDienst, ruw: unknown, actorId: string): { ok: true } | { ok: false; melding: string } {
-  const leeg = typeof ruw === 'string' && ruw.trim() === '';
-  const adres = leeg ? null : controleerAdres(ruw);
-  if (adres && !adres.ok) return adres;
-  zetInstelling(roosterbureauSleutel(dienst), adres?.email ?? null, actorId);
-  writeAuditLog({ actorId, entiteit: 'app_setting', entiteitId: roosterbureauSleutel(dienst), actie: 'UPDATE', nieuw: { wijziging: 'adres van het roosterbureau gewijzigd', dienst } });
-  return { ok: true };
 }
 
 /** What both diensten's verzendlijst have in common (lib/verzendlijst.ts, lib/aiosVerzendlijst.ts). */
@@ -160,7 +145,7 @@ export function omslag(json: string): { onderwerp: string; tekst: string; bestan
 /** The same attachment with another code, so an old failure in the mailbox says nothing about this try (2.100.0). */
 export const metNieuweCode = (json: string, code: string): string => JSON.stringify({ ...(JSON.parse(json) as object), terugmeld_code: code });
 
-export type VersleuteldeMail = { ok: true; onderwerp: string; tekst: string; bestand: string; json: string; zonderAdres: string[] } | { ok: false; message: string };
+export type VersleuteldeMail = { ok: true; onderwerp: string; tekst: string; bestand: string; json: string; zonderAdres: string[] } | { ok: false; message: string; geenAdres?: true };
 
 /** The mail to the flow for one mailing, or why it cannot go out. */
 export function versleuteldeMail(lijst: Lijst, planner: string | null, terugmelden: { code: string; aan: string } | null): VersleuteldeMail {
@@ -168,7 +153,14 @@ export function versleuteldeMail(lijst: Lijst, planner: string | null, terugmeld
   if (!sleutel) return { ok: false, message: GEEN_SLEUTEL };
   const { mails, zonderAdres } = vulNamenIn(lijst, planner);
   // Without the name: whoever sends writes this in the server's log too (2.101.0).
-  if (mails.length === 0) return { ok: false, message: 'Er is niets verstuurd, want het e-mailadres ontbreekt in de app. Vul het aan bij Namen en adressen.' };
+  if (mails.length === 0) {
+    const bureau = zonderAdres.length === 1 && zonderAdres[0] === 'Roosterbureau';
+    return {
+      ok: false,
+      geenAdres: true,
+      message: `Er is niets verstuurd, want het e-mailadres${bureau ? ' van het roosterbureau' : ''} ontbreekt in de app. Vul het aan bij Namen en adressen.`,
+    };
+  }
   const inhoud = {
     dienst: lijst.dienst,
     soort: lijst.soort,

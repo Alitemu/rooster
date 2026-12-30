@@ -509,8 +509,8 @@ export function ExportDialog({
                   eigen persoonlijke link.
                 </p>
                 <p className="text-sm text-green-900">
-                  Eerder verstuurde links blijven gewoon werken. Wie de vorige mail nog heeft, kan die
-                  blijven gebruiken.
+                  Eerdere links vervallen per persoon zodra de stroom meldt dat de mail verstuurd is. Tot dan
+                  blijven ze werken.
                 </p>
                 <SendButton label="✉️ Uitnodigingen versturen" state={sendState} onClick={sendInvitations} />
               </div>
@@ -620,8 +620,8 @@ export function ExportDialog({
                   </p>
                   <p className="text-sm text-blue-900">
                     Dit maakt voor iedereen die nog niet heeft bevestigd een nieuwe persoonlijke link aan.
-                    Eerder verstuurde links blijven gewoon werken. Wie de uitnodigingsmail nog heeft,
-                    kan die link blijven gebruiken.
+                    Eerdere links vervallen per persoon zodra de stroom meldt dat de herinnering verstuurd is.
+                    Tot dan blijven ze werken.
                   </p>
                 </div>
                 <button

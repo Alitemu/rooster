@@ -149,6 +149,8 @@ function PersonalLinkPageContent() {
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
   const [personId, setPersonId] = useState<string | null>(null);
+  // Whose page this is, the voornaam only (2.103.0, the user's choice).
+  const [voornaam, setVoornaam] = useState<string | null>(null);
   const [period, setPeriod] = useState<Period | null>(null);
   const [patterns, setPatterns] = useState<ParttimePattern[]>([]);
   const [absences, setAbsences] = useState<Absence[]>([]);
@@ -268,6 +270,7 @@ function PersonalLinkPageContent() {
 
         const data = await res.json();
         const { person_id, period_id } = data.data;
+        setVoornaam(data.data.voornaam ?? null);
 
         setPersonId(person_id);
         setIsLinkError(false);
@@ -499,6 +502,11 @@ function PersonalLinkPageContent() {
             and pushed the header past a 375px viewport. */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
+            {voornaam && (
+              <p className="text-lg font-semibold text-neutral-800 break-words" data-testid="pagina-van">
+                {voornaam}
+              </p>
+            )}
             <h1 className="text-3xl font-bold text-neutral-900 mb-2 break-words">
               {period.naam}
             </h1>

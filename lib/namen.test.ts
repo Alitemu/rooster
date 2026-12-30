@@ -4,6 +4,7 @@ import { db } from '@/db/client';
 import { schermNaam, standSleutel, zetNamenBijStart } from '@/db/namenZetten';
 import { bewaarPersoon, controlelijst, metNamen, ontbrekendeNamen, personen, vrijeSchuilnaam, zetOm, type NaamDienst } from './namen';
 import { mailTegengehouden } from './stroomBericht';
+import { bewaarRoosterbureauAdres } from './roosterbureauAdres';
 import { controleerAdres, controleerNaam } from './persoonNaam';
 import { voegLidMetNaamToe } from './poolLeden';
 import { namenWereld, persoonRij, zetStand, type NamenWereld } from '@/tests/fixtures/namenWereld';
@@ -23,10 +24,12 @@ beforeEach(() => {
   db.prepare(`INSERT INTO dienstrooster_person (id, codenaam, rol, aangemaakt_op) VALUES (?, ?, 'ADMIN', '2026-01-01')`).run(ACTOR, `beheer-${ACTOR.slice(0, 6)}`);
   w = namenWereld('ACHTERWACHT');
   aios = namenWereld('AIOS');
+  for (const d of ['ACHTERWACHT', 'AIOS'] as const) bewaarRoosterbureauAdres(d, 'bureau@ward.test', ACTOR);
 });
 afterEach(() => {
   w.ruimOp();
   aios.ruimOp();
+  db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel LIKE 'namen.roosterbureau.%'`).run();
   db.prepare('DELETE FROM dienstrooster_audit_log WHERE actor_id = ?').run(ACTOR);
   db.prepare('DELETE FROM dienstrooster_person WHERE id = ?').run(ACTOR);
 });
@@ -102,6 +105,13 @@ describe('the codenamen become names', () => {
     expect([metNamen('ACHTERWACHT'), persoonRij(a.id).codenaam]).toEqual([false, 'staf901']);
     expect(tel('ACHTERWACHT')).toContain('Namen en adressen');
     expect(bewaarPersoon('ACHTERWACHT', b.id, { voornaam: 'Bo', achternaam: 'Bos', email: 'bo@ward.test' }, ACTOR).ok).toBe(true);
+
+    // The roosterbureau has no address yet (2.103.0): that of the other dienst does not count.
+    db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel = 'namen.roosterbureau.ACHTERWACHT'`).run();
+    expect(zetAllesOm('ACHTERWACHT')).toMatchObject({ ok: false, code: 'NOG_NIET_KLAAR', melding: expect.stringContaining('roosterbureau') });
+    expect([metNamen('ACHTERWACHT'), persoonRij(a.id).codenaam]).toEqual([false, 'staf901']);
+    expect(bewaarRoosterbureauAdres('ACHTERWACHT', '', ACTOR).ok).toBe(false);
+    expect(bewaarRoosterbureauAdres('ACHTERWACHT', 'bureau@ward.test', ACTOR).ok).toBe(true);
 
     expect(zetAllesOm('ACHTERWACHT')).toEqual({ ok: true, aantal: 2 });
     expect([metNamen('ACHTERWACHT'), metNamen('AIOS')]).toEqual([true, false]);

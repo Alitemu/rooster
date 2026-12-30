@@ -67,12 +67,19 @@ const RIJEN: Rij[] = [
 // The second AIOS on New Year's Eve: a night without a block, only in the week it falls in.
 const NACHT_2: Rij = { label: 'Nacht 2', vind: (d) => d.diensten.find((x) => x.code === 'ND' && !x.blok) };
 
+const NIET_MEE = 'doet die dag niet mee';
+
 /** Who has it, with a sign when that is against their mark (not by colour alone). */
 function Wie({ dienst }: { dienst: AiosRoosterDienst }) {
   if (!dienst.aios) return <span className="italic">leeg</span>;
   const teken = dienst.markering === 'LIEVER_NIET' ? ' ~' : dienst.markering === 'ABSOLUUT' ? ' ✕' : dienst.markering === 'VOORKEUR' ? ' +' : '';
   return (
     <span>
+      {dienst.na_vertrek && (
+        <span data-testid="na-vertrek" title={NIET_MEE} className="font-bold text-amber-900">
+          ⚠<span className="sr-only"> {NIET_MEE}:</span>{' '}
+        </span>
+      )}
       {dienst.aios.codenaam}
       {teken}
     </span>
@@ -109,7 +116,7 @@ function Vak({ dienst, keuze, w, className, title }: { dienst: AiosRoosterDienst
       className={`${className} w-full hover:bg-neutral-100 ${gekozen ? 'outline outline-2 outline-offset-1 outline-neutral-900' : ''}`}
       title={title}
       aria-pressed={gekozen}
-      aria-label={`${title}: ${dienst.aios ? dienst.aios.codenaam : 'leeg'}. Wijzigen`}
+      aria-label={`${title}: ${dienst.aios ? dienst.aios.codenaam : 'leeg'}${dienst.na_vertrek ? ` (${NIET_MEE})` : ''}. Wijzigen`}
       onClick={() => w.kies(keuze)}
     >
       <Wie dienst={dienst} />
@@ -155,7 +162,7 @@ function RoosterWeek({ dagen, w }: { dagen: AiosRoosterDag[]; w: Wijzigen | null
                 continue;
               }
               const leeg = !dienst.aios;
-              const rand = leeg ? 'border-dashed border-red-600 text-red-800' : '';
+              const rand = leeg ? 'border-dashed border-red-600 text-red-800' : dienst.na_vertrek ? 'border-dashed border-amber-700 bg-amber-50 text-amber-950' : '';
               if (!dienst.blok || dienst.blok.vorm === 'LOS') {
                 const naam = dienst.blok ? (dienst.blok.soort === 'AVOND' ? 'Avonddienst' : 'Nachtdienst') : CODE_NAAM[dienst.code];
                 cellen.push(
@@ -174,7 +181,7 @@ function RoosterWeek({ dagen, w }: { dagen: AiosRoosterDag[]; w: Wijzigen | null
               // A block is one box over its days, with its AIOS once (as long as one AIOS has them all).
               const blok = dienst.blok;
               let j = i;
-              while (j < dagen.length && rij.vind(dagen[j])?.blok?.id === blok.id && rij.vind(dagen[j])?.aios?.id === dienst.aios?.id) j++;
+              while (j < dagen.length && rij.vind(dagen[j])?.blok?.id === blok.id && rij.vind(dagen[j])?.aios?.id === dienst.aios?.id && rij.vind(dagen[j])?.na_vertrek === dienst.na_vertrek) j++;
               const naam = `${blok.soort === 'AVOND' ? 'Avondblok' : 'Nachtblok'} ${BLOK_VORM_LABELS[blok.vorm]}`;
               // Every day of the block in this week, also those another AIOS has.
               const blokDagen = dagen.flatMap((d) => {
@@ -740,6 +747,9 @@ export function AiosDienstrooster({
   return (
     <AiosSectie sleutel="dienstrooster" titel={titel} hint={hint} testId="aios-dienstrooster">
       <Legenda overzicht={overzicht} />
+      {alleDiensten.some((x) => x.dienst.na_vertrek) && (
+        <p className="text-sm text-neutral-700">Een dienst met ⚠ en een streepjesrand staat bij een AIOS die dan niet meedoet. Geef die aan een andere AIOS.</p>
+      )}
       {fout && (
         <p role="alert" className="text-sm text-red-700">
           {fout}

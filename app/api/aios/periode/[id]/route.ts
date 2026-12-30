@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContextFromRequest, requirePlannerAccess } from '@/lib/auth-context';
 import { periodDienstDenial } from '@/lib/dienstAccess';
+import { aiosDienstenNaVertrek } from '@/lib/aiosDienstenNaVertrek';
 import { aiosIsDefinitief } from '@/lib/aiosDefinitief';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { laadAiosPeriode } from '@/lib/aiosRoute';
@@ -34,6 +35,8 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
         zonder_uitnodiging: aiosZonderUitnodiging(period).size,
         // Published as voorlopig or as definitief: the status bar says which.
         definitief: aiosIsDefinitief(id),
+        // From today on, on the name of an AIOS who does not take part that day (2.103.0).
+        diensten_na_vertrek: aiosDienstenNaVertrek(id),
       },
     });
   } catch (error) {

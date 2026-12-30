@@ -17,6 +17,7 @@ import { leesInstelling, zetInstelling } from './appSettings';
 import { writeAuditLog } from './auditLog';
 import { localIsoDate } from './localDate';
 import { controleerAdres, controleerNaam } from './persoonNaam';
+import { GEEN_ROOSTERBUREAU, roosterbureauAdres } from './roosterbureauAdres';
 
 export type { NaamDienst };
 
@@ -220,6 +221,8 @@ export function zetOm(dienst: NaamDienst, gezien: unknown, actorId: string): { o
       if (zonder.length > 0) {
         return fout(409, 'NOG_NIET_KLAAR', `Vul eerst de naam en het e-mailadres in van ${zonder.length === 1 ? zonder[0] : `deze ${zonder.length} mensen: ${zonder.join(', ')}`}.`);
       }
+      // Without it every swap would wait for an address, while the people read that the roosterbureau knows (2.103.0).
+      if (!roosterbureauAdres(dienst)) return fout(409, 'NOG_NIET_KLAAR', GEEN_ROOSTERBUREAU);
       if (!zelfde(controlelijst(dienst), gezien)) return fout(409, 'LIJST_GEWIJZIGD', 'De lijst is intussen gewijzigd. Loop hem nog een keer na en bevestig hem dan.');
       zetInstelling(standSleutel(dienst), 'NAMEN', actorId);
       const aantal = zetNamen(db, dienst);

@@ -154,6 +154,23 @@ describe('POST /api/planner/pool/[id]/members', () => {
 // 0.93.0: the deelnamefactor is no longer typed in. It follows from the
 // part-time days the person fills in (lib/deelnamefactor.ts), and the list
 // says "nog onbekend" until they handed in their preferences.
+describe('the address of somebody added (2.103.0)', () => {
+  it('gets a warning when it does not look like their own, and is added all the same', async () => {
+    const planner = createPerson('PLANNER');
+    const { poolId } = createPool();
+    const u = crypto.randomUUID().slice(0, 6).replace(/\d/g, 'x');
+    const voeg = async (voornaam: string, email: string) => {
+      const res = await addMember(planner.id, poolId, { voornaam, achternaam: `van Test${u}`, email });
+      expect(res.status).toBe(201);
+      const { data } = await res.json();
+      created.people.push(data.person_id);
+      return data.adres_waarschuwing;
+    };
+    expect(await voeg('Anna', `a.vantest${u}@ward.test`)).toBeNull();
+    expect(await voeg('Bram', `b.iemandanders${u}@ward.test`)).toBe('De achternaam komt niet terug in dit adres. Klopt het?');
+  });
+});
+
 describe('the deelnamefactor of a member is not typed in', () => {
   it('adding a member ignores a factor in the request and stores none', async () => {
     const planner = createPerson('PLANNER');

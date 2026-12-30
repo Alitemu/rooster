@@ -19,7 +19,7 @@ import { localIsoDate } from '@/lib/localDate';
 import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
 import { isValidIsoDate } from '@/lib/isoDate';
 import { deelnamefactorVoorLijst, periodeMetDatums } from '@/lib/deelnamefactor';
-import { synchroniseer, voegLidMetNaamToe } from '@/lib/poolLeden';
+import { adresVraag, synchroniseer, voegLidMetNaamToe } from '@/lib/poolLeden';
 import { resolveRulesetConfig } from '@/lib/rosterBands';
 import { verdelingUitConfig, type Verdeling } from '@/lib/deelnamefactorVerdeling';
 import type { ApiSuccessResponse, ApiErrorResponse } from '@/types';
@@ -184,9 +184,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     synchroniseer(result.personId, poolId, [[body.geldig_vanaf, body.geldig_tot]]);
 
     const { codenaam } = db.prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?').get(result.personId) as { codenaam: string };
-    const response: ApiSuccessResponse<{ id: string; person_id: string; codenaam: string }> = {
+    const response: ApiSuccessResponse<{ id: string; person_id: string; codenaam: string; adres_waarschuwing: string | null }> = {
       success: true,
-      data: { id: result.membershipId, person_id: result.personId, codenaam },
+      data: { id: result.membershipId, person_id: result.personId, codenaam, adres_waarschuwing: adresVraag(pool.type === 'AIOS' ? 'AIOS' : 'ACHTERWACHT', result.personId) },
     };
     return NextResponse.json(response, { status: 201 });
   } catch (error) {

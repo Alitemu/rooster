@@ -658,6 +658,14 @@ te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
 
+**Vanaf versie 2.103.0** hoort het e-mailadres van het roosterbureau bij het omzetten. **Vul het voor beide diensten in**, bij *Namen en adressen*, boven de lijst met namen. De planner kan dat zelf voor de eigen dienst. Zonder dat adres kun je de codenamen niet omzetten en blijven de mails aan het roosterbureau wachten. Verder:
+
+- *Wachtende mails:* een mail waarvan het adres ontbreekt, houdt de andere mails niet meer tegen. Collega's lezen na een ruil alleen dat het roosterbureau is ingelicht als die mail echt weg is.
+- *Iemand gaat weg:* zet je bij *Personeel beheren* een einddatum of haal je iemand eruit, dan noemt de app de diensten die nog op die naam staan. Ze blijven bovenaan de pagina van de periode staan en zijn in het rooster gemarkeerd met ⚠ totdat iemand anders ze heeft. De startpagina telt ze. De app wijst zelf niemand aan. Dit geldt voor beide diensten.
+- *Adrescontrole:* de app waarschuwt als de achternaam niet in het e-mailadres voorkomt of als het adres bij iemand anders lijkt te horen. Je kunt altijd doorgaan. Een tikfout in de voorletters of achter de @ ziet de app niet.
+- *Eigen pagina:* bovenaan staat van wie de pagina is, met alleen de voornaam.
+- *Links:* bij het versturen staat nu dat eerdere links pas vervallen als de stroom meldt dat de nieuwe mail is verstuurd.
+
 **Vanaf versie 2.102.0** werkt de app alleen nog met namen. **Let op bij het bijwerken:** een dienst die nog codenamen heeft, verstuurt geen mail meer totdat je ze hebt omgezet. Dat gaat zo: vul bij *Namen en adressen* van iedereen de naam en het e-mailadres in, kies *Bekijk de lijst*, loop hem na en kies *De lijst klopt, zet om*. De app zegt op de startpagina en bij *Versturen* wat er nog ontbreekt. Rooster, voorkeuren, saldo en links blijven bij dezelfde persoon. Verder:
 
 - Alle mail gaat versleuteld naar de nieuwe stroom (`DIENSTROOSTER-VERSLEUTELD`). Naar de oude stroom gaat niets meer. Test de nieuwe stroom dus voordat je bijwerkt of op een testinstallatie. Zie [docs/stroom-met-namen.md](docs/stroom-met-namen.md).

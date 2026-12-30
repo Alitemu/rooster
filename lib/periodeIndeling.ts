@@ -90,6 +90,7 @@ export function startOnderdeel(doel: StapDoel | null | undefined, status: string
     case 'sluiten':
       return 'personeel';
     case 'genereren':
+    case 'na-vertrek':
     case 'publiceren':
     case 'definitief':
       return 'rooster';

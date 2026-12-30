@@ -11,6 +11,7 @@ import { visibleDienst } from '@/lib/dienstAccess';
 import { unauthorizedResponse, internalErrorResponse } from '@/lib/api-errors';
 import { localIsoDate } from '@/lib/localDate';
 import { metNamen } from '@/lib/namen';
+import { roosterbureauAdres } from '@/lib/roosterbureauAdres';
 import type { ApiSuccessResponse } from '@/types';
 
 interface Pool {
@@ -21,6 +22,8 @@ interface Pool {
   member_count: number;
   /** The dienst of this pool works with names instead of codenamen (2.99.0, lib/namen.ts). */
   met_namen: boolean;
+  /** The roosterbureau of this dienst has an address in the app (2.103.0). */
+  roosterbureau_bekend: boolean;
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
@@ -57,7 +60,10 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
     // The planner's own dienst only, every dienst for a beheerder (lib/dienstAccess.ts).
     const dienst = visibleDienst(auth!);
-    const pools = (poolsStmt.all(localIsoDate(), dienst, dienst) as Pool[]).map((p) => ({ ...p, met_namen: metNamen(p.type === 'AIOS' ? 'AIOS' : 'ACHTERWACHT') }));
+    const pools = (poolsStmt.all(localIsoDate(), dienst, dienst) as Pool[]).map((p) => {
+      const naamDienst = p.type === 'AIOS' ? 'AIOS' : 'ACHTERWACHT';
+      return { ...p, met_namen: metNamen(naamDienst), roosterbureau_bekend: roosterbureauAdres(naamDienst) !== null };
+    });
 
     const response: ApiSuccessResponse<Pool[]> = {
       success: true,

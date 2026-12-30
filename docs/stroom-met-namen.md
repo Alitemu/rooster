@@ -173,11 +173,14 @@ omgezet, dus test de stroom eerst.
 
 1. **Sleutel maken.** Zet hem in de stap *Script uitvoeren*. Beide diensten gebruiken
    dezelfde sleutel.
-2. Vul per dienst het adres van het roosterbureau in.
-3. **Proefbericht sturen.** Dat gaat naar het contactadres van de planner. Kies na een
+2. **Proefbericht sturen.** Dat gaat naar het contactadres van de planner. Kies na een
    kwartier *Kijk of er een bevestiging is*.
 
 Bovenaan dat onderdeel staat wat er nog ontbreekt.
+
+**Het adres van het roosterbureau** staat sinds 2.103.0 boven de lijst met namen. De planner vult
+het in voor de eigen dienst, de beheerder kan het voor beide. Zonder dit adres kun je de
+codenamen niet omzetten.
 
 **Een tweede installatie om te testen** mag hetzelfde Gmail-account en dezelfde stroom
 gebruiken als de sleutel ook dezelfde is. Met een eigen sleutel heeft ze een eigen stroom
@@ -194,7 +197,8 @@ andere en kan hij ze niet openen.
   diensten opnieuw, met wat er veranderde. Het roosterbureau krijgt dan het hele rooster, met
   elke dienst op een eigen regel. Trek je het rooster in, dan krijgt iedereen daar bericht van.
 - **Ruilen.** Zolang een ruil niet is goedgekeurd, noemt geen enkele mail de ander. Na het
-  goedkeuren krijgt het roosterbureau een bevestiging met beide namen. De twee collega's en de
+  goedkeuren krijgt het roosterbureau een bevestiging met beide namen. Ontbreekt het adres van
+  het roosterbureau, dan wacht alleen die mail en lezen de collega's dat het nog niet is ingelicht. De twee collega's en de
   planner staan in de CC en zien daar elkaars adres. Een verzoek dat na 6 tot 7 dagen nog
   openstaat, krijgt vanzelf een herinnering.
 - **Link kwijt?** Op de startpagina vult iemand het eigen e-mailadres in. Alleen wie met dat

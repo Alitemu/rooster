@@ -1432,6 +1432,8 @@ async function seed() {
     if (!alleenPlanner) {
       for (const dienst of ['ACHTERWACHT', 'AIOS']) {
         db.prepare(`INSERT INTO dienstrooster_app_setting (sleutel, waarde, gewijzigd_op) VALUES (?, 'NAMEN', ?)`).run(`namen.stand.${dienst}`, now);
+        // Where every swap and the definitieve roster go (lib/roosterbureauAdres.ts).
+        db.prepare(`INSERT INTO dienstrooster_app_setting (sleutel, waarde, gewijzigd_op) VALUES (?, 'roosterbureau@demo.test', ?)`).run(`namen.roosterbureau.${dienst}`, now);
       }
     }
 

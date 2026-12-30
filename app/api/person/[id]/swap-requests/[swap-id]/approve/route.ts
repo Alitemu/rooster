@@ -268,7 +268,10 @@ export async function POST(
     const collega = db
       .prepare('SELECT codenaam FROM dienstrooster_person WHERE id = ?')
       .get(swapRequest.respondent_person_id) as { codenaam: string } | undefined;
-    void mailMelding({
+    // To the roster office first, with the two who swapped and the Planner in the CC: the two mails below say whether
+    // that one left (2.103.0, lib/meldingMail.ts doorgegevenZin).
+    const doorgegeven = mailMelding({ doorgeven: true, soort: 'RUIL_DOORGEVEN', swapId, periodId: swapRequest.periode_id });
+    void doorgegeven.then(() => mailMelding({
       swapId,
       personId: swapRequest.aanvrager_person_id,
       periodId: swapRequest.periode_id,
@@ -289,9 +292,9 @@ export async function POST(
       anderen: [collega?.codenaam ?? ''],
       soort: 'RUIL_UITKOMST',
       linkIntro: 'Bekijk je rooster via je persoonlijke link:',
-    });
+    }));
     // The colleague who approved gets a confirmation as well.
-    void mailMelding({
+    void doorgegeven.then(() => mailMelding({
       swapId,
       personId: swapRequest.respondent_person_id,
       periodId: swapRequest.periode_id,
@@ -311,9 +314,7 @@ export async function POST(
       anderen: [aanvrager?.codenaam ?? ''],
       soort: 'RUIL_UITKOMST',
       linkIntro: 'Bekijk je rooster via je persoonlijke link:',
-    });
-    // And to the roster office, with the two who swapped and the Planner in the CC.
-    void mailMelding({ doorgeven: true, soort: 'RUIL_DOORGEVEN', swapId, periodId: swapRequest.periode_id });
+    }));
 
     writeOnBehalfAuditLog(requirePlannerAccess(auth) ? auth!.userId : null, personId, { wijziging: 'ruil goedgekeurd door planner' });
     return NextResponse.json({
