@@ -436,6 +436,12 @@ heeft, bijvoorbeeld een teruggezette back-up van voor de overstap.
   diensten je opnieuw moet toewijzen. Bovenaan de periode staat de lijst en in het rooster staat ⚠.
   Geef ze aan iemand anders. Alles daarover verdwijnt. Doe hetzelfde bij de AIOS.
 - [ ] **G24.** Open een persoonlijke link. Bovenaan staat alleen de voornaam.
+- [ ] **G25.** Wijzig het e-mailadres van iemand die al een link heeft (2.104.0). Je ziet vooraf dat de
+  oude link vervalt. Sla op en open de oude link: die werkt niet meer. Kies *Nieuwe link sturen*. De mail
+  komt op het nieuwe adres aan en die link werkt.
+- [ ] **G26.** Geef in een definitief rooster een dienst van iemand die weg is aan een ander. De app
+  vraagt niets over het saldo. Blijft die persoon binnen het eigen bereik, dan staat er nergens iets over de
+  volgende periode. Komt die persoon erboven, dan staat er 1 dienst minder.
 
 ## Blok H. Op elk scherm
 

@@ -62,9 +62,10 @@ function doorgegevenZin(ruilId: string): string {
   const ruil = db.prepare('SELECT status FROM dienstrooster_aios_ruil WHERE id = ?').get(ruilId) as { status: string } | undefined;
   if (ruil?.status !== 'GOEDGEKEURD') return '';
   const wacht = db.prepare(`SELECT 1 FROM dienstrooster_aios_mail_queue WHERE ruil_id = ? AND soort = 'RUIL_DOORGEVEN'`).get(ruilId);
-  return wacht
-    ? '\n\nHet Roosterbureau en de planner hebben hierover nog geen mail gekregen. De app verstuurt die zodra dat kan.'
-    : '\n\nHet Roosterbureau en de planner zijn hiervan op de hoogte gebracht.';
+  // Without a contactadres the planner was not in the CC (2.104.0).
+  const metPlanner = aiosContactAdres() !== null;
+  if (wacht) return `\n\nHet Roosterbureau ${metPlanner ? 'en de planner hebben' : 'heeft'} hierover nog geen mail gekregen. De app verstuurt die zodra dat kan.`;
+  return `\n\nHet Roosterbureau ${metPlanner ? 'en de planner zijn' : 'is'} hiervan op de hoogte gebracht.`;
 }
 
 async function lever(mail: AiosRuilMail): Promise<Aflevering> {

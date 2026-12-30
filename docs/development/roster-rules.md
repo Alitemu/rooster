@@ -484,6 +484,11 @@ The achterwacht's rules, with the reasons, are in docs/overname-plan.md. In the 
 - **What lapses** with a step is `vervaltDoor` (lib/overname.ts), asked before the change (`watVervalt`) and at it.
   A saldo a later roster was made with stays (`verwerkt_in`): the planner is sent to a correction. An ordinary
   change of after the next roster was made reaches no saldo (`te_laat`), and the texts say so.
+- **A dienst of somebody who does not take part that day** (2.104.0, the user's choice, `doetDanNietMee`): nothing is
+  asked and the routes make it an ordinary change whatever was sent, as there is nobody to agree with. The next
+  period is only named when the dienst puts who takes it above their own range. `krijgtMinder` (lib/carryOver.ts)
+  asks the carry-over itself with and without the dienst, so what the screen and the mail say is what gets booked.
+  lib/overnameVertrek.test.ts.
 - **The hand correction for it is gone** from lib/correctieRedenen.ts ("Last minute ... overgenomen"): typed
   there as well it counted twice.
 - lib/overname.test.ts goes through the real routes, with a series of random changes against a model of its

@@ -25,6 +25,7 @@
  */
 
 import { db } from '@/db/client';
+import { isMemberOnDate } from '@/lib/membershipWindow';
 import type { OvernameKeuze } from '@/lib/overnameKeuze';
 
 export type OvernameSoort = OvernameKeuze | 'TERUG' | 'LEEG';
@@ -142,6 +143,22 @@ export function isDefinitiefRooster(periodId: string): boolean {
     | { status: string; definitief_op: string | null }
     | undefined;
   return p?.status === 'GEPUBLICEERD' && p.definitief_op !== null;
+}
+
+/**
+ * Whether this person does not take part on the day of this dienst (left the dienst, or not there yet). Then there
+ * is nobody to make an agreement with: whoever takes it has an ordinary dienst, inside their own range or not
+ * (2.104.0, the user's choice).
+ */
+export function doetDanNietMee(periodId: string, slotId: string, personId: string | null): boolean {
+  if (personId === null) return false;
+  const s = db
+    .prepare(
+      `SELECT s.datum, p.pool_id FROM dienstrooster_shift_slot s JOIN dienstrooster_schedule_period p ON p.id = s.period_id
+       WHERE s.id = ? AND p.id = ?`
+    )
+    .get(slotId, periodId) as { datum: string; pool_id: string } | undefined;
+  return s !== undefined && !isMemberOnDate(s.pool_id, personId, s.datum);
 }
 
 /** Who had an empty dienst last, while its agreements wait. Null when nobody had it or it is not empty. */

@@ -233,3 +233,31 @@ test('with names every screen still fits a phone, and somebody is added by name'
     db.prepare('DELETE FROM dienstrooster_person WHERE id = ?').run(bo.id);
   }
 });
+
+test('another address withdraws the link, and the planner sends a new one from the same row (2.104.0)', async ({ page }) => {
+  const wie = data.users[0];
+  db.prepare('UPDATE dienstrooster_person SET voornaam = ?, achternaam = ?, email = ? WHERE id = ?').run('Anna', 'Bakker', 'a.baker@ward.test', wie.id);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loginAsPlanner(page);
+  await page.goto(`${getBaseUrl()}/planner/namen`);
+  const rij = page.getByTestId('naam-rij').filter({ has: page.getByLabel(`Voornaam van ${wie.codenaam}`, { exact: true }) });
+  await expect(rij.getByTestId('link-vervallen')).toHaveCount(0);
+  await rij.getByLabel(`E-mailadres van ${wie.codenaam}`).fill('a.bakker@ward.test');
+  await expect(rij.getByTestId('adres-links')).toContainText('De links die naar a.baker@ward.test gingen, werken na het opslaan niet meer.');
+  await rij.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.getByTestId('link-vervallen')).toContainText('De persoonlijke link werkt niet meer.');
+  await pastOpScherm(page);
+  // No mail is set up here: the row says so and the button stays.
+  await page.getByRole('button', { name: 'Nieuwe link sturen' }).click();
+  await expect(page.getByTestId('naam-rij').getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nieuwe link sturen' })).toBeVisible();
+  // The link that went to the wrong address opens nothing.
+  const ander = await page.context().browser()!.newContext();
+  const oud = await ander.newPage();
+  await oud.goto(getPersonalLinkUrl(wie.token));
+  await expect(oud.getByText('Ongeldige of verlopen toegangslink')).toBeVisible();
+  await ander.close();
+  // It is still there after coming back later.
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Nieuwe link sturen' })).toBeVisible();
+});

@@ -24,7 +24,7 @@ import { mailBaseUrl } from './baseUrl';
 import { renderNotificationTemplate, renderTemplate } from './notifications';
 import { sendVerzendlijst, verzendlijstMailConfigured } from './verzendlijstMail';
 import { buildVerzendlijst, contactZin, naamInMail, type VerzendlijstSoort } from './verzendlijst';
-import { DOORGEGEVEN, DOORGEVEN_AAN, DOORGEVEN_CC_PLANNER, NOG_NIET_DOORGEGEVEN, swapDoorgevenBericht, type SwapShift } from './swapMailDetails';
+import { DOORGEGEVEN, DOORGEGEVEN_BUREAU, DOORGEVEN_AAN, DOORGEVEN_CC_PLANNER, NOG_NIET_DOORGEGEVEN, NOG_NIET_DOORGEGEVEN_BUREAU, swapDoorgevenBericht, type SwapShift } from './swapMailDetails';
 import { legStandVast } from './roosterbureauStand';
 
 export interface MeldingMail {
@@ -143,6 +143,7 @@ function doorgegevenZin(swapId: string): string {
   const swap = db.prepare('SELECT status FROM dienstrooster_swap_request WHERE id = ?').get(swapId) as { status: string } | undefined;
   if (swap?.status !== 'GOEDGEKEURD') return '';
   const wacht = db.prepare(`SELECT 1 FROM dienstrooster_mail_queue WHERE swap_id = ? AND soort = 'RUIL_DOORGEVEN'`).get(swapId);
+  if (!getContactPlanner()) return `\n\n${wacht ? NOG_NIET_DOORGEGEVEN_BUREAU : DOORGEGEVEN_BUREAU}`;
   return `\n\n${wacht ? NOG_NIET_DOORGEGEVEN : DOORGEGEVEN}`;
 }
 

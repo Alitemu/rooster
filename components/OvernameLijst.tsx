@@ -85,7 +85,7 @@ export function OvernameLijst({ periodId, onGewijzigd }: { periodId: string; onG
             <p className="text-sm text-neutral-700">
               Eerst {r.van}, daarna {r.naar}.
             </p>
-            {r.open && definitief ? (
+            {r.open && definitief && !(r.vertrokken && r.keuze === 'GEWOON') ? (
               <select
                 aria-label={`Afspraak over de ${dienstWoord(r.teller, 1)}`}
                 value={r.keuze}
@@ -93,7 +93,7 @@ export function OvernameLijst({ periodId, onGewijzigd }: { periodId: string; onG
                 onChange={(e) => kies(r, e.target.value as OvernameKeuze)}
                 className="w-full sm:w-auto px-2 py-1 border rounded text-sm"
               >
-                {OVERNAME_KEUZES.map((k) => (
+                {OVERNAME_KEUZES.filter((k) => !r.vertrokken || k === 'GEWOON' || k === r.keuze).map((k) => (
                   <option key={k} value={k}>
                     {KEUZE_LABEL[k]}
                   </option>

@@ -35,9 +35,10 @@ import { telwoord } from '@/lib/telwoord';
 import { bereikNaWissel } from '@/lib/wisselBereik';
 import type { Teller } from '@/lib/rosterBands';
 import { andersDanGetoond } from '@/lib/toewijzingStand';
-import { isAfspraak, isOvernameKeuze, KEUZE_LABEL, type OvernameKeuze } from '@/lib/overnameKeuze';
-import { isDefinitiefRooster } from '@/lib/overname';
-import { verwerkWissel, type WisselGevolg } from '@/lib/overnameBoeking';
+import { isAfspraak, isOvernameKeuze, KEUZE_LABEL, REDEN_VERTREK, vertrokkenVoorJou, type OvernameKeuze } from '@/lib/overnameKeuze';
+import { doetDanNietMee, isDefinitiefRooster } from '@/lib/overname';
+import { krijgtMinder } from '@/lib/carryOver';
+import { verwerkWissel, volgendeHeeftRooster, type WisselGevolg } from '@/lib/overnameBoeking';
 import { bewaarBerichten, meldWijziging } from '@/lib/wijzigingMelding';
 import { wachtendeBerichten } from '@/lib/meldingMail';
 
@@ -91,8 +92,6 @@ export async function POST(
     }
     // Only a definitief roster has agreements (lib/overname.ts); the agreement is then the reason itself.
     const definitief = isDefinitiefRooster(periodId);
-    const keuze: OvernameKeuze | null = definitief ? ((body.keuze as OvernameKeuze | undefined) ?? null) : null;
-    const reden: string | null = (reason as string | undefined)?.trim() || (isAfspraak(keuze) ? KEUZE_LABEL[keuze] : null);
 
     const period = db
       .prepare('SELECT * FROM dienstrooster_schedule_period WHERE id = ?')
@@ -129,6 +128,12 @@ export async function POST(
     // Only from the person the planner saw on it (lib/toewijzingStand.ts).
     const veranderd = andersDanGetoond(assignment, body.was_person_id);
     if (veranderd) return veranderd;
+
+    // Of somebody who does not take part that day it is an ordinary change, whatever was sent (2.104.0).
+    const vertrokken = doetDanNietMee(periodId, assignment.slot_id, assignment.person_id);
+    const keuze: OvernameKeuze | null = !definitief ? null : vertrokken ? 'GEWOON' : ((body.keuze as OvernameKeuze | undefined) ?? null);
+    const reden: string | null =
+      (reason as string | undefined)?.trim() || (definitief && vertrokken ? REDEN_VERTREK : isAfspraak(keuze) ? KEUZE_LABEL[keuze] : null);
 
     // Same rule as plain delete: a published roster is what staff already
     // see, so an unexplained change to it isn't acceptable.
@@ -321,8 +326,12 @@ export async function POST(
     swapMeldingen.forEach((m) => m.send());
     const uitkomst = gevolg as WisselGevolg | null;
     if (definitief) {
+      const extraNaar =
+        vertrokken && uitkomst?.soort === 'GEWOON' && !volgendeHeeftRooster(periodId) && krijgtMinder(periodId, newPersonId, slot.teller as Teller, true)
+          ? vertrokkenVoorJou(slot.teller as Teller)
+          : null;
       const wachtte = wachtendeBerichten(assignment.slot_id);
-      meldWijziging({ periodId, slotId: assignment.slot_id, vanId: assignment.person_id, naarId: newPersonId, keuze: uitkomst?.soort === 'TERUG' ? null : keuze, kwijt: uitkomst?.kwijt });
+      meldWijziging({ periodId, slotId: assignment.slot_id, vanId: assignment.person_id, naarId: newPersonId, keuze: uitkomst?.soort === 'TERUG' ? null : keuze, kwijt: uitkomst?.kwijt, extraNaar });
       bewaarBerichten(periodId, assignment.slot_id, wachtte);
     }
 
@@ -349,7 +358,7 @@ export async function POST(
         warning,
         // 2.7.0: whether the swap puts either of the two outside their own range (warned, never refused).
         // An agreement settles that (2.30.0): then it says what was agreed instead.
-        bereik_waarschuwing: isAfspraak(uitkomst?.soort) ? null : bereikNaWissel(periodId, slot.teller as Teller, newPersonId as string, assignment.person_id),
+        bereik_waarschuwing: isAfspraak(uitkomst?.soort) ? null : bereikNaWissel(periodId, slot.teller as Teller, newPersonId as string, vertrokken ? null : assignment.person_id),
         afspraak: uitkomst?.tekst ?? null,
       },
     });

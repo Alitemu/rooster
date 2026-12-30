@@ -84,8 +84,10 @@ interface PeriodRow {
  * Someone who was no member during that period did nothing in it and owed
  * nothing: a saldo they brought in goes on as it was, so it is still there
  * when they are back (2.27.0). It was lost: only members were looked at.
+ *
+ * `erbij`: as if this person had that many diensten more, for telling before a change (krijgtMinder).
  */
-export function computeCarryOver(period: PeriodRow): CarryOverEntry[] {
+export function computeCarryOver(period: PeriodRow, erbij?: { personId: string; teller: Teller; aantal: number }): CarryOverEntry[] {
   // One per person, all their memberships in the period together - the
   // same members generate-roster built the period with.
   const members = loadPeriodMembers(period);
@@ -114,6 +116,11 @@ export function computeCarryOver(period: PeriodRow): CarryOverEntry[] {
   // A dienst taken over by agreement counts here as if it was not: what was agreed is booked on its own
   // (docs/overname-plan.md), and counting it twice is what the planner's own corrections did.
   for (const [key, v] of overnameVerschil(period.id)) actual.set(key, (actual.get(key) ?? 0) + v.telling);
+
+  if (erbij) {
+    const key = `${erbij.personId}|${erbij.teller}`;
+    actual.set(key, (actual.get(key) ?? 0) + erbij.aantal);
+  }
 
   // The band this period actually enforced already included its own
   // carry-over, so the target has to include it too - otherwise a debt that
@@ -202,6 +209,20 @@ export function computeCarryOver(period: PeriodRow): CarryOverEntry[] {
   }
 
   return entries;
+}
+
+/**
+ * Whether one dienst more puts somebody above their own range, so they get one fewer in the next period (2.104.0).
+ * Worked out with the carry-over itself, so what is said is what is booked. `heeftAl`: the dienst is theirs already.
+ */
+export function krijgtMinder(periodId: string, personId: string, teller: Teller, heeftAl: boolean): boolean {
+  const period = db
+    .prepare('SELECT id, pool_id, start_datum, eind_datum, bevroren_ruleset_json FROM dienstrooster_schedule_period WHERE id = ?')
+    .get(periodId) as PeriodRow;
+  const delta = (aantal: number) =>
+    computeCarryOver(period, { personId, teller, aantal }).find((e) => e.person_id === personId && e.teller === teller)?.delta ?? 0;
+  const met = delta(heeftAl ? 0 : 1);
+  return met < 0 && met < delta(heeftAl ? -1 : 0);
 }
 
 /**

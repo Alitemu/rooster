@@ -188,6 +188,12 @@ period, 14 times "Intrekken" to take away their access. Links of other
 periods stay (the question says so). One audit entry on the period with the
 number; a person with no working link there answers 404 and writes nothing.
 The select lists only people with a working link, with how many.
+**Another e-mail address** (2.104.0, lib/namen.ts `trekLinksIn`) withdraws every working link of that person, of every
+period and kind, and ends their sessions: they went to the address of before, which may have been a stranger's. Only
+once the dienst has names, because before that no mail went to these addresses. The planner's row at Namen en adressen
+then has "Nieuwe link sturen" (POST /api/planner/namen/link, with the texts of "Link kwijt?"). It is not sent by
+itself: a second typing mistake would mail a working link to a stranger again. When the mail fails the link made for it
+is withdrawn, or the button would be gone while nobody has a link.
 
 **Session revocation**
 

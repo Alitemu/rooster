@@ -543,7 +543,7 @@ names and without participants.
 - **A mail without an address waits by itself** (2.103.0): `geenAdres` from versleuteldeMail makes the queues of both
   diensten go on with the next one, where a refusing mail server (FAILED, MISLUKT) still stops the run. The outcome
   of a swap says whether the roosterbureau knows, worked out when that mail leaves (`doorgegevenZin` in each copy), so
-  RUIL_DOORGEVEN goes first.
+  RUIL_DOORGEVEN goes first. Without a contactadres it names only the roosterbureau (2.104.0): the planner was not in the CC.
 - **Whether an address looks like the person's own** (2.103.0, lib/adresControle.ts, both diensten): the achternaam
   has to come back in it, and it must not fit somebody else better. The user's format is initials, tussenvoegsel and
   achternaam, sometimes a number. The initial counts only between people of one achternaam, because a roepnaam often

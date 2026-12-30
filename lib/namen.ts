@@ -18,6 +18,7 @@ import { writeAuditLog } from './auditLog';
 import { localIsoDate } from './localDate';
 import { controleerAdres, controleerNaam } from './persoonNaam';
 import { GEEN_ROOSTERBUREAU, roosterbureauAdres } from './roosterbureauAdres';
+import { revokeAllSessions } from './sessionVersion';
 
 export type { NaamDienst };
 
@@ -40,6 +41,8 @@ export interface Persoon {
   scherm_naam: string | null;
   /** The day the name and address are erased by themselves (2.100.0); null while they take part or when there is nothing to erase. */
   wissen_op: string | null;
+  /** Their personal links of the periods that are not over: none sent yet, one that works, or all withdrawn (2.104.0). */
+  link: 'GEEN' | 'WERKT' | 'VERVALLEN';
 }
 
 /** How long a name and address stay after somebody left: the user's choice (2.100.0). */
@@ -67,6 +70,14 @@ function laatsteDagen(): Map<string, string> {
 const heeftGegevens = (p: Pick<Persoon, 'voornaam' | 'achternaam' | 'email'>) => Boolean(p.voornaam || p.achternaam || p.email);
 
 export function personen(dienst: NaamDienst): Persoon[] {
+  const links = db
+    .prepare(
+      `SELECT l.person_id, MAX(l.ingetrokken_op IS NULL) AS werkt FROM dienstrooster_person_access_link l
+       JOIN dienstrooster_schedule_period sp ON sp.id = l.geldt_voor_periode_id
+       WHERE sp.eind_datum >= ? AND sp.verwijderd_op IS NULL GROUP BY l.person_id`
+    )
+    .all(localIsoDate()) as Array<{ person_id: string; werkt: number }>;
+  const link = new Map(links.map((l) => [l.person_id, l.werkt === 1 ? ('WERKT' as const) : ('VERVALLEN' as const)]));
   const rijen = db
     .prepare(
       `SELECT p.id AS person_id, p.codenaam, p.schuilnaam, p.voornaam, p.achternaam, p.email,
@@ -75,13 +86,14 @@ export function personen(dienst: NaamDienst): Persoon[] {
            WHERE m.person_id = p.id AND q.type = ? AND m.geldig_tot >= ?) AS doet_mee
        FROM dienstrooster_person p WHERE ${VAN_DIENST_SQL} ORDER BY p.codenaam COLLATE NOCASE`
     )
-    .all(dienst, localIsoDate(), dienst) as Array<Omit<Persoon, 'doet_mee' | 'wissen_op' | 'scherm_naam'> & { doet_mee: number }>;
+    .all(dienst, localIsoDate(), dienst) as Array<Omit<Persoon, 'doet_mee' | 'wissen_op' | 'scherm_naam' | 'link'> & { doet_mee: number }>;
   const laatste = rijen.some((r) => !r.doet_mee) ? laatsteDagen() : null;
   return rijen.map((r) => ({
     ...r,
     doet_mee: r.doet_mee === 1,
     scherm_naam: r.voornaam && r.achternaam ? schermNaam(db, dienst, r.person_id, `${r.voornaam} ${r.achternaam}`) : null,
     wissen_op: !r.doet_mee && laatste && heeftGegevens(r) ? wisDag(laatste.get(r.person_id)!) : null,
+    link: link.get(r.person_id) ?? 'GEEN',
   }));
 }
 
@@ -156,6 +168,7 @@ export function bewaarPersoon(
     return fout(409, 'BEWAARTERMIJN', `Deze persoon doet al langer dan ${BEWAAR_MAANDEN} maanden niet mee. De app bewaart daarvan geen naam en adres.`);
   }
 
+  let linksIngetrokken = 0;
   try {
     db.transaction(() => {
       db.prepare('UPDATE dienstrooster_person SET voornaam = ?, achternaam = ?, email = ? WHERE id = ?').run(voornaam, achternaam, email, personId);
@@ -165,10 +178,12 @@ export function bewaarPersoon(
         // Mailings on their way are matched by name, and an old name that stays behind could never be erased (2.100.0).
         if (oud.schuilnaam) vervangNamen(db, [{ van: oud.codenaam, naar: naam }]);
       }
+      // The links went to the address of before, which may have been somebody else's (2.104.0).
+      if (namen && oud.email !== null && oud.email !== email) linksIngetrokken = trekLinksIn(personId);
       // What changed, not to what: names and addresses do not pile up in the logboek.
       const gewijzigd = [oud.voornaam !== voornaam && 'voornaam', oud.achternaam !== achternaam && 'achternaam', oud.email !== email && 'e-mailadres'].filter(Boolean);
       if (gewijzigd.length > 0) {
-        writeAuditLog({ actorId, entiteit: 'person', entiteitId: personId, actie: 'UPDATE', nieuw: { wijziging: 'naam en adres gewijzigd', velden: gewijzigd } });
+        writeAuditLog({ actorId, entiteit: 'person', entiteitId: personId, actie: 'UPDATE', nieuw: { wijziging: 'naam en adres gewijzigd', velden: gewijzigd, links_ingetrokken: linksIngetrokken } });
       }
     })();
   } catch (error) {
@@ -176,6 +191,18 @@ export function bewaarPersoon(
     throw error;
   }
   return { ok: true, persoon: personen(dienst).find((p) => p.person_id === personId)! };
+}
+
+/**
+ * Withdraws every working link of somebody, of every period and kind, and ends the sessions they made. Returns how
+ * many links. `na`: only those made after this one (linkGrens, a rowid).
+ */
+export function trekLinksIn(personId: string, na = 0): number {
+  const aantal = db
+    .prepare('UPDATE dienstrooster_person_access_link SET ingetrokken_op = ? WHERE person_id = ? AND ingetrokken_op IS NULL AND rowid > ?')
+    .run(new Date().toISOString(), personId, na).changes;
+  if (aantal > 0) revokeAllSessions(personId);
+  return aantal;
 }
 
 /** The next free codenaam (staf31, aios07) for someone who is added by name: the way back needs one. */

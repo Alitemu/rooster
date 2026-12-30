@@ -848,6 +848,7 @@ describe('ruilmails die niet meteen weg konden', () => {
 
   it('a mail without an address waits by itself: the ones behind it go, and say the roosterbureau does not know yet (2.103.0)', async () => {
     configureSmtp(sink);
+    zetInstelling('mail.contact_planner', 'planner@adres.test', null);
     db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel = 'namen.roosterbureau.ACHTERWACHT'`).run();
     clearSmtpConfig();
     const f = createFixture();
@@ -866,6 +867,19 @@ describe('ruilmails die niet meteen weg konden', () => {
     // With the address it goes at the next run.
     configureSmtp(sink);
     expect(await flushMailQueue()).toMatchObject({ verstuurd: 1, over: 0 });
+  });
+
+  it('without a contactadres the outcome names only the roosterbureau: the planner was not in the CC (2.104.0)', async () => {
+    configureSmtp(sink);
+    db.prepare(`DELETE FROM dienstrooster_app_setting WHERE sleutel = 'mail.contact_planner'`).run();
+    const f = createFixture();
+    await approveAs(f.collega, await requestSwap(f));
+    await waitForMails(sink, 5);
+    for (const wie of [f.aanvrager, f.collega]) {
+      const uitkomst = berichtenFor(wie).at(-1)!;
+      expect(uitkomst.tekst).toContain('Het Roosterbureau is hiervan op de hoogte gebracht.');
+      expect(uitkomst.tekst).not.toContain('en de planner');
+    }
   });
 
   it('drops the request mails once the request was answered, but still sends the answer', async () => {

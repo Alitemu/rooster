@@ -79,13 +79,15 @@ export function meldWijziging(w: {
   keuze: OvernameKeuze | null;
   kwijt?: string[];
   wacht?: string[];
+  /** For who has it now, behind the rest: they get above their range with it (vertrokkenVoorJou). */
+  extraNaar?: string | null;
 }): void {
   const teller = tellerVan(w.slotId);
   if (!teller) return;
   const saldo = (persoon: string, kant: 'van' | 'naar') =>
     (w.keuze && saldoVoorJou(w.keuze, teller, kant)) ?? (w.kwijt?.includes(persoon) ? OOK_VERVALLEN : w.wacht?.includes(persoon) ? WACHT : null);
   if (w.vanId) meld(w.periodId, w.slotId, w.vanId, 'ERAF', saldo(w.vanId, 'van'));
-  if (w.naarId) meld(w.periodId, w.slotId, w.naarId, 'ERBIJ', saldo(w.naarId, 'naar'));
+  if (w.naarId) meld(w.periodId, w.slotId, w.naarId, 'ERBIJ', [saldo(w.naarId, 'naar'), w.extraNaar].filter(Boolean).join('\n\n') || null);
   for (const persoon of w.kwijt ?? []) {
     if (persoon === w.vanId || persoon === w.naarId) continue;
     // Not told yet that the dienst left them: then only that.

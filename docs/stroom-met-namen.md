@@ -204,6 +204,8 @@ andere en kan hij ze niet openen.
 - **Link kwijt?** Op de startpagina vult iemand het eigen e-mailadres in. Alleen wie met dat
   adres in de app staat en meedoet in de actieve periode, krijgt een nieuwe link. Het antwoord op
   het scherm is altijd hetzelfde.
+- **Ander e-mailadres.** Wijzig je iemands adres, dan werken de links die naar het oude adres
+  gingen niet meer. Met *Nieuwe link sturen* in dezelfde regel krijgt die persoon een nieuwe.
 
 Lukt het versturen naar Gmail niet, dan wachten ruilmails en probeert de app het elk uur
 opnieuw. Na zeven dagen vervalt zo'n mail.

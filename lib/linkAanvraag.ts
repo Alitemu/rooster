@@ -19,6 +19,8 @@ import { LINK_WAARSCHUWING, issuePersonLink } from '@/lib/periodInvitations';
 import { getContactPlanner } from '@/lib/appSettings';
 import { contactZin, deadlineTekst, naamInMail, type VerzendlijstBericht } from '@/lib/verzendlijst';
 
+const VAN_PLANNER = 'Hierbij je nieuwe persoonlijke link voor het dienstrooster. Een eerdere link werkt niet meer.';
+
 /** What the link opens, in the period's current state. */
 export function periodeUitleg(period: ActivePeriod, now: Date = new Date()): string {
   if (period.status === 'GEPUBLICEERD') {
@@ -43,8 +45,10 @@ export function periodeUitleg(period: ActivePeriod, now: Date = new Date()): str
  * active period, or no address for links is known for it (no BASE_URL, no
  * invitations sent yet): the request's own Host header is never used,
  * anyone can forge it.
+ *
+ * `doorPlanner`: sent with "Nieuwe link sturen" at Namen en adressen (2.104.0), not asked for by the person.
  */
-export function linkBerichten(personId: string, now: Date = new Date()): { periode: string | null; periodId: string | null; berichten: VerzendlijstBericht[] } {
+export function linkBerichten(personId: string, now: Date = new Date(), doorPlanner = false): { periode: string | null; periodId: string | null; berichten: VerzendlijstBericht[] } {
   const namen: string[] = [];
   const berichten: VerzendlijstBericht[] = [];
   const contact = getContactPlanner();
@@ -74,9 +78,9 @@ export function linkBerichten(personId: string, now: Date = new Date()): { perio
         codenaam: m.codenaam,
         onderwerp: `Je persoonlijke link voor het dienstrooster ${period.naam}`,
         tekst:
-          `Beste ${naamInMail(m.codenaam)},\n\nJe hebt je persoonlijke link voor het dienstrooster aangevraagd.\n\n` +
+          `Beste ${naamInMail(m.codenaam)},\n\n${doorPlanner ? VAN_PLANNER : 'Je hebt je persoonlijke link voor het dienstrooster aangevraagd.'}\n\n` +
           `${uitleg}\n\n${issuePersonLink(m.id, period.id, baseUrl)}\n\n${LINK_WAARSCHUWING}\n\n` +
-          'Heb je dit niet zelf aangevraagd? Dan kun je deze e-mail negeren.\n\n' +
+          (doorPlanner ? '' : 'Heb je dit niet zelf aangevraagd? Dan kun je deze e-mail negeren.\n\n') +
           `Heb je vragen? ${contactZin(contact)}`,
       });
     }

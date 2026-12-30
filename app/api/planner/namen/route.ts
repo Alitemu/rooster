@@ -3,6 +3,7 @@
  * POST { dienst, lijst } - the codenamen become names, once the planner confirmed the list on the screen (2.102.0,
  *      lib/namen.ts zetOm). For good.
  * PUT { dienst, person_id, voornaam, achternaam, email } - what the planner typed for one person (lib/namen.ts).
+ *      Another address withdraws the links sent to the one before it (2.104.0); .../namen/link sends a new one.
  * DELETE { dienst, person_id } - erases the name and address of somebody who left (lib/namenWissen.ts, 2.100.0).
  *
  * A planner sees their own dienst only, the beheerder both; the other dienst answers 404 (lib/dienstAccess.ts).

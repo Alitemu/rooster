@@ -125,6 +125,9 @@ export const DOORGEVEN_CC_PLANNER = 'Planner';
 /** In the outcome of an approved swap: their mail left, or it still waits (lib/meldingMail.ts doorgegevenZin). */
 export const DOORGEGEVEN = 'Het Roosterbureau en de planner zijn hiervan op de hoogte gebracht.';
 export const NOG_NIET_DOORGEGEVEN = 'Het Roosterbureau en de planner hebben hierover nog geen mail gekregen. De app verstuurt die zodra dat kan.';
+/** The planner is only in the CC with a contactadres (2.104.0). Without one the mail says nothing about the planner. */
+export const DOORGEGEVEN_BUREAU = 'Het Roosterbureau is hiervan op de hoogte gebracht.';
+export const NOG_NIET_DOORGEGEVEN_BUREAU = 'Het Roosterbureau heeft hierover nog geen mail gekregen. De app verstuurt die zodra dat kan.';
 
 /**
  * For the planner and the roster office: who does which shift now.

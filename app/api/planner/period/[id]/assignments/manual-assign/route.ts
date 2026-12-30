@@ -32,9 +32,10 @@ import { periodStatusLabel } from '@/lib/statusLabels';
 import { telwoord } from '@/lib/telwoord';
 import { bereikNaWissel } from '@/lib/wisselBereik';
 import type { Teller } from '@/lib/rosterBands';
-import { isAfspraak, isOvernameKeuze, KEUZE_LABEL, type OvernameKeuze } from '@/lib/overnameKeuze';
-import { isDefinitiefRooster, hadDienstLaatst } from '@/lib/overname';
-import { verwerkWissel, type WisselGevolg } from '@/lib/overnameBoeking';
+import { isAfspraak, isOvernameKeuze, KEUZE_LABEL, REDEN_VERTREK, vertrokkenVoorJou, type OvernameKeuze } from '@/lib/overnameKeuze';
+import { doetDanNietMee, hadDienstLaatst, isDefinitiefRooster } from '@/lib/overname';
+import { krijgtMinder } from '@/lib/carryOver';
+import { verwerkWissel, volgendeHeeftRooster, type WisselGevolg } from '@/lib/overnameBoeking';
 import { bewaarBerichten, meldAfspraak, meldWijziging } from '@/lib/wijzigingMelding';
 import { wachtendeBerichten } from '@/lib/meldingMail';
 
@@ -84,8 +85,13 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     }
     // Only a definitief roster has agreements (lib/overname.ts); the agreement is then the reason itself.
     const definitief = isDefinitiefRooster(periodId);
-    const keuze: OvernameKeuze | null = definitief ? ((body.keuze as OvernameKeuze | undefined) ?? null) : null;
-    const reden: string | null = (reason as string | undefined)?.trim() || (isAfspraak(keuze) ? KEUZE_LABEL[keuze] : null);
+    // Whoever had it before it became empty (lib/overname.ts): with them the agreement is made.
+    const had = hadDienstLaatst(periodId, slot_id);
+    // Of somebody who does not take part that day it is an ordinary change, whatever was sent (2.104.0).
+    const vertrokken = doetDanNietMee(periodId, slot_id, had);
+    const keuze: OvernameKeuze | null = !definitief ? null : vertrokken ? 'GEWOON' : ((body.keuze as OvernameKeuze | undefined) ?? null);
+    const reden: string | null =
+      (reason as string | undefined)?.trim() || (definitief && vertrokken ? REDEN_VERTREK : isAfspraak(keuze) ? KEUZE_LABEL[keuze] : null);
 
     // Verify period exists and is editable
     const period = db
@@ -231,8 +237,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     // transaction - a crash between the two used to be able to leave an
     // assignment with no audit trail for it.
     const assignmentId = uuid();
-    // Whoever had it before it became empty (lib/overname.ts): with them the agreement is made.
-    const had = hadDienstLaatst(periodId, slot_id);
     let gevolg: WisselGevolg | null = null;
     db.transaction(() => {
       db.prepare(
@@ -283,8 +287,12 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     const uitkomst = gevolg as WisselGevolg | null;
     if (definitief) {
       const afspraak = isAfspraak(uitkomst?.soort) ? uitkomst.soort : null;
+      const extraNaar =
+        vertrokken && uitkomst?.soort === 'GEWOON' && !volgendeHeeftRooster(periodId) && krijgtMinder(periodId, person_id, slot.teller as Teller, true)
+          ? vertrokkenVoorJou(slot.teller as Teller)
+          : null;
       const wachtte = wachtendeBerichten(slot_id);
-      meldWijziging({ periodId, slotId: slot_id, vanId: null, naarId: person_id, keuze: afspraak, kwijt: uitkomst?.kwijt });
+      meldWijziging({ periodId, slotId: slot_id, vanId: null, naarId: person_id, keuze: afspraak, kwijt: uitkomst?.kwijt, extraNaar });
       if (afspraak && had) meldAfspraak({ periodId, slotId: slot_id, vanId: had, naarId: null, keuze: afspraak, was: null });
       bewaarBerichten(periodId, slot_id, wachtte);
     }

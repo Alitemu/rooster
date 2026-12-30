@@ -10,7 +10,7 @@ import { isoNaarInvoer } from '@/lib/datumInvoer';
 import { refreshCarryOverForPeriod } from '@/lib/carryOver';
 import type { Teller } from '@/lib/rosterBands';
 import { VERSCHIL, dienstWoord, isAfspraak, saldoZin, vervaltSlot, type Afspraak, type OvernameKeuze } from '@/lib/overnameKeuze';
-import { gaatTerug, isDefinitiefRooster, overnameRijen, perDienst, tellendeAfspraken, telt, vervaltDoor, type OvernameRij, type OvernameSoort } from '@/lib/overname';
+import { doetDanNietMee, gaatTerug, isDefinitiefRooster, overnameRijen, perDienst, tellendeAfspraken, telt, vervaltDoor, type OvernameRij, type OvernameSoort } from '@/lib/overname';
 
 export interface WisselGevolg {
   /** The row written, for undoing the change; null when there was nothing to keep. */
@@ -267,6 +267,8 @@ export interface OvernameRegel {
   verwerkt_in: string | null;
   /** An ordinary change of after the next roster was made: it reaches no saldo (saldoZin). */
   te_laat: boolean;
+  /** Who had it does not take part that day: only an ordinary change can be chosen (2.104.0). */
+  vertrokken: boolean;
   /** People of this agreement who take no part in that period: their side waits. */
   wacht: string[];
 }
@@ -334,6 +336,7 @@ export function overnameLijst(periodId: string): OvernameRegel[] {
         telt_in: vervallen ? null : (vast?.naam ?? null),
         verwerkt_in: vervallen ? verwerktIn(s) : null,
         te_laat: !vervallen && dicht && !isVerrekend(s),
+        vertrokken: doetDanNietMee(periodId, slotId, s.van_person_id),
         wacht: vervallen || !vast ? [] : geboekt.filter((b) => !lid.get(eigen.pool_id, b.person_id, b.eind_datum, b.start_datum)).map((b) => codenaam(b.person_id)),
       });
     }
@@ -342,7 +345,7 @@ export function overnameLijst(periodId: string): OvernameRegel[] {
     const { datum, teller } = dienst.get(o.slot_id) as { datum: string; teller: Teller };
     uit.push({
       id: null, slot_id: o.slot_id, datum, teller, van: codenaam(o.van), naar: codenaam(o.naar), keuze: 'GEWOON', aangemaakt_op: o.op,
-      vervallen: false, open: !dicht, telt_in: null, verwerkt_in: null, te_laat: false, wacht: [],
+      vervallen: false, open: !dicht, telt_in: null, verwerkt_in: null, te_laat: false, vertrokken: doetDanNietMee(periodId, o.slot_id, o.van), wacht: [],
     });
   }
   return uit.sort((a, b) => a.datum.localeCompare(b.datum) || a.aangemaakt_op.localeCompare(b.aangemaakt_op));
@@ -366,6 +369,9 @@ export function wijzigKeuze(periodId: string, slotId: string, id: string | null,
   if (regel.vervallen) return { ok: false, status: 409, message: 'Deze afspraak is vervallen, omdat de dienst daarna nog is gewijzigd.' };
   if (!regel.open) {
     return { ok: false, status: 409, message: 'Er is al een rooster gemaakt waarin deze wijziging is meegeteld. Gebruik een correctie in de volgende periode.' };
+  }
+  if (regel.vertrokken && isAfspraak(keuze) && keuze !== regel.keuze) {
+    return { ok: false, status: 409, message: `${regel.van} doet op die dag niet mee. De dienst telt gewoon mee voor ${regel.naar}.` };
   }
   const verschil = isAfspraak(keuze) ? VERSCHIL[keuze] : { van: 0, naar: 0 };
   let vanId = '';

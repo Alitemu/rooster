@@ -100,6 +100,8 @@ const ACHTERWACHT_USES_AIOS: Record<string, string[]> = {
   'lib/stroomInstellen.ts': ['lib/aiosMail.ts'],
   // The names are one route for both diensten; what waited for them goes out once they are there (2.102.0).
   'app/api/planner/namen/route.ts': ['lib/aiosRuilMail.ts'],
+  // A new link for one person goes out as that dienst's own mail (2.104.0).
+  'app/api/planner/namen/link/route.ts': ['lib/aiosLinkAanvraag.ts', 'lib/aiosVerzendlijst.ts', 'lib/aiosMail.ts'],
   // The address of the roosterbureau too, and what waited for it (2.103.0).
   'app/api/planner/namen/roosterbureau/route.ts': ['lib/aiosRuilMail.ts'],
   // Restoring a backup replaces the whole database, so it waits for any generation, the AIOS's included.

@@ -39,14 +39,19 @@ function Rij({ dienst, persoon, metNamen, waarschuwing, onOpgeslagen }: { dienst
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
   const [wissen, setWissen] = useState(false);
+  const [verstuurd, setVerstuurd] = useState(false);
   const oud = invoerVan(persoon);
   const gewijzigd = invoer.voornaam.trim() !== oud.voornaam || invoer.achternaam.trim() !== oud.achternaam || invoer.email.trim().toLowerCase() !== oud.email;
 
-  const stuur = async (method: 'PUT' | 'DELETE', velden: Partial<NaamInvoer>, mislukt: string) => {
+  // The links went to the address of before (lib/namen.ts bewaarPersoon, 2.104.0).
+  const anderAdres = metNamen && persoon.link === 'WERKT' && oud.email !== '' && invoer.email.trim().toLowerCase() !== oud.email;
+
+  const stuur = async (method: 'PUT' | 'DELETE' | 'POST', velden: Partial<NaamInvoer>, mislukt: string) => {
     setBezig(true);
     setFout(null);
+    setVerstuurd(false);
     try {
-      const res = await fetch(withBasePath('/api/planner/namen'), {
+      const res = await fetch(method === 'POST' ? withBasePath('/api/planner/namen/link') : withBasePath('/api/planner/namen'), {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dienst, person_id: persoon.person_id, ...velden }),
@@ -54,6 +59,7 @@ function Rij({ dienst, persoon, metNamen, waarschuwing, onOpgeslagen }: { dienst
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.success) throw new Error(data?.error?.message || mislukt);
       setInvoer(invoerVan(data.data));
+      setVerstuurd(method === 'POST');
       onOpgeslagen(data.data);
     } catch (err) {
       setFout(foutTekst(err, mislukt));
@@ -97,6 +103,29 @@ function Rij({ dienst, persoon, metNamen, waarschuwing, onOpgeslagen }: { dienst
         {fout && (
           <p role="alert" className="mt-1 text-xs text-red-700">
             {fout}
+          </p>
+        )}
+        {anderAdres && (
+          <p data-testid="adres-links" className="mt-1 text-xs text-amber-900">
+            De links die naar {oud.email} gingen, werken na het opslaan niet meer. Daarna kun je een nieuwe link sturen.
+          </p>
+        )}
+        {metNamen && persoon.doet_mee && persoon.email && persoon.link === 'VERVALLEN' && !gewijzigd && (
+          <div data-testid="link-vervallen" className="mt-1 space-y-1">
+            <p className="text-xs text-amber-900">De persoonlijke link werkt niet meer. Controleer het adres en stuur een nieuwe.</p>
+            <button
+              type="button"
+              onClick={() => stuur('POST', {}, 'De nieuwe link is niet verstuurd.')}
+              disabled={bezig}
+              className="px-3 py-1 rounded bg-blue-600 text-white text-xs hover:bg-blue-700 disabled:bg-blue-400"
+            >
+              {bezig ? 'Bezig…' : 'Nieuwe link sturen'}
+            </button>
+          </div>
+        )}
+        {verstuurd && !gewijzigd && (
+          <p role="status" className="mt-1 text-xs text-green-800">
+            De nieuwe link is verstuurd naar {persoon.email}.
           </p>
         )}
         {waarschuwing && !gewijzigd && (

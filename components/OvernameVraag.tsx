@@ -13,13 +13,13 @@ import { useEffect, useRef, useState } from 'react';
 import { withBasePath } from '@/lib/basePath';
 import { foutTekst } from '@/lib/foutTekst';
 import type { Teller } from '@/lib/rosterBands';
-import { KEUZE_LABEL, OVERNAME_KEUZES, isAfspraak, saldoZin, vervaltSlot, type OvernameKeuze } from '@/lib/overnameKeuze';
+import { KEUZE_LABEL, OVERNAME_KEUZES, isAfspraak, saldoZin, vertrokkenZin, vervaltSlot, type OvernameKeuze } from '@/lib/overnameKeuze';
 
 export interface OvernameAntwoord {
   /** False while it loads and while a choice is asked and not made. */
   klaar: boolean;
   keuze: OvernameKeuze | null;
-  /** An agreement is the reason itself: nothing has to be typed then. */
+  /** An agreement is the reason itself, and so is that somebody does not take part: nothing has to be typed then. */
   redenNodig: boolean;
 }
 
@@ -36,6 +36,10 @@ interface Stand {
   /** A later roster was made with the saldo of that agreement: this one. */
   verwerkt_in: string | null;
   volgende_gemaakt: boolean;
+  /** Who had it does not take part that day (2.104.0): nothing is asked, an ordinary change. */
+  vertrokken: boolean;
+  /** Who takes it gets above their own range with it. */
+  minder: boolean;
 }
 
 export function OvernameVraag({
@@ -71,10 +75,11 @@ export function OvernameVraag({
     };
   }, [periodId, slotId, naarId]);
 
-  const vraagt = stand !== null && stand.definitief && stand.van !== null && !stand.terug;
+  const vraagt = stand !== null && stand.definitief && stand.van !== null && !stand.terug && !stand.vertrokken;
+  const vertrokken = stand !== null && stand.definitief && stand.vertrokken && !stand.terug;
   useEffect(() => {
-    meld.current({ klaar: stand !== null && (!vraagt || keuze !== null), keuze: vraagt ? keuze : null, redenNodig: !isAfspraak(keuze) });
-  }, [stand, vraagt, keuze]);
+    meld.current({ klaar: stand !== null && (!vraagt || keuze !== null), keuze: vraagt ? keuze : null, redenNodig: !vertrokken && !isAfspraak(keuze) });
+  }, [stand, vraagt, vertrokken, keuze]);
 
   if (fout) return <p className="text-xs text-red-700">{fout}</p>;
   if (!stand) return <p className="text-xs text-neutral-500">Laden…</p>;
@@ -83,6 +88,14 @@ export function OvernameVraag({
     return (
       <p className="text-xs text-neutral-700" data-testid="overname-terug">
         {stand.naar} krijgt de dienst terug.
+        {vervalt}
+      </p>
+    );
+  }
+  if (vertrokken) {
+    return (
+      <p className="text-xs text-neutral-700 text-left" data-testid="overname-vertrokken">
+        {vertrokkenZin(stand.teller, stand.naar, stand.van!, stand.minder, stand.volgende_gemaakt)}
         {vervalt}
       </p>
     );

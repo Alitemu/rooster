@@ -66,6 +66,27 @@ export function saldoZin(keuze: OvernameKeuze, teller: Teller, naar: string, van
   return v.van === 0 ? `${eerste}. Voor ${van} verandert er niets.` : `${eerste}, ${van} ${gevolg(teller, v.van)}.`;
 }
 
+/** The reason kept with a change that needs none typed: nobody has to explain why somebody who left gives a dienst away. */
+export const REDEN_VERTREK = 'Deze persoon doet op die dag niet mee';
+
+/**
+ * For a dienst of somebody who does not take part that day (2.104.0): nothing to choose. The next period is only
+ * named when `naar` gets above their own range with it (lib/carryOver.ts krijgtMinder).
+ */
+export function vertrokkenZin(teller: Teller, naar: string, van: string, minder: boolean, volgendeGemaakt: boolean): string {
+  const basis = `${van} doet op die dag niet mee. De dienst telt gewoon mee voor ${naar}.`;
+  if (!minder) return basis;
+  if (volgendeGemaakt) {
+    return `${basis} ${naar} komt daarmee boven het eigen bereik. Het rooster van de volgende periode is al gemaakt, dus daar telt dat niet meer in mee.`;
+  }
+  return `${basis} ${naar} komt daarmee boven het eigen bereik en krijgt in de volgende periode ${gevolg(teller, -1)}.`;
+}
+
+/** The same in the message to who takes it, only when they get above their range. It may still change before the period is over. */
+export function vertrokkenVoorJou(teller: Teller): string {
+  return `Je hebt daarmee meer ${dienstWoord(teller, 2)} dan je eigen bereik. Blijft dat zo, dan krijg je in de volgende periode ${gevolg(teller, -1)}.`;
+}
+
 /** The same for one of the two, in the message they get. Null: nothing changes for them. */
 export function saldoVoorJou(keuze: OvernameKeuze, teller: Teller, kant: 'van' | 'naar'): string | null {
   if (!isAfspraak(keuze)) return null;

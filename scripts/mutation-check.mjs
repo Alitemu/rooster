@@ -762,7 +762,7 @@ const MUTATIONS = [
   {
     name: '2.7.0: a swap forgets the one who gave the dienst',
     file: 'app/api/planner/period/[id]/assignments/[assignment-id]/reassign/route.ts',
-    find: 'null : bereikNaWissel(periodId, slot.teller as Teller, newPersonId as string, assignment.person_id),',
+    find: 'null : bereikNaWissel(periodId, slot.teller as Teller, newPersonId as string, vertrokken ? null : assignment.person_id),',
     replace: 'null : bereikNaWissel(periodId, slot.teller as Teller, newPersonId as string, null),',
     tests: ['assignments/bereikWaarschuwing', 'components/persoonPagina'],
   },
@@ -10051,8 +10051,8 @@ const MUTATIONS = [
   {
     name: "2.30.0: an ordinary change of a definitief roster needs no reason",
     file: "app/api/planner/period/[id]/assignments/[assignment-id]/reassign/route.ts",
-    find: "(isAfspraak(keuze) ? KEUZE_LABEL[keuze] : null)",
-    replace: "(definitief ? 'Gewijzigd' : null)",
+    find: ": isAfspraak(keuze) ? KEUZE_LABEL[keuze] : null)",
+    replace: ": definitief ? 'Gewijzigd' : null)",
     tests: ["lib/overname.test"],
   },
   {
@@ -10163,8 +10163,8 @@ const MUTATIONS = [
   {
     name: "2.30.0: nobody is told of a change by hand",
     file: "app/api/planner/period/[id]/assignments/[assignment-id]/reassign/route.ts",
-    find: "    if (definitief) {\n      const wachtte",
-    replace: "    if (!definitief) {\n      const wachtte",
+    find: "    if (definitief) {\n      const extraNaar",
+    replace: "    if (!definitief) {\n      const extraNaar",
     tests: ["lib/wijzigingMelding"],
   },
   {
@@ -11864,8 +11864,8 @@ const MUTATIONS = [
   },
   {
     name: "2.99.0: Link kwijt mails every AIOS a link",
-    file: "app/api/aios/link-aanvragen/route.ts",
-    find: ".filter((d) => d.id === persoon.id)",
+    file: "lib/aiosLinkAanvraag.ts",
+    find: ".filter((d) => d.id === personId)",
     replace: "",
     tests: ["admin/stroom"],
   },
@@ -12433,8 +12433,8 @@ const MUTATIONS = [
   {
     name: "2.103.0: an AIOS reads that the roosterbureau knows while its mail waits",
     file: "lib/aiosRuilMail.ts",
-    find: "  return wacht\n    ? '",
-    replace: "  return wacht && !wacht\n    ? '",
+    find: "  if (wacht) return",
+    replace: "  if (wacht && !wacht) return",
     tests: ["app/api/aios/aiosRuilMail.test.ts"],
   },
 
@@ -12567,7 +12567,7 @@ const MUTATIONS = [
   },
 
   {
-    name: "2.103.1: Müller with mueller@ gets a warning",
+    name: "2.104.0: Müller with mueller@ gets a warning",
     file: "lib/adresControle.ts",
     find: ".replace(/[äöüøå]/g, (l) => MET_E[l])",
     replace: "",
@@ -12575,11 +12575,153 @@ const MUTATIONS = [
   },
 
   {
-    name: "2.103.1: Kowałski with kowalski@ gets a warning",
+    name: "2.104.0: Kowałski with kowalski@ gets a warning",
     file: "lib/adresControle.ts",
     find: "    .replace(/[øßæœłıđð]/g, (l) => LOSSE_LETTERS[l])",
     replace: "",
     tests: ["lib/adresControle.test.ts"],
+  },
+
+  {
+    name: "2.104.0: the links to a wrong address go on working after it is corrected",
+    file: "lib/namen.ts",
+    find: "linksIngetrokken = trekLinksIn(personId);",
+    replace: "linksIngetrokken = 0;",
+    tests: ["app/api/planner/namen/link/route.test.ts"],
+  },
+
+  {
+    name: "2.104.0: an address changed before the names withdraws links that never went there",
+    file: "lib/namen.ts",
+    find: "if (namen && oud.email !== null && oud.email !== email) linksI",
+    replace: "if (oud.email !== null && oud.email !== email) linksI",
+    tests: ["app/api/planner/namen/link/route.test.ts"],
+  },
+
+  {
+    name: "2.104.0: another name withdraws the links too",
+    file: "lib/namen.ts",
+    find: "if (namen && oud.email !== null && oud.email !== email) linksI",
+    replace: "if (namen && oud.email !== null) linksI",
+    tests: ["app/api/planner/namen/link/route.test.ts"],
+  },
+
+  {
+    name: "2.104.0: whoever used the withdrawn link stays logged in",
+    file: "lib/namen.ts",
+    find: "  if (aantal > 0) revokeAllSessions(personId);",
+    replace: "",
+    tests: ["app/api/planner/namen/link/route.test.ts"],
+  },
+
+  {
+    name: "2.104.0: a link mail that failed leaves a link that seems to work",
+    file: "app/api/planner/namen/link/route.ts",
+    find: "      trekLinksIn(personId, grens);\n",
+    replace: "",
+    tests: ["app/api/planner/namen/link/route.test.ts"],
+  },
+
+  {
+    name: "2.104.0: a planner sends a link for the other dienst",
+    file: "app/api/planner/namen/link/route.ts",
+    find: "    if (andere) return andere;\n",
+    replace: "",
+    tests: ["app/api/planner/namen/link/route.test.ts"],
+  },
+
+  {
+    name: "2.104.0: the AIOS's link mail says it was asked for",
+    file: "lib/aiosLinkAanvraag.ts",
+    find: "${doorPlanner ? VAN_PLANNER : 'Je hebt je persoonlijke link voor het dienstrooster aangevraagd.'}",
+    replace: "Je hebt je persoonlijke link voor het dienstrooster aangevraagd.",
+    tests: ["app/api/planner/namen/link/route.test.ts"],
+  },
+
+  {
+    name: "2.104.0: the link mail says it was asked for",
+    file: "lib/linkAanvraag.ts",
+    find: "${doorPlanner ? VAN_PLANNER : 'Je hebt je persoonlijke link voor het dienstrooster aangevraagd.'}",
+    replace: "Je hebt je persoonlijke link voor het dienstrooster aangevraagd.",
+    tests: ["app/api/planner/namen/link/route.test.ts"],
+  },
+
+  {
+    name: "2.104.0: an agreement can be made with somebody who left",
+    file: "app/api/planner/period/[id]/assignments/[assignment-id]/reassign/route.ts",
+    find: "!definitief ? null : vertrokken ? 'GEWOON' : (",
+    replace: "!definitief ? null : (",
+    tests: ["lib/overnameVertrek.test.ts"],
+  },
+
+  {
+    name: "2.104.0: an agreement can be made with somebody who left, when filling in an empty dienst",
+    file: "app/api/planner/period/[id]/assignments/manual-assign/route.ts",
+    find: "!definitief ? null : vertrokken ? 'GEWOON' : (",
+    replace: "!definitief ? null : (",
+    tests: ["lib/overnameVertrek.test.ts"],
+  },
+  {
+    name: "2.104.0: whoever fills an empty dienst is not told of one fewer",
+    file: "app/api/planner/period/[id]/assignments/manual-assign/route.ts",
+    find: "          ? vertrokkenVoorJou(slot.teller as Teller)",
+    replace: "          ? null",
+    tests: ["lib/overnameVertrek.test.ts"],
+  },
+  {
+    name: "2.104.0: a dienst taken from who left warns that they have too few",
+    file: "app/api/planner/period/[id]/assignments/[assignment-id]/reassign/route.ts",
+    find: "vertrokken ? null : assignment.person_id)",
+    replace: "assignment.person_id)",
+    tests: ["lib/overnameVertrek.test.ts"],
+  },
+
+  {
+    name: "2.104.0: a dienst inside the range is announced as one fewer",
+    file: "lib/carryOver.ts",
+    find: "  return met < 0 && met < delta(heeftAl ? -1 : 0);",
+    replace: "  return true;",
+    tests: ["lib/overnameVertrek.test.ts"],
+  },
+
+  {
+    name: "2.104.0: one fewer is not said before the change",
+    file: "lib/carryOver.ts",
+    find: "  const met = delta(heeftAl ? 0 : 1);",
+    replace: "  const met = delta(0);",
+    tests: ["lib/overnameVertrek.test.ts"],
+  },
+
+  {
+    name: "2.104.0: one fewer is promised for a roster that is there already",
+    file: "app/api/planner/period/[id]/assignments/[assignment-id]/reassign/route.ts",
+    find: "!volgendeHeeftRooster(periodId) && ",
+    replace: "",
+    tests: ["lib/overnameVertrek.test.ts"],
+  },
+
+  {
+    name: "2.104.0: the list offers an agreement with somebody who left",
+    file: "lib/overnameBoeking.ts",
+    find: "  if (regel.vertrokken && isAfspraak(keuze) && keuze !== regel.keuze) {",
+    replace: "  if (false) {",
+    tests: ["lib/overnameVertrek.test.ts"],
+  },
+
+  {
+    name: "2.104.0: the swap mail says the planner knows without a contactadres",
+    file: "lib/meldingMail.ts",
+    find: "  if (!getContactPlanner()) return",
+    replace: "  if (false) return",
+    tests: ["lib/meldingMail.test.ts"],
+  },
+
+  {
+    name: "2.104.0: the AIOS swap mail names the planner without a contactadres",
+    file: "lib/aiosRuilMail.ts",
+    find: "const metPlanner = aiosContactAdres() !== null;",
+    replace: "const metPlanner = true;",
+    tests: ["app/api/aios/aiosRuilMail.test.ts"],
   },
 ];
 

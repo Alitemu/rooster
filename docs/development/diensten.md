@@ -346,6 +346,7 @@ closing (lib/aiosVerlofNaSluiten.ts). The AIOS's:
   the history from before the app, 0.79.0: the AIOS's own, not
   lib/carryOver.ts or the ledger), aiosDienstenNaVertrek.ts (diensten of an
   AIOS who left, 2.103.0, with components/AiosDienstenNaVertrek.tsx),
+  aiosLinkAanvraag.ts (one AIOS's link by mail, 2.104.0: a copy of lib/linkAanvraag.ts),
   aiosRuilen.ts (swapping, 0.80.0: its own
   table aios_ruil, not swap_request, which holds one dienst a side).
 - Tables of its own: aios_wens and aios_periode (when the AIOS were

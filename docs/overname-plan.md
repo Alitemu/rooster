@@ -80,6 +80,11 @@ tweede geval telde hij dan dubbel.
 - **De dienst is eerst leeggemaakt.** Zo gaat het vaak bij ziekte. Vult de
   planner daarna iemand in, dan komt dezelfde vraag. De app weet wie de dienst
   had. Had niemand hem, dan telt hij gewoon mee.
+- **Wie de dienst had, doet op die dag niet meer mee** (2.104.0). Dan is er niemand om iets
+  mee af te spreken en vraagt de app niets. De dienst telt gewoon mee voor wie hem
+  overneemt. Binnen het eigen bereik verandert er niets en zegt de app er niets over.
+  Daarboven krijgt die persoon in de volgende periode 1 dienst minder. Wie weg is, krijgt
+  geen bericht over een saldo.
 - **De dienst blijft leeg.** Dan verandert er niets aan hoe het nu gaat. Wie hem
   had, kan dan een dienst moeten inhalen.
 - **De dienst gaat nog een keer over.** Een nieuwe overname komt naast de eerste.

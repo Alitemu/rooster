@@ -658,6 +658,12 @@ te openen. Een ander onderdeel openen klapt het vorige dicht, tenzij je
 het met de punaise vastzet. (Vanaf 2.0.0 is dit vervangen door de lijst met
 onderdelen links, zie hieronder bij 2.0.0.)
 
+**Vanaf versie 2.104.0** werkt een persoonlijke link niet meer zodra je iemands e-mailadres wijzigt. De link die naar een verkeerd adres ging, is dan meteen dicht. In dezelfde regel bij *Namen en adressen* staat daarna de knop *Nieuwe link sturen*. Controleer eerst het adres: de app verstuurt niets vanzelf. Verder:
+
+- *Dienst van iemand die weg is:* geef je die in een definitief rooster aan een ander, dan vraagt de app niets meer over het saldo. De dienst telt gewoon mee. Alleen wie daardoor boven het eigen bereik komt, krijgt in de volgende periode 1 dienst minder. De app zegt dat vooraf en in de mail.
+- *Ruilmail:* zonder contactadres van de planner staat er niet meer dat de planner op de hoogte is.
+- *Adrescontrole:* bijzondere letters in een naam geven geen onterechte waarschuwing meer. Müller mag muller of mueller zijn.
+
 **Vanaf versie 2.103.0** hoort het e-mailadres van het roosterbureau bij het omzetten. **Vul het voor beide diensten in**, bij *Namen en adressen*, boven de lijst met namen. De planner kan dat zelf voor de eigen dienst. Zonder dat adres kun je de codenamen niet omzetten en blijven de mails aan het roosterbureau wachten. Verder:
 
 - *Wachtende mails:* een mail waarvan het adres ontbreekt, houdt de andere mails niet meer tegen. Collega's lezen na een ruil alleen dat het roosterbureau is ingelicht als die mail echt weg is.

@@ -15,7 +15,9 @@ import { aiosNotYetDenial } from '@/lib/aiosPeriod';
 import { trashedPeriodDenial } from '@/lib/periodTrash';
 import { unauthorizedResponse, internalErrorResponse, parseJsonBody } from '@/lib/api-errors';
 import { writeAuditLog } from '@/lib/auditLog';
-import { gaatTerug, hadDienstLaatst, isDefinitiefRooster } from '@/lib/overname';
+import { krijgtMinder } from '@/lib/carryOver';
+import type { Teller } from '@/lib/rosterBands';
+import { doetDanNietMee, gaatTerug, hadDienstLaatst, isDefinitiefRooster } from '@/lib/overname';
 import { overnameLijst, volgendeHeeftRooster, watVervalt, wijzigKeuze } from '@/lib/overnameBoeking';
 import { isOvernameKeuze } from '@/lib/overnameKeuze';
 import { meldAfspraak } from '@/lib/wijzigingMelding';
@@ -50,6 +52,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     if (!dienst || !ontvanger) return NextResponse.json({ success: false, error: 'Dienst of persoon niet gevonden' }, { status: 404 });
     const vanId = dienst.person_id ?? hadDienstLaatst(id, slotId);
     const terug = vanId !== null && gaatTerug(id, slotId, vanId, naar);
+    const vertrokken = doetDanNietMee(id, slotId, vanId);
     return NextResponse.json({
       success: true,
       data: {
@@ -62,6 +65,9 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
         // What lapses when it goes back, or with an ordinary change.
         ...(vanId === null ? { vervalt: false, verwerkt_in: null } : watVervalt(id, slotId, vanId, naar, terug)),
         volgende_gemaakt: volgendeHeeftRooster(id),
+        // Who had it does not take part that day: nothing to choose (2.104.0).
+        vertrokken,
+        minder: vertrokken && isDefinitiefRooster(id) && krijgtMinder(id, naar, dienst.teller as Teller, false),
       },
     });
   } catch (error) {

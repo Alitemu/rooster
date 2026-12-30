@@ -3,7 +3,7 @@ import { db } from '@/db/client';
 import { zetInstelling } from '@/lib/appSettings';
 import { ensureAiosShiftTypes } from '@/lib/aiosPool';
 import { aiosShiftTypes, persistAiosSlots } from '@/lib/aiosSlots';
-import { bewaarAiosStroomAdres } from '@/lib/aiosMail';
+import { bewaarAiosContactAdres, bewaarAiosStroomAdres } from '@/lib/aiosMail';
 import { NextRequest } from 'next/server';
 import { AIOS_LINK_VERVANGT, aiosLinkGrens, aiosPeriodeStand, aiosPersoonlijkeLink, aiosUitnodigPeriode, onthoudAiosBasisUrl } from '@/lib/aiosUitnodigen';
 import { POST as publiceren } from './periode/[id]/publiceren/route';
@@ -242,7 +242,12 @@ describe('a run', () => {
     expect(sink.received).toHaveLength(4);
   });
 
-  it('goes past a mail without an address, and the outcome says the roosterbureau does not know yet (2.103.0)', async () => {
+  it.each([
+    ['with a contactadres', 'planner-aios@adres.test', 'Het Roosterbureau en de planner hebben hierover nog geen mail gekregen.'],
+    // The planner was not in the CC, so the mail says nothing about the planner (2.104.0).
+    ['without one', '', 'Het Roosterbureau heeft hierover nog geen mail gekregen.'],
+  ])('goes past a mail without an address, and the outcome says who does not know yet (2.103.0), %s', async (_naam, contact, zin) => {
+    bewaarAiosContactAdres(contact, w.planner);
     weiger = true;
     const r = vraag(2);
     expect(keurAiosRuilGoed(periode(), w.y, r.id).ok).toBe(true);
@@ -256,11 +261,12 @@ describe('a run', () => {
       expect(soorten()).toEqual(['RUIL_DOORGEVEN']);
       for (const m of sink.received) {
         const [b] = verzendlijstPayload(m.raw).berichten;
-        expect(b.tekst).toContain('Het Roosterbureau en de planner hebben hierover nog geen mail gekregen.');
+        expect(b.tekst).toContain(zin);
         expect(b.tekst).not.toContain('op de hoogte gebracht');
       }
     } finally {
       zetInstelling('namen.roosterbureau.AIOS', 'roosterbureau-aios@adres.test', null);
+      bewaarAiosContactAdres('', w.planner);
     }
     expect(await flushAiosMailWachtrij()).toMatchObject({ verstuurd: 1, over: 0 });
     // Back as they were, for the tests after this one.

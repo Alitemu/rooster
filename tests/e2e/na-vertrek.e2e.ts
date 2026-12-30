@@ -49,8 +49,20 @@ test('achterwacht: named on saving the end date, on top of the period, marked, a
     await expect(page.getByTestId('na-vertrek')).toContainText('⚠');
     await pastOpScherm(page);
 
+    // Definitief: nothing to agree with somebody who left, so nothing is asked and no reason is needed (2.104.0).
+    db.prepare(`UPDATE dienstrooster_schedule_period SET definitief_op = datetime('now') WHERE id = ?`).run(data.period.id);
+    await page.reload();
+    await openDienstrooster(page);
+    await page.getByRole('button', { name: '📋 Lijst' }).click();
+    await page.locator('tr', { hasText: isoNaarInvoer(laat) }).getByRole('button', { name: 'Wijzigen' }).click();
+    await page.getByLabel('Kies iemand voor deze dienst').selectOption(ander.id);
+    await expect(page.getByTestId('overname-vertrokken')).toContainText(`${naam} doet op die dag niet mee. De dienst telt gewoon mee voor ${ander.codenaam}.`);
+    await expect(page.getByTestId('overname-vraag')).toHaveCount(0);
+    await pastOpScherm(page);
+    await page.getByRole('button', { name: 'Bevestigen' }).click();
+
     // Somebody else has it: everything about it is gone.
-    db.prepare('UPDATE dienstrooster_assignment SET person_id = ? WHERE slot_id = ?').run(ander.id, data.slots[5].id);
+    await expect.poll(() => (db.prepare('SELECT person_id FROM dienstrooster_assignment WHERE slot_id = ?').get(data.slots[5].id) as { person_id: string }).person_id).toBe(ander.id);
     await page.reload();
     await expect(page.getByTestId('volgende-stap')).toBeVisible();
     await expect(page.getByTestId('volgende-stap')).not.toContainText('niet meedoet');
